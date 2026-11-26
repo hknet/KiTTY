@@ -343,6 +343,7 @@ add_sources_from_current_dir(plink no-jump-list.c nohelp.c plink.rc
   ../kitty/kitty_console_store.c   # KiTTY: the folder store and KITTYPP_DIR, as kitty.exe has them
   ../kitty/kitty_winevent_cfg.c    # KiTTY: [KiTTY] clieventlog, the Event Log records' switch
   ../kitty/kitty_agentcheck.c      # KiTTY: [KiTTY] verifyagent, which program answers our agent requests
+  ../kitty/kitty_trustedagents.c   # KiTTY: the administrator's trusted agents list
   ../kitty/kitty_agentcheck_console.c  # KiTTY: its line on standard error
   ../kitty/kitty_console_mpw.c     # KiTTY: the master-password prompt on the console
   ../kitty/kitty_mpw.c             # KiTTY: the master-password crypto (registers itself)
@@ -363,6 +364,7 @@ add_sources_from_current_dir(pscp no-jump-list.c nohelp.c pscp.rc
   ../kitty/kitty_console_store.c   # KiTTY: the folder store and KITTYPP_DIR, as kitty.exe has them
   ../kitty/kitty_winevent_cfg.c    # KiTTY: [KiTTY] clieventlog, the Event Log records' switch
   ../kitty/kitty_agentcheck.c      # KiTTY: [KiTTY] verifyagent, which program answers our agent requests
+  ../kitty/kitty_trustedagents.c   # KiTTY: the administrator's trusted agents list
   ../kitty/kitty_agentcheck_console.c  # KiTTY: its line on standard error
   ../kitty/kitty_console_mpw.c     # KiTTY: the master-password prompt on the console
   ../kitty/kitty_mpw.c             # KiTTY: the master-password crypto (registers itself)
@@ -383,6 +385,7 @@ add_sources_from_current_dir(psftp no-jump-list.c nohelp.c psftp.rc
   ../kitty/kitty_console_store.c   # KiTTY: the folder store and KITTYPP_DIR, as kitty.exe has them
   ../kitty/kitty_winevent_cfg.c    # KiTTY: [KiTTY] clieventlog, the Event Log records' switch
   ../kitty/kitty_agentcheck.c      # KiTTY: [KiTTY] verifyagent, which program answers our agent requests
+  ../kitty/kitty_trustedagents.c   # KiTTY: the administrator's trusted agents list
   ../kitty/kitty_agentcheck_console.c  # KiTTY: its line on standard error
   ../kitty/kitty_console_mpw.c     # KiTTY: the master-password prompt on the console
   ../kitty/kitty_mpw.c             # KiTTY: the master-password crypto (registers itself)
@@ -906,6 +909,7 @@ set(KITTY_CORE_SOURCES
   ${KITTY_DIR}/kitty_crashlog.c   # KiTTY: crash log; per-target on purpose, see the other listings
   ${KITTY_DIR}/kitty_authenticode.c   # KiTTY: shared Authenticode trust + CN gate
   ${KITTY_DIR}/kitty_agentcheck.c     # KiTTY: [KiTTY] verifyagent, which program answers our agent requests
+  ${KITTY_DIR}/kitty_trustedagents.c  # KiTTY: the administrator's trusted agents list
   ${KITTY_DIR}/winfont_fallback.c
   ${KITTY_DIR}/url/urlhack.c
   ${KITTY_DIR}/url/re_lib/regexp.c
@@ -944,6 +948,7 @@ set(KITTY_CORE_SOURCES
   ${KITTY_DIR}/kitty_commentlinks.c   # KiTTY: its links and wrapping, no window (test_commentlinks)
   ${KITTY_DIR}/kitty_config_app.c
   ${KITTY_DIR}/kitty_config_apps.c   # KiTTY: Security > Applications (the program files beside this one, checked)
+  ${KITTY_DIR}/kitty_config_trusted.c   # KiTTY: Security > Trusted Agents (the administrator's list of foreign agents)
   ${KITTY_DIR}/kitty_colours.c
   ${KITTY_DIR}/kitty_inputbox.c
   ${KITTY_DIR}/kitty_osc52.c

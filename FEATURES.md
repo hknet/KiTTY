@@ -54,6 +54,7 @@ AI agentic use cases: [docs/AGENTIC-USE.md](docs/AGENTIC-USE.md) is for the huma
   - [SSH handler (URL/OS integration)](#ssh-handler-urlos-integration)
   - [Applications: the programs that travel with the install, checked](#applications-the-programs-that-travel-with-the-install-checked)
   - [Warning when an unverified agent serves your keys](#warning-when-an-unverified-agent-serves-your-keys)
+  - [Trusted agents: foreign SSH agents an administrator accepts](#trusted-agents-foreign-ssh-agents-an-administrator-accepts)
 - **Technical features**
   - [Automatic command](#automatic-command)
   - [Force CR/LF on the Enter key](#force-crlf-on-the-enter-key)
@@ -1010,6 +1011,16 @@ A signed KiTTY++ checks who is answering before its first request leaves, on the
 Turn the warning off if you deliberately use an agent that cannot be verified and are tired of the warning; leave it on otherwise.
 
 **How to enable:** **Application > Security**, *"Warn when an unverified agent serves the keys"*. Stored per installation (`[KiTTY] verifyagent` in `kitty.ini`), not per session.
+
+(no screenshot)
+
+### Trusted agents: foreign SSH agents an administrator accepts
+
+**Application > Security > Trusted Agents** lists the foreign agents (Bitwarden, KeeAgent, gpg-agent, stock Pageant) that the terminal, klink, kscp and ksftp accept without the warning above. An entry is the signer and the issuing CA of the program's Authenticode signature plus the `OriginalFilename` of its version resource. The signature covers that resource: a renamed copy of another program of the same signer does not match. An unsigned program is entered by its SHA-256 (each update needs a new entry). The panel shows the agent that serves now; *Trust this agent...* adds it, *Remove...* takes an entry out.
+
+The list is stored where only an administrator writes: `HKLM\Software\kapper.net\KiTTY++\TrustedAgents`, and the same subkey of the Group Policy key under HKLM or HKCU. Both buttons need administrator rights. The elevated copy reads the program itself and shows the entry before it stores it. The user's own store is never read for the list: any program the user runs could write there. A trusted agent writes the information record 228 (328 for the console tools) to the Windows Event Log instead of the warning.
+
+**How to enable:** **Application > Security > Trusted Agents**, *"Trust this agent..."* (administrator rights), or a Group Policy entry (`docs/GROUP-POLICY.md`).
 
 (no screenshot)
 

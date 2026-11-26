@@ -7,6 +7,21 @@ Versions below are this port's own `0.85.1.x` line.
 For current known limitations see [KNOWN-ISSUES.md](KNOWN-ISSUES.md);
 for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
+## 0.85.1.23-beta — unreleased
+
+### New
+
+- Trusted agents (Application > Security > Trusted Agents): an
+  administrator lists foreign SSH agents that the terminal, klink, kscp and
+  ksftp accept without the "SSH agent not verified" warning. An entry is
+  the signer and the issuing CA of the program's Authenticode signature
+  plus the OriginalFilename of its version resource, or the SHA-256 of an
+  unsigned program. "Trust this agent..." stores the agent that serves now
+  for all users of the PC (administrator rights). Group Policy entries go
+  in the TrustedAgents subkey of the policy key. A trusted agent writes the
+  information record 228 (328 for the console tools) instead of the
+  warning. The warning's notice opens the panel. Refs hknet/KiTTY#29
+
 ## 0.85.1.22-beta — 2026-11-25
 
 ### New

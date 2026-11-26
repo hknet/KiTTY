@@ -102,6 +102,11 @@ void kitty_wev_proxy_used(const char *proxy, const char *host, int port,
 void kitty_wev_agent_unverified(const char *agent, int window);
 void kitty_wev_agent_uninspected(unsigned long agentpid, unsigned long err,
                                  int window);
+/* Events 228/328: an entry of the trusted agents list matched the program
+ * (kitty_trustedagents.h): the entry and where it is stored
+ * (machine-policy, user-policy, machine-key). */
+void kitty_wev_agent_trusted(const char *agent, int window, const char *entry,
+                             const char *source);
 /* A port forwarding (forward) or X11 forwarding (x11) is about to open a
  * connection that may go through a proxy: the proxy code takes the value
  * once (kitty_wev_take_conn_for) for its records' `for` field. */

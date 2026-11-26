@@ -60,6 +60,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 | `225` | `KiTTY++_kitty` | `proxy-used` | Information | `proxy`, `host`, `port`, `user`, `credentials`, `pid`, `for` |
 | `226` | `KiTTY++_kitty` | `agent-unverified` | Warning | `agent`, `transport`, `pid` |
 | `227` | `KiTTY++_kitty` | `agent-uninspected` | Warning | `agentpid`, `err`, `transport`, `pid` |
+| `228` | `KiTTY++_kitty` | `agent-trusted` | Information | `agent`, `transport`, `trustentry`, `trustsource`, `pid` |
 | `230` | `KiTTY++_kitty` | `farend-refused` | Warning | `session`, `host`, `request`, `reason`, `detail`, `pid` |
 | `240` | `KiTTY++_kitty` | `transfer-done` | Information | `session`, `host`, `port`, `user`, `method`, `direction`, `local`, `remote`, `bytes`, `pid` |
 | `241` | `KiTTY++_kitty` | `transfer-failed` | Warning | `session`, `host`, `port`, `user`, `method`, `direction`, `local`, `remote`, `bytes`, `pid`, `reason` |
@@ -74,6 +75,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 | `325` | `KiTTY++_cli` | `proxy-used` | Information | `proxy`, `host`, `port`, `user`, `credentials`, `pid`, `for` |
 | `326` | `KiTTY++_cli` | `agent-unverified` | Warning | `agent`, `transport`, `pid` |
 | `327` | `KiTTY++_cli` | `agent-uninspected` | Warning | `agentpid`, `err`, `transport`, `pid` |
+| `328` | `KiTTY++_cli` | `agent-trusted` | Information | `agent`, `transport`, `trustentry`, `trustsource`, `pid` |
 | `330` | `KiTTY++_cli` | `transfer-done` | Information | `session`, `host`, `user`, `direction`, `local`, `remote`, `bytes`, `pid` |
 | `331` | `KiTTY++_cli` | `transfer-failed` | Warning | `session`, `host`, `user`, `direction`, `local`, `remote`, `bytes`, `pid`, `reason` |
 | `400` | `KiTTY++_kittygen` | `key-generated` | Information | `tool`, `keytype`, `bits`, `fp`, `comment`, `pid` |
@@ -93,7 +95,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 
 - `absent` - 113: startup keys whose file was not there.
 - `addr` - 200, 300: the address connected to (a proxy's when one is used); a serial line's name; a Local session's program.
-- `agent` - 226, 326: the full path of the program that answers the SSH agent requests, not signed by KiTTY++'s publisher ([KiTTY] verifyagent).
+- `agent` - 226, 326: the full path of the program that answers the SSH agent requests, not signed by KiTTY++'s publisher ([KiTTY] verifyagent); 228, 328: the same program, trusted by an entry of the trusted agents list.
 - `agentpid` - 227, 327: the process id of the program that answers the SSH agent requests, which could not be inspected.
 - `basis` - 210, 310: how the host key was known; values: cache, manual, ca.
 - `bits` - 400: the key size in bits (255 for Ed25519, the curve size for ECDSA).
@@ -164,8 +166,10 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 - `sig` - 100-172: the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev.
 - `state` - 161: started-beside (kageant runs beside it on its own pipe) or not-started (Windows XP, which cannot read a pipe's server). 162: opened, closed, held (another program serves the pipe), service-off (the Windows service stopped through kageant's box), service-on (turned back on there), sshauthsock-set, sshauthsock-removed, sshauthsock-kept (a value someone else set).
 - `tool` - 400-403: kittygen or kittygen-cli.
-- `transport` - 226, 227, 326, 327: how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged).
+- `transport` - 226, 227, 228, 326, 327, 328: how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged).
 - `trigger` - 113: what started the retry; values: button, device-arrival; 117: what brought the key back, the same values; 152: what asked for the passphrase; values: first-use (a signature), gui (the key list's Decrypt).
+- `trustentry` - 228, 328: the trusted agents entry that matched: roles, signer, issuer and program, split by a vertical bar (program as original:<OriginalFilename>, file:<file name>, sha256:<hash> or empty for every program of the signer).
+- `trustsource` - 228, 328: where the entry is stored; values: machine-policy, user-policy (the TrustedAgents subkey of the policy key under HKLM or HKCU), machine-key (the TrustedAgents subkey of KiTTY++'s machine key under HKLM, written by an administrator from Application > Security > Trusted Agents).
 - `ts` - 100-172: the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone.
 - `user` - 220, 221, 320, 321, 240, 241, 330, 331: the user name of the login (a proxy's: the name sent to it); 225, 325: the user name sent to the proxy, empty when none.
 - `valid` - 141: the certificate's validity in UTC, YYYY-MM-DD HH:MM:SS to YYYY-MM-DD HH:MM:SS; from ... or until ... for an open end, always for none.

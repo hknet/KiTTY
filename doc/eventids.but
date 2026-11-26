@@ -17,7 +17,7 @@ The fields, by name:
 
 \b \c{addr} - 200, 300: the address connected to (a proxy's when one is used); a serial line's name; a Local session's program.
 
-\b \c{agent} - 226, 326: the full path of the program that answers the SSH agent requests, not signed by KiTTY++'s publisher ([KiTTY] verifyagent).
+\b \c{agent} - 226, 326: the full path of the program that answers the SSH agent requests, not signed by KiTTY++'s publisher ([KiTTY] verifyagent); 228, 328: the same program, trusted by an entry of the trusted agents list.
 
 \b \c{agentpid} - 227, 327: the process id of the program that answers the SSH agent requests, which could not be inspected.
 
@@ -159,9 +159,13 @@ The fields, by name:
 
 \b \c{tool} - 400-403: kittygen or kittygen-cli.
 
-\b \c{transport} - 226, 227, 326, 327: how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged).
+\b \c{transport} - 226, 227, 228, 326, 327, 328: how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged).
 
 \b \c{trigger} - 113: what started the retry; values: button, device-arrival; 117: what brought the key back, the same values; 152: what asked for the passphrase; values: first-use (a signature), gui (the key list's Decrypt).
+
+\b \c{trustentry} - 228, 328: the trusted agents entry that matched: roles, signer, issuer and program, split by a vertical bar (program as original:<OriginalFilename>, file:<file name>, sha256:<hash> or empty for every program of the signer).
+
+\b \c{trustsource} - 228, 328: where the entry is stored; values: machine-policy, user-policy (the TrustedAgents subkey of the policy key under HKLM or HKCU), machine-key (the TrustedAgents subkey of KiTTY++'s machine key under HKLM, written by an administrator from Application > Security > Trusted Agents).
 
 \b \c{ts} - 100-172: the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone.
 
@@ -261,6 +265,8 @@ The event IDs:
 
 \b \c{227} \c{KiTTY++_kitty} (Warning): \c{agent-uninspected}, then \c{agentpid}, \c{err}, \c{transport}, \c{pid}.
 
+\b \c{228} \c{KiTTY++_kitty} (Information): \c{agent-trusted}, then \c{agent}, \c{transport}, \c{trustentry}, \c{trustsource}, \c{pid}.
+
 \b \c{230} \c{KiTTY++_kitty} (Warning): \c{farend-refused}, then \c{session}, \c{host}, \c{request}, \c{reason}, \c{detail}, \c{pid}.
 
 \b \c{240} \c{KiTTY++_kitty} (Information): \c{transfer-done}, then \c{session}, \c{host}, \c{port}, \c{user}, \c{method}, \c{direction}, \c{local}, \c{remote}, \c{bytes}, \c{pid}.
@@ -288,6 +294,8 @@ The event IDs:
 \b \c{326} \c{KiTTY++_cli} (Warning): \c{agent-unverified}, then \c{agent}, \c{transport}, \c{pid}.
 
 \b \c{327} \c{KiTTY++_cli} (Warning): \c{agent-uninspected}, then \c{agentpid}, \c{err}, \c{transport}, \c{pid}.
+
+\b \c{328} \c{KiTTY++_cli} (Information): \c{agent-trusted}, then \c{agent}, \c{transport}, \c{trustentry}, \c{trustsource}, \c{pid}.
 
 \b \c{330} \c{KiTTY++_cli} (Information): \c{transfer-done}, then \c{session}, \c{host}, \c{user}, \c{direction}, \c{local}, \c{remote}, \c{bytes}, \c{pid}.
 

@@ -244,6 +244,92 @@ int kitty_settings_machine_set(const char *name, const char *value)
     return 1;
 }
 
+/* The REG_SZ values of root\path whole, each passed to fn. */
+static int ks_each_sz(HKEY root, const char *path, REGSAM extra, int src,
+                      int (*fn)(const char *entry, int src, void *ctx),
+                      void *ctx)
+{
+    HKEY k;
+    DWORD i, maxname = 0, maxdata = 0;
+    char *name = NULL;
+    unsigned char *data = NULL;
+    int ret = 0;
+    if (RegOpenKeyExA(root, path, 0, KEY_QUERY_VALUE | extra, &k) != ERROR_SUCCESS)
+        return 0;
+    if (RegQueryInfoKeyA(k, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                         &maxname, &maxdata, NULL, NULL) != ERROR_SUCCESS ||
+        (name = malloc(maxname + 1)) == NULL ||
+        (data = malloc(maxdata + 2)) == NULL) {
+        free(name);
+        RegCloseKey(k);
+        return 0;
+    }
+    for (i = 0; !ret; i++) {
+        DWORD nn = maxname + 1, dn = maxdata, t = 0;
+        LONG rc = RegEnumValueA(k, i, name, &nn, NULL, &t, data, &dn);
+        if (rc == ERROR_NO_MORE_ITEMS)
+            break;
+        if (rc != ERROR_SUCCESS || t != REG_SZ)
+            continue;              /* grew in between or another kind: skipped */
+        data[dn] = data[dn + 1] = '\0';
+        if (data[0])
+            ret = fn((const char *)data, src, ctx);
+    }
+    free(data);
+    free(name);
+    RegCloseKey(k);
+    return ret;
+}
+
+int kitty_settings_trusted_each(int (*fn)(const char *entry, int src,
+                                          void *ctx), void *ctx)
+{
+    const char *pol = KS_POLICY_PATH "\\" KS_TRUSTED_SUBKEY;
+    const char *mach = KS_MACHINE_PATH "\\" KS_TRUSTED_SUBKEY;
+    int ret = ks_each_sz(HKEY_LOCAL_MACHINE, pol, 0, KS_SOURCE_MACHINE_POLICY,
+                         fn, ctx);
+    if (!ret)
+        ret = ks_each_sz(HKEY_CURRENT_USER, pol, 0, KS_SOURCE_USER_POLICY,
+                         fn, ctx);
+    if (!ret)
+        ret = ks_each_sz(HKEY_LOCAL_MACHINE, mach, KEY_WOW64_64KEY,
+                         KS_SOURCE_MACHINE_KEY, fn, ctx);
+    return ret;
+}
+
+int kitty_settings_machine_trusted_set(const char *entry, int add)
+{
+    HKEY k;
+    LONG rc;
+    const char *mach = KS_MACHINE_PATH "\\" KS_TRUSTED_SUBKEY;
+    if (add)
+        rc = RegCreateKeyExA(HKEY_LOCAL_MACHINE, mach, 0, NULL, 0,
+                             KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &k, NULL);
+    else
+        rc = RegOpenKeyExA(HKEY_LOCAL_MACHINE, mach, 0,
+                           KEY_SET_VALUE | KEY_WOW64_64KEY, &k);
+    if (rc != ERROR_SUCCESS) {
+        if (!add && rc == ERROR_FILE_NOT_FOUND)
+            return 1;                      /* nothing there to remove */
+        SetLastError((DWORD)rc);
+        return 0;
+    }
+    if (add)
+        rc = RegSetValueExA(k, entry, 0, REG_SZ, (const BYTE *)entry,
+                            (DWORD)(strlen(entry) + 1));
+    else {
+        rc = RegDeleteValueA(k, entry);
+        if (rc == ERROR_FILE_NOT_FOUND)
+            rc = ERROR_SUCCESS;
+    }
+    RegCloseKey(k);
+    if (rc != ERROR_SUCCESS) {
+        SetLastError((DWORD)rc);
+        return 0;
+    }
+    return 1;
+}
+
 /* the policy key's Recommended subkey (and its section subkey) */
 static void *ks_recommended_dup(const char *sub, const char *name, int want)
 {

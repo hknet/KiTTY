@@ -13,7 +13,9 @@
 #include "kitty_oldwin.h"         /* kitty_module_path_dup, kitty_process_image_path_dup */
 #include "kitty_text.h"           /* KT_AGENT_PROCESS_ERROR_FMT */
 #include "kitty_buildlabel.h"     /* KITTY_TEST_BUILD_LABEL: the test door */
-#include "kitty_winevent.h"       /* events 226/326, 227/327 */
+#include "kitty_winevent.h"       /* events 226/326, 227/327, 228/328 */
+#include "kitty_trustedagents.h"  /* the administrator's list */
+#include "kitty_globalsettings.h" /* KS_SOURCE_* */
 
 #ifndef PROCESS_QUERY_LIMITED_INFORMATION
 #define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
@@ -97,6 +99,23 @@ int kitty_agentcheck_judge(unsigned long pid, int transport, char **what,
     if (agentcheck_ours(path)) {
         sfree(path);
         return KITTY_AGENT_VERIFIED;
+    }
+    {
+        /* an administrator's entry for this program: no warning, an
+         * information record instead (228/328) */
+        struct kitty_program_id id;
+        char *entry = NULL;
+        int src = 0;
+        if (kitty_program_identify(path, 0, &id) &&
+            kitty_trust_match(&id, path, KITTY_TRUST_ROLE_AGENT, &entry, &src)) {
+            kitty_wev_agent_trusted(path, window, entry,
+                                    src == KS_SOURCE_MACHINE_POLICY ? "machine-policy" :
+                                    src == KS_SOURCE_USER_POLICY ? "user-policy" :
+                                    "machine-key");
+            sfree(entry);
+            *what = path;
+            return KITTY_AGENT_TRUSTED;
+        }
     }
     kitty_wev_agent_unverified(path, window);
     *what = path;

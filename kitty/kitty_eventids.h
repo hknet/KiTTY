@@ -66,6 +66,7 @@
 #define KITTY_EVO_PROXY_USED        25
 #define KITTY_EVO_AGENT_UNVERIFIED  26   /* [KiTTY] verifyagent */
 #define KITTY_EVO_AGENT_UNINSPECTED 27
+#define KITTY_EVO_AGENT_TRUSTED     28   /* the trusted agents list */
 #define KITTY_EVO_FAREND_REFUSED    30   /* kitty.exe only */
 #define KITTY_EVO_TRANSFER_DONE     30   /* command-line tools only */
 #define KITTY_EVO_TRANSFER_FAILED   31   /* command-line tools only */
@@ -233,6 +234,9 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 227, KITTY_EVB_KITTY, KITTY_EVSRC_KITTY, "agent-uninspected",
       "agentpid err transport pid",
       "Warning" },
+    { 228, KITTY_EVB_KITTY, KITTY_EVSRC_KITTY, "agent-trusted",
+      "agent transport trustentry trustsource pid",
+      "Information" },
     { 230, KITTY_EVB_KITTY, KITTY_EVSRC_KITTY, "farend-refused",
       "session host request reason detail pid",
       "Warning" },
@@ -278,6 +282,9 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 327, KITTY_EVB_CLI, KITTY_EVSRC_CLI, "agent-uninspected",
       "agentpid err transport pid",
       "Warning" },
+    { 328, KITTY_EVB_CLI, KITTY_EVSRC_CLI, "agent-trusted",
+      "agent transport trustentry trustsource pid",
+      "Information" },
     { 330, KITTY_EVB_CLI, KITTY_EVSRC_CLI, "transfer-done",
       "session host user direction local remote bytes pid",
       "Information" },
@@ -349,7 +356,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "serial line's name; a Local session's program" },
     { "agent",
       "226, 326: the full path of the program that answers the SSH agent "
-      "requests, not signed by KiTTY++'s publisher ([KiTTY] verifyagent)" },
+      "requests, not signed by KiTTY++'s publisher ([KiTTY] verifyagent); "
+      "228, 328: the same program, trusted by an entry of the trusted "
+      "agents list" },
     { "agentpid",
       "227, 327: the process id of the program that answers the SSH agent "
       "requests, which could not be inspected" },
@@ -652,7 +661,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "tool",
       "400-403: kittygen or kittygen-cli" },
     { "transport",
-      "226, 227, 326, 327: how the agent is reached, pipe (its named "
+      "226, 227, 228, 326, 327, 328: how the agent is reached, pipe (its named "
       "pipe), window (the window messages of PuTTY before 0.75) or "
       "pipe-windowowner (the pipe on Windows XP, which cannot read the "
       "pipe's server: the owner of the Pageant window is judged)" },
@@ -661,6 +670,17 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "what brought the key back, the same values; 152: "
       "what asked for the passphrase; values: first-use (a signature), "
       "gui (the key list's Decrypt)" },
+    { "trustentry",
+      "228, 328: the trusted agents entry that matched: roles, signer, "
+      "issuer and program, split by a vertical bar (program as "
+      "original:<OriginalFilename>, file:<file name>, sha256:<hash> or "
+      "empty for every program of the signer)" },
+    { "trustsource",
+      "228, 328: where the entry is stored; values: machine-policy, "
+      "user-policy (the TrustedAgents subkey of the policy key under HKLM "
+      "or HKCU), machine-key (the TrustedAgents subkey of KiTTY++'s machine "
+      "key under HKLM, written by an administrator from Application > "
+      "Security > Trusted Agents)" },
     { "ts",
       "100-172: the time of the record as its file line carries it (UTC), "
       "empty when the file is not written. With prev it lets the signature "

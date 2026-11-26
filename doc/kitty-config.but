@@ -3442,12 +3442,13 @@ records of earlier versions.
 212 host key mismatch (also a jump host's, marked in \c{proxy}), 213
 host key update, 220 login succeeded, 221 login failed (also a jump host's or a proxy's,
 marked in \c{proxy}), 225 proxy used, 226 SSH agent not verified, 227
-SSH agent not checkable, 230 far-end request refused,
+SSH agent not checkable, 228 SSH agent trusted (\k{kitty-cfg-trusted-agents}),
+230 far-end request refused,
 240 file transferred, 241 file transfer failed (ZModem, kitten
 transfer; one record per file).
 
-\b 300-399 - klink, kscp, ksftp (source \c{KiTTY++_cli}): 300-327 as
-200-227, 330 file transferred, 331 file transfer failed (one record
+\b 300-399 - klink, kscp, ksftp (source \c{KiTTY++_cli}): 300-328 as
+200-228, 330 file transferred, 331 file transfer failed (one record
 per file).
 
 \b 400-499 - kittygen and kittygen-cli (source \c{KiTTY++_kittygen}):
@@ -3613,6 +3614,53 @@ version, signer, hash and the reason for its verdict; \q{Copy} puts the
 table on the clipboard; \q{Verify again} repeats the check. Every red row
 is also written to the Windows Event Log (Application log, source
 KiTTY++) as event 905, once per start.
+
+\S{kitty-cfg-trusted-agents} The Trusted Agents panel
+
+\cw{Application > Security > Trusted Agents} holds the list of foreign SSH
+agents that the terminal, klink, kscp and ksftp accept without the
+\q{SSH agent not verified} warning (\c{[KiTTY] verifyagent}). An agent on
+the list writes the information record 228 (terminal) or 328 (klink, kscp,
+ksftp) to the Windows Event Log instead of the warning 226/326. The
+warning's notice opens this panel.
+
+\q{SSH agent serving now} shows the program that answers the agent
+requests at this moment: its path, how it is reached, its signer and the CA
+that issued the signing certificate, the program name from its version
+resource, and whether it is trusted. \q{Refresh} reads it again.
+\q{Trust this agent...} adds it to the list for all users of this PC: it
+needs administrator rights (the Windows prompt), and the elevated copy reads
+the program itself and shows the entry it is about to store, \q{No} being
+the default.
+
+An entry identifies a program by the signer CN plus the issuing CA CN of a
+valid Authenticode signature, plus the \c{OriginalFilename} of its version
+resource. The signature covers that resource, so a renamed copy of another
+program of the same signer does not match. A signed program without a
+version resource is stored with its file name on disk, marked
+\q{(file name)}: a renamed file matches that entry. An unsigned program is
+stored by its SHA-256: each update needs a new entry. Thumbprints and paths
+are not used: signing certificates are renewed often, and a program in the
+user profile can be replaced by any program of that user. Windows XP cannot
+judge SHA-256 signatures: there only SHA-256 entries match.
+
+\q{Trusted agents (all users of this PC)} lists the entries with their
+roles, signer, issuer, program and origin: \q{Administrator} for an entry
+of this panel, \q{Policy (PC)} or \q{Policy (user)} for an entry of a Group
+Policy. \q{Remove...} takes an administrator entry out (the Windows prompt
+again). A policy entry is removed by its policy only.
+
+The list is stored where only an administrator writes: the subkey
+\c{TrustedAgents} of \c{HKLM\\Software\\kapper.net\\KiTTY++} (this panel),
+and of the policy key \c{Software\\Policies\\kapper.net\\KiTTY++} under
+HKLM and HKCU.
+Each entry is one REG_SZ value, four fields split by a vertical bar:
+roles, signer, issuer and program, for example
+\c{agent|Example Corp|Example Code Signing CA|original:agent.exe}.
+The program field is \c{original:<name>}, \c{file:<name>},
+\c{sha256:<hash>}, or empty for every program of that signer. The user's
+own store (the registry hive of KiTTY++, kitty.ini) is never read for this
+list: any program the user runs could write there.
 
 \S{kitty-cfg-host-keys} The Host Keys panel
 

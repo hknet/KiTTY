@@ -321,6 +321,52 @@ a running process cannot relax its own restriction. A mandatory policy takes
 precedence: under a policy the button is greyed out.
 
 
+## Trusted agents
+
+The terminal, klink, kscp and ksftp warn when a program that is not signed
+by KiTTY++'s publisher answers the SSH agent requests (`[KiTTY]
+verifyagent`). The trusted agents list names foreign agents they accept
+without that warning. A trusted agent writes the information record 228
+(328 for the console tools) instead of the warning 226/326.
+
+The list is read from the subkey `TrustedAgents` of three keys, in this
+order: the policy key under HKLM, the policy key under HKCU
+(`Software\Policies\kapper.net\KiTTY++\TrustedAgents`), and the machine key
+`HKLM\Software\kapper.net\KiTTY++\TrustedAgents` (64-bit view). The user's
+own store is never read for it: any program the user runs could write there.
+
+Each REG_SZ value of the subkey is one entry. The value name is free (the
+panel uses the entry itself). The data holds four fields split by `|`:
+
+| Field | Content |
+|---|---|
+| roles | `agent` (accepted as the SSH agent). `client` is reserved for kageant's pipe clients |
+| signer | the CN of the Authenticode signer |
+| issuer | the CN of the CA that issued the signing certificate |
+| program | `original:<OriginalFilename>`, `file:<file name>`, `sha256:<hash>`, or empty for every program of that signer |
+
+A signer entry matches only a valid signature. `original:` compares the
+OriginalFilename of the version resource, which the signature covers.
+`file:` compares the file name on disk, for a signed program without a
+version resource. `sha256:` is for an unsigned program, with signer and
+issuer empty. Windows XP cannot judge SHA-256 signatures: there only
+`sha256:` entries match.
+
+```bat
+reg add "HKLM\Software\Policies\kapper.net\KiTTY++\TrustedAgents" /v agent1 /t REG_SZ /d "agent|Example Corp|Example Code Signing CA|original:agent.exe" /f
+```
+
+**Set it in the program:** Application > Security > Trusted Agents shows
+the agent that serves now. **Trust this agent...** stores its entry in the
+machine key. The button runs `kitty.exe -trustagent "<program>"` elevated:
+the elevated copy reads the program itself and shows the entry it stores,
+with No as the default. **Remove...** runs `kitty.exe -untrustagent
+"<entry>"` elevated. Policy entries are shown with their origin and are
+removed by their policy only. Exit codes: 0 done, 1 failed, 2 declined in
+the confirmation, 3 the program cannot be trusted (a broken signature, or a
+file that cannot be read).
+
+
 ## Verifying the applied policies
 
 - `gpresult /h report.html` (from an elevated command prompt for the computer

@@ -94,6 +94,10 @@ enum {
     KG_SIG_CANNOT         /* this Windows cannot judge; no verdict */
 };
 int kitty_signature_reading(const char *path, char *signer, size_t signersz);
+/* The same, with the CN of the CA that issued the signing certificate in
+ * `issuer` (a valid chain only, else empty). */
+int kitty_signature_reading_ex(const char *path, char *signer, size_t signersz,
+                               char *issuer, size_t issuersz);
 /* Does the PE at `path` carry a certificate table? 1 / 0 / -1 = unreadable. */
 int kitty_file_has_cert_table(const char *path);
 

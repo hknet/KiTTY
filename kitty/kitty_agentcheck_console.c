@@ -41,6 +41,7 @@ static void console_check(unsigned long server_pid, int transport)
         fprintf(stderr, KT_CON_AGENT_UNVERIFIED_FMT, console_program, what);
     else if (verdict == KITTY_AGENT_UNINSPECTED)
         fprintf(stderr, KT_CON_AGENT_UNINSPECTED_FMT, console_program, what);
+    /* KITTY_AGENT_TRUSTED: an administrator's entry, no line (record 328) */
     fflush(stderr);
     sfree(what);
 }

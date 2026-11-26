@@ -553,6 +553,18 @@ void kitty_wev_agent_uninspected(unsigned long agentpid, unsigned long err,
               "agentpid err transport", v, 3);
 }
 
+void kitty_wev_agent_trusted(const char *agent, int window, const char *entry,
+                             const char *source)
+{
+    const char *v[4];
+    if (!wev_session_block())
+        return;
+    v[0] = agent; v[1] = wev_agent_transport(window);
+    v[2] = entry ? entry : ""; v[3] = source;
+    wev_write(g_block + KITTY_EVO_AGENT_TRUSTED, EVENTLOG_INFORMATION_TYPE,
+              "agent transport trustentry trustsource", v, 4);
+}
+
 void kitty_wev_auth_failed_for(const char *host, int port, const char *user,
                                const char *method, const char *reason,
                                const char *methods, const char *proxy,

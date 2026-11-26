@@ -166,8 +166,8 @@ The IDs:
 |---|---|---|
 | 0 | `KiTTY++` | text only, no longer written: listed for the records of earlier versions |
 | 100-199 | `KiTTY++_agent` | sign (100), confirm (101), session-bind (102), refused request (103), refused by a key's destination rules (104), add (110), load at startup (111), forget a path (112), retry (113), remove (114), remove all (115), rules changed in the rule editor (116), a startup key back on a drive (117), lock (120), unlock (121), Windows Hello enrol/protect/unlock (130-132), key file warning (140), a certificate expiring, expired or not yet valid (141), re-encrypt all (150), re-encrypt one key (151), decrypt a key (152), agent start/stop (160), another program holds the Pageant window (161), a further agent pipe (162), log rotation (170), log chain anchor (171), a record repeated (172) |
-| 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226) or not checkable (227), far-end request refused (230), file transferred (240) and failed (241) - ZModem and kitten transfers |
-| 300-399 | `KiTTY++_cli` | 300-327 as 200-227; file transferred (330) and failed (331) |
+| 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226), not checkable (227) or trusted (228), far-end request refused (230), file transferred (240) and failed (241) - ZModem and kitten transfers |
+| 300-399 | `KiTTY++_cli` | 300-328 as 200-228; file transferred (330) and failed (331) |
 | 400-499 | `KiTTY++_kittygen` | key generated (400), private key saved (401), public key saved (402), passphrase changed (403) |
 | 900-999 | `KiTTY++` | program file refused (900), log retention (901), missing Windows features (902), session not saved (903), store access rights not set (904), program file marked red on the Applications panel (905), helper program refused, allowed or declined (906), session log not written without a desktop (907) |
 
@@ -191,7 +191,10 @@ Warning, 900 is Error, the rest are classified as Information.
   answering the agent requests is not signed by KiTTY++'s publisher, with
   its full path in `agent`. 227/327 when that program could not be
   inspected, with its process id in `agentpid` and Windows' error number in
-  `err`. `transport` is `pipe`, `window` or `pipe-windowowner` (Windows XP
+  `err`. 228/328 (Information) when an entry of the trusted agents list
+  matched the program instead: `trustentry` is the entry, `trustsource`
+  where it is stored (`machine-policy`, `user-policy`, `machine-key`).
+  `transport` is `pipe`, `window` or `pipe-windowowner` (Windows XP
   cannot read a pipe's server: the owner of the Pageant window is judged). Written before the first agent
   request of the program, again for each other program that answers later
   (an agent replaced during a session, a forwarded request).
@@ -1515,6 +1518,18 @@ Source `KiTTY++_kitty`, `%1` = `agent-uninspected`.
 | `%4` | `transport` | how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged) |
 | `%5` | `pid` | the process writing the record |
 
+### 228 agent-trusted
+
+Source `KiTTY++_kitty`, `%1` = `agent-trusted`.
+
+| Position | Label | Meaning |
+|---:|---|---|
+| `%2` | `agent` | the same program, trusted by an entry of the trusted agents list |
+| `%3` | `transport` | how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged) |
+| `%4` | `trustentry` | the trusted agents entry that matched: roles, signer, issuer and program, split by a vertical bar (program as original:<OriginalFilename>, file:<file name>, sha256:<hash> or empty for every program of the signer) |
+| `%5` | `trustsource` | where the entry is stored; values: machine-policy, user-policy (the TrustedAgents subkey of the policy key under HKLM or HKCU), machine-key (the TrustedAgents subkey of KiTTY++'s machine key under HKLM, written by an administrator from Application > Security > Trusted Agents) |
+| `%6` | `pid` | the process writing the record |
+
 ### 230 farend-refused
 
 Source `KiTTY++_kitty`, `%1` = `farend-refused`.
@@ -1713,6 +1728,18 @@ Source `KiTTY++_cli`, `%1` = `agent-uninspected`.
 | `%3` | `err` | the Windows error number that refused inspecting the agent's process |
 | `%4` | `transport` | how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged) |
 | `%5` | `pid` | the process writing the record |
+
+### 328 agent-trusted
+
+Source `KiTTY++_cli`, `%1` = `agent-trusted`.
+
+| Position | Label | Meaning |
+|---:|---|---|
+| `%2` | `agent` | the same program, trusted by an entry of the trusted agents list |
+| `%3` | `transport` | how the agent is reached, pipe (its named pipe), window (the window messages of PuTTY before 0.75) or pipe-windowowner (the pipe on Windows XP, which cannot read the pipe's server: the owner of the Pageant window is judged) |
+| `%4` | `trustentry` | the trusted agents entry that matched: roles, signer, issuer and program, split by a vertical bar (program as original:<OriginalFilename>, file:<file name>, sha256:<hash> or empty for every program of the signer) |
+| `%5` | `trustsource` | where the entry is stored; values: machine-policy, user-policy (the TrustedAgents subkey of the policy key under HKLM or HKCU), machine-key (the TrustedAgents subkey of KiTTY++'s machine key under HKLM, written by an administrator from Application > Security > Trusted Agents) |
+| `%6` | `pid` | the process writing the record |
 
 ### 330 transfer-done
 

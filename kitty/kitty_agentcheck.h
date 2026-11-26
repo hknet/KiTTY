@@ -17,15 +17,18 @@
 enum {
     KITTY_AGENT_VERIFIED = 0,   /* ours, or nothing to judge (see below) */
     KITTY_AGENT_UNVERIFIED,     /* *what = the program's full path */
-    KITTY_AGENT_UNINSPECTED     /* *what = "process <pid>: Windows error <n>" */
+    KITTY_AGENT_UNINSPECTED,    /* *what = "process <pid>: Windows error <n>" */
+    KITTY_AGENT_TRUSTED         /* *what = the program's full path: an entry
+                                 * of the trusted agents list matched
+                                 * (kitty_trustedagents.h), no warning */
 };
 
 /* Judge the program behind process `pid`. An unsigned build of ours (dev or
  * test) cannot demand a signed agent: VERIFIED. Test builds open that with
  * KITTY_TEST_AGENTCHECK=1 in the environment. *what is ours to free (sfree),
  * NULL for VERIFIED. *err: Windows' error number for UNINSPECTED, else 0.
- * Both other verdicts write their Windows Event Log record (226/326,
- * 227/327) when the program's switch has it on. */
+ * The other verdicts write their Windows Event Log record (226/326,
+ * 227/327, 228/328) when the program's switch has it on. */
 int kitty_agentcheck_judge(unsigned long pid, int transport, char **what,
                            unsigned long *err);
 

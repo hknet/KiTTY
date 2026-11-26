@@ -2534,6 +2534,9 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     /* Security > Applications: the program files beside this one and
      * whether they check out (kitty_config_apps.c). */
     scb_panel_applications(b);
+    /* Security > Trusted Agents: the administrator's list of foreign SSH
+     * agents (kitty_config_trusted.c). */
+    scb_panel_trusted_agents(b);
 }
 
 /* A control per kind, so the leaf builders read as a list of settings. */

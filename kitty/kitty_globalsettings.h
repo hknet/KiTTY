@@ -68,6 +68,18 @@ char *kitty_settings_hardening_dup(const char *name, int *src);
  * value removed). Needs an elevated process. 1 done, 0 failed (the reason
  * in GetLastError()). */
 int kitty_settings_machine_set(const char *name, const char *value);
+/* The trusted agents list (kitty_trustedagents.h): the REG_SZ values of the
+ * subkey TrustedAgents below the machine policy key, the user policy key and
+ * the machine key, in that order. Never the user's store: any process of the
+ * user can write that. fn gets each value's data and its KS_SOURCE_*; a
+ * non-zero return ends the walk and is returned. */
+#define KS_TRUSTED_SUBKEY "TrustedAgents"
+int kitty_settings_trusted_each(int (*fn)(const char *entry, int src,
+                                          void *ctx), void *ctx);
+/* An entry into the machine key's list (add 1) or out of it (add 0); the
+ * value's name is the entry itself. Needs an elevated process. 1 done, 0
+ * failed (the reason in GetLastError()). */
+int kitty_settings_machine_trusted_set(const char *entry, int add);
 /* A policy's value of the registry name as text (free() it), NULL when no
  * policy key holds one. */
 char *kitty_settings_policy_text_dup(const char *name);

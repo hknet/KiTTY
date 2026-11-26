@@ -1442,6 +1442,44 @@
 #define KT_APPS_DETAIL_NONE                          "Select a file for its details. The header row lists any other programs found in the folder."
 #define KT_APPS_DETAIL_PENDING                       "Not checked yet."
 #define KT_APPS_DETAIL_STRANGERS                     "%d other programs in this folder, not part of KiTTY++ and not checked:"
+/* Application > Security > Trusted Agents (kitty_config_trusted.c) and the
+ * elevated -trustagent / -untrustagent of putty.c */
+#define KT_TA_TITLE                                  "Trusted Agents"
+#define KT_TA_NOW                                    "SSH agent serving now"
+#define KT_TA_REFRESH                                "Refresh"
+#define KT_TA_TRUST                                  "Trust this agent..."
+#define KT_TA_LIST                                   "Trusted agents (all users of this PC)"
+#define KT_TA_COL_HEAD                               "Roles\tSigner\tIssuer\tProgram\tSet by"
+#define KT_TA_REMOVE                                 "Remove..."
+#define KT_TA_NOTE                                   "KiTTY++, klink, kscp and ksftp accept a trusted agent without the \"not verified\" warning. Entries apply to every user of this PC. Changes need administrator rights."
+#define KT_TA_NONE                                   "No SSH agent is running."
+#define KT_TA_DETAIL_PROGRAM                         "Program: %s"
+#define KT_TA_DETAIL_TRANSPORT                       "Reached: %s"
+#define KT_TA_DETAIL_SIGNER                          "Signer: %s"
+#define KT_TA_DETAIL_ISSUER                          "Issuer: %s"
+#define KT_TA_DETAIL_ORIGINAL                        "Program name (version resource): %s"
+#define KT_TA_DETAIL_NOORIGINAL                      "Program name (version resource): none, the file name is used"
+#define KT_TA_DETAIL_UNSIGNED                        "Signature: none (SHA256 %s)"
+#define KT_TA_DETAIL_CANNOT                          "Signature: not judged by this Windows (SHA256 %s)"
+#define KT_TA_DETAIL_MODIFIED                        "Signature: broken - the file was changed after it was signed"
+#define KT_TA_STATE_OURS                             "State: KiTTY++ (no entry needed)"
+#define KT_TA_STATE_TRUSTED_FMT                      "State: trusted (%s)"
+#define KT_TA_STATE_NOT                              "State: not trusted"
+#define KT_TA_STATE_UNINSPECTED_FMT                  "The agent's process %lu could not be inspected: %s"
+#define KT_TA_BY_MPOL                                "Policy (PC)"
+#define KT_TA_BY_UPOL                                "Policy (user)"
+#define KT_TA_BY_MACHINE                             "Administrator"
+#define KT_TA_PROG_ANY                               "(every program)"
+#define KT_TA_PROG_FILE_FMT                          "%s (file name)"
+#define KT_TA_PROG_SHA_FMT                           "SHA256 %.16s..."
+#define KT_TA_ADDED                                  "Trusted for all users of this PC."
+#define KT_TA_REMOVED                                "Removed."
+#define KT_TA_DECLINED                               "Nothing changed: declined in the confirmation."
+#define KT_TA_POLICY_ENTRY                           "Set by a policy: only the administrator's policy removes it."
+#define KT_TA_SELECT                                 "Select an entry first."
+#define KT_TA_NOT_TRUSTABLE                          "Nothing changed: this program cannot be trusted (broken signature, or the file cannot be read)."
+#define KT_CAP_TA_CONFIRM                            "KiTTY++: Trust SSH agent"
+#define KT_TA_CONFIRM_FMT                            "Trust this program as the SSH agent for all users of this PC?\n\nProgram: %s\nEntry: %s\n\nKiTTY++, klink, kscp and ksftp then accept it without a warning. An SSH agent sees every key a session uses and can sign with it."
 #define KT_APPS_DETAIL_FILE                          "File: %s"
 #define KT_APPS_DETAIL_SIZE                          "Size: %lu bytes"
 #define KT_APPS_DETAIL_VERSION                       "Version: %s"
@@ -2500,7 +2538,8 @@
         "program:\n\n%s\n\nThat program sees every key this session " \
         "uses and can sign with them. That is expected if you chose to run " \
         "stock Pageant, the Windows OpenSSH agent or another agent - " \
-        "click this notice to open the setting that turns the warning " \
+        "click this notice to trust that program (Application > Security " \
+        "> Trusted Agents). Application > Security turns the warning " \
         "off. If you did not choose that agent, find out what that " \
         "program is before trusting this session."
 /* the agent check could not inspect the program (kitty_agentcheck.c);
@@ -2508,7 +2547,8 @@
 #define KT_WIN_AGENT_UNINSPECTED                     "This KiTTY++ terminal window could not check which program " \
         "answers its SSH agent requests (%s). That program sees every key " \
         "this session uses and can sign with them. Click this notice to " \
-        "open the setting that turns the warning off. If you did not " \
+        "open Application > Security > Trusted Agents. Application > " \
+        "Security turns the warning off. If you did not " \
         "choose another agent, find out which program serves the agent " \
         "before trusting this session."
 #define KT_AGENT_PROCESS_ERROR_FMT                   "process %lu, Windows error %lu"
@@ -2516,6 +2556,7 @@
  * then pipe or window */
 #define KT_WIN_AGENT_LOG_UNVERIFIED                  "SSH agent not verified: %s (%s)"
 #define KT_WIN_AGENT_LOG_UNINSPECTED                 "SSH agent could not be checked: %s (%s)"
+#define KT_WIN_AGENT_LOG_TRUSTED                     "SSH agent trusted by the administrator's list: %s (%s)"
 #define KT_AGENT_OVER_PIPE                           "over the pipe"
 #define KT_AGENT_OVER_WINDOW                         "over the Pageant window"
 #define KT_AGENT_OVER_PIPE_WINDOWOWNER               "over the pipe, judged by the Pageant window's owner"

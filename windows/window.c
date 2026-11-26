@@ -10254,11 +10254,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         /*
          * The "SSH agent not verified" notice (kitty_win.c) was clicked.
          * Same shape as the workplace notice above: put the user in front
-         * of the setting rather than changing anything for them - and a
-         * NEW window rather than Change Settings, because the SSH/Auth
-         * panel is not offered mid-session.
+         * of the page rather than changing anything for them - Trusted
+         * Agents, where the program can be trusted - and a NEW window
+         * rather than Change Settings, because the Application panels are
+         * not offered mid-session.
          */
-        kitty_open_cfgpanel_window(hwnd, "Connection/SSH/Auth");
+        kitty_open_cfgpanel_window(hwnd, "Application/Security/Trusted Agents");
         return 0;
 #endif
       default:

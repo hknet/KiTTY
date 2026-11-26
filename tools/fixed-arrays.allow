@@ -305,8 +305,13 @@ kitty/kitty_renameguard.c | kitty_guard_report() | msg | 600 | guard report text
 kitty/kitty_renameguard.c | kitty_rename_guard() | path | 1024 | own exe path; len >= sizeof -> "cannot judge"
 kitty/kitty_renameguard.c | kitty_rename_guard() | msg | 1024 + 256 | rename-guard text: 66-byte format + prefix + base name (<= 1023): fits 1280
 kitty/kitty_renameguard.c | kg_file_has_cert_table() | hdr | 4096 | PE header bytes, ReadFile(sizeof)
-kitty/kitty_renameguard.c | kitty_signature_reading() | wpath | 1024 | file to read the signature of, MultiByteToWideChar(1024) fails on a longer path -> cannot judge
-kitty/kitty_renameguard.c | kitty_signature_reading() | cn | 256 | certificate subject CN, size passed
+kitty/kitty_renameguard.c | kitty_signature_reading_ex() | wpath | 1024 | file to read the signature of, MultiByteToWideChar(1024) fails on a longer path -> cannot judge
+kitty/kitty_renameguard.c | kitty_signature_reading_ex() | cn | 256 | certificate subject and issuer CN, size passed (an X.520 CN is at most 64 characters)
+kitty/kitty_trustedagents.c | kta_sha256() | buf | 16384 | read chunk of the file being hashed, ReadFile(sizeof): any size works
+kitty/kitty_trustedagents.h | struct kitty_program_id | signer | 256 | certificate subject CN, copied with the size passed (an X.520 CN is at most 64 characters)
+kitty/kitty_trustedagents.h | struct kitty_program_id | issuer | 256 | certificate issuer CN, copied with the size passed (an X.520 CN is at most 64 characters)
+kitty/kitty_trustedagents.h | struct kitty_program_id | original | 260 | OriginalFilename, copied with the size passed: a file name (at most 255 characters)
+kitty/kitty_trustedagents.h | struct kitty_program_id | file | 260 | the path's last component, copied with the size passed: a file name is at most 255 characters
 kitty/kitty_renameguard.c | kg_signature_verdict() | path | 1024 | own exe path (release-signed builds); len >= sizeof -> cannot judge
 kitty/kitty_renameguard.c | kg_signature_verdict() | signer | 256 | certificate subject CN
 kitty/kitty_renameguard.c | kitty_signature_guard() | reason | 300 | short technical reason, size passed

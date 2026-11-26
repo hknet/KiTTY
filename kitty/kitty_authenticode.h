@@ -58,5 +58,10 @@ void kitty_install_agent_check(void);   /* kitty.exe: install the hook */
 /* agent-client.c: judge who serves the agent before a helper program uses
  * it - a connection opened and closed, no request */
 void agent_serving_probe(void);
+/* agent-client.c: the process that serves the agent now, no hook and no
+ * request (Application > Security > Trusted Agents): the pipe's server,
+ * else the owner of the "Pageant" window. 0 when no agent runs.
+ * *transport gets the KITTY_AGENT_TRANSPORT_*. */
+unsigned long agent_serving_find(int *transport);
 
 #endif /* KITTY_AUTHENTICODE_H */

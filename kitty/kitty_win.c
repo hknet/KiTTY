@@ -547,6 +547,16 @@ static void kitty_agent_serving_check(unsigned long server_pid, int transport)
     verdict = kitty_agentcheck_judge(server_pid, transport, &what, &err);
     if (verdict == KITTY_AGENT_VERIFIED)
         return;
+    if (verdict == KITTY_AGENT_TRUSTED) {
+        /* an administrator's entry: a line, no notice (record 228) */
+        debug_logevent(KT_WIN_AGENT_LOG_TRUSTED, what,
+                       transport == KITTY_AGENT_TRANSPORT_WMCOPYDATA ?
+                       KT_AGENT_OVER_WINDOW : transport ==
+                       KITTY_AGENT_TRANSPORT_PIPE_WINDOWOWNER ?
+                       KT_AGENT_OVER_PIPE_WINDOWOWNER : KT_AGENT_OVER_PIPE);
+        sfree(what);
+        return;
+    }
     /* the Terminal Window's Event Log here. The judge writes the Windows
      * Event Log record (226, 227). */
     debug_logevent(verdict == KITTY_AGENT_UNINSPECTED ?

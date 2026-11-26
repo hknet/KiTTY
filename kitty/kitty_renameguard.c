@@ -271,6 +271,12 @@ typedef DWORD (WINAPI *kg_certname_t)(PCCERT_CONTEXT, DWORD, DWORD, void *,
  */
 int kitty_signature_reading(const char *path, char *signer, size_t signersz)
 {
+    return kitty_signature_reading_ex(path, signer, signersz, NULL, 0);
+}
+
+int kitty_signature_reading_ex(const char *path, char *signer, size_t signersz,
+                               char *issuer, size_t issuersz)
+{
     wchar_t wpath[1024];
     WINTRUST_FILE_INFO fi;
     WINTRUST_DATA wd;
@@ -288,6 +294,7 @@ int kitty_signature_reading(const char *path, char *signer, size_t signersz)
     int result = KG_SIG_CANNOT;
 
     if (signer && signersz) signer[0] = '\0';
+    if (issuer && issuersz) issuer[0] = '\0';
     if (MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, 1024) == 0)
         return KG_SIG_CANNOT;
 
@@ -343,6 +350,14 @@ int kitty_signature_reading(const char *path, char *signer, size_t signersz)
                            (void *)szOID_COMMON_NAME, cn, sizeof(cn)) > 1) {
                 if (signer && signersz) { strncpy(signer, cn, signersz - 1); signer[signersz - 1] = '\0'; }
                 result = _stricmp(cn, KITTY_PUBLISHER_CN) == 0 ? KG_SIG_OURS : KG_SIG_OTHER;
+                /* the CA that issued the signing certificate: the leaf's
+                 * issuer field, as Windows' signature details show it */
+                if (issuer && issuersz &&
+                        p_certname(cert, CERT_NAME_ATTR_TYPE, CERT_NAME_ISSUER_FLAG,
+                                   (void *)szOID_COMMON_NAME, cn, sizeof(cn)) > 1) {
+                    strncpy(issuer, cn, issuersz - 1);
+                    issuer[issuersz - 1] = '\0';
+                }
             }
         }
         if (crypt32)

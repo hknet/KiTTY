@@ -222,10 +222,10 @@ static void agent_serving_check_pipe(HANDLE pipehandle)
         agent_serving_report((unsigned long)spid, KITTY_AGENT_TRANSPORT_PIPE);
     } else if (GetLastError() == ERROR_PROC_NOT_FOUND) {
         /* Windows XP has no GetNamedPipeServerProcessId. kageant creates
-         * its "Pageant" window beside its pipe and refuses to start where
-         * either exists: the window's owner stands for the pipe's server.
-         * No window: the hook gets pid 0 once (judged "could not be
-         * checked"). */
+         * its "Pageant" window beside its pipe, and on XP it refuses to
+         * start where either exists (pageant.c, KT_KA_FOREIGN_XP_FMT): the
+         * window's owner stands for the pipe's server. No window: the hook
+         * gets pid 0 once (judged "could not be checked"). */
         static bool reported_none = false;
         HWND hwnd = FindWindow("Pageant", "Pageant");
         DWORD wpid = 0;
@@ -244,6 +244,38 @@ static void agent_serving_check_pipe(HANDLE pipehandle)
 /* KiTTY: who serves the agent, before a helper program (WinSCP, FileZilla,
  * kscp) uses it: one connection opened and closed, no request. The check
  * judges it as for a request of our own. */
+unsigned long agent_serving_find(int *transport)
+{
+    char *err = NULL;
+    char *pipename = agent_named_pipe_name();
+    HANDLE pipehandle = connect_to_named_pipe(pipename, &err);
+    ULONG spid = 0;
+    HWND hwnd;
+    DWORD wpid = 0;
+    sfree(pipename);
+    sfree(err);
+    if (pipehandle != INVALID_HANDLE_VALUE) {
+        bool got = GetNamedPipeServerProcessId(pipehandle, &spid);
+        DWORD le = GetLastError();
+        CloseHandle(pipehandle);
+        if (got && spid) {
+            *transport = KITTY_AGENT_TRANSPORT_PIPE;
+            return spid;
+        }
+        if (!got && le != ERROR_PROC_NOT_FOUND)
+            return 0;
+        /* Windows XP: the window's owner stands for the pipe's server, as
+         * in agent_serving_check_pipe */
+        *transport = KITTY_AGENT_TRANSPORT_PIPE_WINDOWOWNER;
+    } else {
+        *transport = KITTY_AGENT_TRANSPORT_WMCOPYDATA;
+    }
+    hwnd = FindWindow("Pageant", "Pageant");
+    if (hwnd)
+        GetWindowThreadProcessId(hwnd, &wpid);
+    return wpid;
+}
+
 void agent_serving_probe(void)
 {
     char *err = NULL;

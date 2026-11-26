@@ -277,6 +277,12 @@ Language=English
 %1%nagentpid: %2%nerr: %3%ntransport: %4%npid: %5%0
 .
 
+MessageId=228
+SymbolicName=KITTY_SESSION_AGENT_TRUSTED
+Language=English
+%1%nagent: %2%ntransport: %3%ntrustentry: %4%ntrustsource: %5%npid: %6%0
+.
+
 MessageId=230
 SymbolicName=KITTY_SESSION_FAREND_REFUSED
 Language=English
@@ -363,6 +369,12 @@ MessageId=327
 SymbolicName=KITTY_CLI_AGENT_UNINSPECTED
 Language=English
 %1%nagentpid: %2%nerr: %3%ntransport: %4%npid: %5%0
+.
+
+MessageId=328
+SymbolicName=KITTY_CLI_AGENT_TRUSTED
+Language=English
+%1%nagent: %2%ntransport: %3%ntrustentry: %4%ntrustsource: %5%npid: %6%0
 .
 
 MessageId=330

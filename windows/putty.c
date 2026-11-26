@@ -36,6 +36,7 @@ void kitty_demo_templates(void);
 #include "../kitty/kitty_commands.h"   /* kitty_cli_help_box */
 #include "../kitty/kitty_inifile.h"    /* kitty_store_readonly: readonly=yes */
 #include "../kitty/kitty_globalsettings.h"   /* -machinelock: the machine key */
+#include "../kitty/kitty_trustedagents.h"    /* -trustagent: the entry for a program */
 #include "../kitty/kitty_serialports.h"   /* quick connect to a serial line */
 #include "kitty_gui.h"
 #endif
@@ -702,6 +703,52 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                     ok = kitty_settings_machine_set(KI_RESTRICTACL,
                                                     eq[1] ? eq + 1 : NULL);
                 cleanup_exit(ok ? 0 : 1);
+            } else if ((!strcmp(p, "-trustagent") || !strcmp(p, "-untrustagent")) &&
+                       arglistpos < arglist->nargs) {
+                /* KiTTY: Application > Security > Trusted Agents starts this
+                 * elevated. -trustagent <program>: this process reads the
+                 * program itself (kitty_trust_entry_for) and shows what it
+                 * stores, No the default - a caller cannot hand it an
+                 * entry. -untrustagent <entry>: that value out of the
+                 * machine key's list. Exit 0 done, 1 failed, 2 declined,
+                 * 3 the program cannot be trusted. */
+                const char *a = cmdline_arg_to_str(arglist->args[arglistpos++]);
+                int code = 1;
+                if (!strcmp(p, "-untrustagent")) {
+                    code = (a && *a && kitty_settings_machine_trusted_set(a, 0)) ? 0 : 1;
+                } else {
+                    struct kitty_program_id id;
+                    char *entry = NULL;
+                    if (a && kitty_program_identify(a, 0, &id))
+                        entry = kitty_trust_entry_for(&id, a, KITTY_TRUST_ROLE_AGENT);
+                    if (!entry) {
+                        code = 3;
+                    } else {
+                        char *msg = dupprintf(KT_TA_CONFIRM_FMT, a, entry);
+                        int answer = 0;
+#ifdef KITTY_TEST_BUILD_LABEL
+                        /* Test builds only: KITTY_TEST_TRUSTAGENT_ANSWER=yes
+                         * or no answers the box, for the harness - UAC and
+                         * this box cannot be clicked there. */
+                        char v[8];
+                        DWORD n = GetEnvironmentVariableA("KITTY_TEST_TRUSTAGENT_ANSWER",
+                                                          v, sizeof(v));
+                        if (n && n < sizeof(v))
+                            answer = !stricmp(v, "yes") ? IDYES : IDNO;
+#endif
+                        if (!answer)
+                            answer = MessageBoxA(NULL, msg, KT_CAP_TA_CONFIRM,
+                                                 MB_YESNO | MB_ICONWARNING |
+                                                 MB_DEFBUTTON2 | MB_SETFOREGROUND);
+                        sfree(msg);
+                        if (answer != IDYES)
+                            code = 2;
+                        else
+                            code = kitty_settings_machine_trusted_set(entry, 1) ? 0 : 1;
+                        sfree(entry);
+                    }
+                }
+                cleanup_exit(code);
             } else if (!strcmp(p, "-fileassoc")) {
                 /* Register the KiTTY .ktx file association, then quit. Same
                  * options and the same manners as -sshhandler below: machine
