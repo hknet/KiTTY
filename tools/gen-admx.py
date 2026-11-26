@@ -14,14 +14,38 @@ the template holds.
 Re-run after editing this file:  python3 tools/gen-admx.py
 With --check it writes nothing and fails when a file differs (the build runs
 it so).
+
+The release baseline, docs/policy-baseline.txt: every policy of the last
+release with its registry key and each registry value it writes. An
+administrator's GPO stores the policy's name and the values it wrote, so
+--check fails when one of them would no longer work:
+  - a policy of the release is gone or renamed, or writes another key;
+  - one of its values is gone, renamed or of another type;
+  - an on/off pair changed, a list lost a value, a number range or a text
+    length became narrower.
+A policy removed on purpose is listed in RETIRED below with its reason (the
+CHANGELOG names it too). Any other change to that set, an added policy too,
+needs REVISION raised above the baseline's revision, so the Central Store
+takes the new template. A self-test plants each violation before the tree
+is checked.
+  python3 tools/gen-admx.py --write-baseline <release> [--admx <kittypp.admx>]
+writes the file from an ADMX (default: the one in the tree); release.ps1
+-NextBaseline runs it on the release tag's ADMX.
 """
 import pathlib
 import sys
+import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "windows" / "policy"
 DOC = ROOT / "docs" / "GROUP-POLICY.md"
+BASELINE = ROOT / "docs" / "policy-baseline.txt"
+# The revision of kittypp.admx and kittypp.adml. Raise it with every change
+# to the policy set (--check compares it with the baseline's).
+REVISION = "1.0"
+# Policies removed on purpose: name -> the release and the reason.
+RETIRED: dict[str, str] = {}
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
 DOC_END = "<!-- gen-admx: end of the table -->"
 KEY = r"Software\Policies\kapper.net\KiTTY++"
@@ -285,7 +309,7 @@ admx = ['<?xml version="1.0" encoding="utf-8"?>\n',
         '     domain\'s Central Store). Values are written to Software\\Policies\\kapper.net\\KiTTY++\n'
         '     under HKLM (Computer Configuration) or HKCU (User Configuration). HKLM takes precedence. -->\n',
         '<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
-        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" '
+        f'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="{REVISION}" schemaVersion="1.0" '
         'xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">\n',
         '  <policyNamespaces>\n    <target prefix="kittypp" namespace="kapper.net.Policies.KiTTYpp" />\n  </policyNamespaces>\n',
         '  <resources minRequiredRevision="1.0" />\n',
@@ -324,7 +348,7 @@ for p in P:
 
 adml = ['<?xml version="1.0" encoding="utf-8"?>\n',
         '<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
-        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" '
+        f'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="{REVISION}" schemaVersion="1.0" '
         'xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">\n',
         '  <displayName>KiTTY++</displayName>\n',
         '  <description>Group Policy settings of KiTTY++ and its SSH agent kageant.</description>\n',
@@ -377,6 +401,160 @@ outputs = {
     OUT / "kittypp.admx": "".join(admx).replace("\n", "\r\n").encode("utf-8"),
     OUT / "en-US" / "kittypp.adml": "".join(adml).replace("\n", "\r\n").encode("utf-8"),
 }
+# --- the release baseline (docs/policy-baseline.txt)
+NS = "{http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions}"
+
+def _val(el):
+    """<decimal value="1"/> -> d1, <string>yes</string> -> syes."""
+    d = el.find(NS + "decimal")
+    if d is not None:
+        return "d" + d.get("value")
+    s = el.find(NS + "string")
+    return "s" + (s.text or "")
+
+def contract(admx_bytes):
+    """(revision, {policy: (key, {valueName: descriptor})}) of an ADMX.
+    Descriptors: bool=<on>/<off>, dec=<lo>..<hi>, text=<maxLength>,
+    enum=<v>,<v>,... (each value d<number> or s<string>)."""
+    root = ET.fromstring(admx_bytes)
+    pols = {}
+    for p in root.iter(NS + "policy"):
+        vals = {}
+        if p.get("valueName"):
+            on, off = p.find(NS + "enabledValue"), p.find(NS + "disabledValue")
+            vals[p.get("valueName")] = "bool=%s/%s" % (_val(on), _val(off))
+        els = p.find(NS + "elements")
+        for e in (list(els) if els is not None else []):
+            tag = e.tag[len(NS):]
+            if tag == "decimal":
+                vals[e.get("valueName")] = "dec=%s..%s" % (e.get("minValue"), e.get("maxValue"))
+            elif tag == "text":
+                vals[e.get("valueName")] = "text=%s" % e.get("maxLength")
+            elif tag == "enum":
+                vals[e.get("valueName")] = "enum=" + ",".join(
+                    _val(i.find(NS + "value")) for i in e.findall(NS + "item"))
+            else:
+                raise SystemExit(f"gen-admx.py: element <{tag}> of policy {p.get('name')} has no baseline rule")
+        pols[p.get("name")] = (p.get("key"), vals)
+    return root.get("revision"), pols
+
+def baseline_lines(pols):
+    return [f"{n} {k} {v} {d}" for n, (k, vals) in sorted(pols.items())
+            for v, d in sorted(vals.items())]
+
+def read_baseline(path):
+    """(release, revision, {policy: (key, {valueName: descriptor})})."""
+    if not path.exists():
+        return None, None, {}
+    rel = rev = None
+    pols = {}
+    for ln in path.read_text(encoding="ascii").replace("\r\n", "\n").split("\n"):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        p = ln.split(" ")
+        if p[0] == "release" and len(p) == 2:
+            rel = p[1]
+        elif p[0] == "revision" and len(p) == 2:
+            rev = p[1]
+        elif len(p) == 4:
+            pols.setdefault(p[0], (p[1], {}))[1][p[2]] = p[3]
+        else:
+            raise SystemExit(f"gen-admx.py: {path}: cannot read the line {ln!r}")
+    return rel, rev, pols
+
+def _rev(s): return tuple(int(x) for x in s.split("."))
+
+def value_ok(old, new):
+    """Does a GPO written under the old descriptor still work under the new?"""
+    ko, _, vo = old.partition("=")
+    kn, _, vn = new.partition("=")
+    if ko != kn:
+        return False
+    if ko == "bool":
+        return vo == vn
+    if ko == "dec":
+        (lo, hi), (nlo, nhi) = (int(x) for x in vo.split("..")), (int(x) for x in vn.split(".."))
+        return nlo <= lo and nhi >= hi
+    if ko == "text":
+        return int(vn) >= int(vo)
+    if ko == "enum":
+        return set(vo.split(",")) <= set(vn.split(","))
+    return vo == vn
+
+def check_baseline(base, cur_rev, cur, retired):
+    """The problems a release baseline finds in the current contract."""
+    rel, rev, pols = base
+    bad = []
+    if rel is None or rev is None:
+        return ["docs/policy-baseline.txt is missing or names no release/revision "
+                "(python3 tools/gen-admx.py --write-baseline <release>)"]
+    for name, (key, vals) in sorted(pols.items()):
+        if name in retired:
+            continue
+        if name not in cur:
+            bad.append(f"policy {name} of release {rel} is gone: a GPO that set it stops "
+                       "working (list it in RETIRED with its reason if that is intended)")
+            continue
+        ckey, cvals = cur[name]
+        if ckey != key:
+            bad.append(f"policy {name} writes {ckey}, release {rel} wrote {key}")
+        for v, d in sorted(vals.items()):
+            if v not in cvals:
+                bad.append(f"policy {name}: value {v} of release {rel} is gone")
+            elif not value_ok(d, cvals[v]):
+                bad.append(f"policy {name}: value {v} was {d} in release {rel}, is {cvals[v]} "
+                           "now - a value a GPO holds would no longer be valid")
+    if baseline_lines(cur) != baseline_lines({n: p for n, p in pols.items() if n not in retired}) \
+            and _rev(cur_rev) <= _rev(rev):
+        bad.append(f"the policy set differs from release {rel} but the revision is still "
+                   f"{cur_rev} (baseline {rev}): raise REVISION in tools/gen-admx.py")
+    return bad
+
+def self_test():
+    """Each rule of check_baseline must fire on a planted violation."""
+    base = ("1", "1.0", {"A": ("K", {"a": "bool=d1/d0"}), "B": ("K", {"b": "dec=0..10"}),
+                         "C": ("K", {"c": "enum=d0,d1"}), "D": ("K", {"d": "text=20"})})
+    good = {n: (k, dict(v)) for n, (k, v) in base[2].items()}
+    cases = {
+        "removed": ({n: p for n, p in good.items() if n != "A"}, "1.1"),
+        "key": ({**good, "A": ("K2", {"a": "bool=d1/d0"})}, "1.1"),
+        "value renamed": ({**good, "A": ("K", {"a2": "bool=d1/d0"})}, "1.1"),
+        "on/off": ({**good, "A": ("K", {"a": "bool=syes/sno"})}, "1.1"),
+        "range": ({**good, "B": ("K", {"b": "dec=1..10"})}, "1.1"),
+        "list": ({**good, "C": ("K", {"c": "enum=d0"})}, "1.1"),
+        "length": ({**good, "D": ("K", {"d": "text=10"})}, "1.1"),
+        "revision": ({**good, "E": ("K", {"e": "bool=d1/d0"})}, "1.0"),
+    }
+    failed = [c for c, (cur, rev) in cases.items() if not check_baseline(base, rev, cur, {})]
+    clean = [("same", good, "1.0"), ("added + raised", {**good, "E": ("K", {"e": "bool=d1/d0"})}, "1.1"),
+             ("widened + raised", {**good, "B": ("K", {"b": "dec=0..20"})}, "1.1")]
+    failed += [c for c, cur, rev in clean if check_baseline(base, rev, cur, {})]
+    if check_baseline(base, "1.1", {n: p for n, p in good.items() if n != "A"}, {"A": "test"}):
+        failed.append("retired")
+    if failed:
+        print("gen-admx.py: the baseline self-test failed for:", ", ".join(failed))
+        sys.exit(1)
+
+def arg(name):
+    a = sys.argv[1:]
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else None
+
+if "--write-baseline" in sys.argv[1:]:
+    release = arg("--write-baseline")
+    src = pathlib.Path(arg("--admx")) if arg("--admx") else OUT / "kittypp.admx"
+    if not release:
+        raise SystemExit("gen-admx.py: --write-baseline <release> [--admx <kittypp.admx>]")
+    rev, pols = contract(src.read_bytes())
+    text = ["# The Group Policy contract of release %s: each policy, its key and every" % release,
+            "# registry value it writes. tools/gen-admx.py --check fails when a GPO written",
+            "# for this release would stop working. It also fails when the set changed",
+            "# without a raised revision. Written by gen-admx.py --write-baseline from the",
+            "# release tag's kittypp.admx. release.ps1 -NextBaseline refreshes it.",
+            "release " + release, "revision " + rev] + baseline_lines(pols)
+    BASELINE.write_bytes(("\n".join(text) + "\n").encode("ascii"))
+    print(f"{BASELINE.relative_to(ROOT)}: release {release}, revision {rev}, {len(pols)} policies")
+    sys.exit(0)
+
 if "--check" in sys.argv[1:]:
     # the build's check (CMakeLists.txt): the files as this script writes them
     stale = [str(f.relative_to(ROOT)) for f, b in outputs.items()
@@ -392,6 +570,15 @@ if "--check" in sys.argv[1:]:
     unread = [p[1] for p in P if f'"{p[1]}"' not in code]
     if unread:
         print("gen-admx.py: value names no source file in kitty/ or windows/ names:", ", ".join(unread))
+        sys.exit(1)
+    # the release baseline: GPOs written for the last release keep working
+    self_test()
+    rev, cur = contract(outputs[OUT / "kittypp.admx"])
+    bad = check_baseline(read_baseline(BASELINE), rev, cur, RETIRED)
+    if bad:
+        print("gen-admx.py: against docs/policy-baseline.txt:")
+        for b in bad:
+            print("  " + b)
         sys.exit(1)
     sys.exit(0)
 (OUT / "en-US").mkdir(parents=True, exist_ok=True)

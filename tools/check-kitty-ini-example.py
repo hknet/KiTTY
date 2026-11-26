@@ -43,6 +43,17 @@ Three checks, two of them fatal:
             still passes (that is how `icon` survived). It catches the blatant
             cases and must not be trusted further than that.
 
+  7. FATAL  a key of the last release that the example no longer has.
+            docs/kitty-ini-keys-baseline.txt holds every [section] key of
+            that release's example. A key removed or renamed leaves an
+            existing kitty.ini with a line nothing reads, without a word. A
+            key removed on purpose is listed in RETIRED_KEYS with its reason
+            (the CHANGELOG names it too). A self-test plants a removal and a
+            clean twin before the tree is checked.
+              --write-baseline <release> [--example <kitty.ini.example>]
+            writes the file; release.ps1 -NextBaseline runs it on the
+            release tag's example.
+
 It intentionally focuses on string-literal keys in the global sections used by
 kitty.ini, not on per-session registry/portable settings.
 """
@@ -57,6 +68,9 @@ EXAMPLE = ROOT / "docs" / "examples" / "kitty.ini.example"
 GUIDE = ROOT / "docs" / "KITTY-INI.md"
 FEATURES = ROOT / "FEATURES.md"
 DOC_BASELINE = ROOT / "tools" / "kitty-ini-doc-baseline.txt"
+KEYS_BASELINE = ROOT / "docs" / "kitty-ini-keys-baseline.txt"
+# Keys removed on purpose (check 7): (section, key) -> the release and reason.
+RETIRED_KEYS: dict[tuple[str, str], str] = {}
 TEMPLATE = ROOT / "kitty" / "kitty_ini.h"
 # Every section kitty.ini has. It used to be four of these, which meant the
 # [Print], [Launcher] and [FontFallback] keys - 14 of them - were documented
@@ -367,6 +381,56 @@ def prose_text() -> str:
     return (read_text(GUIDE) + "\n" + read_text(FEATURES)).lower()
 
 
+def read_keys_baseline(path: Path = KEYS_BASELINE):
+    """Check 7: (release, {(section, key)}), or (None, set()) when missing."""
+    if not path.exists():
+        return None, set()
+    rel, keys = None, set()
+    for ln in read_text(path).replace("\r\n", "\n").split("\n"):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        p = ln.split()
+        if p[0] == "release" and len(p) == 2:
+            rel = p[1]
+        elif len(p) == 2:
+            keys.add((p[0], p[1]))
+        else:
+            raise SystemExit(f"check-kitty-ini-example: {path}: cannot read the line {ln!r}")
+    return rel, keys
+
+
+def keys_gone(base, documented, retired) -> list[tuple[str, str]]:
+    """Check 7: the release's keys the example no longer has (case-blind)."""
+    have = {(s, k.lower()) for s, k in documented}
+    gone = {(s, k.lower()) for s, k in retired}
+    return sorted((s, k) for s, k in base[1]
+                  if (s, k.lower()) not in have and (s, k.lower()) not in gone)
+
+
+def keys_self_test() -> list[str]:
+    base = ("1", {("KiTTY", "alpha"), ("Agent", "beta")})
+    failed = []
+    if not keys_gone(base, {("KiTTY", "alpha")}, {}):
+        failed.append("a removed key")
+    if keys_gone(base, {("KiTTY", "Alpha"), ("Agent", "beta"), ("Agent", "new")}, {}):
+        failed.append("the clean twin (case, an added key)")
+    if keys_gone(base, {("KiTTY", "alpha")}, {("Agent", "beta"): "test"}):
+        failed.append("a retired key")
+    return failed
+
+
+def write_keys_baseline(release: str, example: Path) -> int:
+    keys = ini_options(read_text(example).splitlines())
+    text = [f"# The kitty.ini keys of release {release}, one [section] key per line, from",
+            "# docs/examples/kitty.ini.example of the release tag. Check 7 of",
+            "# tools/check-kitty-ini-example.py fails when the example loses one of them.",
+            "# Written by --write-baseline. release.ps1 -NextBaseline refreshes it.",
+            f"release {release}"] + [f"{s} {k}" for s, k in sorted(keys)]
+    KEYS_BASELINE.write_bytes(("\n".join(text) + "\n").encode("ascii"))
+    print(f"{KEYS_BASELINE.relative_to(ROOT)}: release {release}, {len(keys)} keys")
+    return 0
+
+
 def main(verbose: bool = False) -> int:
 
     for path in (EXAMPLE, TEMPLATE):
@@ -453,6 +517,29 @@ def main(verbose: bool = False) -> int:
         print("  -> describe it where it belongs (the guide for how the file "
               "works, FEATURES.md for what the feature does)", file=sys.stderr)
 
+    # 7. every key of the last release is still a key of the example.
+    st = keys_self_test()
+    if st:
+        failed = True
+        print("check 7's self-test failed for: " + ", ".join(st), file=sys.stderr)
+    base = read_keys_baseline()
+    if base[0] is None:
+        failed = True
+        print(f"{KEYS_BASELINE.relative_to(ROOT)} is missing or names no release "
+              "(python3 tools/check-kitty-ini-example.py --write-baseline <release>)",
+              file=sys.stderr)
+    else:
+        gone = keys_gone(base, documented, RETIRED_KEYS)
+        if gone:
+            failed = True
+            print(f"{EXAMPLE.relative_to(ROOT)} no longer has {len(gone)} key(s) of "
+                  f"release {base[0]} - an existing kitty.ini setting them is ignored "
+                  "without a word:", file=sys.stderr)
+            for section, key in gone:
+                print(f"  [{section}] {key}", file=sys.stderr)
+            print("  -> keep the key, or list it in RETIRED_KEYS with its reason "
+                  "(and name it in the CHANGELOG)", file=sys.stderr)
+
     if failed:
         return 1
 
@@ -464,4 +551,12 @@ def main(verbose: bool = False) -> int:
 
 
 if __name__ == "__main__":
+    a = sys.argv[1:]
+    if "--write-baseline" in a:
+        i = a.index("--write-baseline")
+        if i + 1 >= len(a):
+            raise SystemExit("check-kitty-ini-example: --write-baseline <release> "
+                             "[--example <kitty.ini.example>]")
+        ex = Path(a[a.index("--example") + 1]) if "--example" in a else EXAMPLE
+        raise SystemExit(write_keys_baseline(a[i + 1], ex))
     raise SystemExit(main(verbose="-v" in sys.argv or "--verbose" in sys.argv))

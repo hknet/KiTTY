@@ -1,0 +1,72 @@
+# The Group Policy contract of release 0.85.1.22: each policy, its key and every
+# registry value it writes. tools/gen-admx.py --check fails when a GPO written
+# for this release would stop working. It also fails when the set changed
+# without a raised revision. Written by gen-admx.py --write-baseline from the
+# release tag's kittypp.admx. release.ps1 -NextBaseline refreshes it.
+release 0.85.1.22
+revision 1.0
+AgentLog Software\Policies\kapper.net\KiTTY++ AgentLog bool=d1/d0
+AgentLogExpireDays Software\Policies\kapper.net\KiTTY++ AgentLogExpireDays dec=0..3650
+AgentLogExpireDays_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogExpireDays dec=0..3650
+AgentLogKeep Software\Policies\kapper.net\KiTTY++ AgentLogKeep dec=1..99
+AgentLogKeep_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogKeep dec=1..99
+AgentLogMaxKB Software\Policies\kapper.net\KiTTY++ AgentLogMaxKB dec=16..1048576
+AgentLogMaxKB_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogMaxKB dec=16..1048576
+AgentLogPath Software\Policies\kapper.net\KiTTY++ AgentLogPath text=260
+AgentLogPath_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogPath text=260
+AgentLogSink Software\Policies\kapper.net\KiTTY++ AgentLogSink enum=sfile,seventlog,sboth
+AgentLogSink_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogSink enum=sfile,seventlog,sboth
+AgentLog_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLog bool=d1/d0
+AllowIpcLock Software\Policies\kapper.net\KiTTY++ AllowIpcLock bool=d1/d0
+AllowIpcLock_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AllowIpcLock bool=d1/d0
+AllowWmCopyData Software\Policies\kapper.net\KiTTY++ AllowWmCopyData bool=d1/d0
+AllowWmCopyData_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AllowWmCopyData bool=d1/d0
+AutoEncryptMode Software\Policies\kapper.net\KiTTY++ AutoEncryptMode enum=d0,d1,d2
+AutoEncryptMode_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AutoEncryptMode enum=d0,d1,d2
+AutoEncryptSeconds Software\Policies\kapper.net\KiTTY++ AutoEncryptSeconds dec=1..604800
+AutoEncryptSeconds_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AutoEncryptSeconds dec=1..604800
+BlockForwardedChanges Software\Policies\kapper.net\KiTTY++ BlockForwardedChanges bool=d1/d0
+BlockForwardedChanges_Recommended Software\Policies\kapper.net\KiTTY++\Recommended BlockForwardedChanges bool=d1/d0
+BlockIpcAdd Software\Policies\kapper.net\KiTTY++ BlockIpcAdd bool=d1/d0
+BlockIpcAdd_Recommended Software\Policies\kapper.net\KiTTY++\Recommended BlockIpcAdd bool=d1/d0
+BlockIpcRemove Software\Policies\kapper.net\KiTTY++ BlockIpcRemove bool=d1/d0
+BlockIpcRemove_Recommended Software\Policies\kapper.net\KiTTY++\Recommended BlockIpcRemove bool=d1/d0
+ConfirmKeyUse Software\Policies\kapper.net\KiTTY++ ConfirmKeyUse enum=d0,d1,d2
+ConfirmKeyUse_Recommended Software\Policies\kapper.net\KiTTY++\Recommended ConfirmKeyUse enum=d0,d1,d2
+ExtraPipe Software\Policies\kapper.net\KiTTY++ ExtraPipe text=200
+ExtraPipe_Recommended Software\Policies\kapper.net\KiTTY++\Recommended ExtraPipe text=200
+HelloCacheSeconds Software\Policies\kapper.net\KiTTY++ HelloCacheSeconds dec=0..300
+HelloCacheSeconds_Recommended Software\Policies\kapper.net\KiTTY++\Recommended HelloCacheSeconds dec=0..300
+HelloConfirm Software\Policies\kapper.net\KiTTY++ HelloConfirm bool=d1/d0
+HelloConfirm_Recommended Software\Policies\kapper.net\KiTTY++\Recommended HelloConfirm bool=d1/d0
+HideApplicationTab Software\Policies\kapper.net\KiTTY++ applicationsettings bool=sno/syes
+HideApplicationTab_Recommended Software\Policies\kapper.net\KiTTY++\Recommended applicationsettings bool=sno/syes
+KiClassName Software\Policies\kapper.net\KiTTY++ KiClassName text=64
+LoadKeysOnStartup Software\Policies\kapper.net\KiTTY++ LoadKeysOnStartup bool=d1/d0
+LoadKeysOnStartup_Recommended Software\Policies\kapper.net\KiTTY++\Recommended LoadKeysOnStartup bool=d1/d0
+LockWithWindows Software\Policies\kapper.net\KiTTY++ LockWithWindows enum=d0,d1,d2
+LockWithWindows_Recommended Software\Policies\kapper.net\KiTTY++\Recommended LockWithWindows enum=d0,d1,d2
+NoticeTimeout Software\Policies\kapper.net\KiTTY++ NoticeTimeout dec=2..120
+NoticeTimeout_Recommended Software\Policies\kapper.net\KiTTY++\Recommended NoticeTimeout dec=2..120
+NotifyOnKeyArrival Software\Policies\kapper.net\KiTTY++ NotifyOnKeyArrival bool=d1/d0
+NotifyOnKeyArrival_Recommended Software\Policies\kapper.net\KiTTY++\Recommended NotifyOnKeyArrival bool=d1/d0
+NotifyOnKeyUse Software\Policies\kapper.net\KiTTY++ NotifyOnKeyUse bool=d1/d0
+NotifyOnKeyUse_Recommended Software\Policies\kapper.net\KiTTY++\Recommended NotifyOnKeyUse bool=d1/d0
+OpenSSHPipe Software\Policies\kapper.net\KiTTY++ OpenSSHPipe bool=d1/d0
+OpenSSHPipe_Recommended Software\Policies\kapper.net\KiTTY++\Recommended OpenSSHPipe bool=d1/d0
+PassphraseCacheSeconds Software\Policies\kapper.net\KiTTY++ PassphraseCacheSeconds dec=0..300
+PassphraseCacheSeconds_Recommended Software\Policies\kapper.net\KiTTY++\Recommended PassphraseCacheSeconds dec=0..300
+QuietMissingKeys Software\Policies\kapper.net\KiTTY++ QuietMissingKeys bool=d1/d0
+QuietMissingKeys_Recommended Software\Policies\kapper.net\KiTTY++\Recommended QuietMissingKeys bool=d1/d0
+ReadKnownHosts Software\Policies\kapper.net\KiTTY++ ReadKnownHosts bool=d1/d0
+ReadKnownHosts_Recommended Software\Policies\kapper.net\KiTTY++\Recommended ReadKnownHosts bool=d1/d0
+ReadOnly Software\Policies\kapper.net\KiTTY++ readonly bool=syes/sno
+RestrictAcl Software\Policies\kapper.net\KiTTY++ restrictacl bool=syes/sno
+RestrictAcl_Recommended Software\Policies\kapper.net\KiTTY++\Recommended restrictacl bool=syes/sno
+RetryKeys Software\Policies\kapper.net\KiTTY++ RetryKeys enum=d0,d1,d2
+RetryKeys_Recommended Software\Policies\kapper.net\KiTTY++\Recommended RetryKeys enum=d0,d1,d2
+SaveMode Software\Policies\kapper.net\KiTTY++ savemode enum=sregistry,sdir,sfile
+SetSshAuthSock Software\Policies\kapper.net\KiTTY++ SetSshAuthSock bool=d1/d0
+SetSshAuthSock_Recommended Software\Policies\kapper.net\KiTTY++\Recommended SetSshAuthSock bool=d1/d0
+UnloadOnRemove Software\Policies\kapper.net\KiTTY++ UnloadOnRemove bool=d1/d0
+UnloadOnRemove_Recommended Software\Policies\kapper.net\KiTTY++\Recommended UnloadOnRemove bool=d1/d0

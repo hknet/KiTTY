@@ -660,6 +660,7 @@ if(KITTY_INI_CHECK_PYTHON)
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/check-kitty-ini-example.py
             ${CMAKE_CURRENT_SOURCE_DIR}/kitty/kitty_ini.h
             ${CMAKE_CURRENT_SOURCE_DIR}/docs/examples/kitty.ini.example
+            ${CMAKE_CURRENT_SOURCE_DIR}/docs/kitty-ini-keys-baseline.txt
             ${KITTY_INI_CHECK_SOURCES}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Checking kitty.ini templates against the options the source reads")
@@ -667,7 +668,8 @@ if(KITTY_INI_CHECK_PYTHON)
 
   # The Group Policy template and the policy table of docs/GROUP-POLICY.md
   # as tools/gen-admx.py writes them: a hand edit of one of them, or a new
-  # policy without the guide's row, fails the build.
+  # policy without the guide's row, fails the build. So does a policy of the
+  # last release that a GPO could no longer use (docs/policy-baseline.txt).
   set(KITTY_ADMX_CHECK_STAMP ${CMAKE_CURRENT_BINARY_DIR}/kitty_admx_check.stamp)
   add_custom_command(
     OUTPUT ${KITTY_ADMX_CHECK_STAMP}
@@ -678,6 +680,7 @@ if(KITTY_INI_CHECK_PYTHON)
             ${CMAKE_CURRENT_SOURCE_DIR}/windows/policy/kittypp.admx
             ${CMAKE_CURRENT_SOURCE_DIR}/windows/policy/en-US/kittypp.adml
             ${CMAKE_CURRENT_SOURCE_DIR}/docs/GROUP-POLICY.md
+            ${CMAKE_CURRENT_SOURCE_DIR}/docs/policy-baseline.txt
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Checking the Group Policy template and its table in docs/GROUP-POLICY.md")
   add_custom_target(check_admx ALL DEPENDS ${KITTY_ADMX_CHECK_STAMP})
