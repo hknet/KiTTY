@@ -21,6 +21,21 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   in the TrustedAgents subkey of the policy key. A trusted agent writes the
   information record 228 (328 for the console tools) instead of the
   warning. The warning's notice opens the panel. Refs hknet/KiTTY#29
+- kageant pipe clients (Settings > Clients, off by default): kageant serves
+  KiTTY++'s own programs and the trusted list's entries with the role
+  `client` only, on every pipe it serves. Other programs are refused
+  before their first request. The page lists the refused programs, and
+  "Trust..." gives one an entry. The setting `pipeclients` and the list
+  live in the machine key or a policy key (administrator rights). A
+  refusal writes agent log record 163 and a notice once per program per
+  run. Refs hknet/KiTTY#29
+
+### Fixed
+
+- A program that connected to one of kageant's pipes and hung up at once
+  could end kageant's listening on that pipe for good. Every later client
+  then waited on a busy pipe, ssh-add without end. The same code serves the
+  pipe of a shared SSH connection in the terminal.
 
 ## 0.85.1.22-beta — 2026-11-25
 

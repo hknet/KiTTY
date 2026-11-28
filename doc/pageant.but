@@ -268,7 +268,7 @@ or to keys you added remotely using agent forwarding (see
 
 \S{pageant-mainwin-settings} The \q{Settings} button
 
-The \q{Settings} button opens kageant's own settings, on four pages.
+The \q{Settings} button opens kageant's own settings, on five pages.
 Everything here is saved as soon as you press OK; it belongs to this
 installation of kageant, not to any key.
 With \c{readonly=yes} in kitty.ini the dialog shows \q{Read-only
@@ -331,7 +331,8 @@ back on a drive, 120 lock, 121 unlock, 130 Hello enrol, 131 Hello protect,
 132 Hello unlock, 140 key file warning, 141 a certificate expiring,
 expired or not yet valid, 150 re-encrypt all, 151
 re-encrypt one key, 152 decrypt a key, 160 agent start/stop, 161 another program holds
-the Pageant window, 162 a further agent pipe, 170 log
+the Pageant window, 162 a further agent pipe, 163 a pipe client
+refused (\k{pageant-clients}), 170 log
 rotation, 171 log chain anchor, 172 a record repeated
 (\k{pageant-logchain}). Refusals,
 failures, key file warnings and a certificate that is expired or not
@@ -357,6 +358,10 @@ the same gets none. Cancel writes none. A rule set with \c{ssh-add
 -h} or kageant's \c{-h} is in the \c{restrict} field of the add record
 (110).
 }
+
+\b \q{Clients}: \q{Pipe clients} - which programs kageant serves on its
+pipes - and the programs refused since kageant started, with
+\q{Trust...} (\k{pageant-clients}).
 
 Press F1 on any page for this section; on the idle row it opens the
 idle section.
@@ -886,6 +891,60 @@ Requests by window messages are handled one at a time. A request that
 waits for a passphrase or Windows Hello holds every later program that
 uses window messages until it is answered. The named pipe is not
 affected.
+
+\S{pageant-clients} \i{Pipe clients}: KiTTY++ programs and trusted
+programs only
+
+By default kageant serves every program of the user on its pipes.
+\q{Pipe clients} on the Clients page of the settings narrows that to
+KiTTY++'s own programs and the programs an administrator trusted with
+the role \c{client}:
+
+\b KiTTY++'s own programs pass by their signature, or by the integrity
+stamp of a 32-bit release where Windows cannot judge the signature.
+
+\b A trusted program matches an entry of the trusted list
+(\k{kitty-cfg-trusted-agents}) whose roles hold \c{client}.
+
+\b Every other program is refused on every listener: kageant's pipe, the
+Windows OpenSSH agent pipe, the additional named pipe and the
+\c{-unix} socket. kageant closes the connection before the first
+request. A program whose process or file kageant cannot read is
+refused too. Windows XP reports no pipe client: there every program is
+refused.
+
+Requests by window messages are not pipe clients: their own setting
+applies (\k{pageant-wmcopydata}).
+
+The setting is \c{pipeclients} (REG_SZ \c{trusted}; absent or any
+other value: every program) in the machine key
+\c{HKLM\\Software\\kapper.net\\KiTTY++} or in a policy key, which wins.
+It counts for every user of the PC. kitty.ini and the user's registry
+are never read for it: any program of the user can write those.
+\q{Change...} starts \c{kageant -pipeclients trusted} or \c{all} as an
+administrator. That copy shows a confirmation, \q{No} the default. A
+policy greys the button and shows \q{Set by the administrator's
+policy.} kageant reads the setting and the list at every new
+connection: a change counts from the next connection, without a
+restart.
+
+\q{Refused since kageant started} lists each refused program once,
+newest first: its path, its signer and the time. \q{Trust...} starts
+\c{kageant -trustclient} \e{program} as an administrator: that copy
+reads the program itself and shows the entry it stores, \q{No} the
+default. The entry uses the same forms as \q{Trust this agent}: signer,
+issuer and OriginalFilename for a signed program, the SHA-256 for an
+unsigned one. Windows' own \c{ssh.exe} and \c{ssh-add.exe} carry no
+signature of their own (their catalogue signature is not read here):
+their entry is the SHA-256, and a Windows update of OpenSSH needs a new
+one.
+
+The first refusal of a program in a run writes the agent log record
+\c{pipe-client} (event ID 163, a warning: the pipe, the program, its
+process ID, result \c{refused}, reason \c{not-trusted} or
+\c{unknown-program}) and shows a notice. A click on the notice opens
+the Clients page. A program that retries stays one row, one record and
+one notice.
 
 \H{pageant-destination} The \i{destination} of a key use
 

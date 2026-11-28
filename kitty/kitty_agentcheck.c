@@ -21,28 +21,14 @@
 #define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
 #endif
 
-/* Is a file ours? Authenticode first (kitty_signature_reading: offline, the
- * publisher's name pinned). Otherwise the release's integrity stamp
- * (kitty_selfcheck_file: Ed25519 with this release's key, our own code, so
- * it runs where Windows cannot judge our SHA-256 signature, as on Windows
- * XP). The stamp covers the file's bytes: a modified file
- * fails both. 1 ours, 0 not. */
-static int agentcheck_ours(const char *path)
-{
-    char reason[64];
-    if (kitty_signature_reading(path, NULL, 0) == KG_SIG_OURS)
-        return 1;
-    return kitty_selfcheck_file(path, reason, sizeof(reason), NULL, 0) == 0;
-}
-
-/* Is this binary ours? Once per process: it hashes the whole file. A dev or
+/* Is this binary ours (kitty_program_is_ours)? Once per process: it hashes the whole file. A dev or
  * test build is not. It cannot demand that the agent be ours. */
 static int agentcheck_own_signed(void)
 {
     static int own = -1;
     if (own < 0) {
         char *self = kitty_module_path_dup(NULL);
-        own = (self && agentcheck_ours(self)) ? 1 : 0;
+        own = (self && kitty_program_is_ours(self)) ? 1 : 0;
         sfree(self);
 #ifdef KITTY_TEST_BUILD_LABEL
         /* Test builds only: KITTY_TEST_AGENTCHECK=1 judges as a signed build
@@ -96,7 +82,9 @@ int kitty_agentcheck_judge(unsigned long pid, int transport, char **what,
         return KITTY_AGENT_UNINSPECTED;
     }
     CloseHandle(h);
-    if (agentcheck_ours(path)) {
+    /* ours: Authenticode with the publisher pinned, else the release's
+     * integrity stamp, which covers the file's bytes */
+    if (kitty_program_is_ours(path)) {
         sfree(path);
         return KITTY_AGENT_VERIFIED;
     }

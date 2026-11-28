@@ -241,9 +241,10 @@ static void agent_serving_check_pipe(HANDLE pipehandle)
     }
 }
 
-/* KiTTY: who serves the agent, before a helper program (WinSCP, FileZilla,
- * kscp) uses it: one connection opened and closed, no request. The check
- * judges it as for a request of our own. */
+/* KiTTY: the pid of the program serving the agent and how it was reached
+ * (kitty_authenticode.h), 0 when none: one connection opened and closed,
+ * no request, nothing judged - Application > Security > Trusted Agents
+ * shows it. */
 unsigned long agent_serving_find(int *transport)
 {
     char *err = NULL;
@@ -276,6 +277,9 @@ unsigned long agent_serving_find(int *transport)
     return wpid;
 }
 
+/* KiTTY: who serves the agent, before a helper program (WinSCP, FileZilla,
+ * kscp) uses it: one connection opened and closed, no request. The check
+ * judges it as for a request of our own. */
 void agent_serving_probe(void)
 {
     char *err = NULL;

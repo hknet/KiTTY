@@ -1,7 +1,9 @@
 /*
  * kitty_trustedagents.h - the trusted agents list: foreign programs our
- * clients accept as the SSH agent without the "not verified" warning.
- * Shared by kitty.exe and klink/kscp/ksftp.
+ * clients accept as the SSH agent without the "not verified" warning
+ * (role "agent"), and programs kageant serves on its pipes under "Pipe
+ * clients: KiTTY++ programs and trusted programs only" (role "client").
+ * Shared by kitty.exe, klink/kscp/ksftp and kageant.
  *
  * Where it lives: the subkey TrustedAgents of the policy keys and of the
  * machine key (kitty_settings_trusted_each). Only an administrator writes
@@ -14,7 +16,7 @@
  *     roles|signer|issuer|program
  *
  *   roles    "agent" (our clients accept it as the agent) and/or "client"
- *            (reserved for kageant's pipe clients), split by ','
+ *            (kageant serves it on its pipes), split by ','
  *   signer   the CN of the Authenticode signer
  *   issuer   the CN of the CA that issued the signing certificate
  *   program  "original:<name>" - OriginalFilename of the version resource,
@@ -75,5 +77,23 @@ struct kitty_trust_fields {
 int kitty_trust_entry_split(char *buf, struct kitty_trust_fields *f);
 /* Does the roles field hold `role`? */
 int kitty_trust_has_role(const char *roles, const char *role);
+
+/* Is the file ours? Authenticode with the publisher's name pinned
+ * (kitty_signature_reading), else the release's integrity stamp
+ * (kitty_selfcheck_file), which also runs where Windows cannot judge our
+ * signature (Windows XP). 1 ours, 0 not. */
+int kitty_program_is_ours(const char *path);
+
+/* A question of an elevated command (-trustagent, -trustclient,
+ * -pipeclients), No the default: 1 Yes. Test builds:
+ * KITTY_TEST_TRUSTAGENT_ANSWER=yes or no answers it - UAC and this box
+ * cannot be clicked by the harness. */
+int kitty_trust_ask(const char *text, const char *caption);
+
+/* The elevated "Trust..." for `role`: this process reads the program
+ * itself (kitty_trust_entry_for), shows the entry it stores and stores it
+ * on Yes - a caller cannot hand it an entry. The exit code of the command:
+ * 0 stored, 1 failed, 2 declined, 3 the program cannot be trusted. */
+int kitty_trust_confirm_store(const char *program, const char *role);
 
 #endif /* KITTY_TRUSTEDAGENTS_H */

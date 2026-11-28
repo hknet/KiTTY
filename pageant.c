@@ -1361,6 +1361,8 @@ void (*kageant_refused_hook)(const char *reason, unsigned long pid,
 /* KiTTY: a session-bind recorded (pageant.h). */
 void (*kageant_bind_hook)(ptrlen hostkey, bool forwarding,
                           unsigned long pid) = NULL;
+/* KiTTY: is a new connection served? (pageant.h) */
+bool (*kageant_accept_hook)(unsigned long pid, const void *listener) = NULL;
 
 /* KiTTY: which key is a deferred-decryption prompt about? The frontend gets
  * only the dialog id and a comment; Hello-protected keys need the public
@@ -4232,6 +4234,15 @@ static int pageant_listen_accepting(Plug *plug,
                                     pc->conn_index);
     }
     sk_free_endpoint_info(peerinfo);
+
+    /* KiTTY: Pipe clients - a program kageant does not serve is closed
+     * before it can send a request (pageant.h) */
+    if (kageant_accept_hook &&
+        !kageant_accept_hook(pc->client_pid, (const void *)pl)) {
+        sk_close(pc->connsock);
+        sfree(pc);
+        return 0;
+    }
 
     pageant_register_client(&pc->pc);
 

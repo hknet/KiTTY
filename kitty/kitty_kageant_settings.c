@@ -964,6 +964,13 @@ int kageant_allowwmcopydata_set(int on)
     return kageant_policy_set(KI_AGENT_ALLOWWMCOPYDATA, "AllowWmCopyData",
                               on);
 }
+/* "Pipe clients" (KS_PIPECLIENTS) - default every program. Read on every
+ * new connection, no cache: a change by the elevated -pipeclients or by a
+ * policy counts from the next connection. */
+int kageant_pipeclients_get(int *src)
+{
+    return kitty_settings_pipeclients_trusted(src);
+}
 /* "Serve the Windows OpenSSH agent pipe" - default OFF: kageant serves
  * \\.\pipe\openssh-ssh-agent beside its own pipe, for ssh.exe, ssh-add and
  * KeePassXC's "Use OpenSSH" (pageant.c, kageant_opensshpipe_apply). */

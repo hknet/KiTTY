@@ -340,7 +340,7 @@ panel uses the entry itself). The data holds four fields split by `|`:
 
 | Field | Content |
 |---|---|
-| roles | `agent` (accepted as the SSH agent). `client` is reserved for kageant's pipe clients |
+| roles | `agent` (accepted as the SSH agent), `client` (served by kageant under `pipeclients`), or both split by `,` |
 | signer | the CN of the Authenticode signer |
 | issuer | the CN of the CA that issued the signing certificate |
 | program | `original:<OriginalFilename>`, `file:<file name>`, `sha256:<hash>`, or empty for every program of that signer |
@@ -365,6 +365,35 @@ with No as the default. **Remove...** runs `kitty.exe -untrustagent
 removed by their policy only. Exit codes: 0 done, 1 failed, 2 declined in
 the confirmation, 3 the program cannot be trusted (a broken signature, or a
 file that cannot be read).
+
+### kageant's pipe clients
+
+`pipeclients` (REG_SZ) set to `trusted` makes kageant serve KiTTY++'s own
+programs and the entries with the role `client` only, on every pipe it
+serves. Absent, or any other value: every program of the user. It is read
+from the policy keys first, then from the machine key
+`HKLM\Software\kapper.net\KiTTY++`, never from kitty.ini or the user's
+registry. kageant reads it and the list at every new connection.
+
+```bat
+reg add "HKLM\Software\Policies\kapper.net\KiTTY++" /v pipeclients /t REG_SZ /d trusted /f
+reg add "HKLM\Software\Policies\kapper.net\KiTTY++\TrustedAgents" /v client1 /t REG_SZ /d "client|Example Corp|Example Code Signing CA|original:tool.exe" /f
+```
+
+A refused program writes event 163 of the agent log once per kageant run.
+Every program without an entry stops working under `trusted`: Windows'
+`ssh.exe` and `ssh-add.exe`, git, WinSCP, FileZilla, scripts, the WSL
+relay. Windows' own OpenSSH binaries carry no signature of their own:
+their entry is `sha256:`, and each Windows update of OpenSSH needs a new
+one. Windows XP reports no pipe client: there `trusted` refuses every
+program. Requests by window messages follow `allowwmcopydata` instead.
+
+**Set it in the program:** kageant > Settings > Clients. **Change...** runs
+`kageant.exe -pipeclients trusted` (or `all`, which removes the value)
+elevated. **Trust...** runs `kageant.exe -trustclient "<program>"`
+elevated for a refused program and stores its entry with the role
+`client`. Both show a confirmation with No as the default. Exit codes as
+above.
 
 
 ## Verifying the applied policies

@@ -311,6 +311,16 @@ int  kageant_fwd_blocked(int op, const char *fp);
 /* requests by window messages (WM_COPYDATA) accepted (default yes) */
 int  kageant_allowwmcopydata_get(void);
 int  kageant_allowwmcopydata_set(int on);
+/* "Pipe clients": 1 KiTTY++ programs and trusted programs only (role
+ * "client" of kitty_trustedagents.h), 0 every program, the default. src:
+ * KS_SOURCE_* of the value (may be NULL). Never written here: only the
+ * elevated kageant -pipeclients writes the machine key. */
+int  kageant_pipeclients_get(int *src);
+/* a click on the pipe-client notice: the settings on the Clients page */
+#define KAGEANT_WM_NOTICE_CLIENTS (WM_APP + 18)
+/* an elevated -pipeclients or -trustclient ended (wParam: its exit code,
+ * lParam: which, KAGEANT_ELEV_*) */
+#define KAGEANT_WM_ELEV_DONE (WM_APP + 19)
 int  kageant_opensshpipe_get(void);   /* [Agent] opensshpipe */
 int  kageant_opensshpipe_set(int on);
 char *kageant_extrapipe_dup(void);   /* [Agent] extrapipe, NULL/"" = none */

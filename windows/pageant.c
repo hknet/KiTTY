@@ -48,6 +48,8 @@
 #include "../kitty/kitty_certinfo.h" /* KiTTY: a key's certificates in the key list */
 #include "../kitty/kitty_renameguard.h"  /* KiTTY: refuse a foreign file name */
 #include "../kitty/kitty_selfcheck.h"    /* KiTTY: refuse a file changed after release */
+#include "../kitty/kitty_trustedagents.h"  /* KiTTY: Pipe clients, -trustclient */
+#include <time.h>                        /* KiTTY: the refused list's times */
 
 #include <shellapi.h>
 
@@ -5973,9 +5975,9 @@ static INT_PTR CALLBACK AuditViewProc(HWND hwnd, UINT msg,
  * install.
  */
 /*
- * The four pages, as lists of control IDs. One flat template holds every
+ * The five pages, as lists of control IDs. One flat template holds every
  * control (see the note on IDD_KEYSETTINGS in pageant.rc); switching page is
- * showing one list and hiding the other three.
+ * showing one list and hiding the other four.
  *
  * A control that is missing from every list would be shown once and then
  * never hidden, so the tables are the definition of the layout, not a
@@ -6016,6 +6018,12 @@ static const int keysettings_page_log[] = {
     IDC_SET_L_LOGSINKHINT,
     IDC_SET_L_LOGNOTE,
 };
+static const int keysettings_page_clients[] = {
+    IDC_SET_L_PIPECLIENTS, IDC_SET_PIPECLIENTS, IDC_SET_PIPECLIENTS_CHG,
+    IDC_SET_L_PIPEPOLICY, IDC_SET_L_REFUSED, IDC_SET_REFUSED,
+    IDC_SET_TRUSTCLIENT, IDC_SET_L_CLIENTSNOTE,
+};
+#define KEYSETTINGS_PAGE_CLIENTS 4   /* its index below */
 
 static const struct keysettings_page {
     const char *title;
@@ -6026,6 +6034,7 @@ static const struct keysettings_page {
     {KT_KASET_TAB_SECURITY, keysettings_page_security, lenof(keysettings_page_security)},
     {KT_KASET_TAB_MEDIA, keysettings_page_media, lenof(keysettings_page_media)},
     {KT_KASET_TAB_LOG, keysettings_page_log, lenof(keysettings_page_log)},
+    {KT_KASET_TAB_CLIENTS, keysettings_page_clients, lenof(keysettings_page_clients)},
 };
 
 /*
@@ -6047,6 +6056,241 @@ static void keysettings_show_page(HWND hwnd, int page)
                 ShowWindow(c, show);
         }
     }
+}
+
+/*
+ * KiTTY: the Clients page - "Pipe clients" and the programs refused since
+ * kageant started (kageant_accept_client below fills the list). The mode
+ * and the trusted list live in the machine key or a policy key; this page
+ * writes neither itself: Change... and Trust... start kageant elevated
+ * (-pipeclients, -trustclient), which asks again, No the default. The
+ * elevated copy runs on a thread of its own: ShellExecuteEx waits while
+ * UAC asks, and the agent must answer meanwhile.
+ */
+#define KAC_MAX 16                /* rows of the refused list */
+static struct kac_refused {
+    char *path;                   /* NULL: the program could not be read */
+    unsigned long pid;
+    char *signer;                 /* the Signer column's text */
+    time_t when;
+} kac_refused[KAC_MAX];
+static int kac_nrefused;
+static HWND keysettings_dlg;      /* the open settings dialog, or NULL */
+static volatile LONG kac_elev_busy;   /* an elevated copy runs */
+static DWORD kac_elev_err;        /* ShellExecuteEx's error (code KAC_EXIT_LAUNCH) */
+#define KAC_EXIT_LAUNCH 1000      /* the elevated copy did not start */
+static char *kac_trust_path;      /* the program of the running -trustclient */
+enum { KAGEANT_ELEV_MODE, KAGEANT_ELEV_TRUST };
+
+/* The row's Program text (sfree it) and its Time text into `when`. */
+static char *kac_row_text(const struct kac_refused *r, char *when, size_t wsz)
+{
+    struct tm *tm;
+    time_t now = time(NULL);
+    struct tm today = *localtime(&now);
+    char *prog = r->path ? dupstr(r->path)
+                         : dupprintf(KT_KAC_PROGRAM_UNKNOWN_FMT, r->pid);
+    tm = localtime(&r->when);
+    if (!tm)
+        when[0] = '\0';
+    else if (tm->tm_year == today.tm_year && tm->tm_yday == today.tm_yday)
+        strftime(when, wsz, "%H:%M:%S", tm);
+    else
+        strftime(when, wsz, "%Y-%m-%d %H:%M", tm);
+    return prog;
+}
+
+/* The selected row with a program file, -1 for none. */
+static int kac_selected(HWND hwnd)
+{
+    int i = ListView_GetNextItem(GetDlgItem(hwnd, IDC_SET_REFUSED), -1,
+                                 LVNI_SELECTED);
+    return (i >= 0 && i < kac_nrefused && kac_refused[i].path) ? i : -1;
+}
+
+/* The buttons: Change... unless a policy sets the mode, Trust... with a
+ * row selected; neither while an elevated copy runs. */
+static void keysettings_clients_buttons(HWND hwnd)
+{
+    int src;
+    int busy = kac_elev_busy != 0;
+    (void)kageant_pipeclients_get(&src);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_PIPECLIENTS_CHG),
+                 !busy && src != KS_SOURCE_MACHINE_POLICY &&
+                 src != KS_SOURCE_USER_POLICY);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_TRUSTCLIENT),
+                 !busy && kac_selected(hwnd) >= 0);
+}
+
+static void keysettings_clients_fill(HWND hwnd)
+{
+    HWND lv = GetDlgItem(hwnd, IDC_SET_REFUSED);
+    int src, on = kageant_pipeclients_get(&src), i;
+    SetDlgItemText(hwnd, IDC_SET_PIPECLIENTS,
+                   on ? KT_KAC_MODE_TRUSTED : KT_KAC_MODE_ALL);
+    /* the policy line is text, not shown or hidden: page switching owns
+     * the visibility */
+    SetDlgItemText(hwnd, IDC_SET_L_PIPEPOLICY,
+                   (src == KS_SOURCE_MACHINE_POLICY ||
+                    src == KS_SOURCE_USER_POLICY) ? KT_KAC_BY_POLICY : "");
+    ListView_DeleteAllItems(lv);
+    for (i = 0; i < kac_nrefused; i++) {
+        char when[32];
+        LVITEMA it;
+        char *prog = kac_row_text(&kac_refused[i], when, sizeof(when));
+        memset(&it, 0, sizeof(it));
+        it.mask = LVIF_TEXT;
+        it.iItem = i;
+        it.pszText = prog;
+        SendMessageA(lv, LVM_INSERTITEMA, 0, (LPARAM)&it);
+        ListView_SetItemText(lv, i, 1, kac_refused[i].signer);
+        ListView_SetItemText(lv, i, 2, when);
+        sfree(prog);
+    }
+    keysettings_clients_buttons(hwnd);
+}
+
+static void keysettings_clients_init(HWND hwnd)
+{
+    static const char *const cols[] = {
+        KT_KAC_COL_PROGRAM, KT_KAC_COL_SIGNER, KT_KAC_COL_TIME,
+    };
+    static const int widths[] = { 130, 72, 54 };   /* dialog units */
+    HWND lv = GetDlgItem(hwnd, IDC_SET_REFUSED);
+    size_t c;
+    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT |
+                                      LVS_EX_LABELTIP | LVS_EX_DOUBLEBUFFER);
+    for (c = 0; c < lenof(cols); c++) {
+        LVCOLUMNA col;
+        RECT r = { 0, 0, widths[c], 0 };
+        MapDialogRect(hwnd, &r);
+        memset(&col, 0, sizeof(col));
+        col.mask = LVCF_TEXT | LVCF_WIDTH;
+        col.pszText = (char *)cols[c];
+        col.cx = r.right;
+        SendMessageA(lv, LVM_INSERTCOLUMNA, c, (LPARAM)&col);
+    }
+    SendDlgItemMessage(hwnd, IDC_SET_PIPECLIENTS_CHG, 0x160C /* BCM_SETSHIELD */,
+                       0, TRUE);
+    SendDlgItemMessage(hwnd, IDC_SET_TRUSTCLIENT, 0x160C /* BCM_SETSHIELD */,
+                       0, TRUE);
+    keysettings_clients_fill(hwnd);
+}
+
+struct kac_elev { HWND dlg; int which; char *args; };
+static DWORD WINAPI kac_elev_thread(void *arg)
+{
+    struct kac_elev *e = (struct kac_elev *)arg;
+    SHELLEXECUTEINFOA sei;
+    char *exe = kitty_module_path_dup(NULL);
+    DWORD code = KAC_EXIT_LAUNCH;
+    HRESULT co = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED |
+                                      COINIT_DISABLE_OLE1DDE);
+    memset(&sei, 0, sizeof(sei));
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    sei.hwnd = e->dlg;
+    sei.lpVerb = "runas";
+    sei.lpFile = exe;
+    sei.lpParameters = e->args;
+    sei.nShow = SW_SHOWNORMAL;
+    if (exe && ShellExecuteExA(&sei)) {
+        code = 1;
+        if (sei.hProcess) {
+            /* the elevated copy asks first: no time limit */
+            WaitForSingleObject(sei.hProcess, INFINITE);
+            if (!GetExitCodeProcess(sei.hProcess, &code))
+                code = 1;
+            CloseHandle(sei.hProcess);
+        }
+    } else {
+        kac_elev_err = exe ? GetLastError() : ERROR_FILE_NOT_FOUND;
+    }
+    if (SUCCEEDED(co))
+        CoUninitialize();
+    sfree(exe);
+    InterlockedExchange(&kac_elev_busy, 0);
+    PostMessage(e->dlg, KAGEANT_WM_ELEV_DONE, (WPARAM)code, (LPARAM)e->which);
+    sfree(e->args);
+    sfree(e);
+    return 0;
+}
+
+/* kageant elevated with `args` (sfree'd here); the result arrives as
+ * KAGEANT_WM_ELEV_DONE on the dialog. */
+static void kac_elevate(HWND hwnd, int which, char *args)
+{
+    struct kac_elev *e;
+    HANDLE t;
+    if (InterlockedCompareExchange(&kac_elev_busy, 1, 0) != 0) {
+        sfree(args);
+        return;
+    }
+    e = snew(struct kac_elev);
+    e->dlg = hwnd;
+    e->which = which;
+    e->args = args;
+    t = CreateThread(NULL, 0, kac_elev_thread, e, 0, NULL);
+    if (!t) {
+        InterlockedExchange(&kac_elev_busy, 0);
+        sfree(e->args);
+        sfree(e);
+        return;
+    }
+    CloseHandle(t);
+    keysettings_clients_buttons(hwnd);
+}
+
+/* The elevated copy ended: a declined question or a cancelled UAC prompt
+ * changes nothing and says nothing; a failure is shown. */
+static void kac_elev_done(HWND hwnd, DWORD code, int which, const char *path)
+{
+    char *msg = NULL;
+    if (code == 0 && which == KAGEANT_ELEV_TRUST && path) {
+        int i, j;
+        for (i = j = 0; i < kac_nrefused; i++) {
+            if (kac_refused[i].path && !stricmp(kac_refused[i].path, path)) {
+                sfree(kac_refused[i].path);
+                sfree(kac_refused[i].signer);
+                continue;
+            }
+            kac_refused[j++] = kac_refused[i];
+        }
+        kac_nrefused = j;
+    } else if (code == 3) {
+        msg = dupstr(KT_TA_NOT_TRUSTABLE);
+    } else if (code == KAC_EXIT_LAUNCH && kac_elev_err != ERROR_CANCELLED) {
+        msg = dupprintf(KT_SEC_HARD_FAILED_FMT, kitty_win_reason(kac_elev_err));
+    } else if (code == 1) {
+        msg = dupprintf(KT_SEC_HARD_FAILED_FMT,
+                        kitty_win_reason(ERROR_ACCESS_DENIED));
+    }
+    keysettings_clients_fill(hwnd);
+    if (msg) {
+        kitty_message_box(hwnd, msg, KT_CAP_KA_PIPECLIENTS,
+                          MB_ICONWARNING | MB_OK);
+        sfree(msg);
+    }
+}
+
+/* Change...: the other mode, through the elevated copy */
+static void kac_change_mode(HWND hwnd)
+{
+    kac_elevate(hwnd, KAGEANT_ELEV_MODE,
+                dupstr(kageant_pipeclients_get(NULL) ? "-pipeclients all"
+                                                     : "-pipeclients trusted"));
+}
+
+/* Trust...: the selected row's program, role client */
+static void kac_trust(HWND hwnd)
+{
+    int i = kac_selected(hwnd);
+    if (i < 0 || kac_elev_busy)
+        return;
+    sfree(kac_trust_path);
+    kac_trust_path = dupstr(kac_refused[i].path);
+    kac_elevate(hwnd, KAGEANT_ELEV_TRUST,
+                dupprintf("-trustclient \"%s\"", kac_refused[i].path));
 }
 
 /*
@@ -6099,6 +6343,7 @@ static int keysettings_number(HWND hwnd, int id, int deflt, int current)
 static void keysettings_leave(HWND hwnd)
 {
     kitty_auxpos_save(hwnd, KR_DLGPOS_KA_SETTINGS);
+    keysettings_dlg = NULL;
     kageant_settings_tab_set(
         (int)SendDlgItemMessage(hwnd, IDC_SET_TABS, TCM_GETCURSEL, 0, 0));
     /* The theme state is dropped by the subclass on WM_NCDESTROY, along with
@@ -6701,6 +6946,9 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
                                keysettings_sink_shown, 0);
         }
         keysettings_align_rows(hwnd);
+        /* KiTTY: the Clients page */
+        keysettings_dlg = hwnd;
+        keysettings_clients_init(hwnd);
         /* The tab strip, then the page it selects. Built here rather than in
          * the template because a tab control carries no items of its own. */
         {
@@ -6773,8 +7021,14 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
             InvalidateRect(hwnd, NULL, TRUE);
             return 0;
         }
+        if (nm && nm->idFrom == IDC_SET_REFUSED && nm->code == LVN_ITEMCHANGED)
+            keysettings_clients_buttons(hwnd);
         return 0;
       }
+      case KAGEANT_WM_ELEV_DONE:
+        /* KiTTY: an elevated -pipeclients or -trustclient ended */
+        kac_elev_done(hwnd, (DWORD)wParam, (int)lParam, kac_trust_path);
+        return 0;
       case WM_HELP: {
         /* F1: the idle re-encrypt row has its own section, the rest of the
          * dialog the Settings section. */
@@ -6808,6 +7062,12 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
             /* KiTTY: the Windows OpenSSH agent service box, also without
              * the notice */
             kageant_ossh_box(hwnd);
+            return 0;
+          case IDC_SET_PIPECLIENTS_CHG:
+            kac_change_mode(hwnd);
+            return 0;
+          case IDC_SET_TRUSTCLIENT:
+            kac_trust(hwnd);
             return 0;
           case IDC_SET_THEME:
             /* Repaint as soon as the droplist changes, so the choice is
@@ -8934,6 +9194,20 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         keysettings_open_page = 1;
         PostMessage(hwnd, WM_COMMAND, IDM_SETTINGS, 0);
         break;
+      case KAGEANT_WM_NOTICE_CLIENTS:
+        /* KiTTY: the pipe-client notice - the Clients page, where the
+         * refused program can be trusted */
+        if (keysettings_dlg) {
+            SendDlgItemMessage(keysettings_dlg, IDC_SET_TABS, TCM_SETCURSEL,
+                               KEYSETTINGS_PAGE_CLIENTS, 0);
+            keysettings_show_page(keysettings_dlg, KEYSETTINGS_PAGE_CLIENTS);
+            InvalidateRect(keysettings_dlg, NULL, TRUE);
+            SetForegroundWindow(keysettings_dlg);
+            break;
+        }
+        keysettings_open_page = KEYSETTINGS_PAGE_CLIENTS;
+        PostMessage(hwnd, WM_COMMAND, IDM_SETTINGS, 0);
+        break;
       case KAGEANT_WM_NOTICE_CLICK:
         /* KiTTY: a kageant notice window was clicked - open View Keys, the
          * window that answers "which keys?" for both the key-used and the
@@ -9900,6 +10174,159 @@ static void kageant_extrapipe_apply(void)
     kageant_sshauthsock_apply();
 }
 
+/*
+ * KiTTY: "Pipe clients" (kageant_accept_hook, pageant.h). Under "KiTTY++
+ * programs and trusted programs only" a new connection on any listener -
+ * kageant's pipe, the OpenSSH pipe, the extra pipe, the -unix socket - is
+ * served when its program is ours (kitty_program_is_ours) or matches an
+ * entry with the role client; anything else is closed before a request,
+ * also a program whose pid or file cannot be read (Windows XP gives no
+ * client pid: every client there). Requests by window messages have their
+ * own setting (allowwmcopydata). The program's reading is cached by path,
+ * file time and size: a signature check per connection would hold up the
+ * agent. The entries are read on every connection, so a new one counts at
+ * once.
+ */
+#define KAC_CACHE 16
+static struct kac_cached {
+    char *path;
+    FILETIME written;
+    DWORD size_hi, size_lo;
+    int ours;                     /* kitty_program_is_ours */
+    int idok;                     /* id read */
+    struct kitty_program_id id;   /* its SHA-256 filled on demand, kept */
+} kac_cache[KAC_CACHE];
+static int kac_cache_next;
+static const void *kac_unix_pl;   /* the -unix listener, and its path */
+static const char *kac_unix_path;
+
+static struct kac_cached *kac_lookup(const char *path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    struct kac_cached *c;
+    int i;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &fa))
+        return NULL;
+    for (i = 0; i < KAC_CACHE; i++) {
+        c = &kac_cache[i];
+        if (c->path && !stricmp(c->path, path) &&
+            !CompareFileTime(&c->written, &fa.ftLastWriteTime) &&
+            c->size_hi == fa.nFileSizeHigh && c->size_lo == fa.nFileSizeLow)
+            return c;
+    }
+    c = &kac_cache[kac_cache_next];
+    kac_cache_next = (kac_cache_next + 1) % KAC_CACHE;
+    sfree(c->path);
+    memset(c, 0, sizeof(*c));
+    c->path = dupstr(path);
+    c->written = fa.ftLastWriteTime;
+    c->size_hi = fa.nFileSizeHigh;
+    c->size_lo = fa.nFileSizeLow;
+    c->ours = kitty_program_is_ours(path);
+    if (!c->ours)
+        c->idok = kitty_program_identify(path, 0, &c->id);
+    return c;
+}
+
+static char *kac_signer_text(const struct kac_cached *c)
+{
+    if (!c || !c->idok)
+        return dupstr("");
+    switch (c->id.reading) {
+      case KG_SIG_OTHER:    return dupstr(c->id.signer);
+      case KG_SIG_MODIFIED: return dupstr(KT_KAC_SIGNER_MODIFIED);
+      case KG_SIG_CANNOT:   return dupstr(KT_KAC_SIGNER_CANNOT);
+      default:              return dupstr(KT_KAC_SIGNER_NONE);
+    }
+}
+
+/* A refusal: a row of the refused list, newest first. The record (event
+ * 163) and the notice only for a program not in the list yet: a client
+ * that retries is one row, one record, one notice per run. */
+static void kac_refuse(unsigned long pid, const void *listener,
+                       const char *path, const struct kac_cached *c)
+{
+    char pidbuf[16], *pipe = NULL;
+    const char *pipename;
+    int i;
+    for (i = 0; i < kac_nrefused; i++) {
+        struct kac_refused *r = &kac_refused[i];
+        if (path ? (r->path && !stricmp(r->path, path))
+                 : (!r->path && r->pid == pid)) {
+            struct kac_refused keep = *r;
+            keep.when = time(NULL);
+            keep.pid = pid;
+            memmove(&kac_refused[1], &kac_refused[0], i * sizeof(*r));
+            kac_refused[0] = keep;
+            if (keysettings_dlg)
+                keysettings_clients_fill(keysettings_dlg);
+            return;
+        }
+    }
+    if (kac_nrefused == KAC_MAX) {
+        kac_nrefused--;
+        sfree(kac_refused[kac_nrefused].path);
+        sfree(kac_refused[kac_nrefused].signer);
+    }
+    memmove(&kac_refused[1], &kac_refused[0],
+            kac_nrefused * sizeof(kac_refused[0]));
+    kac_refused[0].path = path ? dupstr(path) : NULL;
+    kac_refused[0].pid = pid;
+    kac_refused[0].signer = kac_signer_text(c);
+    kac_refused[0].when = time(NULL);
+    kac_nrefused++;
+    if (keysettings_dlg)
+        keysettings_clients_fill(keysettings_dlg);
+
+    if (listener == opensshpipe_pl)
+        pipename = KAGEANT_OPENSSH_PIPE;
+    else if (listener == extrapipe_pl && extrapipe_path)
+        pipename = extrapipe_path;
+    else if (listener == kac_unix_pl && kac_unix_path)
+        pipename = kac_unix_path;
+    else
+        pipename = pipe = agent_named_pipe_name();
+    snprintf(pidbuf, sizeof(pidbuf), "%lu", pid);
+    kitty_audit("pipe-client", "pipe", pipename, "program", path ? path : "",
+                "pid", pid ? pidbuf : NULL, "result", "refused",
+                "reason", path ? "not-trusted" : "unknown-program",
+                (const char *)NULL);
+    sfree(pipe);
+    if (kageant_notify_get() && traywindow) {
+        char *text;
+        if (path) {
+            const char *base = strrchr(path, '\\');
+            text = dupprintf(KT_KA_PIPECLIENT_FMT, base ? base + 1 : path);
+        } else {
+            text = dupprintf(KT_KA_PIPECLIENT_UNKNOWN_FMT, pid);
+        }
+        kageant_trace_notice(KT_KA_PIPECLIENT_TITLE, text);
+        kitty_notice_show(KT_KA_PIPECLIENT_TITLE, text, KAGEANT_NOTICE_WARN,
+                          kageant_notice_seconds(12), traywindow,
+                          KAGEANT_WM_NOTICE_CLIENTS);
+        sfree(text);
+    }
+}
+
+static bool kageant_accept_client(unsigned long pid, const void *listener)
+{
+    char *path;
+    struct kac_cached *c;
+    bool ok;
+    if (!kageant_pipeclients_get(NULL) || pid == GetCurrentProcessId())
+        return true;
+    path = pid ? kageant_req_path_dup(pid) : NULL;
+    c = path ? kac_lookup(path) : NULL;
+    ok = c && (c->ours ||
+               (c->idok && kitty_trust_match(&c->id, path,
+                                             KITTY_TRUST_ROLE_CLIENT,
+                                             NULL, NULL)));
+    if (!ok)
+        kac_refuse(pid, listener, c ? path : NULL, c);
+    sfree(path);
+    return ok;
+}
+
 /* The listener on the OpenSSH pipe, nothing reported: 1 opened. */
 static int kageant_opensshpipe_try_open(void)
 {
@@ -10383,6 +10810,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* KiTTY: -verifylog (the agent log's chain checked) and -anchors (an
      * exported log to take the anchors from) */
     char *cli_verifylog = NULL, *cli_anchors = NULL;
+    /* KiTTY: -pipeclients all|trusted and -trustclient <program>, run
+     * elevated by the Clients page */
+    char *cli_pipeclients = NULL, *cli_trustclient = NULL;
     /* the keys the command line added, for the report of their rules */
     char **cli_added = NULL;
     size_t ncli_added = 0, cli_addedsize = 0;
@@ -10596,6 +11026,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         } else if (match_optval("-anchors")) {
             sfree(cli_anchors);
             cli_anchors = dupstr(cmdline_arg_to_str(valarg));
+        } else if (match_optval("-pipeclients")) {
+            sfree(cli_pipeclients);
+            cli_pipeclients = dupstr(cmdline_arg_to_str(valarg));
+        } else if (match_optval("-trustclient")) {
+            sfree(cli_trustclient);
+            cli_trustclient = dupstr(cmdline_arg_to_str(valarg));
         } else if (match_opt("-restrict-acl", "-restrict_acl",
                              "-restrictacl")) {
             restrict_process_acl();
@@ -10644,6 +11080,35 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * still writing when a kageant runs (its run cannot be told from
      * here).
      */
+    /*
+     * KiTTY: the Clients page starts these elevated; nothing else runs, no
+     * agent starts, no mutex is taken. -pipeclients trusted|all: the mode
+     * into the machine key after the question (all removes the value).
+     * -trustclient <program>: kitty_trust_confirm_store with the role
+     * client. Exit 0 done, 1 failed, 2 declined, 3 the program cannot be
+     * trusted (-trustclient) or the value is neither (-pipeclients).
+     */
+    if (cli_pipeclients) {
+        int trusted = !stricmp(cli_pipeclients, "trusted");
+        int rc;
+        if (!trusted && stricmp(cli_pipeclients, "all"))
+            rc = 3;
+        else if (!kitty_trust_ask(trusted ? KT_KAC_Q_TRUSTED : KT_KAC_Q_ALL,
+                                  KT_CAP_KA_PIPECLIENTS))
+            rc = 2;
+        else
+            rc = kitty_settings_machine_set(KS_PIPECLIENTS,
+                                            trusted ? "trusted" : NULL) ? 0 : 1;
+        sfree(cli_pipeclients);
+        return rc;
+    }
+    if (cli_trustclient) {
+        int rc = kitty_trust_confirm_store(cli_trustclient,
+                                           KITTY_TRUST_ROLE_CLIENT);
+        sfree(cli_trustclient);
+        return rc;
+    }
+
     if (cli_anchors && !cli_verifylog)
         opt_error(KT_KA_CLI_ANCHORS_NEEDS_VERIFY);
     if (cli_verifylog) {
@@ -10836,6 +11301,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         kageant_sk_test_doors();
 #endif
         kageant_refused_hook = kageant_audit_refused;   /* KiTTY: refusals in the audit log */
+        kageant_accept_hook = kageant_accept_client;    /* KiTTY: Pipe clients */
         kageant_bind_hook = kageant_audit_bind;         /* KiTTY: session-binds in the audit log */
         kageant_comment_confirm_hook = kageant_comment_wants_confirm;
         kageant_mutation_notice_hook = kageant_do_mutation_notice;
@@ -10961,6 +11427,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 return 1;
             }
             pageant_listener_got_socket(pl, sock);
+            kac_unix_pl = pl;              /* KiTTY: its name in event 163 */
+            kac_unix_path = unixsocket;
         }
 
         /*

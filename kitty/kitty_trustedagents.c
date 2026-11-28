@@ -11,6 +11,9 @@
 #include "kitty_globalsettings.h"   /* kitty_settings_trusted_each */
 #include "kitty_renameguard.h"      /* kitty_signature_reading_ex, KG_SIG_* */
 #include "kitty_oldwin.h"           /* kitty_api_from */
+#include "kitty_selfcheck.h"        /* kitty_selfcheck_file */
+#include "kitty_text.h"             /* KT_TA_CONFIRM_FMT */
+#include "kitty_buildlabel.h"       /* KITTY_TEST_BUILD_LABEL: the test door */
 
 /* OriginalFilename of the version resource: the first translation, then
  * the usual US English ones. "" when there is none. */
@@ -266,4 +269,51 @@ char *kitty_trust_entry_for(struct kitty_program_id *id, const char *path,
     if (!id->sha256[0] && (!path || !kta_sha256(path, id->sha256)))
         return NULL;
     return dupprintf("%s|||sha256:%s", role, id->sha256);
+}
+
+int kitty_program_is_ours(const char *path)
+{
+    char reason[64];
+    if (kitty_signature_reading(path, NULL, 0) == KG_SIG_OURS)
+        return 1;
+    return kitty_selfcheck_file(path, reason, sizeof(reason), NULL, 0) == 0;
+}
+
+int kitty_trust_ask(const char *text, const char *caption)
+{
+    int answer = 0;
+#ifdef KITTY_TEST_BUILD_LABEL
+    char v[8];
+    DWORD n = GetEnvironmentVariableA("KITTY_TEST_TRUSTAGENT_ANSWER", v,
+                                      sizeof(v));
+    if (n && n < sizeof(v))
+        answer = !stricmp(v, "yes") ? IDYES : IDNO;
+#endif
+    if (!answer)
+        answer = MessageBoxA(NULL, text, caption,
+                             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 |
+                             MB_SETFOREGROUND);
+    return answer == IDYES;
+}
+
+int kitty_trust_confirm_store(const char *program, const char *role)
+{
+    struct kitty_program_id id;
+    char *entry = NULL, *msg;
+    int client = !strcmp(role, KITTY_TRUST_ROLE_CLIENT);
+    int code;
+    if (program && kitty_program_identify(program, 0, &id))
+        entry = kitty_trust_entry_for(&id, program, role);
+    if (!entry)
+        return 3;
+    msg = dupprintf(client ? KT_TA_CONFIRM_CLIENT_FMT : KT_TA_CONFIRM_FMT,
+                    program, entry);
+    if (!kitty_trust_ask(msg, client ? KT_CAP_TA_CONFIRM_CLIENT :
+                                       KT_CAP_TA_CONFIRM))
+        code = 2;
+    else
+        code = kitty_settings_machine_trusted_set(entry, 1) ? 0 : 1;
+    sfree(msg);
+    sfree(entry);
+    return code;
 }

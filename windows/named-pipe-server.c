@@ -155,6 +155,16 @@ static void named_pipe_accept_loop(NamedPipeServerSocket *ps,
 
             if (error == ERROR_IO_PENDING)
                 return;
+
+            /* KiTTY: a client that connected to this new instance and
+             * hung up before ConnectNamedPipe ran leaves ERROR_NO_DATA.
+             * Treated as fatal, it ended the listener for good while its
+             * instance kept the name, so every later client got "pipe
+             * busy". The instance is disconnected and listens again. */
+            if (error == ERROR_NO_DATA) {
+                DisconnectNamedPipe(ps->pipehandle);
+                continue;
+            }
         }
 
         if (error == 0 || error == ERROR_PIPE_CONNECTED) {

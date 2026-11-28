@@ -326,6 +326,8 @@ static const char *const af_result[] = { "result", "seq", "sig", "ts", "prev", N
 /* 162: kageant's further pipes (the Windows OpenSSH agent pipe, [Agent] extrapipe) */
 static const char *const af_agentpipe[] = { "pipe", "program", "state", "seq", "sig", "ts", "prev", NULL };
 static const char *const af_foreign[] = { "program", "ownerpid", "state", "seq", "sig", "ts", "prev", NULL };
+/* 163: a pipe client refused under "Pipe clients" */
+static const char *const af_pipeclient[] = { "pipe", "program", "pid", "result", "reason", "seq", "sig", "ts", "prev", NULL };
 /* a refused request (kageant_refused_hook): the agent's reason, the
  * requester, and the server of a verified session-bind */
 static const char *const af_request[] = {
@@ -373,6 +375,7 @@ static const struct audit_kind {
     { "agent",           160, af_result },
     { "foreign-window",  161, af_foreign },
     { "agent-pipe",      162, af_agentpipe },
+    { "pipe-client",     163, af_pipeclient },
     { "logrotate",       170, af_result },
     { "logchain",        171, af_logchain },
     { "repeated",        172, af_repeated },

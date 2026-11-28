@@ -256,6 +256,10 @@ extern void (*kageant_rules_changed_hook)(void);
  * rule set over the pipe keeps; NULL when not known. sfree it. NULL
  * everywhere but kageant. */
 extern char *(*kageant_req_path_hook)(unsigned long pid);
+/* KiTTY: a new connection on a listener (its pageant_listen_state), the
+ * client's pid (0 when not known): false closes it before any request
+ * (kageant's "Pipe clients"). NULL everywhere but kageant. */
+extern bool (*kageant_accept_hook)(unsigned long pid, const void *listener);
 /* KiTTY: kageant -h on a second instance: the destinations the next SSH-2
  * key files added through pageant_add_keyfile carry to the running agent,
  * as restrict-destination-v00@openssh.com (what ssh-add -h sends). NULL

@@ -55,6 +55,7 @@ AI agentic use cases: [docs/AGENTIC-USE.md](docs/AGENTIC-USE.md) is for the huma
   - [Applications: the programs that travel with the install, checked](#applications-the-programs-that-travel-with-the-install-checked)
   - [Warning when an unverified agent serves your keys](#warning-when-an-unverified-agent-serves-your-keys)
   - [Trusted agents: foreign SSH agents an administrator accepts](#trusted-agents-foreign-ssh-agents-an-administrator-accepts)
+  - [kageant pipe clients: KiTTY++ programs and trusted programs only](#kageant-pipe-clients-kitty-programs-and-trusted-programs-only)
 - **Technical features**
   - [Automatic command](#automatic-command)
   - [Force CR/LF on the Enter key](#force-crlf-on-the-enter-key)
@@ -1021,6 +1022,16 @@ Turn the warning off if you deliberately use an agent that cannot be verified an
 The list is stored where only an administrator writes: `HKLM\Software\kapper.net\KiTTY++\TrustedAgents`, and the same subkey of the Group Policy key under HKLM or HKCU. Both buttons need administrator rights. The elevated copy reads the program itself and shows the entry before it stores it. The user's own store is never read for the list: any program the user runs could write there. A trusted agent writes the information record 228 (328 for the console tools) to the Windows Event Log instead of the warning.
 
 **How to enable:** **Application > Security > Trusted Agents**, *"Trust this agent..."* (administrator rights), or a Group Policy entry (`docs/GROUP-POLICY.md`).
+
+(no screenshot)
+
+### kageant pipe clients: KiTTY++ programs and trusted programs only
+
+By default kageant serves every program of the user on its pipes. **kageant > Settings > Clients**, *"Pipe clients"*, narrows that to KiTTY++'s own programs (by their signature, or the integrity stamp of a 32-bit release) and the trusted list's entries with the role `client`. Every other program is refused on every pipe kageant serves - its own, the Windows OpenSSH agent pipe, the additional named pipe - before its first request, also a program whose file kageant cannot read. The page lists the programs refused since kageant started; *"Trust..."* gives the selected one an entry with the role `client`. The first refusal of a program writes agent log record 163 and shows a notice that opens the page. Requests by window messages keep their own setting.
+
+The setting (`pipeclients`) and the list live in the machine key `HKLM\Software\kapper.net\KiTTY++` or a policy key: both buttons need administrator rights, and the elevated kageant shows a confirmation first. kageant reads them at every new connection, without a restart. Every program without an entry stops working in this mode: Windows' `ssh.exe` and `ssh-add`, git, WinSCP, FileZilla, scripts, the WSL relay. Windows' own OpenSSH binaries carry no signature of their own: their entry is the SHA-256, and a Windows update of OpenSSH needs a new one.
+
+**How to enable:** **kageant > Settings > Clients**, *"Change..."* (administrator rights), or the policy value `pipeclients` = `trusted` (`docs/GROUP-POLICY.md`).
 
 (no screenshot)
 

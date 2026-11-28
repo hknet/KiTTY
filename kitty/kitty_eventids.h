@@ -186,6 +186,11 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 162, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "agent-pipe",
       "pipe program state seq sig ts prev",
       "Information (Warning for held)" },
+    /* a pipe client refused under "Pipe clients: KiTTY++ programs and
+     * trusted programs only": once per program per run */
+    { 163, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "pipe-client",
+      "pipe program pid result reason seq sig ts prev",
+      "Warning" },
     { 170, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "logrotate", "result seq sig ts prev",
       "Information; Warning for a refusal or failure" },
     /* the chain's anchors (kitty/kitty_auditchain.h): written whatever the
@@ -518,7 +523,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "did; 200-403: the process writing the record" },
     { "pipe",
       "162: the further pipe kageant serves: openssh-ssh-agent, or the "
-      "name of [Agent] extrapipe" },
+      "name of [Agent] extrapipe; 163: the full name of the pipe the "
+      "program connected to, or the path of the -unix socket" },
     { "port",
       "the port connected to; a serial line's speed; empty for a Local "
       "session; with proxy set and "
@@ -530,7 +536,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "program",
       "900: the refused program file's path. 161: the program that "
       "holds the Pageant window. 162 held: the program that serves the "
-      "pipe, empty for a service or another user" },
+      "pipe, empty for a service or another user. 163: the refused "
+      "program's path, empty when it could not be read" },
     { "protection",
       "401, 403: none, passphrase or hello" },
     { "proto",
@@ -542,7 +549,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "socks4; 225, 325: the proxy's type: http, socks4, socks5, "
       "telnet, local-command" },
     { "reason",
-      "100-170 except 103 and 104: a token - gui, cmdline, ipc, "
+      "100-170 except 103, 104 and 163: a token - gui, cmdline, ipc, "
       "ipc-policy, forwarded (a key change or a lock over a connection "
       "bound for agent forwarding, refused by blockforwardedchanges), tray, "
       "cli (116: kageant -R), "
@@ -574,7 +581,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "volume without access lists) or the reason setting them failed, "
       "as text; 905: the reason for the red verdict, as the panel shows "
       "it; 906: why the file was not started (refused), or the signature "
-      "line the question showed (allowed, declined)" },
+      "line the question showed (allowed, declined); 163: not-trusted "
+      "(no entry with the role client matches the program), "
+      "unknown-program (its process id or path could not be read)" },
     { "refused",
       "113: startup keys refused" },
     { "remote",
@@ -615,7 +624,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "141: expiring (a certificate of a key expires within 14 days), "
       "expired, not-yet-valid; "
       "150, 151: done, failed; 152: done, failed (a wrong passphrase), "
-      "cancelled; 160: start, stop; 170: failed; 171: start, resumed "
+      "cancelled; 160: start, stop; 163: refused; 170: failed; 171: start, resumed "
       "(after a crash fragment), rotate, head (every 15 minutes with "
       "new records), stop, config (before a change of agentlog, "
       "agentlogpath or agentlogsink); 201, 301: closed, "

@@ -96,6 +96,15 @@
 #define IDC_SET_L_EXTRAPIPE 365   /* "Additional named pipe" */
 #define IDC_SET_EXTRAPIPE 366     /* [Agent] extrapipe */
 #define IDC_SET_SSHAUTHSOCK 367   /* [Agent] setsshauthsock */
+/* KiTTY: the Clients page */
+#define IDC_SET_L_PIPECLIENTS 368    /* "Pipe clients:" */
+#define IDC_SET_PIPECLIENTS 369      /* the mode, as text */
+#define IDC_SET_PIPECLIENTS_CHG 370  /* Change... (UAC shield) */
+#define IDC_SET_L_PIPEPOLICY 371     /* "Set by the administrator's policy." */
+#define IDC_SET_L_REFUSED 372        /* "Refused since kageant started:" */
+#define IDC_SET_REFUSED 373          /* the refused programs */
+#define IDC_SET_TRUSTCLIENT 374      /* Trust... (UAC shield) */
+#define IDC_SET_L_CLIENTSNOTE 375    /* where the list is */
 
 /* KiTTY: the key-details dialog */
 #define IDC_KEYDETAIL_KEY 100

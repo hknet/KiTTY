@@ -1480,6 +1480,9 @@
 #define KT_TA_NOT_TRUSTABLE                          "Nothing changed: this program cannot be trusted (broken signature, or the file cannot be read)."
 #define KT_CAP_TA_CONFIRM                            "KiTTY++: Trust SSH agent"
 #define KT_TA_CONFIRM_FMT                            "Trust this program as the SSH agent for all users of this PC?\n\nProgram: %s\nEntry: %s\n\nKiTTY++, klink, kscp and ksftp then accept it without a warning. An SSH agent sees every key a session uses and can sign with it."
+/* kageant -trustclient (kitty_trust_confirm_store, role client) */
+#define KT_CAP_TA_CONFIRM_CLIENT                     "kageant: Trust pipe client"
+#define KT_TA_CONFIRM_CLIENT_FMT                     "Trust this program as a pipe client of kageant for all users of this PC?\n\nProgram: %s\nEntry: %s\n\nUnder \"Pipe clients: KiTTY++ programs and trusted programs only\" kageant then serves it. A pipe client can sign with every key kageant holds."
 #define KT_APPS_DETAIL_FILE                          "File: %s"
 #define KT_APPS_DETAIL_SIZE                          "Size: %lu bytes"
 #define KT_APPS_DETAIL_VERSION                       "Version: %s"
@@ -3282,6 +3285,16 @@
         "-anchors file.evtx\n" \
         "        with -verifylog: read the anchors from an exported log\n" \
         "        instead of this computer's Windows Event Log\n" \
+        "-pipeclients trusted|all\n" \
+        "        as an administrator: kageant serves KiTTY++ programs and\n" \
+        "        trusted programs only, or every program, for all users\n" \
+        "        of this PC, after a confirmation. Exit code 0 done,\n" \
+        "        1 failed, 2 declined\n" \
+        "-trustclient program\n" \
+        "        as an administrator: trust the program as a pipe client\n" \
+        "        for all users of this PC, after a confirmation. Exit\n" \
+        "        code 0 done, 1 failed, 2 declined, 3 the program cannot\n" \
+        "        be trusted\n" \
         "-pgpfp\n" \
         "        show the PGP fingerprints of the PuTTY release keys\n" \
         "        (deprecated)\n" \
@@ -3795,6 +3808,29 @@
 #define KT_KASET_TAB_SECURITY                        KT_SECURITY_SECURITY  /* "Security" */
 #define KT_KASET_TAB_MEDIA                           "Removable media"
 #define KT_KASET_TAB_LOG                             "Log"
+#define KT_KASET_TAB_CLIENTS                         "Clients"
+/* the Clients page: "Pipe clients" (kageant_pipeclients_get) and the
+ * programs refused since kageant started */
+#define KT_KAC_MODE_ALL                              "All programs"
+#define KT_KAC_MODE_TRUSTED                          "KiTTY++ programs and trusted programs only"
+#define KT_KAC_BY_POLICY                             "Set by the administrator's policy."
+#define KT_KAC_COL_PROGRAM                           "Program"
+#define KT_KAC_COL_SIGNER                            "Signer"
+#define KT_KAC_COL_TIME                              "Time"
+#define KT_KAC_SIGNER_NONE                           "(unsigned)"
+#define KT_KAC_SIGNER_CANNOT                         "(not judged by this Windows)"
+#define KT_KAC_SIGNER_MODIFIED                       "(broken signature)"
+#define KT_KAC_PROGRAM_UNKNOWN_FMT                   "(pid %lu, program not readable)"
+#define KT_CAP_KA_PIPECLIENTS                        "kageant - pipe clients"
+#define KT_KAC_Q_TRUSTED                             "Serve only KiTTY++ programs and trusted programs on kageant's pipes, for all users of this PC?\n\n" \
+        "Every other program is refused: Windows' ssh.exe and ssh-add, git, WinSCP, FileZilla, scripts and the WSL relay " \
+        "need an entry with the role client first. Windows' own ssh.exe has no signature Windows can read here: its " \
+        "entry is its SHA256, and each Windows update of OpenSSH needs a new one."
+#define KT_KAC_Q_ALL                                 "Serve every program on kageant's pipes, for all users of this PC?"
+/* the notice of a refused pipe client: once per program per run */
+#define KT_KA_PIPECLIENT_TITLE                       "kageant: pipe client refused"
+#define KT_KA_PIPECLIENT_FMT                         "%s was refused: kageant serves KiTTY++ programs and trusted programs only (Settings > Clients). Click here to trust it."
+#define KT_KA_PIPECLIENT_UNKNOWN_FMT                 "A program (pid %lu) was refused: kageant serves KiTTY++ programs and trusted programs only, and this program's file could not be read."
 #define KT_KASET_RETRY_NEVER                         KT_SESSION_NEVER  /* "Never" */
 #define KT_KASET_RETRY_DRIVE                         "From the stored path"
 #define KT_KASET_RETRY_ANYDRIVE                      "From any drive letter"
@@ -5690,6 +5726,13 @@
 #define KT_RC_KEYSETTINGS_KNOWNHOSTS                 "Read the OpenSSH known_hosts file"
 #define KT_RC_KEYSETTINGS_BLOCKFWD                   "&Block changes through agent forwarding (add, remove, lock)"
 #define KT_RC_KEYSETTINGS_ALLOWWMCD                  "Allow requests by window messages (PuTTY before 0.75)"
+/* the Clients page: no accelerators, the letters are taken on this dialog */
+#define KT_RC_KEYSETTINGS_PIPECLIENTS_LABEL          "Pipe clients:"
+#define KT_RC_KEYSETTINGS_PIPECLIENTS_CHANGE         "Change..."
+#define KT_RC_KEYSETTINGS_REFUSED_LABEL              "Refused since kageant started:"
+#define KT_RC_KEYSETTINGS_TRUSTCLIENT                "Trust..."
+#define KT_RC_KEYSETTINGS_CLIENTS_NOTE               "The list of trusted programs: KiTTY++ settings, Application > Security > " \
+        "Trusted Agents. Requests by window messages follow their own setting on the Security page."
 #define KT_RC_KEYSETTINGS_OPENSSHPIPE                "Serve the &Windows OpenSSH agent pipe (ssh.exe, ssh-add, KeePassXC)"
 #define KT_RC_KEYSETTINGS_OSSHSERVICE                "Windows OpenSSH service..."
 #define KT_RC_KEYSETTINGS_EXTRAPIPE                  "Additional named pipe \\\\.\\pipe\\"

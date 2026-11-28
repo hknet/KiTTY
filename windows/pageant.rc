@@ -551,6 +551,28 @@ BEGIN
     LTEXT KT_RC_KEYSETTINGS_LOGCHAIN_HINT,
         IDC_SET_L_LOGCHAINHINT, 16, 178, 268, 18
 
+    /* ---- page 4: Clients ---- */
+    /* "Pipe clients" is read from a policy key or the machine key and
+     * written only by an elevated kageant -pipeclients: the mode is text,
+     * Change... carries the UAC shield. Rows 14 units: the button's height. */
+    LTEXT KT_RC_KEYSETTINGS_PIPECLIENTS_LABEL, IDC_SET_L_PIPECLIENTS,
+        16, 28, 50, 14, SS_CENTERIMAGE
+    LTEXT "", IDC_SET_PIPECLIENTS, 70, 28, 148, 14, SS_CENTERIMAGE
+    PUSHBUTTON KT_RC_KEYSETTINGS_PIPECLIENTS_CHANGE, IDC_SET_PIPECLIENTS_CHG,
+        222, 28, 62, 14
+    /* shown only while a policy sets the mode; Change... is greyed then */
+    LTEXT KT_KAC_BY_POLICY, IDC_SET_L_PIPEPOLICY, 70, 44, 214, 10
+    LTEXT KT_RC_KEYSETTINGS_REFUSED_LABEL, IDC_SET_L_REFUSED,
+        16, 58, 268, 10
+    CONTROL "", IDC_SET_REFUSED, "SysListView32",
+        LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER |
+        WS_BORDER | WS_TABSTOP,
+        16, 70, 268, 80
+    PUSHBUTTON KT_RC_KEYSETTINGS_TRUSTCLIENT, IDC_SET_TRUSTCLIENT,
+        16, 154, 62, 14
+    LTEXT KT_RC_KEYSETTINGS_CLIENTS_NOTE, IDC_SET_L_CLIENTSNOTE,
+        16, 174, 268, 30
+
     DEFPUSHBUTTON KT_WIN_OK, IDOK, 182, 224, 54, 15
     PUSHBUTTON KT_KITTY_CANCEL, IDCANCEL, 240, 224, 54, 15
 END

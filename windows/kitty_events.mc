@@ -188,6 +188,12 @@ Language=English
 %1%npipe: %2%nprogram: %3%nstate: %4%nseq: %5%nsig: %6%nts: %7%nprev: %8%0
 .
 
+MessageId=163
+SymbolicName=KITTY_AGENT_PIPE_CLIENT
+Language=English
+%1%npipe: %2%nprogram: %3%npid: %4%nresult: %5%nreason: %6%nseq: %7%nsig: %8%nts: %9%nprev: %10%0
+.
+
 MessageId=170
 SymbolicName=KITTY_AGENT_LOGROTATE
 Language=English

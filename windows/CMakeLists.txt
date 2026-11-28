@@ -295,6 +295,7 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_title.c     # KiTTY: shared title-suffix composer
   ${CMAKE_SOURCE_DIR}/kitty/kitty_inifile.c  # KiTTY: kitty.ini resolver for satellite binaries
   ${CMAKE_SOURCE_DIR}/kitty/kitty_globalsettings.c   # KiTTY: the one reader and writer of the global settings
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_trustedagents.c   # KiTTY: Pipe clients, -trustclient (the trusted list)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_testdoor_settings.c  # KiTTY: test builds only, KITTY_TEST_SETTINGS_DUMP
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessionpath.c  # KiTTY: session paths + the folder-store walk (no settings library needed)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessorder.c    # KiTTY: the manual order of the Saved Sessions menu

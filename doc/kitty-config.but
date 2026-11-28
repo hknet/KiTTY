@@ -3660,7 +3660,10 @@ roles, signer, issuer and program, for example
 The program field is \c{original:<name>}, \c{file:<name>},
 \c{sha256:<hash>}, or empty for every program of that signer. The user's
 own store (the registry hive of KiTTY++, kitty.ini) is never read for this
-list: any program the user runs could write there.
+list: any program the user runs could write there. The roles are
+\c{agent} (accepted as the SSH agent) and \c{client} (served by kageant
+under \q{Pipe clients}, \k{pageant-clients}), split by a comma. \q{Trust
+this agent...} stores \c{agent}, kageant's \q{Trust...} \c{client}.
 
 \S{kitty-cfg-host-keys} The Host Keys panel
 

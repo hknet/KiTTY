@@ -68,6 +68,13 @@ char *kitty_settings_hardening_dup(const char *name, int *src);
  * value removed). Needs an elevated process. 1 done, 0 failed (the reason
  * in GetLastError()). */
 int kitty_settings_machine_set(const char *name, const char *value);
+/* kageant's "Pipe clients" (REG_SZ "trusted": KiTTY++ programs and trusted
+ * programs only; else every program): read with
+ * kitty_settings_hardening_dup, a policy key, else the machine key, never
+ * kitty.ini or the user's store (a process of the user could set "all"). */
+#define KS_PIPECLIENTS "pipeclients"
+/* 1 when it is "trusted"; src: KS_SOURCE_* of the value (may be NULL) */
+int kitty_settings_pipeclients_trusted(int *src);
 /* The trusted agents list (kitty_trustedagents.h): the REG_SZ values of the
  * subkey TrustedAgents below the machine policy key, the user policy key and
  * the machine key, in that order. Never the user's store: any process of the
