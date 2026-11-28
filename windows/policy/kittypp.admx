@@ -3,7 +3,7 @@
      and en-US\kittypp.adml to %SystemRoot%\PolicyDefinitions\en-US (or to the
      domain's Central Store). Values are written to Software\Policies\kapper.net\KiTTY++
      under HKLM (Computer Configuration) or HKCU (User Configuration). HKLM takes precedence. -->
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="kittypp" namespace="kapper.net.Policies.KiTTYpp" />
   </policyNamespaces>
@@ -11,6 +11,7 @@
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_KiTTYpp_0_85_1_22" displayName="$(string.SUPPORTED_KiTTYpp_0_85_1_22)" />
+      <definition name="SUPPORTED_KiTTYpp_0_85_1_23" displayName="$(string.SUPPORTED_KiTTYpp_0_85_1_23)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -251,6 +252,19 @@
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="PipeClients" class="Both" displayName="$(string.PipeClients)" explainText="$(string.PipeClients_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="pipeclients">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_23" />
+      <enabledValue><string>trusted</string></enabledValue>
+      <disabledValue><delete /></disabledValue>
+    </policy>
+    <policy name="TrustedAgents" class="Both" displayName="$(string.TrustedAgents)" explainText="$(string.TrustedAgents_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.TrustedAgents)">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_23" />
+      <elements>
+        <list id="TrustedAgents_Value" key="Software\Policies\kapper.net\KiTTY++\TrustedAgents" valuePrefix="entry" />
+      </elements>
     </policy>
     <policy name="AgentLog" class="Both" displayName="$(string.AgentLog)" explainText="$(string.AgentLog_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="AgentLog">
       <parentCategory ref="AgentLog" />

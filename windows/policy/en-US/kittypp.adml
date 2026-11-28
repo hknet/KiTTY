@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>KiTTY++</displayName>
   <description>Group Policy settings of KiTTY++ and its SSH agent kageant.</description>
   <resources>
     <stringTable>
       <string id="SUPPORTED_KiTTYpp_0_85_1_22">KiTTY++ 0.85.1.22 and later</string>
+      <string id="SUPPORTED_KiTTYpp_0_85_1_23">KiTTY++ 0.85.1.23 and later</string>
       <string id="Cat_KiTTYpp">KiTTY++</string>
       <string id="Cat_Store">Settings store</string>
       <string id="Cat_Hardening">Hardening</string>
@@ -345,6 +346,18 @@ Registry value: SetSshAuthSock (REG_DWORD).</string>
 Registry value: SetSshAuthSock (REG_DWORD).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PipeClients">Serve only KiTTY++ programs and trusted programs</string>
+      <string id="PipeClients_Help">If you enable this policy setting, kageant serves on its pipes only KiTTY++'s own programs and the programs listed with the role client in &quot;Trusted agents and pipe clients&quot;. Every other program is refused, and the agent log records it (event 163). If you disable or do not configure this policy setting, every program of the user is served. Windows XP cannot report the program of a pipe client: kageant there serves every program.
+
+Registry value: pipeclients (REG_SZ trusted).</string>
+      <string id="TrustedAgents">Trusted agents and pipe clients</string>
+      <string id="TrustedAgents_Help">Lists foreign programs that KiTTY++ trusts. One entry per line: roles|signer|issuer|program.
+
+roles: agent (the terminal, klink, kscp and ksftp accept the program as the SSH agent without the &quot;not verified&quot; warning), client (kageant serves it under &quot;Serve only KiTTY++ programs and trusted programs&quot;), or both, separated by a comma.
+signer, issuer: the CN of the Authenticode signer and the CN of the CA that issued the signing certificate.
+program: original:&lt;name&gt; (the OriginalFilename of the version resource), file:&lt;name&gt; (the file name on disk), sha256:&lt;hex&gt; (an unsigned program, signer and issuer empty), or empty for every program of that signer.
+
+Registry key: TrustedAgents (one REG_SZ value per entry).</string>
       <string id="AgentLog">Enable the agent log</string>
       <string id="AgentLog_Help">If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by &quot;Agent log destination&quot;.
 
@@ -469,6 +482,9 @@ Recommended policy: applies while the user has no value of their own. The mandat
       </presentation>
       <presentation id="ExtraPipe_Recommended">
         <textBox refId="ExtraPipe_Value"><label>Additional named pipe</label></textBox>
+      </presentation>
+      <presentation id="TrustedAgents">
+        <listBox refId="TrustedAgents_Value">Trusted agents and pipe clients</listBox>
       </presentation>
       <presentation id="AgentLogPath">
         <textBox refId="AgentLogPath_Value"><label>Agent log file path</label></textBox>

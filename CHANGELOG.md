@@ -29,8 +29,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   live in the machine key or a policy key (administrator rights). A
   refusal writes agent log record 163 and a notice once per program per
   run. Windows XP does not report the program of a pipe client: there the
-  setting is not offered and kageant serves every program. Refs
-  hknet/KiTTY#29
+  setting is not offered and kageant serves every program. The Group
+  Policy template (revision 1.1) holds both: "Serve only KiTTY++ programs
+  and trusted programs" and the list "Trusted agents and pipe clients".
+  Refs hknet/KiTTY#29
 
 ### Fixed
 

@@ -3664,6 +3664,8 @@ list: any program the user runs could write there. The roles are
 \c{agent} (accepted as the SSH agent) and \c{client} (served by kageant
 under \q{Pipe clients}, \k{pageant-clients}), split by a comma. \q{Trust
 this agent...} stores \c{agent}, kageant's \q{Trust...} \c{client}.
+In the Group Policy template the list is \q{Trusted agents and pipe
+clients}.
 
 \S{kitty-cfg-host-keys} The Host Keys panel
 

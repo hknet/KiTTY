@@ -43,9 +43,13 @@ DOC = ROOT / "docs" / "GROUP-POLICY.md"
 BASELINE = ROOT / "docs" / "policy-baseline.txt"
 # The revision of kittypp.admx and kittypp.adml. Raise it with every change
 # to the policy set (--check compares it with the baseline's).
-REVISION = "1.0"
+REVISION = "1.1"
 # Policies removed on purpose: name -> the release and the reason.
 RETIRED: dict[str, str] = {}
+# The release a policy came with when it is not 0.85.1.22: its "Supported on"
+SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23"}
+FIRST = "0.85.1.22"
+def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
 DOC_END = "<!-- gen-admx: end of the table -->"
 KEY = r"Software\Policies\kapper.net\KiTTY++"
@@ -200,6 +204,19 @@ add("SetSshAuthSock", "SetSshAuthSock", "AgentAccess", B, None,
     "Set SSH_AUTH_SOCK",
     "If you enable this policy setting, the user's SSH_AUTH_SOCK environment variable points to the additional named pipe. Programs started afterwards use it. A value set by someone else is not overwritten.\n\n"
     "Registry value: SetSshAuthSock (REG_DWORD).", True)
+# strdel: Enabled writes the text, Disabled deletes the value
+add("PipeClients", "pipeclients", "AgentAccess", "strdel", "trusted",
+    "Serve only KiTTY++ programs and trusted programs",
+    "If you enable this policy setting, kageant serves on its pipes only KiTTY++'s own programs and the programs listed with the role client in \"Trusted agents and pipe clients\". Every other program is refused, and the agent log records it (event 163). If you disable or do not configure this policy setting, every program of the user is served. Windows XP cannot report the program of a pipe client: kageant there serves every program.\n\n"
+    "Registry value: pipeclients (REG_SZ trusted).", False)
+# list: one REG_SZ value per entry in the subkey valueName, named entry1, entry2, ...
+add("TrustedAgents", "TrustedAgents", "AgentAccess", "list", "entry",
+    "Trusted agents and pipe clients",
+    "Lists foreign programs that KiTTY++ trusts. One entry per line: roles|signer|issuer|program.\n\n"
+    "roles: agent (the terminal, klink, kscp and ksftp accept the program as the SSH agent without the \"not verified\" warning), client (kageant serves it under \"Serve only KiTTY++ programs and trusted programs\"), or both, separated by a comma.\n"
+    "signer, issuer: the CN of the Authenticode signer and the CN of the CA that issued the signing certificate.\n"
+    "program: original:<name> (the OriginalFilename of the version resource), file:<name> (the file name on disk), sha256:<hex> (an unsigned program, signer and issuer empty), or empty for every program of that signer.\n\n"
+    "Registry key: TrustedAgents (one REG_SZ value per entry).", False)
 
 # --- kageant: the agent log
 add("AgentLog", "AgentLog", "AgentLog", B, None,
@@ -262,9 +279,12 @@ def policy_xml(pid, vname, cat, kind, prm, rec):
     sid = name
     head = (f'    <policy name="{name}" class="Both" displayName="$(string.{sid})" '
             f'explainText="$(string.{sid}_Help)" key="{esc(key)}"')
-    parent = f'      <parentCategory ref="{cat}{"_Rec" if rec else ""}" />\n      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />\n'
-    if kind in ("bool", "boolstr", "boolstr_inv"):
-        if kind == "bool":
+    parent = (f'      <parentCategory ref="{cat}{"_Rec" if rec else ""}" />\n'
+              f'      <supportedOn ref="{sup_id(SINCE.get(pid, FIRST))}" />\n')
+    if kind in ("bool", "boolstr", "boolstr_inv", "strdel"):
+        if kind == "strdel":
+            on, off = f'<string>{esc(prm)}</string>', '<delete />'
+        elif kind == "bool":
             on, off = '<decimal value="1" />', '<decimal value="0" />'
         elif kind == "boolstr":
             on, off = '<string>yes</string>', '<string>no</string>'
@@ -280,6 +300,8 @@ def policy_xml(pid, vname, cat, kind, prm, rec):
         el += f'        <decimal id="{pid}_Value" valueName="{vname}" minValue="{lo}" maxValue="{hi}" required="true" />\n'
     elif kind == "text":
         el += f'        <text id="{pid}_Value" valueName="{vname}" maxLength="{prm}" required="true" />\n'
+    elif kind == "list":
+        el += f'        <list id="{pid}_Value" key="{esc(key + chr(92) + vname)}" valuePrefix="{prm}" />\n'
     else:
         el += f'        <enum id="{pid}_Value" valueName="{vname}" required="true">\n'
         for iid, v in prm:
@@ -291,11 +313,13 @@ def policy_xml(pid, vname, cat, kind, prm, rec):
 
 def presentation_xml(pid, kind, prm, rec, display):
     sid = pid + ("_Recommended" if rec else "")
-    if kind in ("bool", "boolstr", "boolstr_inv"):
+    if kind in ("bool", "boolstr", "boolstr_inv", "strdel"):
         return ""
     s = f'      <presentation id="{sid}">\n'
     label = esc(display)
-    if kind == "dec":
+    if kind == "list":
+        s += f'        <listBox refId="{pid}_Value">{label}</listBox>\n'
+    elif kind == "dec":
         s += f'        <decimalTextBox refId="{pid}_Value" defaultValue="{prm[2]}">{label}</decimalTextBox>\n'
     elif kind == "text":
         s += f'        <textBox refId="{pid}_Value"><label>{label}</label></textBox>\n'
@@ -313,9 +337,11 @@ admx = ['<?xml version="1.0" encoding="utf-8"?>\n',
         'xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">\n',
         '  <policyNamespaces>\n    <target prefix="kittypp" namespace="kapper.net.Policies.KiTTYpp" />\n  </policyNamespaces>\n',
         '  <resources minRequiredRevision="1.0" />\n',
-        '  <supportedOn>\n    <definitions>\n      <definition name="SUPPORTED_KiTTYpp_0_85_1_22" '
-        'displayName="$(string.SUPPORTED_KiTTYpp_0_85_1_22)" />\n    </definitions>\n  </supportedOn>\n',
-        '  <categories>\n']
+        '  <supportedOn>\n    <definitions>\n']
+VERSIONS = sorted({FIRST, *SINCE.values()}, key=lambda v: tuple(int(x) for x in v.split(".")))
+for ver in VERSIONS:
+    admx.append(f'      <definition name="{sup_id(ver)}" displayName="$(string.{sup_id(ver)})" />\n')
+admx += ['    </definitions>\n  </supportedOn>\n', '  <categories>\n']
 for cid, parent, _ in CATS:
     admx.append(f'    <category name="{cid}" displayName="$(string.Cat_{cid})">\n')
     if parent:
@@ -329,7 +355,7 @@ for p in P:
         admx.append(policy_xml(p[0], p[1], p[2], p[3], p[4], True))
 admx.append('  </policies>\n</policyDefinitions>\n')
 
-strings = [("SUPPORTED_KiTTYpp_0_85_1_22", "KiTTY++ 0.85.1.22 and later")]
+strings = [(sup_id(ver), f"KiTTY++ {ver} and later") for ver in VERSIONS]
 for cid, _, text in CATS:
     strings.append((f"Cat_{cid}", text))
 pres = []
@@ -376,6 +402,10 @@ def values(kind, prm):
         return "REG_SZ: yes, no"
     if kind == "boolstr_inv":
         return "REG_SZ: no (Enabled), yes (Disabled)"
+    if kind == "strdel":
+        return f"REG_SZ: {prm} (Enabled), the value deleted (Disabled)"
+    if kind == "list":
+        return f"a subkey: one REG_SZ value per entry, named {prm}1, {prm}2, ..."
     if kind == "dec":
         return f"REG_DWORD: {prm[0]} to {prm[1]}, default {prm[2]}"
     if kind == "text":
@@ -405,17 +435,20 @@ outputs = {
 NS = "{http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions}"
 
 def _val(el):
-    """<decimal value="1"/> -> d1, <string>yes</string> -> syes."""
+    """<decimal value="1"/> -> d1, <string>yes</string> -> syes, <delete/> -> x."""
     d = el.find(NS + "decimal")
     if d is not None:
         return "d" + d.get("value")
+    if el.find(NS + "delete") is not None:
+        return "x"
     s = el.find(NS + "string")
     return "s" + (s.text or "")
 
 def contract(admx_bytes):
     """(revision, {policy: (key, {valueName: descriptor})}) of an ADMX.
     Descriptors: bool=<on>/<off>, dec=<lo>..<hi>, text=<maxLength>,
-    enum=<v>,<v>,... (each value d<number> or s<string>)."""
+    enum=<v>,<v>,... (each value d<number> or s<string>), list=<subkey>
+    (under the name <valuePrefix>*). A deleted value is x."""
     root = ET.fromstring(admx_bytes)
     pols = {}
     for p in root.iter(NS + "policy"):
@@ -430,6 +463,9 @@ def contract(admx_bytes):
                 vals[e.get("valueName")] = "dec=%s..%s" % (e.get("minValue"), e.get("maxValue"))
             elif tag == "text":
                 vals[e.get("valueName")] = "text=%s" % e.get("maxLength")
+            elif tag == "list":
+                # the values of a subkey: its name and their prefix hold the GPO
+                vals[e.get("valuePrefix") + "*"] = "list=" + e.get("key")
             elif tag == "enum":
                 vals[e.get("valueName")] = "enum=" + ",".join(
                     _val(i.find(NS + "value")) for i in e.findall(NS + "item"))
@@ -513,7 +549,8 @@ def check_baseline(base, cur_rev, cur, retired):
 def self_test():
     """Each rule of check_baseline must fire on a planted violation."""
     base = ("1", "1.0", {"A": ("K", {"a": "bool=d1/d0"}), "B": ("K", {"b": "dec=0..10"}),
-                         "C": ("K", {"c": "enum=d0,d1"}), "D": ("K", {"d": "text=20"})})
+                         "C": ("K", {"c": "enum=d0,d1"}), "D": ("K", {"d": "text=20"}),
+                         "F": ("K", {"f*": "list=K\\F"})})
     good = {n: (k, dict(v)) for n, (k, v) in base[2].items()}
     cases = {
         "removed": ({n: p for n, p in good.items() if n != "A"}, "1.1"),
@@ -523,6 +560,8 @@ def self_test():
         "range": ({**good, "B": ("K", {"b": "dec=1..10"})}, "1.1"),
         "list": ({**good, "C": ("K", {"c": "enum=d0"})}, "1.1"),
         "length": ({**good, "D": ("K", {"d": "text=10"})}, "1.1"),
+        "subkey": ({**good, "F": ("K", {"f*": "list=K\\G"})}, "1.1"),
+        "prefix": ({**good, "F": ("K", {"g*": "list=K\\F"})}, "1.1"),
         "revision": ({**good, "E": ("K", {"e": "bool=d1/d0"})}, "1.0"),
     }
     failed = [c for c, (cur, rev) in cases.items() if not check_baseline(base, rev, cur, {})]

@@ -356,6 +356,11 @@ issuer empty. Windows XP cannot judge SHA-256 signatures: there only
 reg add "HKLM\Software\Policies\kapper.net\KiTTY++\TrustedAgents" /v agent1 /t REG_SZ /d "agent|Example Corp|Example Code Signing CA|original:agent.exe" /f
 ```
 
+**In the template:** KiTTY++ > kageant (SSH agent) > Requests from client
+programs > **Trusted agents and pipe clients**, one entry per line of its
+list. It writes the values `entry1`, `entry2`, ... and replaces the ones it
+wrote before.
+
 **Set it in the program:** Application > Security > Trusted Agents shows
 the agent that serves now. **Trust this agent...** stores its entry in the
 machine key. The button runs `kitty.exe -trustagent "<program>"` elevated:
@@ -379,6 +384,11 @@ registry. kageant reads it and the list at every new connection.
 reg add "HKLM\Software\Policies\kapper.net\KiTTY++" /v pipeclients /t REG_SZ /d trusted /f
 reg add "HKLM\Software\Policies\kapper.net\KiTTY++\TrustedAgents" /v client1 /t REG_SZ /d "client|Example Corp|Example Code Signing CA|original:tool.exe" /f
 ```
+
+**In the template:** KiTTY++ > kageant (SSH agent) > Requests from client
+programs > **Serve only KiTTY++ programs and trusted programs** (Enabled
+writes `trusted`, Disabled deletes the value), with the entries in
+**Trusted agents and pipe clients**.
 
 A refused program writes event 163 of the agent log once per kageant run.
 Every program without an entry stops working under `trusted`: Windows'
@@ -452,6 +462,8 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Serve the Windows OpenSSH agent pipe | KiTTY++ > kageant (SSH agent) > Requests from client programs | `OpenSSHPipe` | REG_DWORD: 1 on, 0 off | yes |
 | Additional named pipe | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ExtraPipe` | REG_SZ: up to 200 characters | yes |
 | Set SSH_AUTH_SOCK | KiTTY++ > kageant (SSH agent) > Requests from client programs | `SetSshAuthSock` | REG_DWORD: 1 on, 0 off | yes |
+| Serve only KiTTY++ programs and trusted programs | KiTTY++ > kageant (SSH agent) > Requests from client programs | `pipeclients` | REG_SZ: trusted (Enabled), the value deleted (Disabled) | no |
+| Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `TrustedAgents` | a subkey: one REG_SZ value per entry, named entry1, entry2, ... | no |
 | Enable the agent log | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLog` | REG_DWORD: 1 on, 0 off | yes |
 | Agent log file path | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogPath` | REG_SZ: up to 260 characters | yes |
 | Agent log destination | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogSink` | REG_SZ: file, eventlog, both | yes |

@@ -931,7 +931,9 @@ administrator. That copy shows a confirmation, \q{No} the default. A
 policy greys the button and shows \q{Set by the administrator's
 policy.} kageant reads the setting and the list at every new
 connection: a change counts from the next connection, without a
-restart.
+restart. In the Group Policy template the setting is \q{Serve only
+KiTTY++ programs and trusted programs}, the list \q{Trusted agents and
+pipe clients} (the source tree's \c{docs/GROUP-POLICY.md}).
 
 \q{Refused since kageant started} lists each refused program once,
 newest first: its path, its signer and the time. \q{Trust...} starts
