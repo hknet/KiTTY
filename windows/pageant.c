@@ -6082,6 +6082,21 @@ static DWORD kac_elev_err;        /* ShellExecuteEx's error (code KAC_EXIT_LAUNC
 static char *kac_trust_path;      /* the program of the running -trustclient */
 enum { KAGEANT_ELEV_MODE, KAGEANT_ELEV_TRUST };
 
+/* Whether this Windows reports a pipe client's process: Windows XP has no
+ * GetNamedPipeClientProcessId (handle-socket.c finds no client pid), so
+ * "trusted" cannot judge anyone there. Then it is not offered, an elevated
+ * -pipeclients trusted is refused, and a value already set (machine key,
+ * policy) is not applied: every program is served, with one record and one
+ * notice per run. */
+static bool kac_can_judge(void)
+{
+    static int known = -1;
+    if (known < 0)
+        known = GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                               "GetNamedPipeClientProcessId") != NULL;
+    return known;
+}
+
 /* The row's Program text (sfree it) and its Time text into `when`. */
 static char *kac_row_text(const struct kac_refused *r, char *when, size_t wsz)
 {
@@ -6116,7 +6131,7 @@ static void keysettings_clients_buttons(HWND hwnd)
     int busy = kac_elev_busy != 0;
     (void)kageant_pipeclients_get(&src);
     EnableWindow(GetDlgItem(hwnd, IDC_SET_PIPECLIENTS_CHG),
-                 !busy && src != KS_SOURCE_MACHINE_POLICY &&
+                 !busy && kac_can_judge() && src != KS_SOURCE_MACHINE_POLICY &&
                  src != KS_SOURCE_USER_POLICY);
     EnableWindow(GetDlgItem(hwnd, IDC_SET_TRUSTCLIENT),
                  !busy && kac_selected(hwnd) >= 0);
@@ -6126,11 +6141,13 @@ static void keysettings_clients_fill(HWND hwnd)
 {
     HWND lv = GetDlgItem(hwnd, IDC_SET_REFUSED);
     int src, on = kageant_pipeclients_get(&src), i;
+    int judge = kac_can_judge();
     SetDlgItemText(hwnd, IDC_SET_PIPECLIENTS,
-                   on ? KT_KAC_MODE_TRUSTED : KT_KAC_MODE_ALL);
+                   on && judge ? KT_KAC_MODE_TRUSTED : KT_KAC_MODE_ALL);
     /* the policy line is text, not shown or hidden: page switching owns
-     * the visibility */
+     * the visibility. On Windows XP it holds why the mode is not there. */
     SetDlgItemText(hwnd, IDC_SET_L_PIPEPOLICY,
+                   !judge ? KT_KAC_XP_NA :
                    (src == KS_SOURCE_MACHINE_POLICY ||
                     src == KS_SOURCE_USER_POLICY) ? KT_KAC_BY_POLICY : "");
     ListView_DeleteAllItems(lv);
@@ -10315,6 +10332,26 @@ static bool kageant_accept_client(unsigned long pid, const void *listener)
     bool ok;
     if (!kageant_pipeclients_get(NULL) || pid == GetCurrentProcessId())
         return true;
+    if (!kac_can_judge()) {
+        /* Windows XP: "trusted" set, nobody can be judged - every program
+         * is served; the record and the notice once per run */
+        static bool told;
+        if (!told) {
+            told = true;
+            kitty_audit("pipe-client", "pipe", "", "program", "",
+                        "pid", NULL, "result", "served",
+                        "reason", "not-on-xp", (const char *)NULL);
+            if (kageant_notify_get() && traywindow) {
+                kageant_trace_notice(KT_KA_PIPECLIENT_XP_TITLE,
+                                     KT_KA_PIPECLIENT_XP);
+                kitty_notice_show(KT_KA_PIPECLIENT_XP_TITLE,
+                                  KT_KA_PIPECLIENT_XP, KAGEANT_NOTICE_WARN,
+                                  kageant_notice_seconds(12), traywindow,
+                                  KAGEANT_WM_NOTICE_CLIENTS);
+            }
+        }
+        return true;
+    }
     path = pid ? kageant_req_path_dup(pid) : NULL;
     c = path ? kac_lookup(path) : NULL;
     ok = c && (c->ours ||
@@ -11093,7 +11130,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int rc;
         if (!trusted && stricmp(cli_pipeclients, "all"))
             rc = 3;
-        else if (!kitty_trust_ask(trusted ? KT_KAC_Q_TRUSTED : KT_KAC_Q_ALL,
+        else if (trusted && !kac_can_judge()) {
+            /* Windows XP: the mode cannot judge anyone (kac_can_judge) */
+            kageant_cli_report(KT_KAC_XP_REFUSED, KT_CAP_KA_PIPECLIENTS,
+                               MB_ICONERROR);
+            rc = 1;
+        } else if (!kitty_trust_ask(trusted ? KT_KAC_Q_TRUSTED : KT_KAC_Q_ALL,
                                   KT_CAP_KA_PIPECLIENTS))
             rc = 2;
         else

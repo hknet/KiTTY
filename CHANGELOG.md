@@ -28,7 +28,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   "Trust..." gives one an entry. The setting `pipeclients` and the list
   live in the machine key or a policy key (administrator rights). A
   refusal writes agent log record 163 and a notice once per program per
-  run. Refs hknet/KiTTY#29
+  run. Windows XP does not report the program of a pipe client: there the
+  setting is not offered and kageant serves every program. Refs
+  hknet/KiTTY#29
 
 ### Fixed
 

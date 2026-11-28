@@ -462,7 +462,7 @@ BEGIN
     /* [Agent] blockforwardedchanges (default yes) */
     AUTOCHECKBOX KT_RC_KEYSETTINGS_BLOCKFWD, IDC_SET_BLOCKFWD,
         16, 61, 268, 10
-    /* [Agent] allowwmcopydata (default yes): WM_COPYDATA requests; no
+    /* [Agent] allowwmcopydata (default no): WM_COPYDATA requests; no
      * accelerator either */
     AUTOCHECKBOX KT_RC_KEYSETTINGS_ALLOWWMCD, IDC_SET_ALLOWWMCD,
         16, 72, 268, 10

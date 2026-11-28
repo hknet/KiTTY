@@ -385,8 +385,13 @@ Every program without an entry stops working under `trusted`: Windows'
 `ssh.exe` and `ssh-add.exe`, git, WinSCP, FileZilla, scripts, the WSL
 relay. Windows' own OpenSSH binaries carry no signature of their own:
 their entry is `sha256:`, and each Windows update of OpenSSH needs a new
-one. Windows XP reports no pipe client: there `trusted` refuses every
-program. Requests by window messages follow `allowwmcopydata` instead.
+one. Windows XP does not report the program of a pipe client: kageant
+there ignores `trusted`, serves every program, writes event 163 with the
+reason `not-on-xp` once per run and shows a notice. The template cannot
+leave XP out: its "Supported on" line is only shown in the editor. To keep
+XP machines out of the GPO, give it a WMI filter such as
+`SELECT * FROM Win32_OperatingSystem WHERE Version >= "6"`. Requests by
+window messages follow `allowwmcopydata` instead.
 
 **Set it in the program:** kageant > Settings > Clients. **Change...** runs
 `kageant.exe -pipeclients trusted` (or `all`, which removes the value)

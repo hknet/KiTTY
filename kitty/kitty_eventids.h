@@ -187,7 +187,8 @@ static const struct kitty_eventid kitty_eventids[] = {
       "pipe program state seq sig ts prev",
       "Information (Warning for held)" },
     /* a pipe client refused under "Pipe clients: KiTTY++ programs and
-     * trusted programs only": once per program per run */
+     * trusted programs only": once per program per run; on Windows XP,
+     * which reports no pipe client, "served" once per run */
     { 163, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "pipe-client",
       "pipe program pid result reason seq sig ts prev",
       "Warning" },
@@ -583,7 +584,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "it; 906: why the file was not started (refused), or the signature "
       "line the question showed (allowed, declined); 163: not-trusted "
       "(no entry with the role client matches the program), "
-      "unknown-program (its process id or path could not be read)" },
+      "unknown-program (its process id or path could not be read), "
+      "not-on-xp (result served: Windows XP reports no pipe client, "
+      "every program is served)" },
     { "refused",
       "113: startup keys refused" },
     { "remote",
@@ -624,7 +627,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "141: expiring (a certificate of a key expires within 14 days), "
       "expired, not-yet-valid; "
       "150, 151: done, failed; 152: done, failed (a wrong passphrase), "
-      "cancelled; 160: start, stop; 163: refused; 170: failed; 171: start, resumed "
+      "cancelled; 160: start, stop; 163: refused, served (once per run "
+      "on Windows XP); 170: failed; 171: start, resumed "
       "(after a crash fragment), rotate, head (every 15 minutes with "
       "new records), stop, config (before a change of agentlog, "
       "agentlogpath or agentlogsink); 201, 301: closed, "

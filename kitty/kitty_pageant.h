@@ -308,7 +308,7 @@ char *kageant_rules_kept_take(void);
 void kageant_rules_hint_notice(const char *title, const char *text);
 /* kageant_fwd_blocked_hook (pageant.h): the setting, and the record */
 int  kageant_fwd_blocked(int op, const char *fp);
-/* requests by window messages (WM_COPYDATA) accepted (default yes) */
+/* requests by window messages (WM_COPYDATA) accepted (default no) */
 int  kageant_allowwmcopydata_get(void);
 int  kageant_allowwmcopydata_set(int on);
 /* "Pipe clients": 1 KiTTY++ programs and trusted programs only (role

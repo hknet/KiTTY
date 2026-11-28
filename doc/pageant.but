@@ -910,8 +910,13 @@ stamp of a 32-bit release where Windows cannot judge the signature.
 Windows OpenSSH agent pipe, the additional named pipe and the
 \c{-unix} socket. kageant closes the connection before the first
 request. A program whose process or file kageant cannot read is
-refused too. Windows XP reports no pipe client: there every program is
-refused.
+refused too.
+
+\b Windows XP does not report the program of a pipe client: there the
+setting is not offered, \c{-pipeclients trusted} is refused, and a value
+already set is not applied. kageant serves every program, writes the
+record \c{pipe-client} with the result \c{served} and the reason
+\c{not-on-xp} once per run and shows a notice.
 
 Requests by window messages are not pipe clients: their own setting
 applies (\k{pageant-wmcopydata}).

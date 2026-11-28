@@ -1329,8 +1329,8 @@ Source `KiTTY++_agent`, `%1` = `pipe-client`.
 | `%2` | `pipe` | the full name of the pipe the program connected to, or the path of the -unix socket |
 | `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read |
 | `%4` | `pid` | the process that asked the agent, empty when none did |
-| `%5` | `result` | the outcome; refused |
-| `%6` | `reason` | not-trusted (no entry with the role client matches the program), unknown-program (its process id or path could not be read) |
+| `%5` | `result` | the outcome; refused, served (once per run on Windows XP) |
+| `%6` | `reason` | not-trusted (no entry with the role client matches the program), unknown-program (its process id or path could not be read), not-on-xp (result served: Windows XP reports no pipe client, every program is served) |
 | `%7` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
 | `%8` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
 | `%9` | `ts` | the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone |

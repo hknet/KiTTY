@@ -3814,6 +3814,9 @@
 #define KT_KAC_MODE_ALL                              "All programs"
 #define KT_KAC_MODE_TRUSTED                          "KiTTY++ programs and trusted programs only"
 #define KT_KAC_BY_POLICY                             "Set by the administrator's policy."
+/* Windows XP: no GetNamedPipeClientProcessId, so no client can be judged */
+#define KT_KAC_XP_NA                                 "Windows XP does not report the program of a pipe client: \"KiTTY++ programs and trusted programs only\" needs Windows Vista or later."
+#define KT_KAC_XP_REFUSED                            "\"KiTTY++ programs and trusted programs only\" needs Windows Vista or later: Windows XP does not report the program of a pipe client."
 #define KT_KAC_COL_PROGRAM                           "Program"
 #define KT_KAC_COL_SIGNER                            "Signer"
 #define KT_KAC_COL_TIME                              "Time"
@@ -3830,7 +3833,10 @@
 /* the notice of a refused pipe client: once per program per run */
 #define KT_KA_PIPECLIENT_TITLE                       "kageant: pipe client refused"
 #define KT_KA_PIPECLIENT_FMT                         "%s was refused: kageant serves KiTTY++ programs and trusted programs only (Settings > Clients). Click here to trust it."
-#define KT_KA_PIPECLIENT_UNKNOWN_FMT                 "A program (pid %lu) was refused: kageant serves KiTTY++ programs and trusted programs only, and this program's file could not be read."
+/* the notice on Windows XP with "trusted" set: once per run */
+#define KT_KA_PIPECLIENT_XP_TITLE                    "kageant: pipe clients"
+#define KT_KA_PIPECLIENT_XP                          "\"KiTTY++ programs and trusted programs only\" is set, but Windows XP does not report the program of a pipe client. kageant serves every program."
+#define KT_KA_PIPECLIENT_UNKNOWN_FMT                "A program (pid %lu) was refused: kageant serves KiTTY++ programs and trusted programs only, and this program's file could not be read."
 #define KT_KASET_RETRY_NEVER                         KT_SESSION_NEVER  /* "Never" */
 #define KT_KASET_RETRY_DRIVE                         "From the stored path"
 #define KT_KASET_RETRY_ANYDRIVE                      "From any drive letter"
