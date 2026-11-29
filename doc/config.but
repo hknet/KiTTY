@@ -1343,7 +1343,10 @@ close the window on exit; \q{Never} means never close on exit
 third setting, and the default one, is \q{Only on clean exit}. In this
 mode, a session which terminates normally will cause its window to
 close, but one which is aborted unexpectedly by network trouble or a
-confusing message from the server will leave the window up.
+confusing message from the server will leave the window up. For a Local
+session a clean exit is exit code 0: a program that ends with another
+code leaves the window up with \q{Process exited with code N} in it.
+A WSL distribution stopped under the session ends \c{wsl.exe} with 1.
 
 \S{config-warnonclose} \q{Warn before \i{closing window}}
 

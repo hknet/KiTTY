@@ -6813,6 +6813,13 @@ static void exit_callback(void *vctx)
         bool coe_close = (close_on_exit == FORCE_ON ||
                           (close_on_exit == AUTO && exitcode != INT_MAX));
 #ifdef MOD_PERSO
+        /* KiTTY: a Local session's program is a clean exit only with exit
+         * code 0. Any other code leaves the window up with the exit line
+         * below. wsl.exe ends with 1 when WSL is stopped under it: the
+         * window used to vanish as if the user had typed exit. */
+        if (close_on_exit == AUTO && exitcode != 0 &&
+            kitty_session_is_local(wgs->conf))
+            coe_close = false;
         /* KiTTY: not while the Event Log is open - see kitty_eventlog_is_open().
          * Say so in the log itself, which is the window the user is reading. */
         if (coe_close && kitty_eventlog_is_open()) {
@@ -6850,6 +6857,12 @@ static void exit_callback(void *vctx)
                 /* A Local session: the program ended, with its exit code;
                  * no remote host was involved. */
                 bool local = kitty_session_is_local(wgs->conf);
+                if (local) {
+                    /* the Terminal Window's Event Log too */
+                    char *ev = dupprintf(KT_TWIN_PROCESS_EXITED_FMT, exitcode);
+                    logevent(wgs->logctx, ev);
+                    sfree(ev);
+                }
                 if (!GetModalErrorsFlag() && wgs->term) {
                     char *line = local ?
                         dupprintf(KT_TWIN_PROCESS_EXITED_INLINE,

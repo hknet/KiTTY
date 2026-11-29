@@ -66,6 +66,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- A Local session window closed without a trace when its program ended
+  with an error, for example when WSL was stopped under it: "Only on clean
+  exit" counted any exit code as clean. For a Local session it now closes
+  only on exit code 0. Any other code leaves the window open with "Process
+  exited with code N" in the terminal and in the Terminal Window's Event Log.
 - kageant: a program that connected to one of its pipes and closed the
   connection at once could stop kageant listening on that pipe. Every
   later client then waited for a free pipe instance and ssh-add did not
