@@ -57,6 +57,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- `kitty++.icl`, the session icons, holds only its icons and version
+  information now, without start-up code. It is signed like the programs.
+  Several virus scanners flagged the unsigned file of 0.85.1.22-beta.
 - The checkbox "Only while this window has focus" (Remote clipboard) reads
   "Only while the terminal window has focus".
 - The Application panels no longer end with the line "Settings here are

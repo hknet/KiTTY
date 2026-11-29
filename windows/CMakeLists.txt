@@ -1148,7 +1148,12 @@ set_target_properties(kitty PROPERTIES WIN32_EXECUTABLE ON)
 # the terminals load it as data. Built and shipped beside kitty.exe.
 add_library(kittypp_icons SHARED kittypp_icons.rc)
 set_target_properties(kittypp_icons PROPERTIES OUTPUT_NAME "kitty++" PREFIX "" SUFFIX ".icl" LINKER_LANGUAGE C)
-target_link_options(kittypp_icons PRIVATE -s)   # the start-up code mingw adds never runs: loaded as data
+# A pure resource DLL: no C runtime, no start-up code, no TLS, no imports,
+# entry point 0 (GNU ld takes "-e 0" as an address). The mingw start-up code
+# it carried before never ran (every reader loads it as data:
+# kitty_params.c, kitty_sessicon.c), but an unsigned DLL with a little code,
+# a TLS callback and a large blob was what several virus scanners flagged.
+target_link_options(kittypp_icons PRIVATE -s -nostdlib -nostartfiles -Wl,-e,0)
 add_dependencies(kitty kittypp_icons)
 
 # ===================== KiTTY PORTABLE target =====================
