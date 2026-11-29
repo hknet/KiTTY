@@ -54,6 +54,7 @@ AI agentic use cases: [docs/AGENTIC-USE.md](docs/AGENTIC-USE.md) is for the huma
   - [SSH handler (URL/OS integration)](#ssh-handler-urlos-integration)
   - [Applications: the programs that travel with the install, checked](#applications-the-programs-that-travel-with-the-install-checked)
   - [Warning when an unverified agent serves your keys](#warning-when-an-unverified-agent-serves-your-keys)
+  - [Busy agent pipe: a set wait, never window messages](#busy-agent-pipe-a-set-wait-never-window-messages)
   - [Trusted agents: foreign SSH agents an administrator accepts](#trusted-agents-foreign-ssh-agents-an-administrator-accepts)
   - [kageant pipe clients: KiTTY++ programs and trusted programs only](#kageant-pipe-clients-kitty-programs-and-trusted-programs-only)
 - **Technical features**
@@ -1015,6 +1016,14 @@ Turn the warning off if you deliberately use an agent that cannot be verified an
 
 (no screenshot)
 
+### Busy agent pipe: a set wait, never window messages
+
+When every instance of the SSH agent's pipe is taken, a terminal window, klink, kscp and ksftp wait up to a set time for one to come free (default 5 seconds, 0 to 60). Then the agent request fails with the line "SSH agent pipe busy: no answer within N s", in the Terminal Window's Event Log (the window shows it) and on standard error of the console tools. A request to an agent with a pipe never falls back to window messages: kageant refuses those by default. Window messages are used only where no pipe exists at all (Pageant before 0.75).
+
+**How to enable:** **Application > Security**, group *SSH key authentication*, *"Busy agent pipe: wait up to, in seconds (0 = no wait)"*. Stored per installation (`[KiTTY] agentpipewait` in `kitty.ini`). The Group Policy "Busy agent pipe: maximum wait (seconds)" sets it for every user.
+
+(no screenshot)
+
 ### Trusted agents: foreign SSH agents an administrator accepts
 
 **Application > Security > Trusted Agents** lists the foreign agents (Bitwarden, KeeAgent, gpg-agent, stock Pageant) that the terminal, klink, kscp and ksftp accept without the warning above. An entry is the signer and the issuing CA of the program's Authenticode signature plus the `OriginalFilename` of its version resource. The signature covers that resource: a renamed copy of another program of the same signer does not match. An unsigned program is entered by its SHA-256 (each update needs a new entry). The panel shows the agent that serves now; *Trust this agent...* adds it, *Remove...* takes an entry out.
@@ -1601,7 +1610,7 @@ A program on the remote host — `tmux`, `vim`, `nvim`, or anything that emits t
 
 **Deny**, **Allow** or **Ask**, per session.
 
-**Reads are the other direction, and are treated very differently.** Here the host requests *your* clipboard from KiTTY++ — the exfiltration risk for which upstream PuTTY omits OSC 52 altogether. A clipboard holds a password often enough to matter, and the host chooses the moment of the request, so reads default to **Deny** and there is deliberately **no Allow setting**. A read can be permitted only by answering the prompt, which shows how much text would be sent and the first few characters of it, and which offers to allow that one request, the next few minutes, a number of requests, or the rest of the session. **Deny** is the default button, the narrowest option is pre-selected, and no permission to read is ever written to disk.
+**Reads are the other direction, and are treated very differently.** Here the host requests *your* clipboard from KiTTY++ — the exfiltration risk for which upstream PuTTY omits OSC 52 altogether. A clipboard holds a password often enough to matter, and the host chooses the moment of the request, so reads default to **Deny**. **Ask** is the recommended setting: a read is then permitted only by answering the prompt, which shows how much text would be sent and the first few characters of it, and which offers to allow that one request, the next few minutes, a number of requests, or the rest of the session. **Deny** is the default button, the narrowest option is pre-selected, and no answer to the prompt is written to disk. **Allow** sends the clipboard without a prompt, for sessions whose programs you trust, such as a local WSL shell or your own hosts. The focus rule and the read limits still apply. But once the terminal window has the focus, a program in it reads whatever the clipboard holds, a password copied for another program included.
 
 Three protections apply to every clipboard protocol at once:
 
@@ -1811,6 +1820,8 @@ KiTTY++ can host a Cygwin shell inside its terminal window through PuTTY's local
 **What is different from a network session:** no proxy (workplace proxy mode included), no port knocking and no automatic reconnect - Restart Session starts the program again. When the program ends, the terminal shows `Process exited with code N`. The window title is the session name (else the program) combined with the title the program sets, as **Window → Title & Icon → Combine Host-Title and Window-Title** decides. The Windows Event Log records 200/201 with protocol `conpty` and the program as the host.
 
 **What ConPTY changes on the way** (measured on Windows 11 26200): OSC 52, 7, 133, 9, 9;4, 777, 7501, 3008, 0 and 1337 pass unchanged, iTerm2 inline images (`OSC 1337 ; File=`) included. OSC 8 links gain an `id=`. OSC 1 and OSC 2 arrive as OSC 0, so the window title and the icon title are one title. Synchronized output (`CSI ? 2026 h/l`) has no effect: the pseudo-console moves it in front of the text. Sixel images, kitty graphics and far2l's extensions are dropped. Output after a far2l sequence is lost up to the next string terminator (`ESC \`). These are properties of Windows' pseudo-console, not of KiTTY++. For far2l, connect to the WSL distribution over SSH instead: with no pseudo-console in between, every sequence above passes. WSL stops a distribution about 15 seconds after its last `wsl.exe` program ends, sshd and its open SSH sessions included (measured with WSL 2.7.13). Keep it running with an open Local session, `wsl.exe -d <distribution> --exec sleep infinity` or `instanceIdleTimeout=-1` under `[general]` in `%UserProfile%\.wslconfig`. In a Local session, start far2l with `far2l --tty --nodetect=f` (or `export FAR2L_ARGS="--tty --nodetect=f"`). It then sends no extension sequences and works without the far2l clipboard, images and keys. A WSL distribution stays running while its Local session is open.
+
+**Shift+Enter and the kitty keyboard protocol in a Local session.** A program that detects the kitty keyboard protocol sends the query `CSI ? u` followed by `CSI c`. Windows' pseudo-console answers `CSI c` itself, before KiTTY++'s answer to the query arrives (measured with conhost.exe 10.0.26100). The pi agent sends the same query, then switches the protocol on (`CSI > 7 u`) and gets Shift+Enter. A program that sends the query but never switches the protocol on gets Shift+Enter as Enter. PowerShell shows a PC's version with `(Get-Item "$env:SystemRoot\System32\conhost.exe").VersionInfo.ProductVersion`. KiTTY++ has the protocol: once a program switches it on, Shift+Enter goes out as `CSI 13 ; 2 u` and passes the pseudo-console unchanged. Microsoft's own ConPTY package 1.25, the one Windows Terminal uses, passes `CSI c` on to the terminal. There the detection works. Until then: a session over SSH to the WSL distribution.
 
 `kitty_pterm.exe`, the separate local terminal of earlier versions, is no longer shipped.
 

@@ -132,6 +132,7 @@ static const char *agent_socket_path(void)
 
 /* KiTTY: the held agent connection (putty.h) is a Windows named-pipe
  * feature. Here there is none: the callers use agent_query(). */
+bool agent_pipe_exists(void) { return false; }
 agent_connection *agent_conn_open(void) { return NULL; }
 agent_pending_query *agent_conn_query(
     agent_connection *conn, strbuf *query, void **out, int *outlen,

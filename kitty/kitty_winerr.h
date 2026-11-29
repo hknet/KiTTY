@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include "kitty_text.h"   /* KT_WRITE_HINT_*: kitty_write_hint */
 
 static const char *kitty_win_reason(DWORD err)
 {
@@ -51,6 +52,19 @@ static const char *kitty_win_reason(DWORD err)
     else
         snprintf(buf, sizeof(buf), "Windows error %lu", (unsigned long)err);
     return buf;
+}
+
+/* The hint after a failed write's reason, with its leading space, or "" when
+ * the error adds no hint. replace: the write replaces the whole file
+ * (kitty_write_file_whole), where access denied may also be a file another
+ * program holds open without delete sharing. */
+static inline const char *kitty_write_hint(DWORD err, int replace)
+{
+    if (err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION)
+        return " " KT_WRITE_HINT_HELD;
+    if (err == ERROR_ACCESS_DENIED)
+        return replace ? " " KT_WRITE_HINT_DENIED_OR_HELD : " " KT_WRITE_HINT_DENIED;
+    return "";
 }
 
 #endif /* KITTY_WINERR_H */

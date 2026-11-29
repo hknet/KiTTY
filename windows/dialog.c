@@ -1331,14 +1331,6 @@ HWND kitty_cfg_item(HWND dlg, int id);
  */
 static int kitty_cfg_scroll_y = 0;
 
-/* For code that moves a control to an absolute place in the host after the
- * layout - the application panels' footer pin: the host's children all sit
- * this much higher than their laid-out position while it is scrolled. */
-int kitty_cfg_scroll_offset(void)
-{
-    return kitty_cfg_scroll_y;
-}
-
 /* Pixels one wheel notch scrolls: the user's own "lines to scroll" setting,
  * times a text line. SPI_GETWHEELSCROLLLINES returns WHEEL_PAGESCROLL when
  * they have asked for a page at a time. */
@@ -2002,23 +1994,6 @@ static void kitty_cfg_layout_relayout(HWND hwnd)
      * with the button row, and has to be told so. */
     kitty_cfg_buttonrow_top = kitty_cfg_buttonrow_top_base +
         ((rc.bottom - rc.top) - kitty_cfg_basesize.cy);
-    /* Everything pinned to the panel area's bottom edge - the Proxy panel's
-     * pre-set loader and the application panels' footers - follows the edge,
-     * which just moved. (Stubbed to nothing in the stock variants.) */
-    {
-        extern void kitty_config_pin_bottoms(void);
-        kitty_config_pin_bottoms();
-    }
-    /* ...which changes how tall those panels are: a footer pinned to the
-     * bottom of a tall box made its panel as tall as that box, and the height
-     * measured then stayed when the box was made shorter again - the panel
-     * scrolled, top cut off, over empty space. So every cached panel is
-     * measured again, now the pins have moved; their controls all sit at the
-     * host's scroll offset, which is added back. */
-    for (size_t i = 0; i < kitty_cfg_npanels; i++) {
-        int m = kitty_cfg_panel_measure(kitty_cfg_panels[i]);
-        kitty_cfg_panels[i]->content_h = m ? m + kitty_cfg_scroll_y : 0;
-    }
     /* The visible panel now has more (or less) area to be seen in. Keep where
      * the reader had scrolled to; the bar clamps it. */
     if (kitty_cfg_active_panel)
@@ -2785,9 +2760,7 @@ void kitty_cfgbox_apply_fixed_size(void)
      * the client, computed from the two styles' frames at the window's DPI.
      * The client never changes, so no WM_SIZE runs. Two steps (frame first,
      * then the outer edge corrected by what the client gained) sent two
-     * WM_SIZEs: each moved the "saved as you change them" footer and laid
-     * the fill panels out again, and the footer's first position stayed on
-     * the screen as a second copy of its text.
+     * WM_SIZEs. Each laid the fill panels out again.
      */
     GetClientRect(hwnd, &before);
     SetWindowLongPtr(hwnd, GWL_STYLE, want);

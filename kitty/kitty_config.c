@@ -233,8 +233,6 @@ void kitty_config_panel_placed(const char *path)
     const struct kitty_panel_hook *h = kitty_panel_hook_for(path);
     if (h && h->placed)
         h->placed();
-    if (path)
-        kitty_config_footer_pin(path);  /* the app panels' footer, likewise */
 }
 
 /* A panel switch. */

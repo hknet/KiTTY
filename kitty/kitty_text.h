@@ -88,10 +88,6 @@
 #define KT_MIG_BOX_DROPPED "\r\n\r\nNot carried over: %s."
 #define KT_MIG_BOX_SEEHELP "\r\nWhy: see Importing old sessions in the help."
 
-/* ---- Application panels, shared ---- */
-
-#define KT_APP_SAVED_LIVE  "Settings here are saved as you change them."
-
 
 /* ------------------------------------------------------------------ *
  * The configuration box, panel by panel, in the order the panels are
@@ -645,7 +641,12 @@
 #define KT_REMOTE_CLIPBOARD_ASK                      "Ask"
 #define KT_REMOTE_CLIPBOARD_WRITES_HOST_SETS_YOUR_CLIPBOARD "Writes - host sets your clipboard (OSC 52):"
 #define KT_REMOTE_CLIPBOARD_READS_HOST_ASKS_FOR_YOUR "Reads - host asks for your clipboard (OSC 52):"
-#define KT_REMOTE_CLIPBOARD_ONLY_WHILE_THIS_WINDOW_HAS "Only while this window has focus"
+#define KT_REMOTE_CLIPBOARD_ONLY_WHILE_THIS_WINDOW_HAS "Only while the terminal window has focus"
+/* under the focus checkbox: what Allow for reads means */
+#define KT_REMOTE_CLIPBOARD_READS_ALLOW_NOTE         "\"Only while the terminal window has focus\" stops reads while " \
+        "the terminal window is in the background. With Allow, a program in this " \
+        "terminal window reads the clipboard as soon as the terminal window has the " \
+        "focus, a password copied for another program included. Ask is recommended."
 /* KiTTY far2l images: per session, on the same panel as the far2l clipboard */
 #define KT_REMOTE_CLIPBOARD_SHOW_FAR2L_IMAGES        "Show far2l images"
 
@@ -1178,6 +1179,8 @@
 #define KT_SEC_HARD_FAILED_FMT                       "Nothing changed: %s"
 #define KT_SECURITY_SSH_AGENT                        "SSH key authentication"
 #define KT_SECURITY_WARN_WHEN_AN_UNVERIFIED_AGENT    "Warn if an unknown agent serves our SSH keys"
+/* [KiTTY] agentpipewait (agent-client.c agent_pipe_open) */
+#define KT_SECURITY_AGENT_PIPE_WAIT                  "Busy agent pipe: wait up to, in seconds (0 = no wait):"
 #define KT_SECURITY_WINDOWS_SUPPORTED_FEATURES       "Windows: supported features"
 #define KT_SECURITY_NOTIFY_UNSUPPORTED_LIBS          "Report missing Windows features in terminal"
 #define KT_SECURITY_MISSING_CAN_LIMIT                "Missing libraries can limit:"
@@ -2207,7 +2210,10 @@
 #define KT_MAIN_INFO_CLEANING_BACKUP                 "Cleaning backup registry"
 #define KT_MAIN_INFO_SAVING_REGISTRY                 "Saving registry"
 #define KT_MAIN_INFO_PREPARING_REGISTRY              "Preparing local registry"
-#define KT_MAIN_INI_CREATE_FAILED                    "Unable to create configuration file !"
+/* kitty_params.c CreateDefaultIniFile: the file and Windows' reason */
+#define KT_MAIN_INI_CREATE_FAILED_FMT                "KiTTY++ could not create\n" \
+        "    %s\n" \
+        "(%s). Settings are not saved in this run."
 #define KT_MAIN_INFO_LOADING_SESSIONS                "Loading saved sessions."
 #define KT_MAIN_INFO_LOADING_FROM_FILE               "Loading saved sessions from file."
 #define KT_MAIN_INFO_FIRST_RUN_PUTTY                 "First time running. Loading saved sessions from PuTTY registry."
@@ -2259,17 +2265,24 @@
 #define KT_MAIN_LOAD_FAILED_FMT                      "The sessions could not be loaded from the backup:\n\n" \
         "    %s\n\n" \
         "KiTTY++ goes on without what did not load. The file is unchanged."
-/* kitty_params.c WriteParameter: a setting kitty.ini did not take, once per run */
+/* The hint after a failed write, by Windows' error (kitty_winerr.h
+ * kitty_write_hint): access denied, a file another program holds, access
+ * denied that may be either (a whole-file replace: a session file) */
+#define KT_WRITE_HINT_DENIED                         "This user may not write to the file or its folder."
+#define KT_WRITE_HINT_HELD                           "Another program has the file open."
+#define KT_WRITE_HINT_DENIED_OR_HELD                 "This user may not write to the file or its folder, or another program has it open."
+/* kitty_params.c WriteParameter: a setting kitty.ini did not take, once per
+ * run. The last %s is the hint with its leading space, or "" */
 #define KT_INI_WRITE_FAILED_FMT                      "KiTTY++ could not save a setting to\n" \
         "    %s\n" \
-        "(%s). The change is not saved. Another program may have the file open.\n\n" \
+        "(%s). The change is not saved.%s\n\n" \
         "This is reported once."
 /* windows/storage.c: a session save to the folder store that failed after
- * its retries (kitty_params.c shows it); the Event Log record (903) has the
- * same words on one line */
+ * its retries (kitty_params.c shows it); the Event Log record (903) carries
+ * the session, the path and the reason. The last %s is the hint as above */
 #define KT_SESSION_SAVE_FAILED_FMT                   "KiTTY++ could not save the session \"%s\" to\n" \
         "    %s\n" \
-        "(%s). The change is not saved. Another program may have the file open."
+        "(%s). The change is not saved.%s"
 /* kitty_store_acl.c: a folder or file created in the folder store without
  * the owner-only access rights (%s: the store root, or the path outside
  * it), once per store; the Event Log record (904) has the same words */
@@ -2571,6 +2584,12 @@
 #define KT_CON_AGENT_UNINSPECTED_FMT                 "%s: the SSH agent could not be checked (%s). It sees every key " \
         "of this connection and can sign with them (the setting verifyagent=no " \
         "turns this warning off).\n"
+/* agent-client.c agent_pipe_open: no instance of the agent's pipe came free
+ * within agentpipewait seconds, the request failed. The Terminal Window's
+ * Event Log (a notable line, kitty_evclass.c) and klink/kscp/ksftp on
+ * standard error with the program name first */
+#define KT_WIN_AGENT_PIPE_BUSY_FMT                   "SSH agent pipe busy: no answer within %u s"
+#define KT_CON_AGENT_PIPE_BUSY_FMT                   "%s: SSH agent pipe busy: no answer within %u s\n"
 #define KT_WIN_TITLEVAR_H                            "Hostname (the configured host if none is known yet)"
 #define KT_WIN_TITLEVAR_S                            "Saved session name"
 #define KT_WIN_TITLEVAR_U                            "Username configured for the session"
@@ -4886,6 +4905,8 @@
 #define KT_CLIP_WHY_PROGRAM_TOO_SOON                 "approved program asked again sooner than " \
         "the minimum gap allows"
 #define KT_CLIP_WHY_PROGRAM_LIMIT                    "approved program reached the read limit"
+/* reads set to Allow: "Most reads per window" reached */
+#define KT_CLIP_WHY_ALLOW_LIMIT                      "reads set to Allow reached the read limit of this window"
 #define KT_CLIP_WHY_TOO_SOON                         "asked again sooner than the minimum gap " \
         "allows"
 #define KT_CLIP_WHY_DIALOG_OPEN                      "a clipboard dialog is already open"
@@ -5407,7 +5428,10 @@
 #define KT_STORE_ERR_DIRECTORY                       "Directory: "
 #define KT_STORE_ERR_CODE                            "Error code: "
 #define KT_STORE_MKDIR_FAILED_BANG                   "Unable to create directory !"
-#define KT_STORE_SESSDIR_FAILED                      "Unable to create sessions directory !"
+/* kitty_store.c: the folder store's Sessions\ folder and Windows' reason */
+#define KT_STORE_SESSDIR_FAILED_FMT                  "KiTTY++ could not create the sessions folder\n" \
+        "    %s\n" \
+        "(%s). Sessions cannot be saved there."
 #define KT_STORE_EXPAND_ENV_FAILED                   "Unable to ExpandEnvironmentStrings for session path"
 #define KT_STORE_CONF_READ_FAILED                    "Unable to read configuration file, falling back to defaults"
 

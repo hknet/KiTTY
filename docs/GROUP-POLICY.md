@@ -464,6 +464,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Set SSH_AUTH_SOCK | KiTTY++ > kageant (SSH agent) > Requests from client programs | `SetSshAuthSock` | REG_DWORD: 1 on, 0 off | yes |
 | Serve only KiTTY++ programs and trusted programs | KiTTY++ > kageant (SSH agent) > Requests from client programs | `pipeclients` | REG_SZ: trusted (Enabled), the value deleted (Disabled) | no |
 | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `TrustedAgents` | a subkey: one REG_SZ value per entry, named entry1, entry2, ... | no |
+| Busy agent pipe: maximum wait (seconds) | KiTTY++ | `agentpipewait` | REG_DWORD: 0 to 60, default 5 | yes |
 | Enable the agent log | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLog` | REG_DWORD: 1 on, 0 off | yes |
 | Agent log file path | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogPath` | REG_SZ: up to 260 characters | yes |
 | Agent log destination | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogSink` | REG_SZ: file, eventlog, both | yes |

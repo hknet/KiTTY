@@ -573,9 +573,35 @@ static void kitty_agent_serving_check(unsigned long server_pid, int transport)
         sfree(what);
 }
 
+/* [KiTTY] agentpipewait: seconds to wait for a busy agent pipe (agent-client.c
+ * agent_pipe_open), 0-60, 5 when unset or not a number. A policy holds it
+ * through ReadParameterN like every global key. */
+static int kitty_agent_pipe_wait(void)
+{
+    char cfg[16];
+    char *end;
+    long v;
+    if (!ReadParameterN(KI_SECTION_KITTY, KI_AGENTPIPEWAIT, cfg, sizeof(cfg)) || !cfg[0])
+        return 5;
+    v = strtol(cfg, &end, 10);
+    if (*end || v < 0)
+        return 5;
+    return v > 60 ? 60 : (int)v;
+}
+
+/* No pipe instance came free in that time: one line in the Terminal
+ * Window's Event Log, a notable one (kitty_evclass.c), so the window shows
+ * it - the request fails there and no other line reports the cause. */
+static void kitty_agent_pipe_busy(unsigned seconds)
+{
+    debug_logevent(KT_WIN_AGENT_PIPE_BUSY_FMT, seconds);
+}
+
 void kitty_install_agent_check(void)
 {
     agent_serving_check_hook = kitty_agent_serving_check;
+    agent_pipe_wait_hook = kitty_agent_pipe_wait;
+    agent_pipe_busy_hook = kitty_agent_pipe_busy;
 }
 
 /*

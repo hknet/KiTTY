@@ -472,10 +472,18 @@ void CreateDefaultIniFile( void ) {
 	if( !kitty_inifile_noconf_blocks() ) if( !GetReadOnlyFlag() ) {
 		if( KittyIniFile==NULL ) return ;
 		if( strlen(KittyIniFile)==0 ) return ;
+		DWORD err = ERROR_SUCCESS ;
 		if( !existfile( KittyIniFile ) ) {
+			SetLastError( ERROR_SUCCESS ) ;
 			CreateIniFile( KittyIniFile ) ;
+			err = GetLastError() ;   /* CreateIniFile keeps the failed write's reason */
 		}
-		if( !existfile( KittyIniFile ) ) { MessageBox( NULL, KT_MAIN_INI_CREATE_FAILED, KT_CAP_ERROR, MB_OK|MB_ICONERROR ) ; }
+		if( !existfile( KittyIniFile ) ) {
+			char *msg = dupprintf( KT_MAIN_INI_CREATE_FAILED_FMT, KittyIniFile,
+			                       kitty_win_reason( err ? err : ERROR_WRITE_FAULT ) ) ;
+			MessageBox( NULL, msg, KT_CAP_KITTYPP, MB_OK|MB_ICONERROR ) ;
+			sfree( msg ) ;
+		}
 	}
 }
 
@@ -491,7 +499,7 @@ static void ini_write_failed_once( DWORD err ) {
 	if( told ) return ;
 	told = 1 ;
 	msg = dupprintf( KT_INI_WRITE_FAILED_FMT, KittyIniFile ? KittyIniFile : "kitty.ini",
-	                 kitty_win_reason( err ) ) ;
+	                 kitty_win_reason( err ), kitty_write_hint( err, 0 ) ) ;   /* WritePrivateProfileString: no whole-file replace */
 	switch( kitty_reach() ) {
 	  case KITTY_REACH_DESKTOP:
 		kitty_info_box( GetActiveWindow(), KT_CAP_KITTYPP, msg, NULL ) ;   /* themed, as every KiTTY++ box */

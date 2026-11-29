@@ -42,6 +42,7 @@ word | KT_CA_NAMELESS_WARNING | names | the noun: a certificate's names (its pri
 word | KT_MIGF_ST_MPW | asked | wording debt: reword with the user's OK when its code is next changed
 word | KT_LOGGING_ASK_THE_USER_EVERY_TIME | ask | wording debt: reword with the user's OK when its code is next changed
 word | KT_REMOTE_CLIPBOARD_ASK | ask | wording debt: reword with the user's OK when its code is next changed
+word | KT_REMOTE_CLIPBOARD_READS_ALLOW_NOTE | ask | the setting Ask (Deny / Allow / Ask), not the verb
 word | KT_REMOTE_CLIPBOARD_READS_HOST_ASKS_FOR_YOUR | asks | wording debt: reword with the user's OK when its code is next changed
 word | KT_PROXY_NAMED_PROXIES_PROXY_TEMPLATES | named | "named proxy" is the feature's name, not the verb
 word | KT_PROXY_EDIT_NAMED_PROXIES | named | "named proxy" is the feature's name, not the verb

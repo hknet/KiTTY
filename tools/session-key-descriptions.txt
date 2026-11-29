@@ -118,7 +118,7 @@ NetHackKeypad	`1` makes the numeric keypad send NetHack movement keys.
 NoApplicationCursors	`1` ignores the host's switch to application cursor keys mode.
 NoApplicationKeys	`1` ignores the host's switch to application keypad mode.
 NoMouseReporting	`1` ignores the host's xterm mouse reporting requests; the mouse always selects text.
-OSC52ClipboardRead	Host reads of the local clipboard (OSC 52): `0` refused, `1` decided in a dialog.
+OSC52ClipboardRead	Host reads of the local clipboard (OSC 52): `0` refused, `1` decided in a dialog, `2` sent without a dialog (the focus rule and the read limits apply). Releases before 0.85.1.23 read `2` as Deny.
 OSC52ColourFrame	`1` tints the title bar and window border while a clipboard permission is live; Windows 11 only.
 OSC52ReadDialogs	Most clipboard permission dialogs in ten seconds; further requests are refused without one.
 OSC52ReadInterval	Shortest gap between two clipboard reads, in seconds.

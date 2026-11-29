@@ -326,7 +326,6 @@ const char *scb_title_appname(void);   /* kitty_config_app.c */
 void kitty_iniview_poll(dlgparam *dlg);   /* kitty_config_app.c */
 dlgcontrol *kitty_sc_fill_ctrl(bool autotext);   /* kitty_config_app.c */
 void scb_panel_shortcut_editor(struct controlbox *b, const char *path);   /* kitty_config_app.c */
-void scb_app_footer(struct controlbox *b, const char *path);   /* kitty_config_app.c */
 void scb_panel_application(struct controlbox *b, bool midsession);   /* kitty_config_app.c */
 void scb_panel_applications(struct controlbox *b);   /* kitty_config_apps.c: Security > Applications */
 void scb_panel_trusted_agents(struct controlbox *b); /* kitty_config_trusted.c: Security > Trusted Agents */

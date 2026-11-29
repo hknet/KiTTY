@@ -2869,18 +2869,20 @@ enum {
     OSC52_CLIPBOARD_ASK,       /* ask the user once per session */
 };
 
-/* KiTTY (OSC 52 read): whether a remote host may ask for the contents of the
+/* KiTTY (OSC 52 read): whether a remote host may read the contents of the
  * local clipboard, which is sent back to it.
  *
- * TWO values, not three, and the missing one is the point: there is deliberately
- * no ALLOW. Standing, unattended permission to read the clipboard is the exact
- * thing this setting exists to prevent - a clipboard holds a password for half a
- * minute at a time, and the host chooses the moment it asks. A person can still
- * allow a request, or a bounded run of requests, but only from the dialog, with
- * the request in front of them, and it always expires. */
+ * Deny is the default and Ask the recommendation: a clipboard holds a password
+ * for half a minute at a time. The host chooses the moment it reads. ALLOW
+ * exists for the sessions whose programs the user trusts (a local WSL shell,
+ * an administrator's own hosts): no dialog, but the focus rule and the pacing
+ * and ceiling limits (osc52_read_interval, osc52_read_max) still apply. Its
+ * value is 2, after the two values older releases know. Their code compares
+ * with OSC52_READ_ASK only, so a session saved with Allow reads as Deny there. */
 enum {
     OSC52_READ_DENY,           /* never send the clipboard; the default */
     OSC52_READ_ASK,            /* ask, with everything in osc52_read_* below */
+    OSC52_READ_ALLOW,          /* send without a dialog, within the limits */
 };
 
 /* KiTTY: which way clipboard data has just moved, for the activity marker.

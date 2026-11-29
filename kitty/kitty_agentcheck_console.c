@@ -46,8 +46,33 @@ static void console_check(unsigned long server_pid, int transport)
     sfree(what);
 }
 
+/* [KiTTY] agentpipewait as kitty.exe reads it (kitty_win.c): 0-60 seconds,
+ * 5 when unset or not a number. */
+static int console_pipe_wait(void)
+{
+    char v[16];
+    char *end;
+    long n;
+    kitty_console_global_read(KI_AGENTPIPEWAIT, v, sizeof(v));
+    if (!v[0])
+        return 5;
+    n = strtol(v, &end, 10);
+    if (*end || n < 0)
+        return 5;
+    return n > 60 ? 60 : (int)n;
+}
+
+/* the request fails: one line on standard error, why */
+static void console_pipe_busy(unsigned seconds)
+{
+    fprintf(stderr, KT_CON_AGENT_PIPE_BUSY_FMT, console_program, seconds);
+    fflush(stderr);
+}
+
 void kitty_agentcheck_install_console(const char *program)
 {
     console_program = program;
     agent_serving_check_hook = console_check;
+    agent_pipe_wait_hook = console_pipe_wait;
+    agent_pipe_busy_hook = console_pipe_busy;
 }

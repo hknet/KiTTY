@@ -564,7 +564,7 @@ static bool osc52_read_gate(Terminal *term, const char *claim, const char *pw,
     *err = "EPERM";
 
     /* 1. The setting says no. Nothing else is even looked at. */
-    if (conf_get_int(term->conf, CONF_osc52_clipboard_read) != OSC52_READ_ASK) {
+    if (conf_get_int(term->conf, CONF_osc52_clipboard_read) == OSC52_READ_DENY) {
         osc52_read_refuse(term, KT_CLIP_WHY_DENY_SETTING, false);
         return false;
     }
@@ -582,6 +582,28 @@ static bool osc52_read_gate(Terminal *term, const char *claim, const char *pw,
             kitty_osc52_state_changed(term);   /* show it as paused */
         osc52_read_refuse(term, KT_CLIP_WHY_NO_FOCUS, false);
         return false;
+    }
+
+    /* 2a. Reads set to Allow: the setting is the permission, no dialog. The
+     * focus rule above applied. Pacing refuses a request that comes too soon.
+     * The ceiling ends serving for this window, as for a granted read. */
+    if (conf_get_int(term->conf, CONF_osc52_clipboard_read) == OSC52_READ_ALLOW) {
+        max_served = conf_get_int(term->conf, CONF_osc52_read_max);
+        interval = conf_get_int(term->conf, CONF_osc52_read_interval);
+        if (interval > 0 && term->osc52_read_last_served != 0 &&
+            now - term->osc52_read_last_served < (unsigned long)interval) {
+            osc52_read_refuse(term, KT_CLIP_WHY_TOO_SOON, false);
+            return false;
+        }
+        if (max_served > 0 && term->osc52_read_served >= max_served) {
+            osc52_read_refuse(term, KT_CLIP_WHY_ALLOW_LIMIT, true);
+            return false;
+        }
+        if (!clip_read_fetch(want, out, NULL)) {
+            *err = NULL;
+            return false;
+        }
+        return true;
     }
 
     /* 3. A refusal is in force. "Deny for the next ten minutes" is also how you
@@ -1360,7 +1382,7 @@ static void osc5522_read(Terminal *term, const char *meta,
      */
     if (!strcmp(want, ".")) {
         bool have_text, have_image;
-        if (conf_get_int(term->conf, CONF_osc52_clipboard_read) != OSC52_READ_ASK ||
+        if (conf_get_int(term->conf, CONF_osc52_clipboard_read) == OSC52_READ_DENY ||
             (conf_get_bool(term->conf, CONF_clipboard_require_focus) &&
              !term->has_focus)) {
             snprintf(reply, sizeof(reply), "type=read%s:status=EPERM", idpart);
@@ -1989,7 +2011,7 @@ bool osc5522_paste_event(Terminal *term)
     bool have_text, have_image;
     char list[128];
 
-    if (conf_get_int(term->conf, CONF_osc52_clipboard_read) != OSC52_READ_ASK) {
+    if (conf_get_int(term->conf, CONF_osc52_clipboard_read) == OSC52_READ_DENY) {
         logevent(term->logctx, KT_CLIP_LOG_PASTE_EVENT_DENIED);
         return false;
     }

@@ -11,35 +11,82 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### New
 
-- Trusted agents (Application > Security > Trusted Agents): an
-  administrator lists foreign SSH agents that the terminal, klink, kscp and
-  ksftp accept without the "SSH agent not verified" warning. An entry is
-  the signer and the issuing CA of the program's Authenticode signature
-  plus the OriginalFilename of its version resource, or the SHA-256 of an
-  unsigned program. "Trust this agent..." stores the agent that serves now
-  for all users of the PC (administrator rights). Group Policy entries go
-  in the TrustedAgents subkey of the policy key. A trusted agent writes the
-  information record 228 (328 for the console tools) instead of the
-  warning. The warning's notice opens the panel. Refs hknet/KiTTY#29
-- kageant pipe clients (Settings > Clients, off by default): kageant serves
-  KiTTY++'s own programs and the trusted list's entries with the role
-  `client` only, on every pipe it serves. Other programs are refused
-  before their first request. The page lists the refused programs, and
-  "Trust..." gives one an entry. The setting `pipeclients` and the list
-  live in the machine key or a policy key (administrator rights). A
-  refusal writes agent log record 163 and a notice once per program per
-  run. Windows XP does not report the program of a pipe client: there the
-  setting is not offered and kageant serves every program. The Group
-  Policy template (revision 1.1) holds both: "Serve only KiTTY++ programs
-  and trusted programs" and the list "Trusted agents and pipe clients".
-  Refs hknet/KiTTY#29
+- **Trusted Agents** (Application > Security > Trusted Agents): a list of
+  SSH agents from other vendors that the terminal, klink, kscp and ksftp
+  accept without the warning "SSH agent not verified". An entry identifies
+  a signed program by the signer and the issuing CA of its Authenticode
+  signature and the OriginalFilename of its version resource, an unsigned
+  program by its SHA-256. **Trust this agent...** adds the agent that
+  answers at that moment, for all users of the PC (administrator rights).
+  Group Policy sets the list in the subkey `TrustedAgents` of the policy
+  key. For a trusted agent the terminal writes Event Log record 228 (the
+  console tools: 328) instead of the warning. A click on the warning opens
+  this panel. Refs hknet/KiTTY#28
+- **kageant pipe clients** (kageant Settings > Clients, **Pipe clients:**
+  "KiTTY++ programs and trusted programs only", default "All programs"):
+  kageant serves on its pipes only KiTTY++'s own programs and the programs
+  on the trusted list with the role `client`. Any other program is refused
+  before its first request. The page lists the programs refused since
+  kageant started; **Trust...** adds the selected one to the trusted list.
+  The setting `pipeclients` and the list are stored in the machine key or a
+  policy key (administrator rights). Each refusal writes Event Log record
+  163 and shows a notice once per program and run. Windows XP does not
+  report the program of a pipe client: there the setting is not offered
+  and kageant serves every program. Group Policy template revision 1.1 adds
+  the policy "Serve only KiTTY++ programs and trusted programs" and the
+  list "Trusted agents and pipe clients". Refs hknet/KiTTY#29
+- **Busy agent pipe** (Application > Security, group SSH key
+  authentication, **Busy agent pipe: wait up to, in seconds (0 = no
+  wait)**, `[KiTTY] agentpipewait`, default 5): when every instance of the
+  SSH agent's pipe is taken, the terminal, klink, kscp and ksftp wait up to
+  that time for one, then fail the request with "SSH agent pipe busy: no
+  answer within N s" in the Terminal Window's Event Log (the window shows
+  it) or on standard error. A login waits once: after that it sends the
+  agent no further request. A request to an agent with a pipe no longer
+  falls back to window messages. Those are used only where no pipe
+  exists (Pageant before 0.75). The Group Policy template has the setting
+  as "Busy agent pipe: maximum wait (seconds)".
+- **Clipboard reads: Allow** (Window > Copy & Paste > Remote clipboard,
+  reads, `OSC52ClipboardRead=2`):
+  the clipboard is sent without a dialog, for sessions whose programs the
+  user trusts, such as a local WSL shell. "Only while the terminal window
+  has focus" and the read limits still apply. A note on the panel states
+  the risk: once the terminal window has the focus, a program in it reads
+  whatever the clipboard holds. Ask stays the recommendation, Deny the
+  default. Releases before this one read a session saved with Allow as Deny.
+
+### Changed
+
+- The checkbox "Only while this window has focus" (Remote clipboard) reads
+  "Only while the terminal window has focus".
+- The Application panels no longer end with the line "Settings here are
+  saved as you change them." When the configuration window was made taller
+  by dragging its bottom edge, the line moved with the edge and was not
+  drawn again, which left an empty frame above the buttons.
 
 ### Fixed
 
-- A program that connected to one of kageant's pipes and hung up at once
-  could end kageant's listening on that pipe for good. Every later client
-  then waited on a busy pipe, ssh-add without end. The same code serves the
-  pipe of a shared SSH connection in the terminal.
+- kageant: a program that connected to one of its pipes and closed the
+  connection at once could stop kageant listening on that pipe. Every
+  later client then waited for a free pipe instance and ssh-add did not
+  return. The terminal's pipe for a shared SSH connection uses the same
+  code and is fixed as well.
+- kageant answered no request, on its pipe or by window messages, while
+  one of its windows with a loop of its own was open: the settings, a
+  message box, a file dialog, the tray menu. A terminal that sent its
+  request by window message stopped until that window was closed. kageant
+  now answers while such a window is open.
+- The folder list beside **New folder** on the Session panel is sorted by
+  name regardless of case, each subfolder right under its parent. It
+  listed the folders in the order they were made.
+- When KiTTY++ could not create its sessions folder or kitty.ini, the box
+  read "Unable to create sessions directory !" or "Unable to create
+  configuration file !", with no path and no reason. Both boxes now show
+  the path and the Windows error.
+- A setting or session that could not be saved always got the hint
+  "Another program may have the file open.", also when the user had no
+  write rights. The hint now follows the error: "This user may not write
+  to the file or its folder." or "Another program has the file open."
 
 ## 0.85.1.22-beta — 2026-11-25
 

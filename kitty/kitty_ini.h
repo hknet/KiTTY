@@ -632,6 +632,14 @@ char default_init_file_content[] =
 ;    Connection -> SSH -> Auth (an application-wide setting, not per session).\n\
 ;verifyagent=yes\n\
 \n\
+; agentpipewait: seconds a terminal window and klink/kscp/ksftp wait for the\n\
+;    SSH agent's pipe when all its instances are busy, 0 to 60 (0 = no\n\
+;    wait). Then the agent request fails with \"SSH agent pipe busy: no\n\
+;    answer within N s\". A request to an agent with a pipe never falls\n\
+;    back to window messages. Those are used only where no pipe exists\n\
+;    (Pageant before 0.75). Application -> Security, group SSH key authentication.\n\
+;agentpipewait=5\n\
+\n\
 ; notes: the application notification - one note this installation shows to\n\
 ;    whoever starts KiTTY++. The first window every KiTTY++ process opens (the\n\
 ;    terminal, the launcher, the configuration window) raises it in the small\n\

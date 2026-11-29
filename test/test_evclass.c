@@ -24,6 +24,7 @@ static void expect(const char *line, bool want)
 int main(void)
 {
     static const char *const notable[] = {
+        "SSH agent pipe busy: no answer within 5 s",
         "Reconnect: connection refused (Network error: Connection refused) - stopped",
         "Host key replaced (proven by the server): SHA256:abc, was SHA256:def, web01 port 22",
         "Blocked by Windows policy: the zone does not allow downloads",

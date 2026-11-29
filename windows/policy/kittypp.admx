@@ -266,6 +266,13 @@
         <list id="TrustedAgents_Value" key="Software\Policies\kapper.net\KiTTY++\TrustedAgents" valuePrefix="entry" />
       </elements>
     </policy>
+    <policy name="AgentPipeWait" class="Both" displayName="$(string.AgentPipeWait)" explainText="$(string.AgentPipeWait_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.AgentPipeWait)">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
+      <elements>
+        <decimal id="AgentPipeWait_Value" valueName="agentpipewait" minValue="0" maxValue="60" required="true" />
+      </elements>
+    </policy>
     <policy name="AgentLog" class="Both" displayName="$(string.AgentLog)" explainText="$(string.AgentLog_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="AgentLog">
       <parentCategory ref="AgentLog" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
@@ -485,6 +492,13 @@
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="AgentPipeWait_Recommended" class="Both" displayName="$(string.AgentPipeWait_Recommended)" explainText="$(string.AgentPipeWait_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.AgentPipeWait_Recommended)">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
+      <elements>
+        <decimal id="AgentPipeWait_Value" valueName="agentpipewait" minValue="0" maxValue="60" required="true" />
+      </elements>
     </policy>
     <policy name="AgentLog_Recommended" class="Both" displayName="$(string.AgentLog_Recommended)" explainText="$(string.AgentLog_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="AgentLog">
       <parentCategory ref="AgentLog_Rec" />

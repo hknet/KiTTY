@@ -31,6 +31,57 @@ static void agent_serving_report(unsigned long spid, int transport)
     }
 }
 
+/*
+ * KiTTY: a busy agent pipe ([KiTTY] agentpipewait). A pipe whose instances
+ * are all taken answered connect_to_named_pipe after Windows' default wait
+ * of 50 ms (the server's nDefaultTimeOut 0). agent_query then went to
+ * window messages: one stall of kageant and a request of KiTTY++'s own went
+ * the old way, refused there. Now a pipe that exists is waited for, with
+ * growing pauses, up to agentpipewait seconds (the hook, kitty.exe's or the
+ * console tools'; 5 without one), then the request fails with one report.
+ * Window messages are used only where no pipe exists at all (Pageant before
+ * 0.75, KeeAgent).
+ */
+int (*agent_pipe_wait_hook)(void) = NULL;
+void (*agent_pipe_busy_hook)(unsigned seconds) = NULL;
+
+static bool named_pipe_agent_exists(void);
+
+static HANDLE agent_pipe_open(const char *pipename, char **err)
+{
+    static const DWORD pause_ms[] = { 50, 100, 200, 400, 800, 1000 };
+    int secs = agent_pipe_wait_hook ? agent_pipe_wait_hook() : 5;
+    DWORD limit, waited = 0;
+    HANDLE h;
+    int k = 0;
+    if (secs < 0)
+        secs = 0;
+    limit = (DWORD)secs * 1000;
+    while ((h = connect_to_named_pipe(pipename, err)) == INVALID_HANDLE_VALUE) {
+        DWORD p;
+        /* busy only: every instance taken and none freed within the
+         * connect's own wait - its "Error waiting for named pipe" (the one
+         * message of that path in named-pipe-client.c). Any other failure
+         * (no pipe, not our user's pipe) is not waited for. */
+        if (!*err || strncmp(*err, "Error waiting for named pipe", 28) ||
+            !named_pipe_agent_exists())
+            return INVALID_HANDLE_VALUE;
+        if (waited >= limit) {
+            if (agent_pipe_busy_hook)
+                agent_pipe_busy_hook((unsigned)secs);
+            return INVALID_HANDLE_VALUE;
+        }
+        p = pause_ms[k < (int)lenof(pause_ms) - 1 ? k++ : k];
+        if (p > limit - waited)
+            p = limit - waited;
+        Sleep(p);
+        waited += p + 50;                     /* the connect's own wait */
+        sfree(*err);
+        *err = NULL;
+    }
+    return h;
+}
+
 static bool wm_copydata_agent_exists(void)
 {
     HWND hwnd;
@@ -159,7 +210,7 @@ Socket *agent_connect(Plug *plug)
 {
     char *pipename = agent_named_pipe_name();
     char *err = NULL;
-    HANDLE pipehandle = connect_to_named_pipe(pipename, &err);
+    HANDLE pipehandle = agent_pipe_open(pipename, &err);   /* KiTTY: a busy pipe waited for */
     sfree(pipename);
     if (pipehandle == INVALID_HANDLE_VALUE)
         return new_error_socket_consume_string(plug, err);
@@ -358,7 +409,7 @@ static agent_pending_query *named_pipe_agent_query(
     HANDLE pipehandle;
 
     pipename = agent_named_pipe_name();
-    pipehandle = connect_to_named_pipe(pipename, &err);
+    pipehandle = agent_pipe_open(pipename, &err);   /* KiTTY: a busy pipe waited for */
     if (pipehandle == INVALID_HANDLE_VALUE)
         goto failure;
 
@@ -517,7 +568,7 @@ agent_connection *agent_conn_open(void)
 {
     char *err = NULL;
     char *pipename = agent_named_pipe_name();
-    HANDLE pipehandle = connect_to_named_pipe(pipename, &err);
+    HANDLE pipehandle = agent_pipe_open(pipename, &err);   /* KiTTY: a busy pipe waited for */
     agent_connection *c;
 
     sfree(pipename);
@@ -589,6 +640,12 @@ agent_pending_query *agent_query(
     if (pq || *out)
         return pq;
 
+    /* KiTTY: window messages only where the agent has no pipe at all. An
+     * agent with a pipe that did not answer (busy past agentpipewait, a
+     * broken connection) gets no window-message request: kageant refuses
+     * those by default, so the request fails on the pipe. */
+    if (named_pipe_agent_exists())
+        return NULL;
     wm_copydata_agent_query(query, out, outlen);
     return NULL;
 }

@@ -16,6 +16,7 @@
 #include "kitty_oldwin.h"   /* record what an older Windows does not have */
 #include "kitty_msgbox.h"   /* themed MessageBox routing */
 #include "kitty_text.h"     /* shared captions */
+#include "kitty_winerr.h"   /* kitty_win_reason: the sessions folder not created */
 #include "kitty.h"
 #include "kitty_registry.h"
 #include "kitty_inikeys.h"   /* KI_*: the kitty.ini key names */
@@ -338,8 +339,14 @@ int loadPath(void) {
 	/* Test Sessions directory (readonly=yes: not created) */
 	if(get_param("INIFILE")==SAVEMODE_DIR && !GetReadOnlyFlag())
 	if( !existdirectory(sesspath) ) {
-		if( !kitty_store_acl_mkdir(sesspath) && !MakeDir(sesspath) ) {
-			MessageBox( NULL, KT_STORE_SESSDIR_FAILED, KT_CAP_ERROR, MB_OK|MB_ICONERROR ) ;
+		DWORD mkerr = ERROR_SUCCESS ;
+		int made = kitty_store_acl_mkdir(sesspath) ;
+		if( !made ) mkerr = GetLastError() ;   /* the reason of the first try: MakeDir's frees may not keep it */
+		if( !made && !MakeDir(sesspath) ) {
+			char *msg = dupprintf( KT_STORE_SESSDIR_FAILED_FMT, sesspath,
+			                       kitty_win_reason( mkerr ? mkerr : ERROR_PATH_NOT_FOUND ) ) ;
+			MessageBox( NULL, msg, KT_CAP_KITTYPP, MB_OK|MB_ICONERROR ) ;
+			sfree( msg ) ;
 		} else
 			kstore_set(&kstore_sess_made, dupstr(sesspath));   /* a new store (kstore_store_endings) */
 	}

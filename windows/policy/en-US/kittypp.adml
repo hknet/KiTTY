@@ -358,6 +358,16 @@ signer, issuer: the CN of the Authenticode signer and the CN of the CA that issu
 program: original:&lt;name&gt; (the OriginalFilename of the version resource), file:&lt;name&gt; (the file name on disk), sha256:&lt;hex&gt; (an unsigned program, signer and issuer empty), or empty for every program of that signer.
 
 Registry key: TrustedAgents (one REG_SZ value per entry).</string>
+      <string id="AgentPipeWait">Busy agent pipe: maximum wait (seconds)</string>
+      <string id="AgentPipeWait_Help">The number of seconds KiTTY++, klink, kscp and ksftp wait for the SSH agent's pipe when all its instances are busy (0 to 60, 0 = no wait). Then the agent request fails with the line &quot;SSH agent pipe busy: no answer within N s&quot;. A request to an agent with a pipe never falls back to window messages. If you do not configure this policy setting, the user's setting applies (default 5).
+
+Registry value: agentpipewait (REG_DWORD).</string>
+      <string id="AgentPipeWait_Recommended">Busy agent pipe: maximum wait (seconds)</string>
+      <string id="AgentPipeWait_Recommended_Help">The number of seconds KiTTY++, klink, kscp and ksftp wait for the SSH agent's pipe when all its instances are busy (0 to 60, 0 = no wait). Then the agent request fails with the line &quot;SSH agent pipe busy: no answer within N s&quot;. A request to an agent with a pipe never falls back to window messages. If you do not configure this policy setting, the user's setting applies (default 5).
+
+Registry value: agentpipewait (REG_DWORD).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="AgentLog">Enable the agent log</string>
       <string id="AgentLog_Help">If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by &quot;Agent log destination&quot;.
 
@@ -485,6 +495,12 @@ Recommended policy: applies while the user has no value of their own. The mandat
       </presentation>
       <presentation id="TrustedAgents">
         <listBox refId="TrustedAgents_Value">Trusted agents and pipe clients</listBox>
+      </presentation>
+      <presentation id="AgentPipeWait">
+        <decimalTextBox refId="AgentPipeWait_Value" defaultValue="5">Busy agent pipe: maximum wait (seconds)</decimalTextBox>
+      </presentation>
+      <presentation id="AgentPipeWait_Recommended">
+        <decimalTextBox refId="AgentPipeWait_Value" defaultValue="5">Busy agent pipe: maximum wait (seconds)</decimalTextBox>
       </presentation>
       <presentation id="AgentLogPath">
         <textBox refId="AgentLogPath_Value"><label>Agent log file path</label></textBox>

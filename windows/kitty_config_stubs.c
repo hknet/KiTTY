@@ -97,9 +97,6 @@ int GetConfigBoxRloginFlag(void);
 int GetConfigBoxSupdupFlag(void) { return 1; }
 int GetConfigBoxRloginFlag(void) { return 1; }
 
-/* The stock variants pin nothing to the panel bottom. */
-void kitty_config_pin_bottoms(void) { }
-
 /* The stock variants carry no KiTTY theme engine and no IDD_CONFIRMBOX
  * template, so the themed boxes window.c now calls degrade to the classic
  * MessageBox with the same words and the same defaults. */

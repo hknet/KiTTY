@@ -11,7 +11,9 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 
 ## Changed since 0.85.1.22
 
-No key added, removed or changed.
+| Change | Key | Was | Now |
+|---|---|---|---|
+| type changed | `OSC52ClipboardRead` | enum 0/1 | enum 0/1/2 |
 
 ## Keys
 
@@ -213,7 +215,7 @@ No key added, removed or changed.
 | `NoRemoteResize` | `0` / `1` | `0` | Terminal/Features | KiTTY++ has the ability to change the terminal's size and position in response to commands from the server. |
 | `NoRemoteWinTitle` | `0` / `1` | `0` | Terminal/Features | KiTTY++ has the ability to change the window title in response to commands from the server. |
 | `OSC52Clipboard` | `0` Deny; `1` Allow; `2` Ask | `2` | Window/Copy & Paste/Remote clipboard | Deny: the request is ignored. |
-| `OSC52ClipboardRead` | `0` Deny; `1` Ask | `0` | Window/Copy & Paste/Remote clipboard | Host reads of the local clipboard (OSC 52): `0` refused, `1` decided in a dialog. |
+| `OSC52ClipboardRead` | `0` Deny; `1` Ask; `2` Allow | `0` | Window/Copy & Paste/Remote clipboard | Host reads of the local clipboard (OSC 52): `0` refused, `1` decided in a dialog, `2` sent without a dialog (the focus rule and the read limits apply). Releases before 0.85.1.23 read `2` as Deny. |
 | `OSC52ColourFrame` | `0` / `1` | `1` | Window/Copy & Paste/Remote clipboard/Notifications | `1` tints the title bar and window border while a clipboard permission is live; Windows 11 only. |
 | `OSC52ReadDialogs` | number | `3` | Window/Copy & Paste/Remote clipboard/Limits | Most clipboard permission dialogs in ten seconds; further requests are refused without one. |
 | `OSC52ReadInterval` | number | `2` | Window/Copy & Paste/Remote clipboard/Limits | Shortest gap between two clipboard reads, in seconds. |

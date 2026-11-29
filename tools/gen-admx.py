@@ -218,6 +218,12 @@ add("TrustedAgents", "TrustedAgents", "AgentAccess", "list", "entry",
     "program: original:<name> (the OriginalFilename of the version resource), file:<name> (the file name on disk), sha256:<hex> (an unsigned program, signer and issuer empty), or empty for every program of that signer.\n\n"
     "Registry key: TrustedAgents (one REG_SZ value per entry).", False)
 
+# --- the terminal and the console tools as agent clients
+add("AgentPipeWait", "agentpipewait", "KiTTYpp", "dec", (0, 60, 5),
+    "Busy agent pipe: maximum wait (seconds)",
+    "The number of seconds KiTTY++, klink, kscp and ksftp wait for the SSH agent's pipe when all its instances are busy (0 to 60, 0 = no wait). Then the agent request fails with the line \"SSH agent pipe busy: no answer within N s\". A request to an agent with a pipe never falls back to window messages. If you do not configure this policy setting, the user's setting applies (default 5).\n\n"
+    "Registry value: agentpipewait (REG_DWORD).", True)
+
 # --- kageant: the agent log
 add("AgentLog", "AgentLog", "AgentLog", B, None,
     "Enable the agent log",

@@ -55,6 +55,12 @@ enum { KITTY_AGENT_TRANSPORT_PIPE, KITTY_AGENT_TRANSPORT_WMCOPYDATA,
 extern void (*agent_serving_check_hook)(unsigned long server_pid,
                                         int transport);
 void kitty_install_agent_check(void);   /* kitty.exe: install the hook */
+/* agent-client.c: a busy agent pipe ([KiTTY] agentpipewait). The wait hook
+ * returns the seconds to wait for a pipe whose instances are all taken (5
+ * without a hook). The busy hook reports that none came free in that time.
+ * kitty.exe and the console tools install both. */
+extern int (*agent_pipe_wait_hook)(void);
+extern void (*agent_pipe_busy_hook)(unsigned seconds);
 /* agent-client.c: judge who serves the agent before a helper program uses
  * it - a connection opened and closed, no request */
 void agent_serving_probe(void);

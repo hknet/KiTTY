@@ -2294,6 +2294,32 @@ static void kitty_root_folder_cannot_delete(dlgparam *dlg)
 #define KITTY_FOLDER_ACTION_RELABEL 1   /* set the root list's display label */
 #define KITTY_FOLDER_ACTION_RENAME  2   /* rename the selected folder */
 
+/* The folder combo's order: the root ("Default") first, then the folders by
+ * name regardless of case, a subfolder right after its parent - '\' sorts
+ * before every other character, so "Demo\test" comes before "Demo2" and
+ * "work\customer" right under "work". qsort over indexes into FolderList. */
+static int kitty_folder_order_cmp(const void *av, const void *bv)
+{
+    const char *a = FolderList[*(const int *)av];
+    const char *b = FolderList[*(const int *)bv];
+    bool ra = !strcmp(a, "Default"), rb = !strcmp(b, "Default");
+    if (ra != rb)
+        return ra ? -1 : 1;
+    for (;; a++, b++) {
+        int ca = *a == '\\' ? 1 : tolower((unsigned char)*a);
+        int cb = *b == '\\' ? 1 : tolower((unsigned char)*b);
+        if (!*a || !*b || ca != cb) {
+            if (!*a && !*b)   /* the same but for case: a fixed order still */
+                return strcmp(FolderList[*(const int *)av], FolderList[*(const int *)bv]);
+            if (!*a)
+                return -1;
+            if (!*b)
+                return 1;
+            return ca - cb;
+        }
+    }
+}
+
 /* The root list's label in full (sfree it). */
 static char *kitty_root_folder_label_dup(void)
 {
@@ -3722,7 +3748,19 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                 dlg_listbox_addwithid(ctrl, dlg, KITTY_NEW_FOLDER_ITEM, -1);
             else
                 pos = 0;
+            /* In tree order (kitty_folder_order_cmp): FolderList itself is
+             * in the order the folders were made, which put work\customer
+             * between Demo and Demo\test. A row is found by its text, never
+             * by its place, so the order is the display's alone. */
+            int nf = 0, *order;
             for (i = 0; FolderList && FolderList[i] != NULL; i++)
+                nf++;
+            order = snewn(nf ? nf : 1, int);
+            for (i = 0; i < nf; i++)
+                order[i] = i;
+            qsort(order, nf, sizeof(int), kitty_folder_order_cmp);
+            for (int k = 0; k < nf; k++) {
+                i = order[k];
                 if (FolderList[i][0]) {
                     const char *disp = !strcmp(FolderList[i], "Default") ?
                         rootlabel : FolderList[i];
@@ -3730,6 +3768,8 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                     if (!strcmp(FolderList[i], CurrentFolder)) sel = pos;
                     pos++;
                 }
+            }
+            sfree(order);
             dlg_update_done(ctrl, dlg);
             sfree(rootlabel);
             /* Selecting a row writes it into the edit half, which fires a
@@ -7508,27 +7548,23 @@ void scb_panel_selection(struct controlbox *b)
                       KT_REMOTE_CLIPBOARD_ASK, NO_SHORTCUT, I(OSC52_CLIPBOARD_ASK));
     /* KiTTY (OSC 52 read): the other direction - a host requesting the CONTENTS
      * of the clipboard, which we then send to it. Directly under the write
-     * control, so both clipboard permissions are found in one place.
-     *
-     * TWO buttons where the write control has three, and the missing one is
-     * "Allow", deliberately. A standing, unattended permission to read the
-     * clipboard is the exact thing this control exists to prevent: a clipboard
-     * holds a password for half a minute at a time, and the host chooses when it
-     * reads. A read can still be allowed, or a bounded run of them, but only
-     * from the dialog, with the request on screen, and it always expires. There
-     * is no hidden kitty.ini key for it either. Documented so it does not read
-     * as something that was forgotten. */
+     * control, so both clipboard permissions are found in one place, with the
+     * same three buttons in the same order. Allow is for the sessions whose
+     * programs the user trusts (a local WSL shell, an administrator's own
+     * hosts). The note under the focus checkbox states its risk. */
     ctrl_radiobuttons(s, KT_REMOTE_CLIPBOARD_READS_HOST_ASKS_FOR_YOUR,
-                      NO_SHORTCUT, 2,
+                      NO_SHORTCUT, 3,
                       HELPCTX(kitty_osc52_reads), conf_radiobutton_handler,
                       I(CONF_osc52_clipboard_read),
                       KT_REMOTE_CLIPBOARD_DENY, NO_SHORTCUT, I(OSC52_READ_DENY),
+                      KT_REMOTE_CLIPBOARD_ALLOW, NO_SHORTCUT, I(OSC52_READ_ALLOW),
                       KT_REMOTE_CLIPBOARD_ASK, NO_SHORTCUT, I(OSC52_READ_ASK));
     /* Covers OSC 52, OSC 5522 AND far2l, which is why the label lists none of
      * them: a rule with an exception in it is not the rule people remember. */
     ctrl_checkbox(s, KT_REMOTE_CLIPBOARD_ONLY_WHILE_THIS_WINDOW_HAS,
                   NO_SHORTCUT, HELPCTX(kitty_osc52_reads),
                   conf_checkbox_handler, I(CONF_clipboard_require_focus));
+    ctrl_text(s, KT_REMOTE_CLIPBOARD_READS_ALLOW_NOTE, HELPCTX(kitty_osc52_reads));
 
     /*
      * The Window/Copy & Paste/Remote clipboard/Limits panel.

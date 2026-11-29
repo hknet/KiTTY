@@ -10816,6 +10816,60 @@ BOOL sw_PeekMessage(LPMSG msg, HWND hwnd, UINT min, UINT max, UINT remove)
 #define sw_PeekMessage PeekMessageW
 #endif
 
+/*
+ * KiTTY: requests are answered while a modal loop runs. The pipe and the
+ * window-message requests are served by the main loop below (its handle
+ * waits). A message whose handling opens a modal window - the settings, a
+ * message box, a file dialog, the tray menu - runs that window's own loop
+ * instead. Every request waited until it closed: a terminal using
+ * window messages hung in SendMessage that long. So while the main loop
+ * dispatches a message, a thread timer is armed. A modal loop started
+ * inside dispatches it. Its tick serves the handles that are ready and
+ * the pending callbacks. A dispatch that opens no modal loop kills the
+ * timer before it fires. A modal window opened while a handle or a callback
+ * is being served (not a dispatched message) is left as it was.
+ */
+#define KAGEANT_MODAL_SERVICE_MS 10
+static UINT_PTR kageant_modal_timer;
+static bool kageant_modal_serving;
+
+static VOID CALLBACK kageant_modal_service(HWND hwnd, UINT msg, UINT_PTR id,
+                                           DWORD now)
+{
+    (void)hwnd; (void)msg; (void)id; (void)now;
+    if (kageant_modal_serving)
+        return;   /* a window opened by what this tick serves: not nested */
+    kageant_modal_serving = true;
+    for (int round = 0; round < 64; round++) {
+        HandleWaitList *hwl = get_handle_wait_list();
+        DWORD n = hwl->nhandles ?
+            WaitForMultipleObjects(hwl->nhandles, hwl->handles, false, 0) :
+            WAIT_TIMEOUT;
+        bool ready = n - WAIT_OBJECT_0 < (DWORD)hwl->nhandles;
+        if (ready)
+            handle_wait_activate(hwl, n - WAIT_OBJECT_0);
+        handle_wait_list_free(hwl);
+        if (!ready)
+            break;
+    }
+    run_toplevel_callbacks();
+    kageant_modal_serving = false;
+}
+
+/* Around the whole handling of one message: the modeless windows' own
+ * IsDialogMessage too, whose buttons open modal windows (Add Key's file
+ * dialog, the key details). */
+static void kageant_modal_watch(bool on)
+{
+    if (on) {
+        kageant_modal_timer = SetTimer(NULL, 0, KAGEANT_MODAL_SERVICE_MS,
+                                       kageant_modal_service);
+    } else if (kageant_modal_timer) {
+        KillTimer(NULL, kageant_modal_timer);
+        kageant_modal_timer = 0;
+    }
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     MSG msg;
@@ -11851,18 +11905,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             if (msg.message == WM_QUIT)
                 goto finished;         /* two-level break */
 
-            if (IsWindow(keylist) && IsDialogMessage(keylist, &msg))
-                continue;
-            if (IsWindow(aboutbox) && IsDialogMessage(aboutbox, &msg))
-                continue;
-            if (IsWindow(auditview) && IsDialogMessage(auditview, &msg))
-                continue;
-            if (IsWindow(nonmodal_passphrase_hwnd) &&
-                IsDialogMessage(nonmodal_passphrase_hwnd, &msg))
-                continue;
-
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
+            kageant_modal_watch(true);   /* KiTTY: requests served in a modal loop */
+            bool dialog_msg =
+                (IsWindow(keylist) && IsDialogMessage(keylist, &msg)) ||
+                (IsWindow(aboutbox) && IsDialogMessage(aboutbox, &msg)) ||
+                (IsWindow(auditview) && IsDialogMessage(auditview, &msg)) ||
+                (IsWindow(nonmodal_passphrase_hwnd) &&
+                 IsDialogMessage(nonmodal_passphrase_hwnd, &msg));
+            if (!dialog_msg) {
+                TranslateMessage(&msg);
+                DispatchMessage(&msg);
+            }
+            kageant_modal_watch(false);
         }
 
         run_toplevel_callbacks();

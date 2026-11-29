@@ -2,7 +2,7 @@
  * kitty_config_app.c - the Application tab of the configuration box: workplace proxy mode,
  * the helper-program paths, the host-key trust store, Config Window and
  * Security, the KiTTY++ Settings tree with the broadcast console, the
- * kitty.ini viewer, the shortcut editor, migration and the footers.
+ * kitty.ini viewer, the shortcut editor and migration.
  */
 #include <assert.h>
 #include <stdlib.h>
@@ -439,8 +439,6 @@ static void kitty_toolpath_handler(dlgcontrol *ctrl, dlgparam *dlg,
 /* (The Proxy panel's pre-set loader used to be pinned to the BOTTOM of the
  * panel area, which left a blank band between the session's own fields and
  * the loader. It follows the layout now, directly under them.) */
-
-void kitty_config_footer_pin(const char *path);   /* defined below */
 
 /* ==== The kitty.ini view's placement (the view itself is further down) ==== */
 
@@ -2399,6 +2397,10 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_SECURITY_WARN_WHEN_AN_UNVERIFIED_AGENT,
                   NO_SHORTCUT, HELPCTX(kitty_verifyagent),
                   kitty_verifyagent_handler, P(NULL));
+    /* a kset number (KSET_NUMBER is defined further down) */
+    ctrl_editbox(s, KT_SECURITY_AGENT_PIPE_WAIT, NO_SHORTCUT, 25,
+                 HELPCTX(kitty_verifyagent), kitty_kset_handler,
+                 KSET(KI_AGENTPIPEWAIT), ED_STR);
 
     /* What this Windows is too old to provide. On the Security panel because
      * most of what goes missing on an old system protects something - Windows
@@ -5890,10 +5892,6 @@ static void scb_panel_kitty_settings(struct controlbox *b, bool midsession)
         }
     }
 
-    /* No footer here by hand: the Application builder adds the
-     * saved-as-you-change-them line to every panel with an editable control,
-     * which when nothing can be written this panel has none of. */
-
     /* Storage & Backup > KiTTY.ini: the file itself, read-only. */
     scb_panel_iniview(b, ini);
 
@@ -5982,7 +5980,7 @@ struct import_data {
     struct kitty_foreign_list *found;
 };
 
-/* ==== Migration, the ini and store moves, the panel footers ============= */
+/* ==== Migration, the ini and store moves ================================ */
 
 static void import_say(struct import_data *im, dlgparam *dlg, const char *what)
 {
@@ -6153,138 +6151,6 @@ static void kitty_storexfer_handler(dlgcontrol *ctrl, dlgparam *dlg,
             dlg_refresh(ssd->listbox, dlg);
         }
         kitty_notify_launcher_sessions_changed();
-    }
-}
-
-/* The "saved as you change them" footers, pinned to the BOTTOM of their
- * panels the way the Proxy pre-set loader is: recorded here as they are
- * created, moved by kitty_config_footer_pin after each layout and by
- * kitty_config_pin_bottoms on every resize. */
-/* One entry per Application panel that carries the footer. Sized from the
- * box when it is built (one slot per control set is a safe upper bound):
- * a fixed array of 12 once dropped the thirteenth panel's entry silently,
- * and that footer sat wherever the layout had left it. */
-static struct app_footer_pin {
-    const char *path;
-    dlgcontrol *ctrl;
-    /* recorded from the fresh layout: the text's top, the frame's top
-     * relative to it, and the pair's lowest edge - all in host client
-     * coordinates, all the pin's later moves are computed from these */
-    int natural_y, natural_box_dy, natural_lowest, have_natural;
-} *app_footers = NULL;
-static int n_app_footers = 0, app_footers_cap = 0;
-
-/* `scroll` is how far the host's children sit above their laid-out place:
- * 0 right after a panel's layout (dialog.c shifts the panel by the scroll
- * offset only afterwards), the host's current offset on a resize. Without it
- * a resize of a SCROLLED panel put the footer that many pixels too low -
- * below the visible area on a tall panel such as Appearance. */
-static void kitty_footer_pin_one(struct app_footer_pin *f, int scroll)
-{
-    HWND host = kitty_cfg_panel_host, w, boxw = NULL;
-    RECT hostr, gr, br;
-    POINT p;
-    int y, id;
-    char cls[16];
-
-    if (!host || !f->ctrl || !(w = kitty_cfg_ctrl_hwnd(f->ctrl)))
-        return;
-    if (!GetWindowRect(w, &gr))
-        return;
-    /* The set's GROUP BOX travels with its text, or pinning leaves an empty
-     * frame at the layout position - which is exactly what the first version
-     * did. The box's id sits directly below the text's, and only a real
-     * group box is accepted for it. */
-    id = GetDlgCtrlID(w);
-    if (id > 0 && (boxw = GetDlgItem(host, id - 1)) != NULL) {
-        if (!GetClassNameA(boxw, cls, sizeof(cls)) || stricmp(cls, "Button") ||
-            !(GetWindowLong(boxw, GWL_STYLE) & BS_GROUPBOX) ||
-            !GetWindowRect(boxw, &br))
-            boxw = NULL;
-    }
-    if (!f->have_natural) {
-        /* recorded right after the layout, so scroll is 0 here */
-        POINT t = { 0, gr.top }, lb = { 0, gr.bottom };
-        ScreenToClient(host, &t);
-        ScreenToClient(host, &lb);
-        f->natural_y = t.y;
-        f->natural_box_dy = 0;
-        f->natural_lowest = lb.y;
-        if (boxw) {
-            POINT bt = { 0, br.top }, bb = { 0, br.bottom };
-            ScreenToClient(host, &bt);
-            ScreenToClient(host, &bb);
-            f->natural_box_dy = bt.y - t.y;
-            if (bb.y > f->natural_lowest)
-                f->natural_lowest = bb.y;
-        }
-        f->have_natural = 1;
-    }
-    GetClientRect(host, &hostr);
-    /* One delta for text and frame together, anchored on the pair's LOWEST
-     * edge - the frame closes below the text, and it is the frame that must
-     * not cross the panel's bottom. Never negative: the pin only ever hands
-     * back what extra height the panel has, it does not push the layout up. */
-    y = (hostr.bottom - 4) - f->natural_lowest;
-    if (y < 0)
-        y = 0;
-    y += f->natural_y - scroll;
-    if (boxw) {
-        p.x = br.left; p.y = 0;
-        ScreenToClient(host, &p);
-        SetWindowPos(boxw, NULL, p.x, y + f->natural_box_dy, 0, 0,
-                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-    p.x = gr.left; p.y = 0;
-    ScreenToClient(host, &p);
-    SetWindowPos(w, NULL, p.x, y, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
-/* After one panel's layout: fresh natural position, then pin. */
-void kitty_config_footer_pin(const char *path)
-{
-    for (int i = 0; i < n_app_footers; i++) {
-        if (!strcmp(app_footers[i].path, path)) {
-            app_footers[i].have_natural = 0;
-            kitty_footer_pin_one(&app_footers[i], 0);
-            return;
-        }
-    }
-}
-
-/* On every resize: everything pinned to the panel area's bottom edge. The
- * host may be scrolled then, and its children with it. */
-void kitty_config_pin_bottoms(void)
-{
-    int scroll = kitty_cfg_scroll_offset();
-    for (int i = 0; i < n_app_footers; i++)
-        kitty_footer_pin_one(&app_footers[i], scroll);
-}
-
-void scb_app_footer(struct controlbox *b, const char *path)
-{
-    struct controlset *s;
-    bool exists = false;
-
-    /* Only onto a panel that was actually built. ctrl_getset() would create
-     * one, and a panel that exists only to carry the footer would appear in
-     * the tree as a leaf with nothing on it. */
-    for (size_t i = 0; i < b->nctrlsets; i++)
-        if (!strcmp(b->ctrlsets[i]->pathname, path)) { exists = true; break; }
-    if (!exists)
-        return;
-
-    s = ctrl_getset(b, path, "footer", NULL);
-    {
-        dlgcontrol *c = ctrl_text(s, KT_APP_SAVED_LIVE,
-                                  HELPCTX(kitty_application_tab));
-        if (n_app_footers < app_footers_cap) {
-            app_footers[n_app_footers].path = path;
-            app_footers[n_app_footers].ctrl = c;
-            app_footers[n_app_footers].have_natural = 0;
-            n_app_footers++;
-        }
     }
 }
 
@@ -6757,13 +6623,6 @@ void scb_panel_application(struct controlbox *b, bool midsession)
             return;
     }
 
-    /* Fresh box, fresh footer registrations. At the top, before anything is
-     * built: a reset placed beside the footer pass at the end once wiped a
-     * registration a panel had made while building itself - the line was
-     * created, never pinned, and sat wherever the layout had left it.
-     * The table is sized once the panels exist, in the footer pass. */
-    n_app_footers = 0;
-
     /* The named-proxy editor, which used to be a pop-up window. */
     kitty_proxy_build_panel(b);
 
@@ -6908,85 +6767,6 @@ void scb_panel_application(struct controlbox *b, bool midsession)
      * by itself. */
     ctrl_pushbutton(s, KT_UPDATES_CHECK_FOR_UPDATES_NOW, NO_SHORTCUT,
                     HELPCTX(kitty_updater), checkupdate_button_handler, P(NULL));
-
-    /*
-     * Last, so the line ends each panel: an application setting takes effect
-     * where it is changed, which a session panel's OK/Apply does not lead
-     * anyone to expect. Named Proxies and the CA editor are deliberately not
-     * in this list - they hold an edit until Save and each states this itself.
-     */
-    /*
-     * Which panels get it is not a list but a RULE: any Application panel
-     * with a SETTING on it - an edit box, check box, radio, list, file or
-     * font chooser; not text, not a push button (an action, not a value),
-     * not a layout pseudo-control. A panel of text alone
-     * (an intro page, or Storage & Backup when nothing can be written), or
-     * of buttons alone (Migration in a folder store), would carry a claim
-     * about nothing. The two panels that hold an edit until Save are excluded
-     * by name, since for them the line would be false rather than empty.
-     */
-    {
-        static const char *const holds_until_save[] = {
-            "Application/Named Proxies",
-            "Application/Security/Certificate Authorities",
-        };
-        /* One slot per control set is more than one per panel, and the box
-         * that decides the count is the one being built - no constant to
-         * outgrow. The previous box's table is freed with that box. */
-        sfree(app_footers);
-        app_footers_cap = (int)b->nctrlsets;
-        app_footers = snewn(app_footers_cap > 0 ? app_footers_cap : 1,
-                            struct app_footer_pin);
-        n_app_footers = 0;
-        for (size_t i = 0; i < b->nctrlsets; i++) {
-            const char *path = b->ctrlsets[i]->pathname;
-            bool editable = false, seen = false, excluded = false;
-            if (strncmp(path, "Application/", 12))
-                continue;
-            /* one visit per panel: skip a path already handled */
-            for (size_t j = 0; j < i; j++)
-                if (!strcmp(b->ctrlsets[j]->pathname, path)) { seen = true; break; }
-            if (seen)
-                continue;
-            for (size_t k = 0; k < lenof(holds_until_save); k++)
-                if (!strcmp(path, holds_until_save[k])) { excluded = true; break; }
-            /* The kitty.ini VIEW has a droplist and a box, but it stores
-             * nothing: "saved as you change them" would be false there. */
-            if (!strcmp(path, KCFG_PATH_INIVIEW))
-                excluded = true;
-            /* The folder import: its fields drive an action, they store nothing. */
-            if (!strcmp(path, KCFG_PATH_OLD_FOLDERS))
-                excluded = true;
-            /* The host-key list shows the store; Delete acts at once and shows it. */
-            if (!strcmp(path, KCFG_PATH_HOSTKEYS))
-                excluded = true;
-            if (excluded)
-                continue;
-            for (size_t j = i; j < b->nctrlsets && !editable; j++) {
-                struct controlset *cs = b->ctrlsets[j];
-                if (strcmp(cs->pathname, path))
-                    continue;
-                for (size_t c = 0; c < cs->ncontrols; c++) {
-                    /* A positive list: text, buttons AND the layout
-                     * pseudo-controls (ctrl_columns, tab-order hints) are
-                     * not settings. */
-                    switch (cs->ctrls[c]->type) {
-                      case CTRL_EDITBOX: case CTRL_RADIO: case CTRL_CHECKBOX:
-                      case CTRL_LISTBOX: case CTRL_FILESELECT:
-                      case CTRL_FONTSELECT:
-                        editable = true;
-                        break;
-                      default:
-                        break;
-                    }
-                    if (editable)
-                        break;
-                }
-            }
-            if (editable)
-                scb_app_footer(b, path);
-        }
-    }
 
     scb_policy_lines(b);
 }

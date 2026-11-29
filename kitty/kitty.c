@@ -637,10 +637,15 @@ void CreateIniFile( const char * filename ) {
 			put_byte( sb, *c ) ;
 		}
 	}
-	if( !kitty_write_file_whole( filename, sb->s, sb->len ) && made ) {
+	if( !kitty_write_file_whole( filename, sb->s, sb->len ) ) {
 		/* the empty file made for its rights goes: the caller sees no
-		 * kitty.ini and reports it (KT_MAIN_INI_CREATE_FAILED) */
-		DeleteFileA( filename ) ;
+		 * kitty.ini and reports it with the write's reason
+		 * (KT_MAIN_INI_CREATE_FAILED_FMT), which the delete must not replace */
+		DWORD err = GetLastError() ;
+		if( made ) DeleteFileA( filename ) ;
+		strbuf_free( sb ) ;
+		SetLastError( err ) ;
+		return ;
 	}
 	strbuf_free( sb ) ;
 }

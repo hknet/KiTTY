@@ -924,6 +924,9 @@ static const struct kset_key kset_keys[] = {
     /* how long a notice of kitty.exe stays when nothing else sets its time;
      * read at each notice (GetNoticeSeconds), so a change applies at once */
     { INIT_SECTION, KI_NOTICESECONDS,  KSET_INT, false, NULL, NULL, NULL, 1, 600, 15 },
+    /* Security > SSH key authentication: seconds to wait for a busy agent
+     * pipe, read at each agent request (kitty_win.c, the console tools) */
+    { INIT_SECTION, KI_AGENTPIPEWAIT,  KSET_INT, false, NULL, NULL, NULL, 0, 60, 5 },
     /* System > Session Integration: read when a link starts kitty.exe
      * (GetUrlSessionsFlag), so a change applies to the next link */
     { INIT_SECTION, KI_URLSESSIONS,    KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 0,

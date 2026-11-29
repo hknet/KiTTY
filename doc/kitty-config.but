@@ -888,13 +888,17 @@ to it.
 
 The other direction, and the more sensitive one: your clipboard holds
 whatever you last copied, which may be a password. The default is
-\e{Deny}, and the only other setting is \e{Ask} - there is deliberately
-no \q{Allow}, because a standing permission to read the clipboard is
-not something a terminal setting should be able to grant silently.
+\e{Deny}. \e{Ask} is the recommended setting: each read puts up a
+question. \e{Allow} sends the clipboard without a question, for
+sessions whose programs you trust - a local WSL shell, your own hosts.
+The focus rule and the read limits still apply.
 
-\q{Only while this window has focus} refuses both directions while you
-are working in another program, so a background session cannot act on
-a clipboard you are using elsewhere.
+\q{Only while the terminal window has focus} refuses both directions
+while you are working in another program, so a background session
+cannot act on a clipboard you are using elsewhere. With \e{Allow}, a
+program in the terminal window reads the clipboard as soon as the
+terminal window has the focus, a password copied for another program
+included.
 
 \S{kitty-cfg-osc52-far2l} \q{far2l shared clipboard}
 
@@ -949,7 +953,9 @@ loop. \c{0} removes the limit.
 answer of \q{yes} lasts. The grant ends at whichever runs out first.
 
 \b \q{Shortest gap between reads} and \q{Most reads per window} bound
-the read direction in the same way.
+the read direction in the same way. They also hold for reads set to
+\e{Allow}: a read sooner than the gap is refused. Once the count is
+reached, the window serves no more reads.
 
 \b \q{Unanswered prompt expires} closes a question nobody answered, so
 a session left alone does not sit with a permission dialog open, and
@@ -3368,6 +3374,18 @@ signing request to, at the moment it matters.
 Turn the warning off if you deliberately use an agent that cannot be
 verified. It is stored per installation, as \c{verifyagent} in
 \c{kitty.ini}.
+
+\q{Busy agent pipe: wait up to, in seconds (0 = no wait)}, default 5.
+
+When every instance of the agent's pipe is taken, a terminal window,
+klink, kscp and ksftp wait up to this time for one to come free. Then
+the agent request fails, with the line \q{SSH agent pipe busy: no
+answer within N s} in the Terminal Window's Event Log (the window shows
+it) and on standard error of the console tools. A request to an agent
+with a pipe never falls back to window messages: those are used only
+where no pipe exists at all (Pageant before 0.75). It is stored per installation,
+as \c{agentpipewait} in \c{kitty.ini}. A Group Policy can set it
+(\q{Busy agent pipe: maximum wait (seconds)}).
 
 \q{Diagnostics}, at the bottom of the panel: \q{Extra tracing in the
 Terminal Window's Event Log} logs session lookups, the automatic

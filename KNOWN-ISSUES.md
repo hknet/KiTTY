@@ -22,11 +22,14 @@ Known limitations of this release:
   window. While far2l's key events are on, KiTTY++'s own shortcuts are off
   (the title ends in `[far2l keys]`). far2l images need Vista and sit over the
   text, not scrolling with it.
-- **OSC 52 clipboard reads cannot be allowed for good.** Reads offer Deny
-  (default) and Ask only, and a grant lasts as long as the answer to the
-  prompt states. Writes default to Ask. Sessions saved by older versions keep
-  what they had. No remote clipboard access while the window has no focus,
-  unless *Only while this window has focus* is turned off.
+- **Shift+Enter in a Local (ConPTY) session reaches some programs as Enter.**
+  Windows' pseudo-console answers `CSI c` itself, before KiTTY++'s answer to
+  `CSI ? u`. A program that sends that query but never switches the kitty
+  keyboard protocol on gets Shift+Enter as Enter. The pi agent sends the same
+  query, switches the protocol on and gets Shift+Enter. Measured with
+  conhost.exe 10.0.26100. PowerShell shows a PC's version with
+  `(Get-Item "$env:SystemRoot\System32\conhost.exe").VersionInfo.ProductVersion`.
+  A session over SSH to the WSL distribution has no pseudo-console in between.
 - **The clipboard and workplace frame tints need Windows 11** (build 22000).
   The title icon works everywhere.
 - **Login script and rutty scripting both react to the server's output.**

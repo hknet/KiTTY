@@ -646,7 +646,9 @@ static void kitty_session_save_failed(const char *sess, const char *path,
                                       DWORD err)
 {
     char *why = dupstr(kitty_win_reason(err));
-    char *msg = dupprintf(KT_SESSION_SAVE_FAILED_FMT, sess, path, why);
+    /* a session file is replaced whole (kitty_write_file_whole) */
+    char *msg = dupprintf(KT_SESSION_SAVE_FAILED_FMT, sess, path, why,
+                          kitty_write_hint(err, 1));
     const char *vals[3];
     vals[0] = sess;
     vals[1] = path;

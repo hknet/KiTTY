@@ -20,6 +20,9 @@ static const char *const kitty_evclass_notable[] = {
     "Reconnect: * - waiting until the agent's key is usable*",
     "Reconnect: * - stopped",
     "Reconnect: this failure is not recognised*",
+    /* no instance of the agent's pipe came free within agentpipewait: the
+     * agent request failed (KT_WIN_AGENT_PIPE_BUSY_FMT) */
+    "SSH agent pipe busy: no answer within * s",
     /* a reconnect attempt cannot connect (window.c) */
     "Unable to open connection to*",
     /* the connection drops with auto-reconnect on */

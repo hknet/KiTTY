@@ -660,6 +660,34 @@ static void test_read_direction(Mock *mk)
     expect_read(mk, "reads default to Deny", 0, 0);
 
     /*
+     * Allow: served without a dialog, every time - but never while the window
+     * has no focus, never sooner than the minimum gap and never past the
+     * read limit of the window.
+     */
+    read_reset(mk);
+    conf_set_int(mk->term->conf, CONF_osc52_clipboard_read, OSC52_READ_ALLOW);
+    expect_read(mk, "Allow serves without a dialog", 1, 0);
+    expect_read(mk, "Allow serves again without a dialog", 1, 0);
+    mk->term->has_focus = false;
+    expect_read(mk, "Allow, unfocused window serves nothing", 0, 0);
+    read_reset(mk);
+    conf_set_int(mk->term->conf, CONF_osc52_clipboard_read, OSC52_READ_ALLOW);
+    conf_set_bool(mk->term->conf, CONF_clipboard_require_focus, false);
+    mk->term->has_focus = false;
+    expect_read(mk, "Allow, focus rule off, unfocused window serves", 1, 0);
+    read_reset(mk);
+    conf_set_int(mk->term->conf, CONF_osc52_clipboard_read, OSC52_READ_ALLOW);
+    conf_set_int(mk->term->conf, CONF_osc52_read_interval, 3600);
+    expect_read(mk, "Allow, first read within the gap rule", 1, 0);
+    expect_read(mk, "Allow, a read sooner than the gap is refused", 0, 0);
+    read_reset(mk);
+    conf_set_int(mk->term->conf, CONF_osc52_clipboard_read, OSC52_READ_ALLOW);
+    conf_set_int(mk->term->conf, CONF_osc52_read_max, 2);
+    expect_read(mk, "Allow, read 1 of 2", 1, 0);
+    expect_read(mk, "Allow, read 2 of 2", 1, 0);
+    expect_read(mk, "Allow, read 3 is past the limit", 0, 0);
+
+    /*
      * No focus, nothing happens - and this is checked BEFORE any stored
      * permission, so a grant cannot be spent while the user is working
      * elsewhere. The grant must survive: it is suspended, not cancelled.

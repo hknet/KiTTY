@@ -147,6 +147,10 @@ struct ssh2_userauth_state {
     /* KiTTY: the agent connection this login holds, bound to the server
      * (session-bind@openssh.com). NULL = one-off agent_query() calls. */
     agent_connection *kitty_agent_conn;
+    /* KiTTY: the held connection could not be opened although an agent
+     * pipe exists (busy past agentpipewait, or refused): this login sends
+     * the agent no further request. */
+    bool kitty_agent_unreachable;
     /* KiTTY: whether the held connection was bound, whether
      * session-bind-host-v00@kapper.net went out on it, the number of keys
      * kageant left out of its list because of their destination rules
@@ -793,6 +797,11 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
             strbuf *bind = kitty_agentbind_query(s->transport_layer, false);
             if (bind && (s->kitty_agent_conn = agent_conn_open()) != NULL)
                 ssh2_userauth_agent_query(s, bind);
+            /* The key list would go to the same pipe and wait for it
+             * again: one wait and one report per login. Without a pipe
+             * the one-off queries below reach a window-message agent. */
+            if (bind && !s->kitty_agent_conn && agent_pipe_exists())
+                s->kitty_agent_unreachable = true;
             if (bind)
                 strbuf_free(bind);
         }
@@ -2724,6 +2733,13 @@ static void ssh2_userauth_agent_query(
 
     sfree(s->agent_response_to_free);
     s->agent_response_to_free = NULL;
+
+    /* KiTTY: the agent's pipe did not answer this login: no answer, at
+     * once, as a failed query gives */
+    if (s->kitty_agent_unreachable) {
+        ssh2_userauth_agent_callback(s, NULL, 0);
+        return;
+    }
 
     /* KiTTY: the login's held agent connection while the agent keeps it
      * open. Once it is gone: one-off queries, unbound. */
