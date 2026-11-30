@@ -6,6 +6,12 @@ centrally: with the Administrative Template (an `.admx` file and its `.adml`
 language file), with Microsoft Intune, or with registry values set by a
 script.
 
+<!-- gen-admx: the changes since the last release, written by tools/gen-admx.py -->
+## Changed since 0.85.1.23
+
+No policy added, removed or changed. The template is the one of 0.85.1.23 (revision 1.1).
+<!-- gen-admx: end of the changes -->
+
 - [How policies apply](#how-policies-apply)
 - [The template files](#the-template-files)
 - [One computer: the Local Group Policy Editor](#one-computer-the-local-group-policy-editor)

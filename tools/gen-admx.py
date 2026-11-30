@@ -9,7 +9,10 @@ Default Settings (users can override)", written to the Recommended subkey.
 
 It also writes the table of every policy into docs/GROUP-POLICY.md, between
 its two "gen-admx" marker lines, so the guide cannot list other settings than
-the template holds.
+the template holds. Above it, between two more marker lines, the changes since
+the release of docs/policy-baseline.txt: each policy and registry value added,
+removed or changed, so an administrator finds the new settings without
+comparing templates.
 
 Re-run after editing this file:  python3 tools/gen-admx.py
 With --check it writes nothing and fails when a file differs (the build runs
@@ -46,12 +49,17 @@ BASELINE = ROOT / "docs" / "policy-baseline.txt"
 REVISION = "1.1"
 # Policies removed on purpose: name -> the release and the reason.
 RETIRED: dict[str, str] = {}
-# The release a policy came with when it is not 0.85.1.22: its "Supported on"
-SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23"}
+# The release a policy came with when it is not 0.85.1.22: its "Supported on".
+# --check fails while a policy the baseline lacks has no entry newer than the
+# baseline's release, or a policy of the baseline has a later release there.
+SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
+         "AgentPipeWait": "0.85.1.23"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
 DOC_END = "<!-- gen-admx: end of the table -->"
+CH_BEGIN = "<!-- gen-admx: the changes since the last release, written by tools/gen-admx.py -->"
+CH_END = "<!-- gen-admx: end of the changes -->"
 KEY = r"Software\Policies\kapper.net\KiTTY++"
 REC = KEY + r"\Recommended"
 
@@ -427,13 +435,7 @@ rows = ["", "| Policy | Folder | Value name | Type and values | Recommended |",
 for pid, vname, cat, kind, prm, display, help_, rec in P:
     rows.append(f"| {cell(display)} | {cell(folder(cat))} | `{vname}` | {cell(values(kind, prm))} | {'yes' if rec else 'no'} |")
 rows.append("")
-doc = DOC.read_text(encoding="utf-8")
-if doc.count(DOC_BEGIN) != 1 or doc.count(DOC_END) != 1 or doc.index(DOC_BEGIN) > doc.index(DOC_END):
-    raise SystemExit(f"{DOC}: the two gen-admx marker lines are missing or out of order")
-head, rest = doc.split(DOC_BEGIN, 1)
-_, tail = rest.split(DOC_END, 1)
 outputs = {
-    DOC: (head + DOC_BEGIN + "\n".join(rows) + DOC_END + tail).encode("utf-8"),
     OUT / "kittypp.admx": "".join(admx).replace("\n", "\r\n").encode("utf-8"),
     OUT / "en-US" / "kittypp.adml": "".join(adml).replace("\n", "\r\n").encode("utf-8"),
 }
@@ -552,6 +554,101 @@ def check_baseline(base, cur_rev, cur, retired):
                    f"{cur_rev} (baseline {rev}): raise REVISION in tools/gen-admx.py")
     return bad
 
+def check_since(base, cur, since, first):
+    """The "Supported on" release of each policy against the baseline: a
+    policy new since the baseline's release needs a SINCE entry after that
+    release, a policy of the baseline one not after it."""
+    rel, _, pols = base
+    if rel is None:
+        return []
+    bad = []
+    for name in sorted(cur):
+        pid = name[:-len("_Recommended")] if name.endswith("_Recommended") else name
+        ver = since.get(pid, first)
+        if name in pols and _rev(ver) > _rev(rel):
+            bad.append(f"policy {name} is in release {rel}, but its SINCE entry is {ver}")
+        elif name not in pols and _rev(ver) <= _rev(rel):
+            bad.append(f"policy {name} is new since release {rel}: SINCE in tools/gen-admx.py "
+                       f"needs an entry for {pid} with the coming release (now: {ver})")
+    return bad
+
+# --- the changes since the last release (top of docs/GROUP-POLICY.md)
+def describe(d):
+    """A baseline descriptor in the words of the policy table."""
+    k, _, v = d.partition("=")
+    def one(x): return "the value deleted" if x == "x" else x[1:]
+    if k == "bool":
+        on, off = v.split("/")
+        reg = "REG_DWORD" if on.startswith("d") else "REG_SZ"
+        return f"{reg}: {one(on)} (Enabled), {one(off)} (Disabled)"
+    if k == "dec":
+        lo, hi = v.split("..")
+        return f"REG_DWORD: {lo} to {hi}"
+    if k == "text":
+        return f"REG_SZ: up to {v} characters"
+    if k == "enum":
+        items = v.split(",")
+        reg = "REG_DWORD" if items[0].startswith("d") else "REG_SZ"
+        return f"{reg}: " + ", ".join(one(i) for i in items)
+    if k == "list":
+        return f"a subkey: {v}"
+    return d
+
+def policy_names():
+    """Policy id -> (display name, folder), the Recommended twins too."""
+    names = {}
+    for pid, vname, cat, kind, prm, display, help_, rec in P:
+        names[pid] = (display, folder(cat))
+        if rec:
+            names[pid + "_Recommended"] = (display, folder(cat + "_Rec"))
+    return names
+
+def changes(base, cur, retired, names):
+    """Rows (change, policy, folder, value name, was, now): the current
+    contract against the release baseline."""
+    out = []
+    for name in sorted(set(base) | set(cur), key=lambda n: (names.get(n, (n,))[0].lower(), n)):
+        disp, fold = names.get(name, (name, "-"))
+        if name not in base:
+            for v, d in sorted(cur[name][1].items()):
+                out.append(("added", disp, fold, v, "-", describe(d)))
+            continue
+        if name not in cur:
+            for v, d in sorted(base[name][1].items()):
+                out.append(("removed", disp, fold, v, describe(d), retired.get(name, "-")))
+            continue
+        (okey, ovals), (ckey, cvals) = base[name], cur[name]
+        if okey != ckey:
+            out.append(("key changed", disp, fold, "-", okey, ckey))
+        for v in sorted(set(ovals) | set(cvals)):
+            if v not in ovals:
+                out.append(("value added", disp, fold, v, "-", describe(cvals[v])))
+            elif v not in cvals:
+                out.append(("value removed", disp, fold, v, describe(ovals[v]), "-"))
+            elif ovals[v] != cvals[v]:
+                out.append(("values changed", disp, fold, v, describe(ovals[v]), describe(cvals[v])))
+    return out
+
+def changes_section(base, cur_rev, cur, retired, names):
+    rel, rev, pols = base
+    if rel is None:
+        raise SystemExit("gen-admx.py: docs/policy-baseline.txt is missing: the changes "
+                         "since the last release need it (--write-baseline <release>)")
+    w = ["", f"## Changed since {rel}", ""]
+    rows = changes(pols, cur, retired, names)
+    if not rows:
+        w.append(f"No policy added, removed or changed. The template is the one of {rel} "
+                 f"(revision {rev}).")
+    else:
+        w += [f"Template revision {cur_rev} ({rel}: {rev}). Replace kittypp.admx and "
+              "kittypp.adml where they are stored: [The template files](#the-template-files).",
+              "", "| Change | Policy | Folder | Value name | Was | Now |", "|---|---|---|---|---|---|"]
+        for c, p, f, v, a, b in rows:
+            vn = "-" if v == "-" else f"`{v}`"
+            w.append(f"| {c} | {cell(p)} | {cell(f)} | {vn} | {cell(a)} | {cell(b)} |")
+    w.append("")
+    return "\n".join(w)
+
 def self_test():
     """Each rule of check_baseline must fire on a planted violation."""
     base = ("1", "1.0", {"A": ("K", {"a": "bool=d1/d0"}), "B": ("K", {"b": "dec=0..10"}),
@@ -576,6 +673,31 @@ def self_test():
     failed += [c for c, cur, rev in clean if check_baseline(base, rev, cur, {})]
     if check_baseline(base, "1.1", {n: p for n, p in good.items() if n != "A"}, {"A": "test"}):
         failed.append("retired")
+    # the changes section: each kind of change gives its row, no change none
+    names = {"A": ("Policy A", "F")}
+    want = {
+        "same": (good, []),
+        "added": ({**good, "E": ("K", {"e": "bool=d1/d0"})},
+                  [("added", "E", "-", "e", "-", "REG_DWORD: 1 (Enabled), 0 (Disabled)")]),
+        "removed": ({n: p for n, p in good.items() if n != "A"},
+                    [("removed", "Policy A", "F", "a", "REG_DWORD: 1 (Enabled), 0 (Disabled)", "why")]),
+        "widened": ({**good, "B": ("K", {"b": "dec=0..20"})},
+                    [("values changed", "B", "-", "b", "REG_DWORD: 0 to 10", "REG_DWORD: 0 to 20")]),
+        "key": ({**good, "D": ("K2", {"d": "text=20"})}, [("key changed", "D", "-", "-", "K", "K2")]),
+        "value added": ({**good, "C": ("K", {"c": "enum=d0,d1", "c2": "text=5"})},
+                        [("value added", "C", "-", "c2", "-", "REG_SZ: up to 5 characters")]),
+    }
+    for c, (cur, rows) in want.items():
+        if changes(base[2], cur, {"A": "why"}, names) != rows:
+            failed.append("changes " + c)
+    # the "Supported on" release: new policies need a later one, old ones not
+    plus = {**good, "E": ("K", {"e": "bool=d1/d0"}), "E_Recommended": ("R", {"e": "bool=d1/d0"})}
+    if not check_since(base, plus, {}, "0"):
+        failed.append("since missing")
+    if check_since(base, plus, {"E": "2"}, "0"):
+        failed.append("since given")
+    if not check_since(base, good, {"A": "2"}, "0"):
+        failed.append("since too late")
     if failed:
         print("gen-admx.py: the baseline self-test failed for:", ", ".join(failed))
         sys.exit(1)
@@ -600,6 +722,22 @@ if "--write-baseline" in sys.argv[1:]:
     print(f"{BASELINE.relative_to(ROOT)}: release {release}, revision {rev}, {len(pols)} policies")
     sys.exit(0)
 
+# docs/GROUP-POLICY.md: the changes since the last release, the policy table
+doc = DOC.read_text(encoding="utf-8")
+for b, e in ((CH_BEGIN, CH_END), (DOC_BEGIN, DOC_END)):
+    if doc.count(b) != 1 or doc.count(e) != 1 or doc.index(b) > doc.index(e):
+        raise SystemExit(f"{DOC}: the gen-admx marker lines are missing or out of order: {b}")
+if doc.index(CH_END) > doc.index(DOC_BEGIN):
+    raise SystemExit(f"{DOC}: the changes must come before the policy table")
+cur_rev, cur_pols = contract(outputs[OUT / "kittypp.admx"])
+section = changes_section(read_baseline(BASELINE), cur_rev, cur_pols, RETIRED, policy_names())
+head, rest = doc.split(CH_BEGIN, 1)
+_, rest = rest.split(CH_END, 1)
+mid, rest = rest.split(DOC_BEGIN, 1)
+_, tail = rest.split(DOC_END, 1)
+outputs[DOC] = (head + CH_BEGIN + section + CH_END + mid +
+                DOC_BEGIN + "\n".join(rows) + DOC_END + tail).encode("utf-8")
+
 if "--check" in sys.argv[1:]:
     # the build's check (CMakeLists.txt): the files as this script writes them
     stale = [str(f.relative_to(ROOT)) for f, b in outputs.items()
@@ -620,6 +758,7 @@ if "--check" in sys.argv[1:]:
     self_test()
     rev, cur = contract(outputs[OUT / "kittypp.admx"])
     bad = check_baseline(read_baseline(BASELINE), rev, cur, RETIRED)
+    bad += check_since(read_baseline(BASELINE), cur, SINCE, FIRST)
     if bad:
         print("gen-admx.py: against docs/policy-baseline.txt:")
         for b in bad:
