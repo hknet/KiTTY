@@ -1,10 +1,10 @@
-# The Group Policy contract of release 0.85.1.22: each policy, its key and every
+# The Group Policy contract of release 0.85.1.23: each policy, its key and every
 # registry value it writes. tools/gen-admx.py --check fails when a GPO written
 # for this release would stop working. It also fails when the set changed
 # without a raised revision. Written by gen-admx.py --write-baseline from the
 # release tag's kittypp.admx. release.ps1 -NextBaseline refreshes it.
-release 0.85.1.22
-revision 1.0
+release 0.85.1.23
+revision 1.1
 AgentLog Software\Policies\kapper.net\KiTTY++ AgentLog bool=d1/d0
 AgentLogExpireDays Software\Policies\kapper.net\KiTTY++ AgentLogExpireDays dec=0..3650
 AgentLogExpireDays_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogExpireDays dec=0..3650
@@ -17,6 +17,8 @@ AgentLogPath_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentL
 AgentLogSink Software\Policies\kapper.net\KiTTY++ AgentLogSink enum=sfile,seventlog,sboth
 AgentLogSink_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLogSink enum=sfile,seventlog,sboth
 AgentLog_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AgentLog bool=d1/d0
+AgentPipeWait Software\Policies\kapper.net\KiTTY++ agentpipewait dec=0..60
+AgentPipeWait_Recommended Software\Policies\kapper.net\KiTTY++\Recommended agentpipewait dec=0..60
 AllowIpcLock Software\Policies\kapper.net\KiTTY++ AllowIpcLock bool=d1/d0
 AllowIpcLock_Recommended Software\Policies\kapper.net\KiTTY++\Recommended AllowIpcLock bool=d1/d0
 AllowWmCopyData Software\Policies\kapper.net\KiTTY++ AllowWmCopyData bool=d1/d0
@@ -56,6 +58,7 @@ OpenSSHPipe Software\Policies\kapper.net\KiTTY++ OpenSSHPipe bool=d1/d0
 OpenSSHPipe_Recommended Software\Policies\kapper.net\KiTTY++\Recommended OpenSSHPipe bool=d1/d0
 PassphraseCacheSeconds Software\Policies\kapper.net\KiTTY++ PassphraseCacheSeconds dec=0..300
 PassphraseCacheSeconds_Recommended Software\Policies\kapper.net\KiTTY++\Recommended PassphraseCacheSeconds dec=0..300
+PipeClients Software\Policies\kapper.net\KiTTY++ pipeclients bool=strusted/x
 QuietMissingKeys Software\Policies\kapper.net\KiTTY++ QuietMissingKeys bool=d1/d0
 QuietMissingKeys_Recommended Software\Policies\kapper.net\KiTTY++\Recommended QuietMissingKeys bool=d1/d0
 ReadKnownHosts Software\Policies\kapper.net\KiTTY++ ReadKnownHosts bool=d1/d0
@@ -68,5 +71,6 @@ RetryKeys_Recommended Software\Policies\kapper.net\KiTTY++\Recommended RetryKeys
 SaveMode Software\Policies\kapper.net\KiTTY++ savemode enum=sregistry,sdir,sfile
 SetSshAuthSock Software\Policies\kapper.net\KiTTY++ SetSshAuthSock bool=d1/d0
 SetSshAuthSock_Recommended Software\Policies\kapper.net\KiTTY++\Recommended SetSshAuthSock bool=d1/d0
+TrustedAgents Software\Policies\kapper.net\KiTTY++ entry* list=Software\Policies\kapper.net\KiTTY++\TrustedAgents
 UnloadOnRemove Software\Policies\kapper.net\KiTTY++ UnloadOnRemove bool=d1/d0
 UnloadOnRemove_Recommended Software\Policies\kapper.net\KiTTY++\Recommended UnloadOnRemove bool=d1/d0

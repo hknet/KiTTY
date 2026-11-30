@@ -1,8 +1,8 @@
-# The kitty.ini keys of release 0.85.1.22, one [section] key per line, from
+# The kitty.ini keys of release 0.85.1.23, one [section] key per line, from
 # docs/examples/kitty.ini.example of the release tag. Check 7 of
 # tools/check-kitty-ini-example.py fails when the example loses one of them.
 # Written by --write-baseline. release.ps1 -NextBaseline refreshes it.
-release 0.85.1.22
+release 0.85.1.23
 Agent agentlog
 Agent agentlogcolumns
 Agent agentlogexpiredays
@@ -75,6 +75,7 @@ KiTTY RootFolderLabel
 KiTTY WinSCPPath
 KiTTY WorkplaceMinutes
 KiTTY WorkplaceProxy
+KiTTY agentpipewait
 KiTTY antiidle
 KiTTY antiidledelay
 KiTTY autoreconnect

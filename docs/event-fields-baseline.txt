@@ -1,8 +1,8 @@
-# The event IDs of release 0.85.1.22 with their fields in order. Every field list of
+# The event IDs of release 0.85.1.23 with their fields in order. Every field list of
 # kitty/kitty_eventids.h must start with the list here: fields are only appended
 # (tools/check-kitty-events.py, rule 13). Written by check-kitty-events.py
 # --write-baseline from the release tag; release.ps1 -NextBaseline refreshes it.
-release 0.85.1.22
+release 0.85.1.23
 100 sign fp comment result reason req reqpath pid dest fwd seq sig ts prev
 101 confirm fp comment result reason req reqpath pid dest fwd seq sig ts prev
 102 session-bind result dest forwarding req reqpath pid seq sig ts prev
@@ -29,6 +29,7 @@ release 0.85.1.22
 160 agent result seq sig ts prev
 161 foreign-window program ownerpid state seq sig ts prev
 162 agent-pipe pipe program state seq sig ts prev
+163 pipe-client pipe program pid result reason seq sig ts prev
 170 logrotate result seq sig ts prev
 171 logchain result run logkey file fragment value rotation keep expired seq sig ts prev
 172 repeated count first last of seq sig ts prev
@@ -43,6 +44,7 @@ release 0.85.1.22
 225 proxy-used proxy host port user credentials pid for
 226 agent-unverified agent transport pid
 227 agent-uninspected agentpid err transport pid
+228 agent-trusted agent transport trustentry trustsource pid
 230 farend-refused session host request reason detail pid
 240 transfer-done session host port user method direction local remote bytes pid
 241 transfer-failed session host port user method direction local remote bytes pid reason
@@ -57,6 +59,7 @@ release 0.85.1.22
 325 proxy-used proxy host port user credentials pid for
 326 agent-unverified agent transport pid
 327 agent-uninspected agentpid err transport pid
+328 agent-trusted agent transport trustentry trustsource pid
 330 transfer-done session host user direction local remote bytes pid
 331 transfer-failed session host user direction local remote bytes pid reason
 400 key-generated tool keytype bits fp comment pid

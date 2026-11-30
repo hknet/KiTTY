@@ -1146,7 +1146,8 @@
   "kind": "enum",
   "values": [
    0,
-   1
+   1,
+   2
   ]
  },
  "OSC52ColourFrame": {
