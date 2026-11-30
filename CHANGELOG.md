@@ -7,7 +7,7 @@ Versions below are this port's own `0.85.1.x` line.
 For current known limitations see [KNOWN-ISSUES.md](KNOWN-ISSUES.md);
 for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
-## 0.85.1.23-beta — unreleased
+## 0.85.1.23-beta — 2026-11-30
 
 ### New
 
