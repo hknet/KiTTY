@@ -787,7 +787,7 @@ int ManageShortcuts( Terminal *term, Conf *conf, HWND hwnd, const int* clips_sys
 	else if( key == shortcuts_tab.keyexchange )		// Repeat key exchange
 		{ SendMessage( hwnd, WM_COMMAND, IDM_REKEY, 0 ) ; return 1 ; }
 	else if( key == shortcuts_tab.fontreset )		// Font size back to the session's
-		{ ChangeFontSize( term, conf, hwnd, 0 ) ; return 1 ; }
+		{ kitty_font_reset( term, conf ) ; return 1 ; }
 	/* The two transparency keys do nothing while the session has no
 	 * transparency to change (the feature off, or the level locked at -1):
 	 * the key then reaches the terminal as if it were no shortcut. */

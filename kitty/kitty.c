@@ -1561,7 +1561,7 @@ char *dirname(char *path);
 #define IDM_RECONF    0x0050
 #endif
 
-/* NegativeColours / BlackOnWhiteColours / ChangeFontSize / ChangeSettings /
+/* NegativeColours / BlackOnWhiteColours / ChangeSettings /
  * ManageViewer moved to kitty_colours.c (declared in kitty.h). */
 	
 /* The keyboard-shortcut machinery (DefineShortcuts / TranslateShortcuts /

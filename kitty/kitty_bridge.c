@@ -743,15 +743,42 @@ void kitty_rollup(HWND hwnd, int resize_action) {
 
 /* window.c bridge fn (defined in window.c MOD_PERSO block) */
 /* Safe font resize: 0.84 conf_get_fontspec returns conf's INTERNAL pointer
- * (must NOT be freed); build a new FontSpec, let conf copy it, free our copy. */
-void kitty_font_resize(Terminal *term, Conf *conf, int dec) {
-    FontSpec *cur = conf_get_fontspec(conf, CONF_font);
-    int h = cur->height + dec;
-    if (h <= 0) h = 1;
+ * (must NOT be freed); build a new FontSpec, let conf copy it, free our copy.
+ *
+ * Font size reset (the fontreset key, Ctrl+Num 0) goes back to the size the
+ * window had before its first Font Up/Down or Ctrl+wheel step. kfz_base is
+ * that size, kfz_set the size the last step set. A font set in between by
+ * other means (Change Settings) differs from kfz_set: that font becomes the
+ * new base. A reset then leaves it as it is. One terminal per process: one
+ * pair is enough. */
+static int kfz_base = -1, kfz_set = -1;
+
+static void kitty_font_set_height(Conf *conf, const FontSpec *cur, int h) {
     FontSpec *nfs = fontspec_new(cur->name, cur->isbold, h, cur->charset);
-    conf_set_fontspec(conf, CONF_font, nfs);
+    conf_set_fontspec(conf, CONF_font, nfs);   /* frees cur: read it before */
     fontspec_free(nfs);
     ResetWindow(2);
+}
+
+void kitty_font_resize(Terminal *term, Conf *conf, int dec) {
+    (void)term;
+    FontSpec *cur = conf_get_fontspec(conf, CONF_font);
+    if (kfz_base < 0 || cur->height != kfz_set)
+        kfz_base = cur->height;
+    int h = cur->height + dec;
+    if (h <= 0) h = 1;
+    kfz_set = h;
+    kitty_font_set_height(conf, cur, h);
+}
+
+void kitty_font_reset(Terminal *term, Conf *conf) {
+    (void)term;
+    FontSpec *cur = conf_get_fontspec(conf, CONF_font);
+    int base = kfz_base, set = kfz_set;
+    kfz_base = kfz_set = -1;
+    if (base < 0 || cur->height != set || cur->height == base)
+        return;                                /* nothing zoomed: no change */
+    kitty_font_set_height(conf, cur, base);
 }
 
 void kitty_protect(HWND hwnd, TermWin *tw, Conf *conf) {

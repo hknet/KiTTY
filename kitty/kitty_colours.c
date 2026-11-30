@@ -72,31 +72,9 @@ void BlackOnWhiteColours(HWND hwnd) {
 	ResetWindow(2);
 }
 
-static int original_fontsize = -1 ;
-void ChangeFontSize(Terminal *term, Conf *conf,HWND hwnd, int dec) {
-	FontSpec *fontspec = conf_get_fontspec(conf, CONF_font);
-	if( original_fontsize<0 ) original_fontsize = fontspec->height ;
-	if( dec == 0 ) { fontspec->height = original_fontsize ; }
-	else {
-		fontspec->height = fontspec->height + dec ;
-		if(fontspec->height <=0 ) fontspec->height = 1 ;
-	}
-	conf_set_fontspec(conf, CONF_font, fontspec);
-        fontspec_free(fontspec);
-	force_reconf = 0 ;
-	term_size(term,
-				conf_get_int(conf, CONF_height),
-				conf_get_int(conf, CONF_width),
-				conf_get_int(conf, CONF_savelines));
-	//PostMessage( hwnd, WM_COMMAND, IDM_RECONF, 0 ) ;
-
-	ResetWindow(2);
-}
 void ChangeSettings(HWND hwnd) {
 	//NegativeColours(hwnd);
 	BlackOnWhiteColours(hwnd);
-	//ChangeFontSize(hwnd,1);
-	//ChangeFontSize(hwnd,-1);
 }
 
 #ifdef MOD_BACKGROUNDIMAGE
