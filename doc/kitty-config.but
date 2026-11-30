@@ -599,7 +599,9 @@ along, so the copy opens where its original does.
 \S{kitty-cfg-winpos} \q{Open the window at a \i{fixed position}}
 
 Opens this session's window where you set it, instead of where Windows
-would put it. Top and Left are in screen pixels.
+would put it. Top and Left are in screen pixels, counted from the
+top-left corner of the main monitor: a monitor to its left or above it
+has negative values.
 
 It is the companion to \q{Remember window position}
 (\k{kitty-cfg-winpos-remember}): that one follows the window as you

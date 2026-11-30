@@ -69,6 +69,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Remember window position** (Window > Appearance): on a monitor with
+  another scale setting than the main monitor, the window opened too high
+  and too far left. It could also open with fewer rows. A window at a
+  screen edge, for example snapped to the left half, opened a few pixels
+  away from that edge. **Open the window at a fixed position** and
+  `-xpos`/`-ypos` ignored a negative Top or Left. A monitor left of or
+  above the main monitor has negative coordinates. Refs hknet/KiTTY#97
 - A Local session window closed without a trace when its program ended
   with an error, for example when WSL was stopped under it: "Only on clean
   exit" counted any exit code as clean. For a Local session it now closes

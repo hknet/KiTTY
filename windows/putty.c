@@ -399,22 +399,21 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                 if (!arglist->args[arglistpos])
                     cmdline_error(KT_CLI_OPTION_NEEDS_ARG, p);
                 int x = atoi(cmdline_arg_to_str(arglist->args[arglistpos++]));
-                if (x >= 0) {
-                    conf_set_int(conf, CONF_xpos, x);
-                    if (conf_get_int(conf, CONF_ypos) < 0)
-                        conf_set_int(conf, CONF_ypos, 0);
-                    conf_set_bool(conf, CONF_set_windowpos, true);
-                }
+                /* Negative values are valid: a monitor left of or above the
+                 * main one has them. -1 is the "no position" default, so the
+                 * other coordinate, when still -1, becomes 0. */
+                conf_set_int(conf, CONF_xpos, x);
+                if (conf_get_int(conf, CONF_ypos) == -1)
+                    conf_set_int(conf, CONF_ypos, 0);
+                conf_set_bool(conf, CONF_set_windowpos, true);
             } else if (!strcmp(p, "-ypos")) {
                 if (!arglist->args[arglistpos])
                     cmdline_error(KT_CLI_OPTION_NEEDS_ARG, p);
                 int y = atoi(cmdline_arg_to_str(arglist->args[arglistpos++]));
-                if (y >= 0) {
-                    conf_set_int(conf, CONF_ypos, y);
-                    if (conf_get_int(conf, CONF_xpos) < 0)
-                        conf_set_int(conf, CONF_xpos, 0);
-                    conf_set_bool(conf, CONF_set_windowpos, true);
-                }
+                conf_set_int(conf, CONF_ypos, y);
+                if (conf_get_int(conf, CONF_xpos) == -1)
+                    conf_set_int(conf, CONF_xpos, 0);
+                conf_set_bool(conf, CONF_set_windowpos, true);
             } else if (!strcmp(p, "-hwndparent")) {
                 /* KiTTY #554: embed the terminal as a child of the given host
                  * window (mRemoteNG / Remote4Support). The value is the parent

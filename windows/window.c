@@ -15996,6 +15996,53 @@ static int kitty_nearest_work_area(int x, int y, RECT *work)
     return 1;
 }
 
+/* The work area a window rectangle may fill: the work area widened by the
+ * window's invisible resize border, the part of GetWindowRect outside the
+ * frame Windows draws (DWMWA_EXTENDED_FRAME_BOUNDS). Windows 10 and 11 put
+ * that border on the left, right and bottom, so a window snapped to a screen
+ * edge reaches past the work area by it. Fitted without it, such a window
+ * moved inward by the border on every restore: one snapped to the left half
+ * of the screen came back to the right by it. Without DWM (Windows XP) the
+ * work area stays as it is. */
+static void kitty_fit_area(HWND hwnd, const RECT *work, RECT *area)
+{
+    typedef HRESULT (WINAPI *dwmattr_t)(HWND, DWORD, PVOID, DWORD);
+    static dwmattr_t dwmattr;
+    static bool dwmtried;
+    RECT wr, fr;
+    *area = *work;
+    if (!dwmtried) {
+        HMODULE dwm = LoadLibraryExA("dwmapi.dll", NULL,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+        dwmtried = true;
+        dwmattr = dwm ? (dwmattr_t)(void *)GetProcAddress(
+                            dwm, "DwmGetWindowAttribute") : NULL;
+    }
+    if (!dwmattr || !GetWindowRect(hwnd, &wr) ||
+        FAILED(dwmattr(hwnd, 9, &fr, sizeof(fr))))   /* DWMWA_EXTENDED_FRAME_BOUNDS */
+        return;
+    /* a frame inside the window rectangle, by a border width at most */
+    if (fr.left < wr.left || fr.top < wr.top ||
+        fr.right > wr.right || fr.bottom > wr.bottom ||
+        fr.left - wr.left > 64 || fr.top - wr.top > 64 ||
+        wr.right - fr.right > 64 || wr.bottom - fr.bottom > 64)
+        return;
+    area->left -= fr.left - wr.left;
+    area->top -= fr.top - wr.top;
+    area->right += wr.right - fr.right;
+    area->bottom += wr.bottom - fr.bottom;
+}
+
+/* Move the top-left (*x,*y) so that a w x h window lies inside the work
+ * area. A window too large for it keeps its left and top edges inside. */
+static void kitty_fit_in_work(const RECT *work, int w, int h, int *x, int *y)
+{
+    if (w > 0 && *x + w > work->right)  *x = (int)work->right - w;
+    if (h > 0 && *y + h > work->bottom) *y = (int)work->bottom - h;
+    if (*x < work->left) *x = (int)work->left;
+    if (*y < work->top)  *y = (int)work->top;
+}
+
 /* Restore this session's remembered placement for the current monitor
  * layout: position AND terminal size (columns x rows), the latter turned into
  * pixels with this window's font metrics. A session without an entry of its
@@ -16030,11 +16077,44 @@ static int kitty_restore_window_placement(WinGuiSeat *wgs, bool *maxed)
                      keyname, from, pos.left, pos.top, pos.cols, pos.rows,
                      pos.maximised);
 
-    /* Pixels for the grid, with the metrics the startup sizing just used. */
+    RECT work, wr, cr;
+    int have_work = kitty_nearest_work_area(pos.left + 8, pos.top + 8, &work);
+    if (!have_work && !kitty_point_on_monitor(pos.left + 8, pos.top + 8)) {
+        kitty_winpos_dbg("RESTORE skipped: top-left off-screen and no monitor API");
+        return 0;
+    }
+
+    /* First onto that monitor, at the size the start-up gave the window. A
+     * monitor with another DPI sends WM_DPICHANGED inside this call: the
+     * fonts are made for that DPI and reset_window(3) resizes the window for
+     * them. Only then do the pixels and the clamp below fit that monitor.
+     * With the start-up monitor's metrics, a window coming from a 150 %
+     * monitor was 1.5 times too large for a 100 % one: the clamp pushed it
+     * up and to the left. It could also cut the grid. */
+    UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
+    if (have_work && GetWindowRect(hwnd, &wr)) {
+        int x0 = pos.left, y0 = pos.top;
+        kitty_fit_in_work(&work, (int)(wr.right - wr.left),
+                          (int)(wr.bottom - wr.top), &x0, &y0);
+        SetWindowPos(hwnd, NULL, x0, y0, 0, 0, flags | SWP_NOSIZE);
+        /* the frame is rescaled with the DPI */
+        if (GetWindowRect(hwnd, &wr) && GetClientRect(hwnd, &cr))
+            set_extra_from_rects(wgs, &wr, &cr);
+        /* and so is the invisible border */
+        RECT area;
+        kitty_fit_area(hwnd, &work, &area);
+        kitty_winpos_dbg("RESTORE work (%ld,%ld,%ld,%ld), with the border (%ld,%ld,%ld,%ld)",
+                         work.left, work.top, work.right, work.bottom,
+                         area.left, area.top, area.right, area.bottom);
+        work = area;
+        kitty_winpos_dbg("RESTORE moved to (%d,%d) first, font %dx%d extra %dx%d",
+                         x0, y0, wgs->font_width, wgs->font_height,
+                         wgs->extra_width, wgs->extra_height);
+    }
+
+    /* Pixels for the grid, with the metrics of the monitor it is on now. */
     int w = 0, h = 0;
     int cols = pos.cols, rows = pos.rows;
-    RECT work;
-    int have_work = kitty_nearest_work_area(pos.left + 8, pos.top + 8, &work);
     if (cols > 0 && rows > 0 && wgs->font_width > 0 && wgs->font_height > 0) {
         if (have_work) {
             int maxc = ((work.right - work.left) - wgs->extra_width) / wgs->font_width;
@@ -16047,7 +16127,6 @@ static int kitty_restore_window_placement(WinGuiSeat *wgs, bool *maxed)
     } else {
         /* Position only (an entry written by an earlier version): keep this
          * window's current size for the clamp. */
-        RECT wr;
         if (GetWindowRect(hwnd, &wr)) {
             w = (int)(wr.right - wr.left);
             h = (int)(wr.bottom - wr.top);
@@ -16057,19 +16136,11 @@ static int kitty_restore_window_placement(WinGuiSeat *wgs, bool *maxed)
     /* Onto the nearest monitor, fully inside its work area where the size
      * allows (the left and top edges win when it does not). */
     int x = pos.left, y = pos.top;
-    if (have_work) {
-        if (w > 0 && x + w > work.right)  x = (int)work.right - w;
-        if (h > 0 && y + h > work.bottom) y = (int)work.bottom - h;
-        if (x < work.left) x = (int)work.left;
-        if (y < work.top)  y = (int)work.top;
-    } else if (!kitty_point_on_monitor(x + 8, y + 8)) {
-        kitty_winpos_dbg("RESTORE skipped: top-left off-screen and no monitor API");
-        return 0;
-    }
+    if (have_work)
+        kitty_fit_in_work(&work, w, h, &x, &y);
 
     /* Applying a size triggers WM_SIZE, which snaps the terminal grid to the
      * client area. Position only when the grid is not known. */
-    UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
     if (pos.cols <= 0 || pos.rows <= 0) { w = 0; h = 0; flags |= SWP_NOSIZE; }
     int ok = SetWindowPos(hwnd, NULL, x, y, w, h, flags) ? 1 : 0;
     kitty_winpos_dbg("RESTORE SetWindowPos(%d,%d,%dx%d grid=%dx%d) -> %d",
@@ -16105,10 +16176,9 @@ static void kitty_clamp_pin_to_visible(HWND hwnd, int *x, int *y)
         w = (int)(wr.right - wr.left);
         h = (int)(wr.bottom - wr.top);
     }
-    if (w > 0 && *x + w > mi.rcWork.right)  *x = (int)mi.rcWork.right - w;
-    if (h > 0 && *y + h > mi.rcWork.bottom) *y = (int)mi.rcWork.bottom - h;
-    if (*x < mi.rcWork.left) *x = (int)mi.rcWork.left;
-    if (*y < mi.rcWork.top)  *y = (int)mi.rcWork.top;
+    RECT area;
+    kitty_fit_area(hwnd, &mi.rcWork, &area);
+    kitty_fit_in_work(&area, w, h, x, y);
     kitty_winpos_dbg("APPLY pin was off-screen, clamped to (%d,%d)", *x, *y);
 }
 
@@ -16140,10 +16210,23 @@ bool kitty_apply_window_pos(WinGuiSeat *wgs)
     kitty_winpos_dbg("APPLY xpos=%d ypos=%d pinned=%d remember=%d",
                      x, y, pinned, remember);
 
-    if (pinned && x >= 0 && y >= 0) {
+    /* Negative coordinates are valid: a monitor left of or above the main
+     * one has them. -1,-1 is the default of both, a position never typed. */
+    if (pinned && !(x == -1 && y == -1)) {
+        int px = x, py = y;
+        RECT wr;
         kitty_clamp_pin_to_visible(wgs->term_hwnd, &x, &y);
         SetWindowPos(wgs->term_hwnd, NULL, x, y, 0, 0,
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        /* On a monitor with another DPI, WM_DPICHANGED ran inside that call:
+         * reset_window(3) resized the window and centred it on the rectangle
+         * Windows suggested. The top-left goes back to the pin, clamped with
+         * the size the window has now. */
+        x = px; y = py;
+        kitty_clamp_pin_to_visible(wgs->term_hwnd, &x, &y);
+        if (GetWindowRect(wgs->term_hwnd, &wr) && (wr.left != x || wr.top != y))
+            SetWindowPos(wgs->term_hwnd, NULL, x, y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         kitty_winpos_dbg("APPLY pinned CONF pos (%d,%d) set", x, y);
         return false;
     }

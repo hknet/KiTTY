@@ -47,7 +47,8 @@ The window\r\n\
 * -winname <name>: Terminal Name (Title, Launcher, %KITTY_WINDOW%)\r\n\
 * -winslot <n>: number in an unnamed window's %KITTY_WINDOW% (<base>, <base>-2, ...)\r\n\
 * -classname <name>: set the window class name (default KiTTY)\r\n\
-* -xpos <x> / -ypos <y>: set the initial window position\r\n\
+* -xpos <x> / -ypos <y>: set the initial window position in screen pixels,\r\n\
+    negative on a monitor left of or above the main monitor\r\n\
 * -hwndparent <handle>: embed the terminal in another program's window, given\r\n\
     that window's handle as a decimal number (mRemoteNG, Remote4Support)\r\n\
 * -noconfirm: close the window without the \"Are you sure?\" prompt. Security\r\n\
