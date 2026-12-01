@@ -5756,6 +5756,9 @@
 #define KT_RC_KEYSETTINGS_KNOWNHOSTS                 "Read the OpenSSH known_hosts file"
 #define KT_RC_KEYSETTINGS_BLOCKFWD                   "&Block changes through agent forwarding (add, remove, lock)"
 #define KT_RC_KEYSETTINGS_ALLOWWMCD                  "Allow requests by window messages (PuTTY before 0.75)"
+/* [Agent] leavepageantwindow: kageant creates no Pageant window. Greys the
+ * row above (no window, no window messages). */
+#define KT_RC_KEYSETTINGS_LEAVEWINDOW                "Leave the Pageant window to another program (KeeAgent, gpg-agent)"
 /* the Clients page: no accelerators, the letters are taken on this dialog */
 #define KT_RC_KEYSETTINGS_PIPECLIENTS_LABEL          "Pipe clients:"
 #define KT_RC_KEYSETTINGS_PIPECLIENTS_CHANGE         "Change..."

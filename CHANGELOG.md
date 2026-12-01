@@ -9,6 +9,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ## 0.85.1.24-beta — unreleased
 
+### New
+
+- **kageant: leave the Pageant window to another program** (Settings >
+  Security, `[Agent] leavepageantwindow`, also a Group Policy): kageant
+  creates no Pageant window, so KeePass with KeeAgent serves its keys
+  whether KeePass starts before or after kageant. Programs built on PuTTY
+  before 0.75 then reach that program, not kageant.
+
 ### Fixed
 
 - **Font size reset** (Ctrl+Num 0, `[Shortcuts] fontreset`): the terminal

@@ -1691,6 +1691,13 @@
 ; once per run. Default no: they are refused, the agent log records it (reason
 ; window-messages).
 ;allowwmcopydata=no
+; leavepageantwindow: kageant creates no Pageant window, so another program
+; started later takes it (KeePass with KeeAgent, Gpg4win's gpg-agent).
+; Programs that use window messages (PuTTY before 0.75) then reach that
+; program, not kageant. kageant's agent log does not record them.
+; allowwmcopydata has no effect while it is on. Applies at once. Windows
+; Vista and later. Default no: kageant holds the window.
+;leavepageantwindow=no
 ; opensshpipe: kageant serves the Windows OpenSSH agent pipe
 ;    (\\.\pipe\openssh-ssh-agent) beside its own: ssh.exe, ssh-add and
 ;    KeePassXC's "Use OpenSSH" reach kageant with nothing else set. When

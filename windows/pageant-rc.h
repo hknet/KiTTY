@@ -105,6 +105,7 @@
 #define IDC_SET_REFUSED 373          /* the refused programs */
 #define IDC_SET_TRUSTCLIENT 374      /* Trust... (UAC shield) */
 #define IDC_SET_L_CLIENTSNOTE 375    /* where the list is */
+#define IDC_SET_LEAVEWINDOW 376   /* [Agent] leavepageantwindow */
 
 /* KiTTY: the key-details dialog */
 #define IDC_KEYDETAIL_KEY 100

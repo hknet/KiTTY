@@ -964,6 +964,21 @@ int kageant_allowwmcopydata_set(int on)
     return kageant_policy_set(KI_AGENT_ALLOWWMCOPYDATA, "AllowWmCopyData",
                               on);
 }
+/* "Leave the Pageant window to another program" - default OFF: kageant
+ * holds the window as PuTTY's Pageant does: old programs that use window
+ * messages reach it (refused or served by the setting above, on the agent
+ * log either way). On, it creates none, so an agent started later (KeeAgent
+ * looks for the window once, when KeePass loads it) takes it. */
+int kageant_leavewindow_get(void)
+{
+    return kageant_policy_get_def(KI_AGENT_LEAVEPAGEANTWINDOW,
+                                  "LeavePageantWindow", 0);
+}
+int kageant_leavewindow_set(int on)
+{
+    return kageant_policy_set(KI_AGENT_LEAVEPAGEANTWINDOW,
+                              "LeavePageantWindow", on);
+}
 /* "Pipe clients" (KS_PIPECLIENTS) - default every program. Read on every
  * new connection, no cache: a change by the elevated -pipeclients or by a
  * policy counts from the next connection. */
@@ -1119,6 +1134,8 @@ int kageant_notice_timeout_set(int seconds)
 #include "kitty_kageant_dest.h"
 static char *kts_ag_wm(void) { return kitty_testdoor_int_dup(kageant_allowwmcopydata_get()); }
 static int kts_as_wm(const char *v) { return kageant_allowwmcopydata_set(atoi(v)); }
+static char *kts_ag_lw(void) { return kitty_testdoor_int_dup(kageant_leavewindow_get()); }
+static int kts_as_lw(const char *v) { return kageant_leavewindow_set(atoi(v)); }
 static char *kts_ag_confirm(void) { return kitty_testdoor_int_dup(kageant_confirm_mode()); }
 static int kts_as_confirm(const char *v)
 {
@@ -1181,6 +1198,7 @@ void kitty_testdoor_settings_kageant(void)
         { "allowwmcopydata", kts_ag_wm, kts_as_wm },
         { "askconfirmation", kts_ag_confirm, kts_as_confirm },
         { "helloconfirm", kts_ag_hello, NULL },
+        { "leavepageantwindow", kts_ag_lw, kts_as_lw },
         { "noticetimeout", kts_ag_notice, kts_as_notice },
         { "opensshpipe", kts_ag_ossh, kts_as_ossh },
         { "theme", kts_ag_theme, kts_as_theme },

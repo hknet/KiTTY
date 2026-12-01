@@ -111,6 +111,7 @@ ALLOW_TEMPLATE_UNREAD = {
     #   kageant_policy_get_def(KI_AGENT_BLOCKFORWARDEDCHANGES, ...)  kitty/kitty_kageant_settings.c
     ("Agent", "blockforwardedchanges"),
     ("Agent", "allowwmcopydata"),
+    ("Agent", "leavepageantwindow"),
     ("Agent", "keylistgeometry"),
     ("Agent", "keylistcolumns"),
     ("Agent", "agentloggeometry"),

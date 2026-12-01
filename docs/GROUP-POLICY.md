@@ -9,7 +9,12 @@ script.
 <!-- gen-admx: the changes since the last release, written by tools/gen-admx.py -->
 ## Changed since 0.85.1.23
 
-No policy added, removed or changed. The template is the one of 0.85.1.23 (revision 1.1).
+Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml where they are stored: [The template files](#the-template-files).
+
+| Change | Policy | Folder | Value name | Was | Now |
+|---|---|---|---|---|---|
+| added | Leave the Pageant window to another program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
+| added | Leave the Pageant window to another program | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 <!-- gen-admx: end of the changes -->
 
 - [How policies apply](#how-policies-apply)
@@ -465,6 +470,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Allow client programs to lock the agent | KiTTY++ > kageant (SSH agent) > Requests from client programs | `AllowIpcLock` | REG_DWORD: 1 on, 0 off | yes |
 | Block changes through agent forwarding | KiTTY++ > kageant (SSH agent) > Requests from client programs | `BlockForwardedChanges` | REG_DWORD: 1 on, 0 off | yes |
 | Allow requests by window messages | KiTTY++ > kageant (SSH agent) > Requests from client programs | `AllowWmCopyData` | REG_DWORD: 1 on, 0 off | yes |
+| Leave the Pageant window to another program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | REG_DWORD: 1 on, 0 off | yes |
 | Serve the Windows OpenSSH agent pipe | KiTTY++ > kageant (SSH agent) > Requests from client programs | `OpenSSHPipe` | REG_DWORD: 1 on, 0 off | yes |
 | Additional named pipe | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ExtraPipe` | REG_SZ: up to 200 characters | yes |
 | Set SSH_AUTH_SOCK | KiTTY++ > kageant (SSH agent) > Requests from client programs | `SetSshAuthSock` | REG_DWORD: 1 on, 0 off | yes |

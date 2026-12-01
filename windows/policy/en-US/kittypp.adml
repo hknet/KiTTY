@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.2" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>KiTTY++</displayName>
   <description>Group Policy settings of KiTTY++ and its SSH agent kageant.</description>
   <resources>
     <stringTable>
       <string id="SUPPORTED_KiTTYpp_0_85_1_22">KiTTY++ 0.85.1.22 and later</string>
       <string id="SUPPORTED_KiTTYpp_0_85_1_23">KiTTY++ 0.85.1.23 and later</string>
+      <string id="SUPPORTED_KiTTYpp_0_85_1_24">KiTTY++ 0.85.1.24 and later</string>
       <string id="Cat_KiTTYpp">KiTTY++</string>
       <string id="Cat_Store">Settings store</string>
       <string id="Cat_Hardening">Hardening</string>
@@ -314,6 +315,16 @@ Registry value: AllowWmCopyData (REG_DWORD).</string>
       <string id="AllowWmCopyData_Recommended_Help">If you enable this policy setting, requests by window messages (WM_COPYDATA) are accepted. Programs built on PuTTY before 0.75 connect to the agent this way. kageant cannot identify the program that sends such a request. If you disable this policy setting (the default), they are rejected.
 
 Registry value: AllowWmCopyData (REG_DWORD).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="LeavePageantWindow">Leave the Pageant window to another program</string>
+      <string id="LeavePageantWindow_Help">If you enable this policy setting, kageant creates no Pageant window, so another program started later takes it (KeePass with KeeAgent, Gpg4win's gpg-agent). Programs built on PuTTY before 0.75 then reach that program, not kageant. kageant's agent log does not record them. &quot;Allow requests by window messages&quot; has no effect then. If you disable this policy setting (the default), kageant holds the window. Windows Vista and later.
+
+Registry value: LeavePageantWindow (REG_DWORD).</string>
+      <string id="LeavePageantWindow_Recommended">Leave the Pageant window to another program</string>
+      <string id="LeavePageantWindow_Recommended_Help">If you enable this policy setting, kageant creates no Pageant window, so another program started later takes it (KeePass with KeeAgent, Gpg4win's gpg-agent). Programs built on PuTTY before 0.75 then reach that program, not kageant. kageant's agent log does not record them. &quot;Allow requests by window messages&quot; has no effect then. If you disable this policy setting (the default), kageant holds the window. Windows Vista and later.
+
+Registry value: LeavePageantWindow (REG_DWORD).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="OpenSSHPipe">Serve the Windows OpenSSH agent pipe</string>

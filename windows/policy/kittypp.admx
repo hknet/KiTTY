@@ -3,7 +3,7 @@
      and en-US\kittypp.adml to %SystemRoot%\PolicyDefinitions\en-US (or to the
      domain's Central Store). Values are written to Software\Policies\kapper.net\KiTTY++
      under HKLM (Computer Configuration) or HKCU (User Configuration). HKLM takes precedence. -->
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.2" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="kittypp" namespace="kapper.net.Policies.KiTTYpp" />
   </policyNamespaces>
@@ -12,6 +12,7 @@
     <definitions>
       <definition name="SUPPORTED_KiTTYpp_0_85_1_22" displayName="$(string.SUPPORTED_KiTTYpp_0_85_1_22)" />
       <definition name="SUPPORTED_KiTTYpp_0_85_1_23" displayName="$(string.SUPPORTED_KiTTYpp_0_85_1_23)" />
+      <definition name="SUPPORTED_KiTTYpp_0_85_1_24" displayName="$(string.SUPPORTED_KiTTYpp_0_85_1_24)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -231,6 +232,12 @@
     <policy name="AllowWmCopyData" class="Both" displayName="$(string.AllowWmCopyData)" explainText="$(string.AllowWmCopyData_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="AllowWmCopyData">
       <parentCategory ref="AgentAccess" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="LeavePageantWindow" class="Both" displayName="$(string.LeavePageantWindow)" explainText="$(string.LeavePageantWindow_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="LeavePageantWindow">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
@@ -471,6 +478,12 @@
     <policy name="AllowWmCopyData_Recommended" class="Both" displayName="$(string.AllowWmCopyData_Recommended)" explainText="$(string.AllowWmCopyData_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="AllowWmCopyData">
       <parentCategory ref="AgentAccess_Rec" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="LeavePageantWindow_Recommended" class="Both" displayName="$(string.LeavePageantWindow_Recommended)" explainText="$(string.LeavePageantWindow_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="LeavePageantWindow">
+      <parentCategory ref="AgentAccess_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>

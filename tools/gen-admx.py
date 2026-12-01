@@ -46,14 +46,14 @@ DOC = ROOT / "docs" / "GROUP-POLICY.md"
 BASELINE = ROOT / "docs" / "policy-baseline.txt"
 # The revision of kittypp.admx and kittypp.adml. Raise it with every change
 # to the policy set (--check compares it with the baseline's).
-REVISION = "1.1"
+REVISION = "1.2"
 # Policies removed on purpose: name -> the release and the reason.
 RETIRED: dict[str, str] = {}
 # The release a policy came with when it is not 0.85.1.22: its "Supported on".
 # --check fails while a policy the baseline lacks has no entry newer than the
 # baseline's release, or a policy of the baseline has a later release there.
 SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
-         "AgentPipeWait": "0.85.1.23"}
+         "AgentPipeWait": "0.85.1.23", "LeavePageantWindow": "0.85.1.24"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -200,6 +200,10 @@ add("AllowWmCopyData", "AllowWmCopyData", "AgentAccess", B, None,
     "Allow requests by window messages",
     "If you enable this policy setting, requests by window messages (WM_COPYDATA) are accepted. Programs built on PuTTY before 0.75 connect to the agent this way. kageant cannot identify the program that sends such a request. If you disable this policy setting (the default), they are rejected.\n\n"
     "Registry value: AllowWmCopyData (REG_DWORD).", True)
+add("LeavePageantWindow", "LeavePageantWindow", "AgentAccess", B, None,
+    "Leave the Pageant window to another program",
+    "If you enable this policy setting, kageant creates no Pageant window, so another program started later takes it (KeePass with KeeAgent, Gpg4win's gpg-agent). Programs built on PuTTY before 0.75 then reach that program, not kageant. kageant's agent log does not record them. \"Allow requests by window messages\" has no effect then. If you disable this policy setting (the default), kageant holds the window. Windows Vista and later.\n\n"
+    "Registry value: LeavePageantWindow (REG_DWORD).", True)
 add("OpenSSHPipe", "OpenSSHPipe", "AgentAccess", B, None,
     "Serve the Windows OpenSSH agent pipe",
     "If you enable this policy setting, kageant also serves \\\\.\\pipe\\openssh-ssh-agent for ssh.exe, ssh-add and other OpenSSH clients. If another program already owns that pipe, kageant serves only its own pipe.\n\n"

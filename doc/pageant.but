@@ -843,6 +843,23 @@ window messages is refused (\c{SSH_AGENT_EXTENSION_FAILURE}): every such request
 reaches the agent as the same client, so a binding would apply to the
 requests of other programs.
 
+\S{pageant-leavewindow} Leaving the Pageant window to another program
+
+KeePass with the KeeAgent plugin looks for the Pageant window once,
+when KeePass loads the plugin. If kageant holds it, KeeAgent serves no
+keys. \q{Leave the Pageant window to another program (KeeAgent,
+gpg-agent)} on the Security page of the settings,
+\c{leavepageantwindow} in the \c{[Agent]} section of kitty.ini (default
+\c{no}), makes kageant create no window, so KeePass can start before or
+after kageant.
+
+Programs that use window messages (PuTTY before 0.75) then reach that
+program, not kageant. kageant's agent log does not record them.
+\q{Allow requests by window messages} is greyed while the setting is on.
+It applies at once: turned on, kageant closes its window (restart
+KeePass afterwards). Turned off, kageant creates the window again,
+unless another program holds it by then. Windows Vista and later.
+
 \q{Serve the Windows OpenSSH agent pipe} on the Agent page of the
 settings (\c{opensshpipe} in the \c{[Agent]} section of kitty.ini,
 default \c{no}) makes kageant serve \c{\\\\.\\pipe\\openssh-ssh-agent}

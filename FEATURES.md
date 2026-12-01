@@ -768,6 +768,8 @@ The tray menu's **Lock agent** keeps the keys loaded but neither offers nor uses
 
 **Another program holds the Pageant window.** A window-only agent (Pageant before 0.75, KeePass with KeeAgent) holds the window of the window messages without a pipe. kageant starts beside it on its own pipe and creates no window of its own. A notice shows the program and its path. Programs that use window messages reach that program, not kageant. On Windows XP kageant does not start beside it (exit code 3): XP cannot read which program serves a pipe, so the agent check judges the window's owner there. The agent log records both cases (event ID 161).
 
+**Leaving the Pageant window to another program.** KeePass with KeeAgent looks for the Pageant window once, when KeePass loads the plugin: if kageant holds it, KeeAgent serves no keys. **Settings > Security > Leave the Pageant window to another program (KeeAgent, gpg-agent)** (`[Agent] leavepageantwindow`, off by default, also a Group Policy) makes kageant create no window, so KeePass can start before or after kageant. Programs that use window messages (PuTTY before 0.75) then reach that program, not kageant. kageant's agent log does not record them. **Allow requests by window messages** is greyed while it is on. It applies at once: turned on, kageant closes its window (restart KeePass afterwards). Turned off, kageant creates the window again, unless another program holds it by then. No notice about another program's window appears while it is on. Windows Vista and later.
+
 (no screenshot)
 
 ### kageant — destination of a key use

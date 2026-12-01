@@ -218,6 +218,8 @@ static bool already_running;
  * defined after wpc, called by the settings dialog and the tray window */
 static void kageant_opensshpipe_apply(void);
 static int kageant_opensshpipe_try_open(void);
+/* KiTTY: [Agent] leavepageantwindow, live (defined with the window's thread) */
+static void kageant_ipcwindow_apply(void);
 static void kageant_ossh_box(HWND owner);
 static void kageant_ossh_done(DWORD code);
 /* KiTTY: another program holds the "Pageant" window while no pipe exists - a
@@ -5998,7 +6000,7 @@ static const int keysettings_page_agent[] = {
 };
 static const int keysettings_page_security[] = {
     IDC_SET_BLOCKADD, IDC_SET_BLOCKREMOVE, IDC_SET_ALLOWIPCLOCK,
-    IDC_SET_BLOCKFWD, IDC_SET_ALLOWWMCD, IDC_SET_HELLO,
+    IDC_SET_BLOCKFWD, IDC_SET_ALLOWWMCD, IDC_SET_LEAVEWINDOW, IDC_SET_HELLO,
     IDC_SET_L_TTL, IDC_SET_TTL, IDC_SET_L_TTLHINT,
     IDC_SET_L_HELLOTTL, IDC_SET_HELLOTTL, IDC_SET_L_HELLOTTLHINT,
     IDC_SET_L_AUTOENC, IDC_SET_AUTOENCMODE, IDC_SET_AUTOENC, IDC_SET_L_AUTOENCHINT,
@@ -6688,6 +6690,8 @@ static const struct kas_row kas_rows[] = {
       .get = kageant_blockforwarded_get, .set = kageant_blockforwarded_set },
     { .id = IDC_SET_ALLOWWMCD, .kind = KAS_BOOL,
       .get = kageant_allowwmcopydata_get, .set = kageant_allowwmcopydata_set },
+    { .id = IDC_SET_LEAVEWINDOW, .kind = KAS_BOOL,
+      .get = kageant_leavewindow_get, .set = kageant_leavewindow_set },
     { .id = IDC_SET_OPENSSHPIPE, .kind = KAS_BOOL,
       .get = kageant_opensshpipe_get, .set = kageant_opensshpipe_set },
     { .id = IDC_SET_SSHAUTHSOCK, .kind = KAS_BOOL,
@@ -6737,6 +6741,7 @@ static const struct kas_lock {
     { IDC_SET_ALLOWIPCLOCK, "AllowIpcLock",           true,  { 0 } },
     { IDC_SET_BLOCKFWD,     "BlockForwardedChanges",  true,  { 0 } },
     { IDC_SET_ALLOWWMCD,    "AllowWmCopyData",        true,  { 0 } },
+    { IDC_SET_LEAVEWINDOW,  "LeavePageantWindow",     true,  { 0 } },
     { IDC_SET_OPENSSHPIPE,  "OpenSSHPipe",            true,  { 0 } },
     { IDC_SET_SSHAUTHSOCK,  "SetSshAuthSock",         true,  { 0 } },
     { IDC_SET_WINLOCK,      "LockWithWindows",        true,  { IDC_SET_L_WINLOCK, 0 } },
@@ -6847,6 +6852,20 @@ static void keysettings_collect(HWND hwnd)
           }
         }
     }
+}
+
+/* KiTTY: no Pageant window, no window messages - "Allow requests by window
+ * messages" greyed while "Leave the Pageant window" is ticked. That row is
+ * greyed on Windows XP, where it has no effect (kageant_leavewindow_on). It
+ * keeps its stored state for a later Windows. */
+static void keysettings_leavewindow_grey(HWND hwnd)
+{
+    if (!GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                        "GetNamedPipeServerProcessId"))
+        EnableWindow(GetDlgItem(hwnd, IDC_SET_LEAVEWINDOW), FALSE);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_ALLOWWMCD),
+                 IsDlgButtonChecked(hwnd, IDC_SET_LEAVEWINDOW) != BST_CHECKED &&
+                 !keysettings_held(IDC_SET_ALLOWWMCD));
 }
 
 static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
@@ -7015,6 +7034,7 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
                                KT_KASET_THEME_UNAVAILABLE);
             }
         }
+        keysettings_leavewindow_grey(hwnd);
         /* A policy key's settings greyed, after every other greying. The
          * lines above the tabs: readonly=yes on top, then the policy's */
         if (keysettings_policy_grey(hwnd) > 0)
@@ -7071,6 +7091,10 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
                              SendDlgItemMessage(hwnd, IDC_SET_AUTOENCMODE,
                                                 CB_GETCURSEL, 0, 0) != 0 &&
                              !keysettings_held(IDC_SET_AUTOENC));
+            return 0;
+          case IDC_SET_LEAVEWINDOW:
+            if (HIWORD(wParam) == BN_CLICKED)
+                keysettings_leavewindow_grey(hwnd);
             return 0;
           case IDC_SET_EVENTVIEWER:
             kageant_eventviewer_open(hwnd);
@@ -7160,6 +7184,7 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
                     kageant_extrapipe_set(xp);
             }
             kageant_opensshpipe_apply();   /* KiTTY: live, on or off */
+            kageant_ipcwindow_apply();     /* KiTTY: the Pageant window, live */
             /* KiTTY: the agent log's knobs - written as a set (the setter
              * clamps and re-arms the sink), then the on/off switch. */
             {
@@ -9734,10 +9759,19 @@ static LRESULT CALLBACK wm_copydata_WndProc(HWND hwnd, UINT message,
         }
         return 1;
       }
+      case WM_DESTROY:
+        /* KiTTY: [Agent] leavepageantwindow turned on: the window closes
+         * (kageant_ipcwindow_apply), its thread ends with it */
+        PostQuitMessage(0);
+        return 0;
     }
 
     return DefWindowProc(hwnd, message, wParam, lParam);
 }
+
+/* KiTTY: the Pageant window while its thread runs, else NULL. Set and
+ * cleared by that thread, read by kageant_ipcwindow_apply. */
+static HWND volatile ipc_hwnd = NULL;
 
 static DWORD WINAPI wm_copydata_threadfunc(void *param)
 {
@@ -9748,6 +9782,7 @@ static DWORD WINAPI wm_copydata_threadfunc(void *param)
                                 CW_USEDEFAULT, CW_USEDEFAULT,
                                 100, 100, NULL, NULL, inst, NULL);
     ShowWindow(ipchwnd, SW_HIDE);
+    ipc_hwnd = ipchwnd;
 
     MSG msg;
     while (GetMessage(&msg, NULL, 0, 0) == 1) {
@@ -9755,7 +9790,86 @@ static DWORD WINAPI wm_copydata_threadfunc(void *param)
         DispatchMessage(&msg);
     }
 
+    ipc_hwnd = NULL;
     return 0;
+}
+
+/* KiTTY: the Pageant window started: its class, the client the core serves
+ * window-message requests through and its events once, then the thread. */
+static HINSTANCE ipc_inst;
+static bool ipc_class_done = false, ipc_client_done = false;
+
+static void kageant_ipcwindow_start(void)
+{
+    if (!ipc_class_done) {
+        WNDCLASS wndclass;
+        memset(&wndclass, 0, sizeof(wndclass));
+        wndclass.lpfnWndProc = wm_copydata_WndProc;
+        wndclass.hInstance = ipc_inst;
+        wndclass.lpszClassName = IPCCLASSNAME;
+        RegisterClass(&wndclass);
+        ipc_class_done = true;
+    }
+    if (!ipc_client_done) {
+        wmcpc.vt = &wmcpc_vtable;
+        wmcpc.suppress_logging = true;
+        pageant_register_client(&wmcpc);
+        wmct.ev_msg_ready = CreateEvent(NULL, false, false, NULL);
+        wmct.ev_reply_ready = CreateEvent(NULL, false, false, NULL);
+        add_handle_wait(wmct.ev_msg_ready, wm_copydata_got_msg, NULL);
+        ipc_client_done = true;
+    }
+    DWORD wm_copydata_threadid;
+    HANDLE hThread = CreateThread(NULL, 0, wm_copydata_threadfunc,
+                                  &ipc_inst, 0, &wm_copydata_threadid);
+    if (hThread)
+        CloseHandle(hThread); /* we don't need the thread handle */
+}
+
+/* KiTTY: [Agent] leavepageantwindow counts on Windows Vista and later only:
+ * Windows XP cannot read a pipe's server, so our clients judge the window's
+ * owner there (as kageant's start does beside another program's window). */
+static bool kageant_leavewindow_on(void)
+{
+    return GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                          "GetNamedPipeServerProcessId") &&
+        kageant_leavewindow_get();
+}
+
+/* KiTTY: the setting live, after the settings' OK. On: the window closes, a
+ * program started later takes it (KeeAgent looks for it once, when KeePass
+ * loads it). Off: kageant creates it again, unless another program holds it
+ * by then - that program named in a notice, as at kageant's start. */
+static void kageant_ipcwindow_apply(void)
+{
+    if (kageant_leavewindow_on()) {
+        HWND h = ipc_hwnd;
+        if (h)
+            PostMessage(h, WM_CLOSE, 0, 0);
+        return;
+    }
+    if (ipc_hwnd)
+        return;
+    HWND fw = FindWindow(IPCCLASSNAME, IPCWINTITLE);
+    if (fw) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(fw, &pid);
+        if (pid == GetCurrentProcessId())
+            return;                /* ours, its thread still starting */
+        kageant_foreign_pid = pid;
+        sfree(kageant_foreign_path);
+        kageant_foreign_path = kageant_foreign_path_dup(pid);
+        kageant_foreign_record("started-beside");
+        char *text = kageant_foreign_text(KT_KA_FOREIGN_BESIDE_FMT);
+        kitty_notice_show(KT_KA_FOREIGN_TITLE, text, KAGEANT_NOTICE_WARN,
+                          kageant_notice_seconds(15), traywindow, 0);
+        sfree(text);
+        return;
+    }
+    kageant_foreign_pid = 0;
+    sfree(kageant_foreign_path);
+    kageant_foreign_path = NULL;
+    kageant_ipcwindow_start();
 }
 
 /*
@@ -11532,34 +11646,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
          * the WM_COPYDATA message used by the old-style Pageant IPC
          * system.
          */
-        if (!prev && !kageant_foreign_pid) {   /* KiTTY: none beside another's */
-            WNDCLASS wndclass;
-
-            memset(&wndclass, 0, sizeof(wndclass));
-            wndclass.lpfnWndProc = wm_copydata_WndProc;
-            wndclass.hInstance = inst;
-            wndclass.lpszClassName = IPCCLASSNAME;
-
-            RegisterClass(&wndclass);
-        }
-
         /*
          * And launch the subthread which will open that hidden window and
          * handle WM_COPYDATA messages on it.
          */
-        if (!kageant_foreign_pid) {   /* KiTTY: no window beside another's */
-        wmcpc.vt = &wmcpc_vtable;
-        wmcpc.suppress_logging = true;
-        pageant_register_client(&wmcpc);
-        DWORD wm_copydata_threadid;
-        wmct.ev_msg_ready = CreateEvent(NULL, false, false, NULL);
-        wmct.ev_reply_ready = CreateEvent(NULL, false, false, NULL);
-        HANDLE hThread = CreateThread(NULL, 0, wm_copydata_threadfunc,
-                                      &inst, 0, &wm_copydata_threadid);
-        if (hThread)
-            CloseHandle(hThread); /* we don't need the thread handle */
-        add_handle_wait(wmct.ev_msg_ready, wm_copydata_got_msg, NULL);
-        }
+        /* KiTTY: none beside another program's window, none while
+         * [Agent] leavepageantwindow is on (kageant_ipcwindow_apply turns
+         * it on and off later). The class comes with the window. */
+        (void)prev;
+        ipc_inst = inst;
+        if (!kageant_foreign_pid && !kageant_leavewindow_on())
+            kageant_ipcwindow_start();
     }
 
     /*
@@ -11785,8 +11882,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* KiTTY: [Agent] opensshpipe - the second listener, now that the tray
      * (for a "held" notice) and the agent log exist */
     kageant_opensshpipe_apply();
-    /* KiTTY: running beside another program's "Pageant" window: name the program */
-    if (kageant_foreign_pid) {
+    /* KiTTY: running beside another program's "Pageant" window: name the
+     * program - not when [Agent] leavepageantwindow wants exactly that
+     * (the agent log's record 161 stays) */
+    if (kageant_foreign_pid && !kageant_leavewindow_on()) {
         char *text = kageant_foreign_text(KT_KA_FOREIGN_BESIDE_FMT);
         kitty_notice_show(KT_KA_FOREIGN_TITLE, text, KAGEANT_NOTICE_WARN,
                           kageant_notice_seconds(15), traywindow, 0);

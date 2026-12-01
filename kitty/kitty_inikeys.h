@@ -282,6 +282,7 @@ static inline void kitty_ext_dot(char *v, unsigned size)
 #define KI_AGENT_AGENTLOGSINK               "agentlogsink"
 #define KI_AGENT_ALLOWIPCLOCK               "allowipclock"
 #define KI_AGENT_ALLOWWMCOPYDATA            "allowwmcopydata"
+#define KI_AGENT_LEAVEPAGEANTWINDOW         "leavepageantwindow"   /* [Agent] yes|no: kageant creates no Pageant window */
 #define KI_AGENT_OPENSSHSERVICESTART        "opensshservicestart"   /* [Agent] auto|manual: the Windows OpenSSH agent service's start type before kageant disabled it */
 #define KI_AGENT_EXTRAPIPE                  "extrapipe"   /* [Agent] a pipe name: kageant serves \\.\pipe\<name> too */
 #define KI_AGENT_SETSSHAUTHSOCK             "setsshauthsock"   /* [Agent] yes|no: SSH_AUTH_SOCK of the Windows user = that pipe */

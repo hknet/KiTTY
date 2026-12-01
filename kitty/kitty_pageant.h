@@ -311,6 +311,9 @@ int  kageant_fwd_blocked(int op, const char *fp);
 /* requests by window messages (WM_COPYDATA) accepted (default no) */
 int  kageant_allowwmcopydata_get(void);
 int  kageant_allowwmcopydata_set(int on);
+/* no Pageant window: another program (KeeAgent) takes it (default no) */
+int  kageant_leavewindow_get(void);
+int  kageant_leavewindow_set(int on);
 /* "Pipe clients": 1 KiTTY++ programs and trusted programs only (role
  * "client" of kitty_trustedagents.h), 0 every program, the default. src:
  * KS_SOURCE_* of the value (may be NULL). Never written here: only the
