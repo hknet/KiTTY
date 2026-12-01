@@ -322,6 +322,8 @@ int  kageant_leavewindow_set(int on);
  * "Pageant" window of another program). *out gets an array of n strings
  * (sfree each and the array). Returns n. */
 int  kageant_fwd_targets_get(char ***out);
+/* 1 while a policy sets the list (the Forwarding page greys its buttons) */
+int  kageant_fwd_targets_policy(void);
 int  kageant_fwd_targets_set(char *const *targets, int n);
 /* "Targets: any program holding the pipe" (KS_FORWARDHOLDERS any), else
  * trusted agents only, the default. A policy, else the machine key, never
@@ -343,6 +345,11 @@ int  kageant_pipeclients_get(int *src);
 /* an elevated -pipeclients or -trustclient ended (wParam: its exit code,
  * lParam: which, KAGEANT_ELEV_*) */
 #define KAGEANT_WM_ELEV_DONE (WM_APP + 19)
+/* the forwarding-target notice was clicked: the Forwarding page */
+#define KAGEANT_WM_NOTICE_FORWARD (WM_APP + 20)
+/* the Forwarding page's holder probe ended (lParam: its result, the
+ * page frees it) */
+#define KAGEANT_WM_FWD_PROBED (WM_APP + 21)
 int  kageant_opensshpipe_get(void);   /* [Agent] opensshpipe */
 int  kageant_opensshpipe_set(int on);
 char *kageant_extrapipe_dup(void);   /* [Agent] extrapipe, NULL/"" = none */

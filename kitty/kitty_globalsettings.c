@@ -327,6 +327,75 @@ int kitty_settings_trusted_each(int (*fn)(const char *entry, int src,
     return ret;
 }
 
+/* the values <prefix>1, <prefix>2, ... of root\path in the order of their
+ * numbers (an ADMX list element's valuePrefix). A gap ends the list, as
+ * kitty.ini's numbered keys do. */
+static int ks_numbered_sz(HKEY root, const char *path, const char *prefix,
+                          char ***out)
+{
+    HKEY k;
+    char **list = NULL;
+    int n = 0;
+    if (RegOpenKeyExA(root, path, 0, KEY_QUERY_VALUE, &k) != ERROR_SUCCESS)
+        return 0;
+    for (;;) {
+        char name[64], *buf;
+        DWORD t = 0, len = 0;
+        char **grown;
+        snprintf(name, sizeof(name), "%s%d", prefix, n + 1);
+        /* the value's size first, then the value in a buffer of it */
+        if (RegQueryValueExA(k, name, NULL, &t, NULL, &len) != ERROR_SUCCESS ||
+            t != REG_SZ || (buf = malloc(len + 1)) == NULL)
+            break;
+        if (RegQueryValueExA(k, name, NULL, &t, (BYTE *)buf, &len) !=
+            ERROR_SUCCESS || t != REG_SZ) {
+            free(buf);
+            break;
+        }
+        buf[len] = '\0';
+        if (!buf[0] || (grown = realloc(list, (n + 1) * sizeof(char *)))
+                       == NULL) {
+            free(buf);
+            break;
+        }
+        list = grown;
+        list[n++] = buf;
+    }
+    RegCloseKey(k);
+    *out = list;
+    return n;
+}
+
+int kitty_settings_policy_list_dup(const char *subkey, const char *prefix,
+                                   char ***out, int *src)
+{
+    char *pol = malloc(strlen(KS_POLICY_PATH) + strlen(subkey) + 2);
+    int n = 0;
+    *out = NULL;
+    if (src)
+        *src = KS_SOURCE_NONE;
+    if (!pol)
+        return 0;
+    sprintf(pol, "%s\\%s", KS_POLICY_PATH, subkey);
+    if ((n = ks_numbered_sz(HKEY_LOCAL_MACHINE, pol, prefix, out)) > 0) {
+        if (src)
+            *src = KS_SOURCE_MACHINE_POLICY;
+    } else {
+        free(*out);
+        *out = NULL;
+        if ((n = ks_numbered_sz(HKEY_CURRENT_USER, pol, prefix, out)) > 0) {
+            if (src)
+                *src = KS_SOURCE_USER_POLICY;
+        } else {
+            free(*out);
+            *out = NULL;
+            n = 0;
+        }
+    }
+    free(pol);
+    return n;
+}
+
 int kitty_settings_machine_trusted_set(const char *entry, int add)
 {
     HKEY k;

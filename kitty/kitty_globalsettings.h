@@ -96,6 +96,16 @@ int kitty_settings_machine_trusted_set(const char *entry, int add);
 /* A policy's value of the registry name as text (free() it), NULL when no
  * policy key holds one. */
 char *kitty_settings_policy_text_dup(const char *name);
+/* A policy's ordered list: the REG_SZ values <prefix>1, <prefix>2, ... of
+ * the subkey below the machine policy key, else the user policy key (an
+ * ADMX list element with that valuePrefix). *out gets an array of the
+ * texts (free() each and the array), the number is returned. 0 with *out
+ * NULL: no policy key holds a non-empty list. src: KS_SOURCE_* (may be
+ * NULL). */
+#define KS_FORWARDTARGETS_SUBKEY "ForwardTargets"
+#define KS_FORWARDTARGETS_PREFIX "target"
+int kitty_settings_policy_list_dup(const char *subkey, const char *prefix,
+                                   char ***out, int *src);
 
 /* Which registry key holds the settings - the programs differ. */
 enum {

@@ -16,6 +16,7 @@
 #define IDD_AUDITDETAIL 218    /* KiTTY: one audit record, field per line */
 #define IDD_HELLOPROTECT 219   /* KiTTY: protect a key with Windows Hello */
 #define IDD_KEYRULES 220       /* KiTTY: the destination rule editor */
+#define IDD_FWDPIPE 221        /* KiTTY: Forwarding > Add pipe... */
 
 /* KiTTY: the audit-log viewer's controls */
 #define IDC_AUDIT_FILTER 400
@@ -106,6 +107,27 @@
 #define IDC_SET_TRUSTCLIENT 374      /* Trust... (UAC shield) */
 #define IDC_SET_L_CLIENTSNOTE 375    /* where the list is */
 #define IDC_SET_LEAVEWINDOW 376   /* [Agent] leavepageantwindow */
+/* KiTTY: the Forwarding page */
+#define IDC_SET_L_FWDLIST 377        /* "Forward to other agents" */
+#define IDC_SET_FWDLIST 378          /* the targets: Target, Held by, Signer */
+#define IDC_SET_FWDADDPIPE 379       /* Add pipe... */
+#define IDC_SET_FWDADDWIN 380        /* Add window */
+#define IDC_SET_FWDREMOVE 381        /* Remove */
+#define IDC_SET_FWDUP 382            /* Up */
+#define IDC_SET_FWDDOWN 383          /* Down */
+#define IDC_SET_FWDTRUST 384         /* Trust... (UAC shield) */
+#define IDC_SET_L_FWDHOLDERS 385     /* "Targets:" */
+#define IDC_SET_FWDTRUSTED 386       /* (o) Trusted agents only */
+#define IDC_SET_FWDANY 387           /* ( ) Any program holding the pipe or window */
+#define IDC_SET_FWDSHIELD 388        /* the UAC shield beside the radios */
+#define IDC_SET_L_FWDLISTWAIT 389    /* "Key list wait per target:" */
+#define IDC_SET_FWDLISTWAIT 390
+#define IDC_SET_L_FWDLISTHINT 391    /* "s (1-30)" */
+#define IDC_SET_L_FWDSIGNWAIT 392    /* "Sign wait:" */
+#define IDC_SET_FWDSIGNWAIT 393
+#define IDC_SET_L_FWDSIGNHINT 394    /* "s (5-300)" */
+#define IDC_SET_L_FWDNOTE 395        /* Clients / Forwarding, or why greyed */
+#define IDC_FWDPIPE_NAME 396         /* the Add pipe box's edit field */
 
 /* KiTTY: the key-details dialog */
 #define IDC_KEYDETAIL_KEY 100

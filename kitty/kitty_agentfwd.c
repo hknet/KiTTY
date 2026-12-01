@@ -43,6 +43,8 @@
 #include "kitty_globalsettings.h"
 #include "kitty_oldwin.h"
 #include "kitty_pageant.h"
+#include "kitty_renameguard.h"
+#include "kitty_text.h"
 #include "kitty_trustedagents.h"
 #include "security-api.h"
 
@@ -622,6 +624,87 @@ static void kfwd_record(kfwd_work *w, int t)
                 "program", r->program ? r->program : "",
                 "pid", r->pid ? pidbuf : NULL, "fp", fp,
                 "result", result, "reason", reason, (const char *)NULL);
+    if (r->state == KFWD_ST_REFUSED && r->program && kageant_fwd_refused_hook)
+        kageant_fwd_refused_hook(w->targets[t], r->program);
+}
+
+void (*kageant_fwd_refused_hook)(const char *target, const char *program);
+
+int kageant_fwd_supported(void)
+{
+    static int known = -1;
+    if (known < 0)
+        known = GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                               "GetNamedPipeServerProcessId") != NULL;
+    return known;
+}
+
+int kageant_fwd_probe(const char *target, char **program, char **signer,
+                      int *trusted)
+{
+    struct kitty_program_id id;
+    DWORD pid = 0;
+    const char *base;
+    int ours, idok;
+
+    *program = *signer = NULL;
+    *trusted = 0;
+    if (!strcmp(target, KAGEANT_FWD_WINDOW)) {
+        HWND hwnd = FindWindowA("Pageant", "Pageant");
+        if (!hwnd)
+            return KFWD_PROBE_NONE;
+        GetWindowThreadProcessId(hwnd, &pid);
+    } else {
+        HANDLE h = INVALID_HANDLE_VALUE;
+        ULONG spid = 0;
+        DWORD err = 0;
+        int tries;
+        for (tries = 0; tries < 2; tries++) {
+            h = CreateFileA(target, GENERIC_READ | GENERIC_WRITE, 0, NULL,
+                            OPEN_EXISTING, SECURITY_SQOS_PRESENT |
+                            SECURITY_IDENTIFICATION, NULL);
+            if (h != INVALID_HANDLE_VALUE)
+                break;
+            err = GetLastError();
+            if (err != ERROR_PIPE_BUSY)
+                break;
+            WaitNamedPipeA(target, 500);
+        }
+        if (h == INVALID_HANDLE_VALUE)
+            return err == ERROR_PIPE_BUSY ? KFWD_PROBE_UNKNOWN
+                                          : KFWD_PROBE_NONE;
+        if (!kitty_oldwin_GetNamedPipeServerProcessId(h, &spid))
+            spid = 0;
+        CloseHandle(h);
+        pid = spid;
+    }
+    if (!pid)
+        return KFWD_PROBE_UNKNOWN;
+    if (pid == GetCurrentProcessId())
+        return KFWD_PROBE_SELF;
+    *program = kageant_req_path_dup(pid);
+    if (!*program)
+        return KFWD_PROBE_UNKNOWN;
+    base = strrchr(*program, '\\');
+    base = base ? base + 1 : *program;
+    if (!stricmp(base, "kageant.exe"))
+        return KFWD_PROBE_SELF;      /* another kageant: the loop guard */
+    ours = kitty_program_is_ours(*program);
+    idok = kitty_program_identify(*program, 0, &id);
+    if (!idok)
+        *signer = dupstr("");
+    else if (id.reading == KG_SIG_OTHER || id.reading == KG_SIG_OURS)
+        *signer = dupstr(id.signer);
+    else if (id.reading == KG_SIG_MODIFIED)
+        *signer = dupstr(KT_KAC_SIGNER_MODIFIED);
+    else if (id.reading == KG_SIG_CANNOT)
+        *signer = dupstr(KT_KAC_SIGNER_CANNOT);
+    else
+        *signer = dupstr(KT_KAC_SIGNER_NONE);
+    *trusted = ours ||
+        (idok && kitty_trust_match(&id, *program, KITTY_TRUST_ROLE_AGENT,
+                                   NULL, NULL));
+    return KFWD_PROBE_HELD;
 }
 
 static void kfwd_work_free(kfwd_work *w)

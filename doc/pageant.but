@@ -364,6 +364,9 @@ the same gets none. Cancel writes none. A rule set with \c{ssh-add
 pipes - and the programs refused since kageant started, with
 \q{Trust...} (\k{pageant-clients}).
 
+\b \q{Forwarding}: the other SSH agents kageant forwards to
+(\k{pageant-forwarding}).
+
 Press F1 on any page for this section; on the idle row it opens the
 idle section.
 
@@ -970,6 +973,56 @@ process ID, result \c{refused}, reason \c{not-trusted} or
 \c{unknown-program}) and shows a notice. A click on the notice opens
 the Clients page. A program that retries stays one row, one record and
 one notice.
+
+\S{pageant-forwarding} \i{Forwarding} to other agents
+
+kageant forwards key requests to other SSH agents: KeePass with
+KeeAgent, Bitwarden, gpg-agent. A key list holds kageant's keys first,
+then the keys of each target in list order. A key that kageant and a
+target both hold is listed once. A signature or a removal for a key
+kageant does not hold goes to the first target that lists the key.
+\c{ssh-add -D} removes kageant's keys and passes the request to every
+target. While kageant is locked, it forwards nothing.
+
+The Forwarding page of the settings lists the targets. \q{Add pipe...}
+adds a pipe \c{\\\\.\\pipe\\}\e{name} (KeeAgent's OpenSSH pipe:
+\c{openssh-ssh-agent}). \q{Add window} adds the Pageant window of
+another program. A window target is used only while \q{Leave the
+Pageant window to another program} is on (\k{pageant-leavewindow}).
+\q{Up} and \q{Down} set the order. \q{Held by} and \q{Signer} show the
+program holding each target now: \q{(none)} for no program, \q{(not
+trusted)} after a program kageant does not forward to.
+
+\q{Targets}: \q{Trusted agents only} (the default) forwards to KiTTY++
+programs and to programs on the trusted list with the role \c{agent}
+(\k{kitty-cfg-trusted-agents}). \q{Trust...} starts \c{kageant
+-trustagent} \e{program} as an administrator for the program of the
+selected row. \q{Any program holding the pipe or window} forwards to
+every holder: each request to a program that is neither a KiTTY++
+program nor trusted writes a warning to the agent log. The choice is
+\c{forwardholders} (REG_SZ \c{any}) in the machine key
+\c{HKLM\\Software\\kapper.net\\KiTTY++} or in a policy key, set by
+\c{kageant -forwardholders any} or \c{trusted} as an administrator. A
+pipe or window kageant holds itself is never a target.
+
+\q{Key list wait per target} (1 to 30 s, default 2): a target without
+an answer in time is left out of that key list. \q{Sign wait} (5 to
+300 s, default 60): a signature or a removal without an answer in time
+fails. A sign wait above the server's login time limit (OpenSSH
+\c{LoginGraceTime}) has no effect.
+
+The settings are \c{forwardtarget}\e{N}, \c{forwardlistwait} and
+\c{forwardsignwait} in the \c{[Agent]} section of kitty.ini. A policy's
+target list replaces the user's list and greys the list's buttons.
+Windows XP does not report the program holding a pipe: the page is
+greyed there, forwarding is off.
+
+The agent log records a refused target, a target not answering in time
+and a request served to a program not trusted (\c{forward-target},
+event ID 164). A refused target also shows a notice once per run. A
+click on the notice opens the Forwarding page. \q{Clients} decides
+which programs may send requests to kageant, \q{Forwarding} which
+programs may sign them: the two settings are independent.
 
 \H{pageant-destination} The \i{destination} of a key use
 

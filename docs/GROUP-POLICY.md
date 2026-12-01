@@ -13,6 +13,12 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 
 | Change | Policy | Folder | Value name | Was | Now |
 |---|---|---|---|---|---|
+| added | Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `target*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\ForwardTargets |
+| added | Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | - | REG_SZ: any (Enabled), the value deleted (Disabled) |
+| added | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | - | REG_DWORD: 1 to 30 |
+| added | Forwarding: key list wait per target (seconds) | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | - | REG_DWORD: 1 to 30 |
+| added | Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | - | REG_DWORD: 5 to 300 |
+| added | Forwarding: sign wait (seconds) | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | - | REG_DWORD: 5 to 300 |
 | added | Leave the Pageant window to another program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 | added | Leave the Pageant window to another program | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 <!-- gen-admx: end of the changes -->
@@ -476,6 +482,10 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Set SSH_AUTH_SOCK | KiTTY++ > kageant (SSH agent) > Requests from client programs | `SetSshAuthSock` | REG_DWORD: 1 on, 0 off | yes |
 | Serve only KiTTY++ programs and trusted programs | KiTTY++ > kageant (SSH agent) > Requests from client programs | `pipeclients` | REG_SZ: trusted (Enabled), the value deleted (Disabled) | no |
 | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `TrustedAgents` | a subkey: one REG_SZ value per entry, named entry1, entry2, ... | no |
+| Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardTargets` | a subkey: one REG_SZ value per entry, named target1, target2, ... | no |
+| Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | REG_SZ: any (Enabled), the value deleted (Disabled) | no |
+| Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | REG_DWORD: 1 to 30, default 2 | yes |
+| Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | REG_DWORD: 5 to 300, default 60 | yes |
 | Busy agent pipe: maximum wait (seconds) | KiTTY++ | `agentpipewait` | REG_DWORD: 0 to 60, default 5 | yes |
 | Enable the agent log | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLog` | REG_DWORD: 1 on, 0 off | yes |
 | Agent log file path | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogPath` | REG_SZ: up to 260 characters | yes |

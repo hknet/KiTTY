@@ -273,6 +273,33 @@
         <list id="TrustedAgents_Value" key="Software\Policies\kapper.net\KiTTY++\TrustedAgents" valuePrefix="entry" />
       </elements>
     </policy>
+    <policy name="ForwardTargets" class="Both" displayName="$(string.ForwardTargets)" explainText="$(string.ForwardTargets_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.ForwardTargets)">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <list id="ForwardTargets_Value" key="Software\Policies\kapper.net\KiTTY++\ForwardTargets" valuePrefix="target" />
+      </elements>
+    </policy>
+    <policy name="ForwardHolders" class="Both" displayName="$(string.ForwardHolders)" explainText="$(string.ForwardHolders_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="forwardholders">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>any</string></enabledValue>
+      <disabledValue><delete /></disabledValue>
+    </policy>
+    <policy name="ForwardListWait" class="Both" displayName="$(string.ForwardListWait)" explainText="$(string.ForwardListWait_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.ForwardListWait)">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <decimal id="ForwardListWait_Value" valueName="ForwardListWait" minValue="1" maxValue="30" required="true" />
+      </elements>
+    </policy>
+    <policy name="ForwardSignWait" class="Both" displayName="$(string.ForwardSignWait)" explainText="$(string.ForwardSignWait_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.ForwardSignWait)">
+      <parentCategory ref="AgentAccess" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <decimal id="ForwardSignWait_Value" valueName="ForwardSignWait" minValue="5" maxValue="300" required="true" />
+      </elements>
+    </policy>
     <policy name="AgentPipeWait" class="Both" displayName="$(string.AgentPipeWait)" explainText="$(string.AgentPipeWait_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.AgentPipeWait)">
       <parentCategory ref="KiTTYpp" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_23" />
@@ -505,6 +532,20 @@
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ForwardListWait_Recommended" class="Both" displayName="$(string.ForwardListWait_Recommended)" explainText="$(string.ForwardListWait_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.ForwardListWait_Recommended)">
+      <parentCategory ref="AgentAccess_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <decimal id="ForwardListWait_Value" valueName="ForwardListWait" minValue="1" maxValue="30" required="true" />
+      </elements>
+    </policy>
+    <policy name="ForwardSignWait_Recommended" class="Both" displayName="$(string.ForwardSignWait_Recommended)" explainText="$(string.ForwardSignWait_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.ForwardSignWait_Recommended)">
+      <parentCategory ref="AgentAccess_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <decimal id="ForwardSignWait_Value" valueName="ForwardSignWait" minValue="5" maxValue="300" required="true" />
+      </elements>
     </policy>
     <policy name="AgentPipeWait_Recommended" class="Both" displayName="$(string.AgentPipeWait_Recommended)" explainText="$(string.AgentPipeWait_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.AgentPipeWait_Recommended)">
       <parentCategory ref="KiTTYpp_Rec" />

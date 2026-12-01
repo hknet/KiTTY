@@ -369,6 +369,34 @@ signer, issuer: the CN of the Authenticode signer and the CN of the CA that issu
 program: original:&lt;name&gt; (the OriginalFilename of the version resource), file:&lt;name&gt; (the file name on disk), sha256:&lt;hex&gt; (an unsigned program, signer and issuer empty), or empty for every program of that signer.
 
 Registry key: TrustedAgents (one REG_SZ value per entry).</string>
+      <string id="ForwardTargets">Forwarding targets</string>
+      <string id="ForwardTargets_Help">Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\.\pipe\&lt;name&gt; (KeeAgent's OpenSSH pipe: \\.\pipe\openssh-ssh-agent), or window for the Pageant window of another program (used only while &quot;Leave the Pageant window to another program&quot; is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. A target is served only while a trusted program holds it (&quot;Forwarding targets: any program&quot;). The users' own list is not used while this policy setting is enabled. Windows Vista and later.
+
+Registry key: ForwardTargets (one REG_SZ value per entry, target1, target2, ...).</string>
+      <string id="ForwardHolders">Forwarding targets: any program</string>
+      <string id="ForwardHolders_Help">If you enable this policy setting, kageant forwards to any program holding a forwarding target. Each request to a program that is neither a KiTTY++ program nor listed with the role agent in &quot;Trusted agents and pipe clients&quot; writes a warning to the agent log (event 164). If you disable or do not configure this policy setting, kageant forwards only to KiTTY++ programs and trusted agents.
+
+Registry value: forwardholders (REG_SZ any).</string>
+      <string id="ForwardListWait">Forwarding: key list wait per target (seconds)</string>
+      <string id="ForwardListWait_Help">The number of seconds a key list waits for each forwarding target (1 to 30). A target without an answer in time is left out of that list, the agent log records it once per run (event 164). Default: 2.
+
+Registry value: ForwardListWait (REG_DWORD).</string>
+      <string id="ForwardListWait_Recommended">Forwarding: key list wait per target (seconds)</string>
+      <string id="ForwardListWait_Recommended_Help">The number of seconds a key list waits for each forwarding target (1 to 30). A target without an answer in time is left out of that list, the agent log records it once per run (event 164). Default: 2.
+
+Registry value: ForwardListWait (REG_DWORD).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="ForwardSignWait">Forwarding: sign wait (seconds)</string>
+      <string id="ForwardSignWait_Help">The number of seconds a forwarded signature or removal waits for its target (5 to 300). Without an answer in time the request fails, the agent log records the target and the key (event 164). Default: 60.
+
+Registry value: ForwardSignWait (REG_DWORD).</string>
+      <string id="ForwardSignWait_Recommended">Forwarding: sign wait (seconds)</string>
+      <string id="ForwardSignWait_Recommended_Help">The number of seconds a forwarded signature or removal waits for its target (5 to 300). Without an answer in time the request fails, the agent log records the target and the key (event 164). Default: 60.
+
+Registry value: ForwardSignWait (REG_DWORD).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="AgentPipeWait">Busy agent pipe: maximum wait (seconds)</string>
       <string id="AgentPipeWait_Help">The number of seconds KiTTY++, klink, kscp and ksftp wait for the SSH agent's pipe when all its instances are busy (0 to 60, 0 = no wait). Then the agent request fails with the line &quot;SSH agent pipe busy: no answer within N s&quot;. A request to an agent with a pipe never falls back to window messages. If you do not configure this policy setting, the user's setting applies (default 5).
 
@@ -506,6 +534,21 @@ Recommended policy: applies while the user has no value of their own. The mandat
       </presentation>
       <presentation id="TrustedAgents">
         <listBox refId="TrustedAgents_Value">Trusted agents and pipe clients</listBox>
+      </presentation>
+      <presentation id="ForwardTargets">
+        <listBox refId="ForwardTargets_Value">Forwarding targets</listBox>
+      </presentation>
+      <presentation id="ForwardListWait">
+        <decimalTextBox refId="ForwardListWait_Value" defaultValue="2">Forwarding: key list wait per target (seconds)</decimalTextBox>
+      </presentation>
+      <presentation id="ForwardListWait_Recommended">
+        <decimalTextBox refId="ForwardListWait_Value" defaultValue="2">Forwarding: key list wait per target (seconds)</decimalTextBox>
+      </presentation>
+      <presentation id="ForwardSignWait">
+        <decimalTextBox refId="ForwardSignWait_Value" defaultValue="60">Forwarding: sign wait (seconds)</decimalTextBox>
+      </presentation>
+      <presentation id="ForwardSignWait_Recommended">
+        <decimalTextBox refId="ForwardSignWait_Value" defaultValue="60">Forwarding: sign wait (seconds)</decimalTextBox>
       </presentation>
       <presentation id="AgentPipeWait">
         <decimalTextBox refId="AgentPipeWait_Value" defaultValue="5">Busy agent pipe: maximum wait (seconds)</decimalTextBox>

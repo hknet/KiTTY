@@ -3856,6 +3856,29 @@
 #define KT_KA_PIPECLIENT_XP_TITLE                    "kageant: pipe clients"
 #define KT_KA_PIPECLIENT_XP                          "\"KiTTY++ programs and trusted programs only\" is set, but Windows XP does not report the program of a pipe client. kageant serves every program."
 #define KT_KA_PIPECLIENT_UNKNOWN_FMT                "A program (pid %lu) was refused: kageant serves KiTTY++ programs and trusted programs only, and this program's file could not be read."
+/* the Forwarding page (kitty_agentfwd.c) */
+#define KT_KASET_TAB_FORWARDING                      "Forwarding"
+#define KT_KAF_COL_TARGET                            "Target"
+#define KT_KAF_COL_HELDBY                            "Held by"
+#define KT_KAF_COL_SIGNER                            KT_KAC_COL_SIGNER  /* "Signer" */
+#define KT_KAF_WINDOW_ROW                            "\"Pageant\" window"
+#define KT_KAF_HELD_NONE                             "(none)"
+#define KT_KAF_HELD_UNTRUSTED                        "(not trusted)"
+/* the target is kageant's own window or pipe: never forwarded to */
+#define KT_KAF_HELD_SELF                             "kageant (not forwarded)"
+#define KT_KAF_HELD_UNKNOWN                          "(program not readable)"
+#define KT_KAF_XP_NA                                 "Forwarding needs Windows Vista or later: Windows XP does not report the program holding a pipe."
+#define KT_CAP_KA_FORWARDING                         "kageant - forwarding"
+#define KT_KAF_Q_ANY                                 "Forward to any program holding a forwarding target, for all users of this PC?\n\n" \
+        "kageant then also forwards to programs that are neither KiTTY++ programs nor trusted agents. Each such request writes a warning to the agent log."
+#define KT_KAF_Q_TRUSTED                             "Forward only to KiTTY++ programs and trusted agents, for all users of this PC?"
+#define KT_KAF_PIPE_INVALID                          "Not a pipe name: letters, digits, '.', '_' and '-', up to 200."
+#define KT_KAF_DUPLICATE                             "This target is in the list already."
+#define KT_KAF_FULL_FMT                              "The list holds %d targets at most."
+/* the notice of a refused forwarding target: once per target and program
+ * per run */
+#define KT_KA_FWDTARGET_TITLE                        "kageant: forwarding target refused"
+#define KT_KA_FWDTARGET_FMT                          "%s holds %s but is not a trusted agent: kageant forwards nothing to it (Settings > Forwarding). Click here to trust it."
 #define KT_KASET_RETRY_NEVER                         KT_SESSION_NEVER  /* "Never" */
 #define KT_KASET_RETRY_DRIVE                         "From the stored path"
 #define KT_KASET_RETRY_ANYDRIVE                      "From any drive letter"
@@ -5766,6 +5789,24 @@
 #define KT_RC_KEYSETTINGS_TRUSTCLIENT                "Trust..."
 #define KT_RC_KEYSETTINGS_CLIENTS_NOTE               "The list of trusted programs: KiTTY++ settings, Application > Security > " \
         "Trusted Agents. Requests by window messages follow their own setting on the Security page."
+/* the Forwarding page: no accelerators, the letters are taken on this dialog */
+#define KT_RC_KEYSETTINGS_FWD_LABEL                  "Forward to other agents"
+#define KT_RC_KEYSETTINGS_FWD_ADDPIPE                "Add pipe..."
+#define KT_RC_KEYSETTINGS_FWD_ADDWIN                 "Add window"
+#define KT_RC_KEYSETTINGS_FWD_REMOVE                 "Remove"
+#define KT_RC_KEYSETTINGS_FWD_UP                     "Up"
+#define KT_RC_KEYSETTINGS_FWD_DOWN                   "Down"
+#define KT_RC_KEYSETTINGS_FWD_HOLDERS_LABEL          "Targets:"
+#define KT_RC_KEYSETTINGS_FWD_TRUSTED                "Trusted agents only"
+#define KT_RC_KEYSETTINGS_FWD_ANY                    "Any program holding the pipe or window"
+#define KT_RC_KEYSETTINGS_FWD_LISTWAIT               "Key list wait per target:"
+#define KT_RC_KEYSETTINGS_FWD_LISTHINT               "s (1-30)"
+#define KT_RC_KEYSETTINGS_FWD_SIGNWAIT               "Sign wait:"
+#define KT_RC_KEYSETTINGS_FWD_SIGNHINT               "s (5-300)"
+#define KT_RC_KEYSETTINGS_FWD_NOTE                   "Clients decides which programs may send requests to kageant. " \
+        "Forwarding decides which programs may sign them."
+#define KT_RC_FWDPIPE_CAPTION                        "Add pipe"
+#define KT_RC_FWDPIPE_PREFIX                         "\\\\.\\pipe\\"
 #define KT_RC_KEYSETTINGS_OPENSSHPIPE                "Serve the &Windows OpenSSH agent pipe (ssh.exe, ssh-add, KeePassXC)"
 #define KT_RC_KEYSETTINGS_OSSHSERVICE                "Windows OpenSSH service..."
 #define KT_RC_KEYSETTINGS_EXTRAPIPE                  "Additional named pipe \\\\.\\pipe\\"

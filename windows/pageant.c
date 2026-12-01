@@ -5978,9 +5978,9 @@ static INT_PTR CALLBACK AuditViewProc(HWND hwnd, UINT msg,
  * install.
  */
 /*
- * The five pages, as lists of control IDs. One flat template holds every
+ * The six pages, as lists of control IDs. One flat template holds every
  * control (see the note on IDD_KEYSETTINGS in pageant.rc); switching page is
- * showing one list and hiding the other four.
+ * showing one list and hiding the other five.
  *
  * A control that is missing from every list would be shown once and then
  * never hidden, so the tables are the definition of the layout, not a
@@ -6027,6 +6027,15 @@ static const int keysettings_page_clients[] = {
     IDC_SET_TRUSTCLIENT, IDC_SET_L_CLIENTSNOTE,
 };
 #define KEYSETTINGS_PAGE_CLIENTS 4   /* its index below */
+static const int keysettings_page_forwarding[] = {
+    IDC_SET_L_FWDLIST, IDC_SET_FWDLIST, IDC_SET_FWDADDPIPE, IDC_SET_FWDADDWIN,
+    IDC_SET_FWDREMOVE, IDC_SET_FWDUP, IDC_SET_FWDDOWN, IDC_SET_FWDTRUST,
+    IDC_SET_L_FWDHOLDERS, IDC_SET_FWDTRUSTED, IDC_SET_FWDANY,
+    IDC_SET_FWDSHIELD, IDC_SET_L_FWDLISTWAIT, IDC_SET_FWDLISTWAIT,
+    IDC_SET_L_FWDLISTHINT, IDC_SET_L_FWDSIGNWAIT, IDC_SET_FWDSIGNWAIT,
+    IDC_SET_L_FWDSIGNHINT, IDC_SET_L_FWDNOTE,
+};
+#define KEYSETTINGS_PAGE_FORWARDING 5
 
 static const struct keysettings_page {
     const char *title;
@@ -6038,6 +6047,7 @@ static const struct keysettings_page {
     {KT_KASET_TAB_MEDIA, keysettings_page_media, lenof(keysettings_page_media)},
     {KT_KASET_TAB_LOG, keysettings_page_log, lenof(keysettings_page_log)},
     {KT_KASET_TAB_CLIENTS, keysettings_page_clients, lenof(keysettings_page_clients)},
+    {KT_KASET_TAB_FORWARDING, keysettings_page_forwarding, lenof(keysettings_page_forwarding)},
 };
 
 /*
@@ -6083,7 +6093,11 @@ static volatile LONG kac_elev_busy;   /* an elevated copy runs */
 static DWORD kac_elev_err;        /* ShellExecuteEx's error (code KAC_EXIT_LAUNCH) */
 #define KAC_EXIT_LAUNCH 1000      /* the elevated copy did not start */
 static char *kac_trust_path;      /* the program of the running -trustclient */
-enum { KAGEANT_ELEV_MODE, KAGEANT_ELEV_TRUST };
+enum { KAGEANT_ELEV_MODE, KAGEANT_ELEV_TRUST,
+       KAGEANT_ELEV_FWDMODE, KAGEANT_ELEV_FWDTRUST };
+static void keysettings_fwd_buttons(HWND hwnd);   /* the Forwarding page */
+static void keysettings_fwd_mode(HWND hwnd);
+static void kaf_probe_start(HWND hwnd);
 
 /* Whether this Windows reports a pipe client's process: Windows XP has no
  * GetNamedPipeClientProcessId (handle-socket.c finds no client pid), so
@@ -6259,6 +6273,7 @@ static void kac_elevate(HWND hwnd, int which, char *args)
     }
     CloseHandle(t);
     keysettings_clients_buttons(hwnd);
+    keysettings_fwd_buttons(hwnd);
 }
 
 /* The elevated copy ended: a declined question or a cancelled UAC prompt
@@ -6266,7 +6281,17 @@ static void kac_elevate(HWND hwnd, int which, char *args)
 static void kac_elev_done(HWND hwnd, DWORD code, int which, const char *path)
 {
     char *msg = NULL;
-    if (code == 0 && which == KAGEANT_ELEV_TRUST && path) {
+    bool fwd = which == KAGEANT_ELEV_FWDMODE || which == KAGEANT_ELEV_FWDTRUST;
+    if (fwd) {
+        /* the radios from the store: a declined question puts them back */
+        keysettings_fwd_mode(hwnd);
+        keysettings_fwd_buttons(hwnd);
+        if (code == 0 && which == KAGEANT_ELEV_FWDTRUST)
+            kaf_probe_start(hwnd);
+    }
+    if (code == 0 && fwd) {
+        /* done: nothing more to show */
+    } else if (code == 0 && which == KAGEANT_ELEV_TRUST && path) {
         int i, j;
         for (i = j = 0; i < kac_nrefused; i++) {
             if (kac_refused[i].path && !stricmp(kac_refused[i].path, path)) {
@@ -6287,7 +6312,8 @@ static void kac_elev_done(HWND hwnd, DWORD code, int which, const char *path)
     }
     keysettings_clients_fill(hwnd);
     if (msg) {
-        kitty_message_box(hwnd, msg, KT_CAP_KA_PIPECLIENTS,
+        kitty_message_box(hwnd, msg, fwd ? KT_CAP_KA_FORWARDING
+                                         : KT_CAP_KA_PIPECLIENTS,
                           MB_ICONWARNING | MB_OK);
         sfree(msg);
     }
@@ -6311,6 +6337,429 @@ static void kac_trust(HWND hwnd)
     kac_trust_path = dupstr(kac_refused[i].path);
     kac_elevate(hwnd, KAGEANT_ELEV_TRUST,
                 dupprintf("-trustclient \"%s\"", kac_refused[i].path));
+}
+
+/* a radio clicked: "Targets" through the elevated copy */
+static void kaf_change_mode(HWND hwnd, bool any)
+{
+    if (!!kageant_fwd_any_get(NULL) == any)
+        return;
+    if (kac_elev_busy) {
+        keysettings_fwd_mode(hwnd);   /* the radios back: nothing started */
+        return;
+    }
+    kac_elevate(hwnd, KAGEANT_ELEV_FWDMODE,
+                dupstr(any ? "-forwardholders any"
+                           : "-forwardholders trusted"));
+}
+
+/*
+ * KiTTY: the Forwarding page (kitty_agentfwd.c).
+ * The target list is the user's: the page edits a copy, OK stores it. The
+ * columns Held by and Signer come from a probe on a thread of its own (it
+ * reads each holder's signature): a probe started for an older list is
+ * dropped. "Targets" lives in the machine key or a policy: the radios
+ * start kageant elevated (-forwardholders), Trust... too (-trustagent,
+ * role agent). A policy's target list greys the list buttons, Windows XP
+ * the whole page.
+ */
+struct kaf_row {
+    char *target;
+    char *held;                   /* the Held by column, NULL: not probed */
+    char *signer;
+    char *program;                /* the holder's file, for Trust... */
+    bool untrusted;               /* held by a program Trust... can add */
+};
+static struct kaf_row kaf_rows[KAGEANT_FWD_MAX_TARGETS];
+static int kaf_n;
+static bool kaf_changed;          /* the list differs from the store */
+static LONG kaf_gen;              /* raised by every change of the list */
+
+struct kaf_probe {
+    HWND dlg;
+    LONG gen;
+    int n;
+    char *target[KAGEANT_FWD_MAX_TARGETS];
+    int state[KAGEANT_FWD_MAX_TARGETS];
+    char *program[KAGEANT_FWD_MAX_TARGETS];
+    char *signer[KAGEANT_FWD_MAX_TARGETS];
+    int trusted[KAGEANT_FWD_MAX_TARGETS];
+};
+
+static void kaf_probe_free(struct kaf_probe *p)
+{
+    int i;
+    for (i = 0; i < p->n; i++) {
+        sfree(p->target[i]);
+        sfree(p->program[i]);
+        sfree(p->signer[i]);
+    }
+    sfree(p);
+}
+
+static DWORD WINAPI kaf_probe_thread(void *arg)
+{
+    struct kaf_probe *p = (struct kaf_probe *)arg;
+    int i;
+    for (i = 0; i < p->n; i++)
+        p->state[i] = kageant_fwd_probe(p->target[i], &p->program[i],
+                                        &p->signer[i], &p->trusted[i]);
+    if (!PostMessage(p->dlg, KAGEANT_WM_FWD_PROBED, 0, (LPARAM)p))
+        kaf_probe_free(p);        /* the dialog is gone */
+    return 0;
+}
+
+static void kaf_probe_start(HWND hwnd)
+{
+    struct kaf_probe *p;
+    HANDLE t;
+    int i;
+    if (!kageant_fwd_supported() || !kaf_n)
+        return;
+    p = snew(struct kaf_probe);
+    memset(p, 0, sizeof(*p));
+    p->dlg = hwnd;
+    p->gen = kaf_gen;
+    p->n = kaf_n;
+    for (i = 0; i < kaf_n; i++)
+        p->target[i] = dupstr(kaf_rows[i].target);
+    t = CreateThread(NULL, 0, kaf_probe_thread, p, 0, NULL);
+    if (t)
+        CloseHandle(t);
+    else
+        kaf_probe_free(p);
+}
+
+static void kaf_rows_clear(void)
+{
+    int i;
+    for (i = 0; i < kaf_n; i++) {
+        sfree(kaf_rows[i].target);
+        sfree(kaf_rows[i].held);
+        sfree(kaf_rows[i].signer);
+        sfree(kaf_rows[i].program);
+    }
+    memset(kaf_rows, 0, sizeof(kaf_rows));
+    kaf_n = 0;
+}
+
+static int kaf_selected(HWND hwnd)
+{
+    int i = ListView_GetNextItem(GetDlgItem(hwnd, IDC_SET_FWDLIST), -1,
+                                 LVNI_SELECTED);
+    return (i >= 0 && i < kaf_n) ? i : -1;
+}
+
+/* The buttons and radios: the list's buttons unless a policy sets the
+ * list, Trust... for a row held by a program not trusted, the radios
+ * unless a policy sets "Targets". Nothing on Windows XP or while an
+ * elevated copy runs. */
+static void keysettings_fwd_buttons(HWND hwnd)
+{
+    int sel = kaf_selected(hwnd), src;
+    bool ok = kageant_fwd_supported();
+    bool list = ok && !kageant_fwd_targets_policy();
+    bool busy = kac_elev_busy != 0;
+    (void)kageant_fwd_any_get(&src);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDADDPIPE),
+                 list && kaf_n < KAGEANT_FWD_MAX_TARGETS);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDADDWIN),
+                 list && kaf_n < KAGEANT_FWD_MAX_TARGETS);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDREMOVE), list && sel >= 0);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDUP), list && sel > 0);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDDOWN),
+                 list && sel >= 0 && sel < kaf_n - 1);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDTRUST),
+                 ok && !busy && sel >= 0 && kaf_rows[sel].untrusted &&
+                 kaf_rows[sel].program);
+    ok = ok && !busy && src != KS_SOURCE_MACHINE_POLICY &&
+        src != KS_SOURCE_USER_POLICY;
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDTRUSTED), ok);
+    EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDANY), ok);
+}
+
+/* The list control from kaf_rows, the selection kept at sel */
+static void keysettings_fwd_show(HWND hwnd, int sel)
+{
+    HWND lv = GetDlgItem(hwnd, IDC_SET_FWDLIST);
+    int i;
+    ListView_DeleteAllItems(lv);
+    for (i = 0; i < kaf_n; i++) {
+        LVITEMA it;
+        bool win = !strcmp(kaf_rows[i].target, KAGEANT_FWD_WINDOW);
+        memset(&it, 0, sizeof(it));
+        it.mask = LVIF_TEXT;
+        it.iItem = i;
+        it.pszText = win ? (char *)KT_KAF_WINDOW_ROW : kaf_rows[i].target;
+        SendMessageA(lv, LVM_INSERTITEMA, 0, (LPARAM)&it);
+        ListView_SetItemText(lv, i, 1,
+                             kaf_rows[i].held ? kaf_rows[i].held : "");
+        ListView_SetItemText(lv, i, 2,
+                             kaf_rows[i].signer ? kaf_rows[i].signer : "");
+    }
+    if (sel >= 0 && sel < kaf_n)
+        ListView_SetItemState(lv, sel, LVIS_SELECTED | LVIS_FOCUSED,
+                              LVIS_SELECTED | LVIS_FOCUSED);
+    keysettings_fwd_buttons(hwnd);
+}
+
+/* the radios and the note from the stores */
+static void keysettings_fwd_mode(HWND hwnd)
+{
+    int src, any = kageant_fwd_any_get(&src);
+    bool pol = src == KS_SOURCE_MACHINE_POLICY ||
+        src == KS_SOURCE_USER_POLICY || kageant_fwd_targets_policy();
+    char *note;
+    CheckRadioButton(hwnd, IDC_SET_FWDTRUSTED, IDC_SET_FWDANY,
+                     any ? IDC_SET_FWDANY : IDC_SET_FWDTRUSTED);
+    if (!kageant_fwd_supported())
+        note = dupstr(KT_KAF_XP_NA);
+    else if (pol)
+        note = dupprintf("%s %s", KT_KAC_BY_POLICY,
+                         KT_RC_KEYSETTINGS_FWD_NOTE);
+    else
+        note = dupstr(KT_RC_KEYSETTINGS_FWD_NOTE);
+    SetDlgItemText(hwnd, IDC_SET_L_FWDNOTE, note);
+    sfree(note);
+}
+
+static void keysettings_fwd_init(HWND hwnd)
+{
+    static const char *const cols[] = {
+        KT_KAF_COL_TARGET, KT_KAF_COL_HELDBY, KT_KAF_COL_SIGNER,
+    };
+    static const int widths[] = { 112, 70, 74 };   /* dialog units */
+    HWND lv = GetDlgItem(hwnd, IDC_SET_FWDLIST);
+    char **list = NULL;
+    size_t c;
+    int i, n;
+    HICON shield = NULL;
+
+    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT |
+                                      LVS_EX_LABELTIP | LVS_EX_DOUBLEBUFFER);
+    for (c = 0; c < lenof(cols); c++) {
+        LVCOLUMNA col;
+        RECT r = { 0, 0, widths[c], 0 };
+        MapDialogRect(hwnd, &r);
+        memset(&col, 0, sizeof(col));
+        col.mask = LVCF_TEXT | LVCF_WIDTH;
+        col.pszText = (char *)cols[c];
+        col.cx = r.right;
+        SendMessageA(lv, LVM_INSERTCOLUMNA, c, (LPARAM)&col);
+    }
+    SendDlgItemMessage(hwnd, IDC_SET_FWDTRUST, 0x160C /* BCM_SETSHIELD */,
+                       0, TRUE);
+    /* the shield beside the radios: IDI_SHIELD (Windows Vista and later) */
+    shield = (HICON)LoadImage(NULL, MAKEINTRESOURCE(32518), IMAGE_ICON,
+                              GetSystemMetrics(SM_CXSMICON),
+                              GetSystemMetrics(SM_CYSMICON), LR_SHARED);
+    if (shield)
+        SendDlgItemMessage(hwnd, IDC_SET_FWDSHIELD, STM_SETICON,
+                           (WPARAM)shield, 0);
+    kaf_rows_clear();
+    n = kageant_fwd_targets_get(&list);
+    for (i = 0; i < n; i++) {
+        if (kaf_n < KAGEANT_FWD_MAX_TARGETS)
+            kaf_rows[kaf_n++].target = list[i];
+        else
+            sfree(list[i]);
+    }
+    sfree(list);
+    kaf_changed = false;
+    InterlockedIncrement(&kaf_gen);
+    keysettings_fwd_mode(hwnd);
+    keysettings_fwd_show(hwnd, -1);
+    if (!kageant_fwd_supported()) {
+        static const int ids[] = {
+            IDC_SET_L_FWDLIST, IDC_SET_FWDLIST, IDC_SET_FWDADDPIPE,
+            IDC_SET_FWDADDWIN, IDC_SET_FWDREMOVE, IDC_SET_FWDUP,
+            IDC_SET_FWDDOWN, IDC_SET_FWDTRUST, IDC_SET_L_FWDHOLDERS,
+            IDC_SET_FWDTRUSTED, IDC_SET_FWDANY, IDC_SET_L_FWDLISTWAIT,
+            IDC_SET_FWDLISTWAIT, IDC_SET_L_FWDLISTHINT,
+            IDC_SET_L_FWDSIGNWAIT, IDC_SET_FWDSIGNWAIT, IDC_SET_L_FWDSIGNHINT,
+        };
+        for (c = 0; c < lenof(ids); c++)
+            EnableWindow(GetDlgItem(hwnd, ids[c]), FALSE);
+        return;
+    }
+    kaf_probe_start(hwnd);
+}
+
+/* the probe's answer: taken only for the list it was started for */
+static void keysettings_fwd_probed(HWND hwnd, struct kaf_probe *p)
+{
+    int i;
+    if (p->gen != kaf_gen || p->n != kaf_n) {
+        kaf_probe_free(p);
+        return;
+    }
+    for (i = 0; i < kaf_n; i++) {
+        struct kaf_row *r = &kaf_rows[i];
+        const char *base;
+        sfree(r->held);
+        sfree(r->signer);
+        sfree(r->program);
+        r->held = r->signer = r->program = NULL;
+        r->untrusted = false;
+        switch (p->state[i]) {
+          case KFWD_PROBE_HELD:
+            base = strrchr(p->program[i], '\\');
+            r->held = p->trusted[i]
+                ? dupstr(base ? base + 1 : p->program[i])
+                : dupprintf("%s %s", base ? base + 1 : p->program[i],
+                            KT_KAF_HELD_UNTRUSTED);
+            r->signer = p->signer[i];
+            p->signer[i] = NULL;
+            r->program = p->program[i];
+            p->program[i] = NULL;
+            r->untrusted = !p->trusted[i];
+            break;
+          case KFWD_PROBE_SELF:
+            r->held = dupstr(KT_KAF_HELD_SELF);
+            break;
+          case KFWD_PROBE_UNKNOWN:
+            r->held = dupstr(KT_KAF_HELD_UNKNOWN);
+            break;
+          default:
+            r->held = dupstr(KT_KAF_HELD_NONE);
+            break;
+        }
+    }
+    kaf_probe_free(p);
+    keysettings_fwd_show(hwnd, kaf_selected(hwnd));
+}
+
+/* a new target at the end of the list, unless it is there already */
+static void keysettings_fwd_add(HWND hwnd, const char *target)
+{
+    int i;
+    for (i = 0; i < kaf_n; i++)
+        if (!stricmp(kaf_rows[i].target, target)) {
+            kitty_message_box(hwnd, KT_KAF_DUPLICATE, KT_CAP_KA_FORWARDING,
+                              MB_ICONINFORMATION | MB_OK);
+            return;
+        }
+    if (kaf_n >= KAGEANT_FWD_MAX_TARGETS) {
+        char *m = dupprintf(KT_KAF_FULL_FMT, KAGEANT_FWD_MAX_TARGETS);
+        kitty_message_box(hwnd, m, KT_CAP_KA_FORWARDING,
+                          MB_ICONINFORMATION | MB_OK);
+        sfree(m);
+        return;
+    }
+    memset(&kaf_rows[kaf_n], 0, sizeof(kaf_rows[kaf_n]));
+    kaf_rows[kaf_n++].target = dupstr(target);
+    kaf_changed = true;
+    InterlockedIncrement(&kaf_gen);
+    keysettings_fwd_show(hwnd, kaf_n - 1);
+    kaf_probe_start(hwnd);
+}
+
+/* Add pipe...: the full pipe path the box returns (EndDialog 1) */
+static char kaf_pipe_path[224];
+
+static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                    LPARAM lParam)
+{
+    (void)lParam;
+    switch (msg) {
+      case WM_INITDIALOG:
+        kageant_set_window_icon(hwnd);
+        SendDlgItemMessage(hwnd, IDC_FWDPIPE_NAME, EM_SETLIMITTEXT, 200, 0);
+        kitty_theme_preview(hwnd, kitty_theme_pref_get());
+        SetFocus(GetDlgItem(hwnd, IDC_FWDPIPE_NAME));
+        return 0;
+      case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+          case IDOK: {
+            char name[208];
+            GetDlgItemTextA(hwnd, IDC_FWDPIPE_NAME, name, sizeof(name));
+            if (!kageant_extrapipe_valid(name)) {
+                kitty_message_box(hwnd, KT_KAF_PIPE_INVALID,
+                                  KT_CAP_KA_FORWARDING, MB_ICONERROR | MB_OK);
+                SetFocus(GetDlgItem(hwnd, IDC_FWDPIPE_NAME));
+                return 0;
+            }
+            snprintf(kaf_pipe_path, sizeof(kaf_pipe_path),
+                     "\\\\.\\pipe\\%s", name);
+            EndDialog(hwnd, 1);
+            return 0;
+          }
+          case IDCANCEL:
+            EndDialog(hwnd, 0);
+            return 0;
+        }
+        return 0;
+      case WM_CLOSE:
+        EndDialog(hwnd, 0);
+        return 0;
+    }
+    return 0;
+}
+
+static void kaf_add_pipe(HWND hwnd)
+{
+    kaf_pipe_path[0] = '\0';
+    if (DialogBox(hinst, MAKEINTRESOURCE(IDD_FWDPIPE), hwnd, FwdPipeProc) == 1 &&
+        kaf_pipe_path[0])
+        keysettings_fwd_add(hwnd, kaf_pipe_path);
+}
+
+static void kaf_remove(HWND hwnd)
+{
+    int i = kaf_selected(hwnd);
+    if (i < 0)
+        return;
+    sfree(kaf_rows[i].target);
+    sfree(kaf_rows[i].held);
+    sfree(kaf_rows[i].signer);
+    sfree(kaf_rows[i].program);
+    memmove(&kaf_rows[i], &kaf_rows[i + 1],
+            (kaf_n - i - 1) * sizeof(kaf_rows[0]));
+    kaf_n--;
+    memset(&kaf_rows[kaf_n], 0, sizeof(kaf_rows[0]));
+    kaf_changed = true;
+    InterlockedIncrement(&kaf_gen);
+    keysettings_fwd_show(hwnd, i < kaf_n ? i : kaf_n - 1);
+}
+
+/* Up (-1) or Down (+1): the order decides which target signs */
+static void kaf_move(HWND hwnd, int dir)
+{
+    int i = kaf_selected(hwnd), j = i + dir;
+    struct kaf_row t;
+    if (i < 0 || j < 0 || j >= kaf_n)
+        return;
+    t = kaf_rows[i];
+    kaf_rows[i] = kaf_rows[j];
+    kaf_rows[j] = t;
+    kaf_changed = true;
+    InterlockedIncrement(&kaf_gen);
+    keysettings_fwd_show(hwnd, j);
+    kaf_probe_start(hwnd);
+}
+
+/* Trust...: the selected row's holder, role agent */
+static void kaf_trust(HWND hwnd)
+{
+    int i = kaf_selected(hwnd);
+    if (i < 0 || kac_elev_busy || !kaf_rows[i].program)
+        return;
+    kac_elevate(hwnd, KAGEANT_ELEV_FWDTRUST,
+                dupprintf("-trustagent \"%s\"", kaf_rows[i].program));
+}
+
+/* OK: the list, when it was changed here and no policy sets it */
+static void keysettings_fwd_store(void)
+{
+    char *t[KAGEANT_FWD_MAX_TARGETS];
+    int i;
+    if (!kaf_changed || !kageant_fwd_supported() ||
+        kageant_fwd_targets_policy())
+        return;
+    for (i = 0; i < kaf_n; i++)
+        t[i] = kaf_rows[i].target;
+    kageant_fwd_targets_set(t, kaf_n);
+    kaf_changed = false;
 }
 
 /*
@@ -6713,6 +7162,13 @@ static const struct kas_row kas_rows[] = {
       .get = kageant_audit_keep_get, .deflt = KAGEANT_AGENTLOG_KEEP_DEFAULT },
     { .id = IDC_SET_AGENTLOGDAYS, .kind = KAS_NUMBER,
       .get = kageant_audit_expire_get, .deflt = KAGEANT_AGENTLOG_DAYS_DEFAULT },
+    /* the Forwarding page's waits (the setters clamp) */
+    { .id = IDC_SET_FWDLISTWAIT, .kind = KAS_NUMBER,
+      .get = kageant_fwd_listwait_get, .set = kageant_fwd_listwait_set,
+      .deflt = 2, .limit = 2 },
+    { .id = IDC_SET_FWDSIGNWAIT, .kind = KAS_NUMBER,
+      .get = kageant_fwd_signwait_get, .set = kageant_fwd_signwait_set,
+      .deflt = 60, .limit = 3 },
 };
 
 /*
@@ -6758,6 +7214,8 @@ static const struct kas_lock {
     { IDC_SET_AGENTLOGPATH, "AgentLogPath",           false, { IDC_SET_L_LOGPATH, 0 } },
     { IDC_SET_AGENTLOGSINK, "AgentLogSink",           false, { IDC_SET_L_LOGSINK, IDC_SET_L_LOGSINKHINT, 0 } },
     { IDC_SET_THEME,        KI_THEME,                 false, { IDC_SET_L_THEME, 0 } },
+    { IDC_SET_FWDLISTWAIT,  "ForwardListWait",        true,  { IDC_SET_L_FWDLISTWAIT, IDC_SET_L_FWDLISTHINT, 0 } },
+    { IDC_SET_FWDSIGNWAIT,  "ForwardSignWait",        true,  { IDC_SET_L_FWDSIGNWAIT, IDC_SET_L_FWDSIGNHINT, 0 } },
 };
 
 /* A policy key holds the control's setting. */
@@ -6986,6 +7444,7 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
         /* KiTTY: the Clients page */
         keysettings_dlg = hwnd;
         keysettings_clients_init(hwnd);
+        keysettings_fwd_init(hwnd);     /* KiTTY: the Forwarding page */
         /* The tab strip, then the page it selects. Built here rather than in
          * the template because a tab control carries no items of its own. */
         {
@@ -7061,8 +7520,14 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
         }
         if (nm && nm->idFrom == IDC_SET_REFUSED && nm->code == LVN_ITEMCHANGED)
             keysettings_clients_buttons(hwnd);
+        if (nm && nm->idFrom == IDC_SET_FWDLIST && nm->code == LVN_ITEMCHANGED)
+            keysettings_fwd_buttons(hwnd);
         return 0;
       }
+      case KAGEANT_WM_FWD_PROBED:
+        /* KiTTY: the Forwarding page's holders */
+        keysettings_fwd_probed(hwnd, (struct kaf_probe *)lParam);
+        return 0;
       case KAGEANT_WM_ELEV_DONE:
         /* KiTTY: an elevated -pipeclients or -trustclient ended */
         kac_elev_done(hwnd, (DWORD)wParam, (int)lParam, kac_trust_path);
@@ -7110,6 +7575,30 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
             return 0;
           case IDC_SET_TRUSTCLIENT:
             kac_trust(hwnd);
+            return 0;
+          /* KiTTY: the Forwarding page */
+          case IDC_SET_FWDADDPIPE:
+            kaf_add_pipe(hwnd);
+            return 0;
+          case IDC_SET_FWDADDWIN:
+            keysettings_fwd_add(hwnd, KAGEANT_FWD_WINDOW);
+            return 0;
+          case IDC_SET_FWDREMOVE:
+            kaf_remove(hwnd);
+            return 0;
+          case IDC_SET_FWDUP:
+            kaf_move(hwnd, -1);
+            return 0;
+          case IDC_SET_FWDDOWN:
+            kaf_move(hwnd, +1);
+            return 0;
+          case IDC_SET_FWDTRUST:
+            kaf_trust(hwnd);
+            return 0;
+          case IDC_SET_FWDTRUSTED:
+          case IDC_SET_FWDANY:
+            if (HIWORD(wParam) == BN_CLICKED)
+                kaf_change_mode(hwnd, LOWORD(wParam) == IDC_SET_FWDANY);
             return 0;
           case IDC_SET_THEME:
             /* Repaint as soon as the droplist changes, so the choice is
@@ -7186,6 +7675,7 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
             }
             kageant_opensshpipe_apply();   /* KiTTY: live, on or off */
             kageant_ipcwindow_apply();     /* KiTTY: the Pageant window, live */
+            keysettings_fwd_store();       /* KiTTY: the forwarding targets */
             /* KiTTY: the agent log's knobs - written as a set (the setter
              * clamps and re-arms the sink), then the on/off switch. */
             {
@@ -9237,6 +9727,21 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         keysettings_open_page = 1;
         PostMessage(hwnd, WM_COMMAND, IDM_SETTINGS, 0);
         break;
+      case KAGEANT_WM_NOTICE_FORWARD:
+        /* KiTTY: the forwarding-target notice - the Forwarding page, where
+         * the refused holder can be trusted */
+        if (keysettings_dlg) {
+            SendDlgItemMessage(keysettings_dlg, IDC_SET_TABS, TCM_SETCURSEL,
+                               KEYSETTINGS_PAGE_FORWARDING, 0);
+            keysettings_show_page(keysettings_dlg,
+                                  KEYSETTINGS_PAGE_FORWARDING);
+            InvalidateRect(keysettings_dlg, NULL, TRUE);
+            SetForegroundWindow(keysettings_dlg);
+            break;
+        }
+        keysettings_open_page = KEYSETTINGS_PAGE_FORWARDING;
+        PostMessage(hwnd, WM_COMMAND, IDM_SETTINGS, 0);
+        break;
       case KAGEANT_WM_NOTICE_CLIENTS:
         /* KiTTY: the pipe-client notice - the Clients page, where the
          * refused program can be trusted */
@@ -10440,6 +10945,26 @@ static void kac_refuse(unsigned long pid, const void *listener,
     }
 }
 
+/* KiTTY: a forwarding target held by a program not trusted (record 164
+ * written by kitty_agentfwd.c, once per target and program per run): the
+ * notice, its click opens the Forwarding page */
+static void kageant_fwd_refused_notice(const char *target,
+                                       const char *program)
+{
+    const char *base = strrchr(program, '\\');
+    char *text;
+    if (!kageant_notify_get() || !traywindow)
+        return;
+    text = dupprintf(KT_KA_FWDTARGET_FMT, base ? base + 1 : program,
+                     strcmp(target, KAGEANT_FWD_WINDOW) ? target
+                                                        : KT_KAF_WINDOW_ROW);
+    kageant_trace_notice(KT_KA_FWDTARGET_TITLE, text);
+    kitty_notice_show(KT_KA_FWDTARGET_TITLE, text, KAGEANT_NOTICE_WARN,
+                      kageant_notice_seconds(12), traywindow,
+                      KAGEANT_WM_NOTICE_FORWARD);
+    sfree(text);
+}
+
 static bool kageant_accept_client(unsigned long pid, const void *listener)
 {
     char *path;
@@ -11019,6 +11544,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* KiTTY: -pipeclients all|trusted and -trustclient <program>, run
      * elevated by the Clients page */
     char *cli_pipeclients = NULL, *cli_trustclient = NULL;
+    char *cli_forwardholders = NULL, *cli_trustagent = NULL;
     /* the keys the command line added, for the report of their rules */
     char **cli_added = NULL;
     size_t ncli_added = 0, cli_addedsize = 0;
@@ -11238,6 +11764,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         } else if (match_optval("-trustclient")) {
             sfree(cli_trustclient);
             cli_trustclient = dupstr(cmdline_arg_to_str(valarg));
+        } else if (match_optval("-forwardholders")) {
+            sfree(cli_forwardholders);
+            cli_forwardholders = dupstr(cmdline_arg_to_str(valarg));
+        } else if (match_optval("-trustagent")) {
+            sfree(cli_trustagent);
+            cli_trustagent = dupstr(cmdline_arg_to_str(valarg));
         } else if (match_opt("-restrict-acl", "-restrict_acl",
                              "-restrictacl")) {
             restrict_process_acl();
@@ -11317,6 +11849,29 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int rc = kitty_trust_confirm_store(cli_trustclient,
                                            KITTY_TRUST_ROLE_CLIENT);
         sfree(cli_trustclient);
+        return rc;
+    }
+    /* KiTTY: the Forwarding page's, the same way: -forwardholders
+     * any|trusted into the machine key after the question (trusted removes
+     * the value), -trustagent <program> with the role agent. */
+    if (cli_forwardholders) {
+        int any = !stricmp(cli_forwardholders, "any");
+        int rc;
+        if (!any && stricmp(cli_forwardholders, "trusted"))
+            rc = 3;
+        else if (!kitty_trust_ask(any ? KT_KAF_Q_ANY : KT_KAF_Q_TRUSTED,
+                                  KT_CAP_KA_FORWARDING))
+            rc = 2;
+        else
+            rc = kitty_settings_machine_set(KS_FORWARDHOLDERS,
+                                            any ? "any" : NULL) ? 0 : 1;
+        sfree(cli_forwardholders);
+        return rc;
+    }
+    if (cli_trustagent) {
+        int rc = kitty_trust_confirm_store(cli_trustagent,
+                                           KITTY_TRUST_ROLE_AGENT);
+        sfree(cli_trustagent);
         return rc;
     }
 
@@ -11554,6 +12109,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         /* forwarding to other agents: the hooks and the event that
          * brings finished jobs back (Windows XP: none, forwarding off) */
         kageant_fwd_init();
+        kageant_fwd_refused_hook = kageant_fwd_refused_notice;
         if (!kageant_rules_load()) {
             char *t = dupprintf(KT_KARULES_DAMAGED_NOTICE_FMT,
                                 kageant_rules_damage_text());

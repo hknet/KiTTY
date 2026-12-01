@@ -53,7 +53,9 @@ RETIRED: dict[str, str] = {}
 # --check fails while a policy the baseline lacks has no entry newer than the
 # baseline's release, or a policy of the baseline has a later release there.
 SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
-         "AgentPipeWait": "0.85.1.23", "LeavePageantWindow": "0.85.1.24"}
+         "AgentPipeWait": "0.85.1.23", "LeavePageantWindow": "0.85.1.24",
+         "ForwardTargets": "0.85.1.24", "ForwardHolders": "0.85.1.24",
+         "ForwardListWait": "0.85.1.24", "ForwardSignWait": "0.85.1.24"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -229,6 +231,23 @@ add("TrustedAgents", "TrustedAgents", "AgentAccess", "list", "entry",
     "signer, issuer: the CN of the Authenticode signer and the CN of the CA that issued the signing certificate.\n"
     "program: original:<name> (the OriginalFilename of the version resource), file:<name> (the file name on disk), sha256:<hex> (an unsigned program, signer and issuer empty), or empty for every program of that signer.\n\n"
     "Registry key: TrustedAgents (one REG_SZ value per entry).", False)
+# --- kageant: forwarding to other agents
+add("ForwardTargets", "ForwardTargets", "AgentAccess", "list", "target",
+    "Forwarding targets",
+    "Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\\\.\\pipe\\<name> (KeeAgent's OpenSSH pipe: \\\\.\\pipe\\openssh-ssh-agent), or window for the Pageant window of another program (used only while \"Leave the Pageant window to another program\" is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. A target is served only while a trusted program holds it (\"Forwarding targets: any program\"). The users' own list is not used while this policy setting is enabled. Windows Vista and later.\n\n"
+    "Registry key: ForwardTargets (one REG_SZ value per entry, target1, target2, ...).", False)
+add("ForwardHolders", "forwardholders", "AgentAccess", "strdel", "any",
+    "Forwarding targets: any program",
+    "If you enable this policy setting, kageant forwards to any program holding a forwarding target. Each request to a program that is neither a KiTTY++ program nor listed with the role agent in \"Trusted agents and pipe clients\" writes a warning to the agent log (event 164). If you disable or do not configure this policy setting, kageant forwards only to KiTTY++ programs and trusted agents.\n\n"
+    "Registry value: forwardholders (REG_SZ any).", False)
+add("ForwardListWait", "ForwardListWait", "AgentAccess", "dec", (1, 30, 2),
+    "Forwarding: key list wait per target (seconds)",
+    "The number of seconds a key list waits for each forwarding target (1 to 30). A target without an answer in time is left out of that list, the agent log records it once per run (event 164). Default: 2.\n\n"
+    "Registry value: ForwardListWait (REG_DWORD).", True)
+add("ForwardSignWait", "ForwardSignWait", "AgentAccess", "dec", (5, 300, 60),
+    "Forwarding: sign wait (seconds)",
+    "The number of seconds a forwarded signature or removal waits for its target (5 to 300). Without an answer in time the request fails, the agent log records the target and the key (event 164). Default: 60.\n\n"
+    "Registry value: ForwardSignWait (REG_DWORD).", True)
 
 # --- the terminal and the console tools as agent clients
 add("AgentPipeWait", "agentpipewait", "KiTTYpp", "dec", (0, 60, 5),

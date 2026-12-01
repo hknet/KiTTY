@@ -3216,7 +3216,8 @@ void kageant_save_key_order(void)
     sfree(buf);
 }
 
-/* KiTTY: the forwarding targets (kitty_agentfwd.c), in order. kitty.ini
+/* KiTTY: the forwarding targets (kitty_agentfwd.c), in order. A policy's
+ * list (subkey ForwardTargets, values 1, 2, ...) first, else kitty.ini
  * where it is authoritative ([Agent] forwardtargetN), else the REG_MULTI_SZ
  * ForwardTargets - the store of the key order. An entry that is neither a
  * pipe path \\.\pipe\<name> nor KAGEANT_FWD_WINDOW is left out. */
@@ -3229,10 +3230,38 @@ static bool kageant_fwd_target_valid(const char *t)
         !strchr(t + 9, '\\');
 }
 
+int kageant_fwd_targets_policy(void)
+{
+    char **pl = NULL;
+    int src, i, n = kitty_settings_policy_list_dup(
+        KS_FORWARDTARGETS_SUBKEY, KS_FORWARDTARGETS_PREFIX, &pl, &src);
+    for (i = 0; i < n; i++)
+        free(pl[i]);
+    free(pl);
+    return n > 0;
+}
+
 int kageant_fwd_targets_get(char ***out)
 {
-    char **list = NULL;
-    int n = 0;
+    char **list = NULL, **pl = NULL;
+    int n = 0, np, i;
+
+    /* a policy's list replaces the user's */
+    np = kitty_settings_policy_list_dup(KS_FORWARDTARGETS_SUBKEY,
+                                        KS_FORWARDTARGETS_PREFIX, &pl, NULL);
+    if (np > 0) {
+        for (i = 0; i < np; i++) {
+            if (kageant_fwd_target_valid(pl[i])) {
+                list = sresize(list, n + 1, char *);
+                list[n++] = dupstr(pl[i]);
+            }
+            free(pl[i]);
+        }
+        free(pl);
+        *out = list;
+        return n;
+    }
+    free(pl);
 
     if (!kitty_inifile_registry_authoritative() && kitty_inifile_file()) {
         char key[48], *val;

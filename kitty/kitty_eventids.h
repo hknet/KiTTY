@@ -526,9 +526,10 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "pattern",
       "901: the folder and the log file name pattern searched" },
     { "pid",
-      "100-170 except 164: the process that asked the agent, empty when "
-      "none did; 164: the process serving the target pipe, empty when it "
-      "could not be read; 200-403: the process writing the record" },
+      "100-170 except 164: the process that sent the request, empty when "
+      "none did; 164: the process holding the target pipe or window, "
+      "empty when it could not be read; 200-403: the process writing the "
+      "record" },
     { "pipe",
       "162: the further pipe kageant serves: openssh-ssh-agent, or the "
       "name of [Agent] extrapipe; 163: the full name of the pipe the "
@@ -546,7 +547,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "holds the Pageant window. 162 held: the program that serves the "
       "pipe, empty for a service or another user. 163: the refused "
       "program's path, empty when it could not be read. 164: the program "
-      "serving the target pipe, empty when it could not be read" },
+      "holding the target pipe or window, empty when it could not be "
+      "read" },
     { "protection",
       "401, 403: none, passphrase or hello" },
     { "proto",
@@ -597,7 +599,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "every program is served); 164: not-trusted (no entry with the "
       "role agent matches the program: result refused, or result served "
       "under forwardholders=any), unknown-program (its process id or "
-      "path could not be read), loop (the target is served by kageant), "
+      "path could not be read), loop (kageant holds the target), "
       "list (the key list wait passed), sign (the sign wait passed, for "
       "a signature or a removal)" },
     { "refused",
