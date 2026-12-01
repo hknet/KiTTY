@@ -1342,7 +1342,7 @@ Source `KiTTY++_agent`, `%1` = `forward-target`.
 
 | Position | Label | Meaning |
 |---:|---|---|
-| `%2` | `target` | the forwarding target, the full pipe name as [Agent] forwardtargetN holds it |
+| `%2` | `target` | the forwarding target as [Agent] forwardtargetN holds it: the full pipe name, or window for the Pageant window |
 | `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program serving the target pipe, empty when it could not be read |
 | `%4` | `pid` | the process serving the target pipe, empty when it could not be read |
 | `%5` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...); empty but for result timeout with reason sign |

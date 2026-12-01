@@ -3,7 +3,9 @@
  * agent core's forwarding jobs (pageant.h, kageant_fwd_job).
  *
  * Targets: [Agent] forwardtargetN (kageant_fwd_targets_get), each a pipe
- * path \\.\pipe\<name>, in the order the user set. A job runs on a thread
+ * path \\.\pipe\<name> or "window" (KAGEANT_FWD_WINDOW: the "Pageant"
+ * window of another program, kfwd_window_exchange), in the order the user
+ * set. A job runs on a thread
  * of its own, so a slow or hung target never holds up kageant's windows or
  * its other clients. Each target gets a connection of its own per step:
  *
@@ -42,6 +44,7 @@
 #include "kitty_oldwin.h"
 #include "kitty_pageant.h"
 #include "kitty_trustedagents.h"
+#include "security-api.h"
 
 #define KFWD_MAX_KEYS    1024   /* per target answer */
 
@@ -136,14 +139,13 @@ static int kfwd_trusted(const char *path)
     return trusted;
 }
 
-/* the server of an open pipe: KFWD_ST_OK, _UNTRUSTED (served under "any
+/* the process holding a target: KFWD_ST_OK, _UNTRUSTED (served under "any
  * holder"), _REFUSED, _UNKNOWN or _LOOP */
-static int kfwd_judge(kfwd_work *w, HANDLE h, struct kfwd_result *r)
+static int kfwd_judge_pid(kfwd_work *w, DWORD pid, struct kfwd_result *r)
 {
-    ULONG pid = 0;
     const char *base;
     int t;
-    if (!kitty_oldwin_GetNamedPipeServerProcessId(h, &pid) || !pid)
+    if (!pid)
         return KFWD_ST_UNKNOWN;
     r->pid = pid;
     if (pid == w->self_pid)
@@ -162,6 +164,15 @@ static int kfwd_judge(kfwd_work *w, HANDLE h, struct kfwd_result *r)
     if (t)
         return KFWD_ST_OK;
     return w->any ? KFWD_ST_UNTRUSTED : KFWD_ST_REFUSED;
+}
+
+/* the server of an open pipe */
+static int kfwd_judge(kfwd_work *w, HANDLE h, struct kfwd_result *r)
+{
+    ULONG pid = 0;
+    if (!kitty_oldwin_GetNamedPipeServerProcessId(h, &pid))
+        return KFWD_ST_UNKNOWN;
+    return kfwd_judge_pid(w, pid, r);
 }
 
 /* ---- one exchange with a target ---- */
@@ -212,6 +223,96 @@ static int kfwd_io(HANDLE h, bool writing, void *buf, DWORD len,
     return st;
 }
 
+/* The "Pageant" window of another program: the request goes into a file
+ * mapping owned by the user, WM_COPYDATA carries its name, the answer comes
+ * back in the same mapping (the protocol of PuTTY's agent client). While
+ * kageant holds the window itself the target is skipped: ABSENT, nothing
+ * recorded. The window's owner comes from the kernel. */
+static int kfwd_window_exchange(kfwd_work *w, struct kfwd_result *r,
+                                ptrlen req, DWORD ms, strbuf **reply,
+                                int *judged)
+{
+    HWND hwnd;
+    DWORD pid = 0, n;
+    DWORD_PTR id = 0;
+    char *mapname;
+    HANDLE filemap;
+    unsigned char *p;
+    COPYDATASTRUCT cds;
+    SECURITY_ATTRIBUTES sa, *psa = NULL;
+    PSECURITY_DESCRIPTOR psd = NULL;
+    PSID usersid;
+    int st;
+
+    hwnd = FindWindowA("Pageant", "Pageant");
+    if (!hwnd)
+        return KFWD_ST_ABSENT;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == w->self_pid)
+        return KFWD_ST_ABSENT;
+    *judged = kfwd_judge_pid(w, pid, r);
+    if (*judged != KFWD_ST_OK && *judged != KFWD_ST_UNTRUSTED)
+        return *judged;
+    if (req.len + 4 > AGENT_MAX_MSGLEN)
+        return KFWD_ST_BROKEN;
+
+    if (got_advapi() && (usersid = get_user_sid()) != NULL) {
+        psd = (PSECURITY_DESCRIPTOR)LocalAlloc(LPTR,
+                                               SECURITY_DESCRIPTOR_MIN_LENGTH);
+        if (psd && p_InitializeSecurityDescriptor(
+                psd, SECURITY_DESCRIPTOR_REVISION) &&
+            p_SetSecurityDescriptorOwner(psd, usersid, false)) {
+            sa.nLength = sizeof(sa);
+            sa.bInheritHandle = false;
+            sa.lpSecurityDescriptor = psd;
+            psa = &sa;
+        }
+    }
+    mapname = dupprintf("PageantRequest%08x", (unsigned)GetCurrentThreadId());
+    filemap = CreateFileMappingA(INVALID_HANDLE_VALUE, psa, PAGE_READWRITE,
+                                 0, AGENT_MAX_MSGLEN, mapname);
+    if (!filemap) {
+        st = KFWD_ST_BROKEN;
+        goto out;
+    }
+    p = MapViewOfFile(filemap, FILE_MAP_WRITE, 0, 0, 0);
+    if (!p) {
+        CloseHandle(filemap);
+        st = KFWD_ST_BROKEN;
+        goto out;
+    }
+    PUT_32BIT_MSB_FIRST(p, req.len);
+    memcpy(p + 4, req.ptr, req.len);
+    cds.dwData = AGENT_COPYDATA_ID;
+    cds.cbData = (DWORD)strlen(mapname) + 1;
+    cds.lpData = mapname;
+    if (!SendMessageTimeoutA(hwnd, WM_COPYDATA, 0, (LPARAM)&cds,
+                             SMTO_BLOCK | SMTO_ABORTIFHUNG, ms ? ms : 1,
+                             &id)) {
+        st = GetLastError() == ERROR_TIMEOUT ? KFWD_ST_TIMEOUT
+                                              : KFWD_ST_BROKEN;
+    } else if (!id) {
+        st = KFWD_ST_BROKEN;      /* the program refused the request */
+    } else {
+        n = GET_32BIT_MSB_FIRST(p);
+        if (!n || n > AGENT_MAX_MSGLEN - 4) {
+            st = KFWD_ST_BROKEN;
+        } else {
+            strbuf *sb = strbuf_new_nm();
+            memcpy(strbuf_append(sb, n), p + 4, n);
+            *reply = sb;
+            st = KFWD_ST_OK;
+        }
+    }
+    UnmapViewOfFile(p);
+    CloseHandle(filemap);
+  out:
+    sfree(mapname);
+    if (psd)
+        LocalFree(psd);
+    return st;
+}
+
 /* The request to target t and its answer (*reply, NULL unless the result
  * is KFWD_ST_OK or _UNTRUSTED). ms: the wait for the whole exchange. The
  * target's result keeps the worst state of the job. */
@@ -223,9 +324,15 @@ static int kfwd_exchange(kfwd_work *w, int t, ptrlen req, DWORD ms,
     DWORD start = GetTickCount(), n;
     unsigned char len4[4];
     HANDLE h;
-    int judged, st;
+    int judged = KFWD_ST_OK, st;
 
     *reply = NULL;
+    if (!strcmp(name, KAGEANT_FWD_WINDOW)) {
+        st = kfwd_window_exchange(w, r, req, ms, reply, &judged);
+        if (st == KFWD_ST_OK)
+            st = judged;
+        goto out;
+    }
     for (;;) {
         h = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, NULL,
                         OPEN_EXISTING,

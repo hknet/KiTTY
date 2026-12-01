@@ -314,9 +314,12 @@ int  kageant_allowwmcopydata_set(int on);
 /* no Pageant window: another program (KeeAgent) takes it (default no) */
 int  kageant_leavewindow_get(void);
 int  kageant_leavewindow_set(int on);
+/* the target entry for the "Pageant" window of another program */
+#define KAGEANT_FWD_WINDOW "window"
 /* Forwarding to other agents (kitty_agentfwd.c). The targets, in order:
  * [Agent] forwardtargetN in kitty.ini, else the REG_MULTI_SZ
- * ForwardTargets, each \\.\pipe\<name>. *out gets an array of n strings
+ * ForwardTargets, each \\.\pipe\<name> or KAGEANT_FWD_WINDOW (the
+ * "Pageant" window of another program). *out gets an array of n strings
  * (sfree each and the array). Returns n. */
 int  kageant_fwd_targets_get(char ***out);
 int  kageant_fwd_targets_set(char *const *targets, int n);

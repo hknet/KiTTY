@@ -1699,13 +1699,15 @@
 ; Vista and later. Default no: kageant holds the window.
 ;leavepageantwindow=no
 ; forwardtargetN: the forwarding targets in order (forwardtarget1,
-;    forwardtarget2, ...), pipes of other SSH agents: \\.\pipe\<name>.
+;    forwardtarget2, ...), pipes of other SSH agents: \\.\pipe\<name>,
+;    or window: the "Pageant" window of another program (KeeAgent), used
+;    only while kageant leaves it (leavepageantwindow=yes).
 ;    kageant lists their keys after its own. A signature or a removal
 ;    for a key kageant does not hold goes to the first target that lists
-;    it. A target receives requests only while a program it trusts holds
-;    the pipe: a KiTTY++ program or a trusted agents entry with the role
-;    agent (forwardholders=any in the machine key or a policy: any
-;    program). Windows Vista and later. Default: none.
+;    it. A target receives requests only while a trusted program holds
+;    the pipe or window: a KiTTY++ program or a trusted agents entry with
+;    the role agent (forwardholders=any in the machine key or a policy:
+;    any program). Windows Vista and later. Default: none.
 ;forwardtarget1=\\.\pipe\openssh-ssh-agent
 ; forwardlistwait: seconds a key list waits for each forwarding target,
 ;    1 to 30. A target without an answer in time is left out of that

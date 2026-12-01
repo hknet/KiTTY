@@ -688,8 +688,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "service-on (turned back on there), sshauthsock-set, "
       "sshauthsock-removed, sshauthsock-kept (a value someone else set)" },
     { "target",
-      "164: the forwarding target, the full pipe name as [Agent] "
-      "forwardtargetN holds it" },
+      "164: the forwarding target as [Agent] forwardtargetN holds it: "
+      "the full pipe name, or window for the Pageant window" },
     { "tool",
       "400-403: kittygen or kittygen-cli" },
     { "transport",

@@ -3218,11 +3218,13 @@ void kageant_save_key_order(void)
 
 /* KiTTY: the forwarding targets (kitty_agentfwd.c), in order. kitty.ini
  * where it is authoritative ([Agent] forwardtargetN), else the REG_MULTI_SZ
- * ForwardTargets - the store of the key order. An entry that is no pipe
- * path \\.\pipe\<name> is left out. */
+ * ForwardTargets - the store of the key order. An entry that is neither a
+ * pipe path \\.\pipe\<name> nor KAGEANT_FWD_WINDOW is left out. */
 static bool kageant_fwd_target_valid(const char *t)
 {
     size_t n = strlen(t);
+    if (!strcmp(t, KAGEANT_FWD_WINDOW))
+        return true;
     return n > 9 && n < 256 && !strncmp(t, "\\\\.\\pipe\\", 9) &&
         !strchr(t + 9, '\\');
 }
