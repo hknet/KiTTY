@@ -477,13 +477,32 @@ void kageant_audit_use_dest(const char *ev, const char *fp,
                             const char *reason, unsigned long pid,
                             const char *dest, const char *fwd)
 {
+    kageant_audit_use_holder(ev, fp, comment, result, reason, pid, dest, fwd,
+                             NULL);
+}
+
+/* The same for sign and confirm with the agent holding a forwarded key:
+ * then the record is forward-sign (165) or forward-confirm (166) with the
+ * target and the program serving it. NULL: kageant's own key, sign (100)
+ * or confirm (101). */
+void kageant_audit_use_holder(const char *ev, const char *fp,
+                              const char *comment, const char *result,
+                              const char *reason, unsigned long pid,
+                              const char *dest, const char *fwd,
+                              const struct kageant_holder *h)
+{
     char *req, *reqpath, pidbuf[16];
+    if (h && h->target)
+        ev = !strcmp(ev, "sign") ? "forward-sign" : "forward-confirm";
+    else
+        h = NULL;
     kageant_req_name(pid, &req, &reqpath);
     snprintf(pidbuf, sizeof(pidbuf), "%lu", pid);
     kitty_audit(ev, "fp", fp, "comment", comment, "result", result,
                 "reason", reason, "req", req, "reqpath", reqpath,
                 "pid", pid ? pidbuf : NULL, "dest", dest, "fwd", fwd,
-                (const char *)NULL);
+                "target", h ? h->target : NULL,
+                "program", h ? h->program : NULL, (const char *)NULL);
     sfree(req);
     sfree(reqpath);
 }

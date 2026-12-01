@@ -271,8 +271,10 @@ int kageant_nloaded(void);             /* key paths tracked this session */
 
 /* ---- key-use confirm/notify (installed as agent-core hook pointers) ---- */
 struct kageant_dest;   /* pageant.h: a connection's session-binds */
+struct kageant_holder; /* pageant.h: the agent holding a forwarded key */
 int kageant_do_confirm(const char *comment, int key_confirm, const char *fp,
-                       const struct kageant_dest *dest);
+                       const struct kageant_dest *dest,
+                       const struct kageant_holder *holder);
 void kageant_do_mutation_notice(int op, const char *comment, const char *fp);
 int  kageant_ipc_blocked(int op, const char *fp);   /* IPC access-control policy */
 void kageant_confirm_resume(void);  /* lift the confirm-suppress latch */
@@ -387,6 +389,12 @@ void kageant_audit_use_dest(const char *ev, const char *fp,
                             const char *comment, const char *result,
                             const char *reason, unsigned long pid,
                             const char *dest, const char *fwd);
+struct kageant_holder;
+void kageant_audit_use_holder(const char *ev, const char *fp,
+                              const char *comment, const char *result,
+                              const char *reason, unsigned long pid,
+                              const char *dest, const char *fwd,
+                              const struct kageant_holder *holder);
 /* kageant_refused_hook (pageant.h): a refused request in the audit log */
 void kageant_audit_refused(const char *reason, unsigned long pid,
                            const struct kageant_dest *dest);
@@ -420,23 +428,27 @@ void kageant_winlock_session(int locked);   /* the Windows session locked / unlo
 int  kageant_notice_timeout_get(void);   /* raw seconds, 0 = default */
 int  kageant_notice_timeout_set(int seconds);
 int kageant_comment_wants_confirm(const char *comment);
-void kageant_do_notify(const char *comment, const char *fingerprint);
+void kageant_do_notify(const char *comment, const char *fingerprint,
+                       const struct kageant_holder *holder);
 /* the hook pointers themselves live in the agent core (../pageant.c) */
 extern int (*kageant_confirm_hook)(const char *comment, int key_confirm,
                                   const char *fp,
-                                  const struct kageant_dest *dest);
+                                  const struct kageant_dest *dest,
+                                  const struct kageant_holder *holder);
 extern void (*kageant_random_hook)(void *buf, size_t size);
 /* the public blob behind a deferred-decryption prompt (agent core) */
 struct PageantClientDialogId;
 ptrlen pageant_dlgid_pubblob(struct PageantClientDialogId *dlgid);
 extern int (*kageant_comment_confirm_hook)(const char *comment);
 extern void (*kageant_notify_hook)(const char *comment,
-                                   const char *fingerprint);
+                                   const char *fingerprint,
+                                   const struct kageant_holder *holder);
 /* KiTTY: outcome of a signing request, for the key list's tint. */
 extern void (*kageant_keyuse_hook)(const char *fingerprint,
                                    const char *comment, int allowed,
                                    unsigned long req_pid,
-                                   const struct kageant_dest *dest);
+                                   const struct kageant_dest *dest,
+                                   const struct kageant_holder *holder);
 /* KiTTY: an external client requested the identity list. Used to speak up about
  * keys being held back, at the moment their absence costs something. */
 extern void (*kageant_identities_asked_hook)(unsigned long pid);
@@ -472,7 +484,8 @@ int kageant_flash_get(const char *fingerprint, int *allowed);
 int kageant_flash_any(void);
 void kageant_note_keyuse(const char *fingerprint, const char *comment,
                          int allowed, unsigned long req_pid,
-                         const struct kageant_dest *dest);
+                         const struct kageant_dest *dest,
+                         const struct kageant_holder *holder);
 void kageant_keylist_flash_changed(void);
 
 #endif /* KITTY_PAGEANT_H */

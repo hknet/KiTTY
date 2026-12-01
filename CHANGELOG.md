@@ -15,7 +15,7 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   Security, `[Agent] leavepageantwindow`, also a Group Policy): kageant
   creates no Pageant window, so KeePass with KeeAgent serves its keys
   whether KeePass starts before or after kageant. Programs built on PuTTY
-  before 0.75 then reach that program, not kageant.
+  before 0.75 then reach this other program, not our kageant!
 
 ### Fixed
 

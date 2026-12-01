@@ -275,6 +275,12 @@ static const char *const af_sign[] = {
     "fp", "comment", "result", "reason", "req", "reqpath", "pid",
     "dest", "fwd", "seq", "sig", "ts", "prev", NULL
 };
+/* forward-sign and forward-confirm: a key another agent holds, its
+ * target and the program serving it as in forward-target */
+static const char *const af_fwdsign[] = {
+    "fp", "comment", "result", "reason", "req", "reqpath", "pid",
+    "dest", "fwd", "target", "program", "seq", "sig", "ts", "prev", NULL
+};
 /* a verified session-bind: the server bound to */
 static const char *const af_bind[] = {
     "result", "dest", "forwarding", "req", "reqpath", "pid", "seq", "sig", "ts", "prev",
@@ -380,6 +386,8 @@ static const struct audit_kind {
     { "agent-pipe",      162, af_agentpipe },
     { "pipe-client",     163, af_pipeclient },
     { "forward-target",  164, af_fwdtarget },
+    { "forward-sign",    165, af_fwdsign },
+    { "forward-confirm", 166, af_fwdsign },
     { "logrotate",       170, af_result },
     { "logchain",        171, af_logchain },
     { "repeated",        172, af_repeated },

@@ -256,7 +256,6 @@ kitty/kitty_pageant.c | kageant_set_autostart() | dir | MAX_PATH | folder of the
 kitty/kitty_pageant.c | kageant_set_autostart() | exe | MAX_PATH | own exe path for the Startup shortcut; n >= sizeof refused
 kitty/kitty_pageant.c | kageant_apply_saved_order() | val | 512 | saved key-order entry: a key fingerprint from kitty.ini, size passed
 kitty/kitty_pageant.c | kageant_warn_unprotected_memory() | kwu_text | 512 | warning text, snprintf to sizeof
-kitty/kitty_pageant.c | kageant_do_notify() | text | 512 | notice text, snprintf to sizeof
 
 kitty/kitty_params.c | (file) | PasswordConf | cstMaxRegLength+2 | legacy .sav decryption password; the only writer copies when strlen is under the size, else leaves it empty
 kitty/kitty_params.c | (file) | InitialDirectory | 4096 | program folder from GetInitialDirectory; a folder of 4096 bytes or more gives an empty string, never a cut one

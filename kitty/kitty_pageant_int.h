@@ -25,6 +25,12 @@ void kageant_audit_use_dest(const char *ev, const char *fp,
                             const char *comment, const char *result,
                             const char *reason, unsigned long pid,
                             const char *dest, const char *fwd);
+struct kageant_holder;   /* pageant.h */
+void kageant_audit_use_holder(const char *ev, const char *fp,
+                              const char *comment, const char *result,
+                              const char *reason, unsigned long pid,
+                              const char *dest, const char *fwd,
+                              const struct kageant_holder *holder);
 
 int kageant_autoenc_clamp(int v);
 const char *kageant_confirm_token(int mode);

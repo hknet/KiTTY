@@ -218,6 +218,15 @@ struct kageant_dest {
      * records it */
     bool via_known_hosts;
 };
+/* KiTTY: the agent holding a forwarded key (kitty/kitty_agentfwd.c): the
+ * target as [Agent] forwardtargetN holds it (a pipe path or "window") and
+ * the path of the program serving it, NULL when it could not be read. The
+ * confirmation, notice and key-use hooks get NULL for kageant's own keys.
+ * Borrowed for the call. */
+struct kageant_holder {
+    const char *target;
+    const char *program;
+};
 /* KiTTY: every refused request - the reason of its SSH_AGENT_FAILURE
  * reply as the core words it - for the agent's audit log, whether or not
  * the client logs; pid = the requester, 0 when not known (a reply after a
@@ -296,6 +305,8 @@ struct kageant_fwd_job {
     int found;                /* FIND, REMOVE: the target, -1 none */
     char *comment;            /* FIND, REMOVE: the key's comment there */
     char *holder;             /* FIND, SIGN, REMOVE: "<target> (<program>)" */
+    char *holder_target;      /* FIND, SIGN, REMOVE: the target */
+    char *holder_program;     /* and its program's path, NULL not read */
     strbuf *reply;            /* SIGN, REMOVE: the target's answer, checked
                                * by the front end. NULL = no answer */
     /* the core's */

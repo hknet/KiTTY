@@ -469,6 +469,19 @@ static char *kfwd_holder_text(kfwd_work *w, int t)
                      prog ? (base ? base + 1 : prog) : "?");
 }
 
+/* the job's holder: the text for the client log, target and program
+ * apart for the records, the confirmation and the notice */
+static void kfwd_set_holder(kfwd_work *w, kageant_fwd_job *job, int t)
+{
+    sfree(job->holder);
+    sfree(job->holder_target);
+    sfree(job->holder_program);
+    job->holder = kfwd_holder_text(w, t);
+    job->holder_target = dupstr(w->targets[t]);
+    job->holder_program = w->res[t].program ? dupstr(w->res[t].program)
+                                            : NULL;
+}
+
 /* The first target that lists the job's key, from first, with its comment.
  * -1 none. */
 static int kfwd_find(kfwd_work *w, char **comment)
@@ -515,7 +528,7 @@ static DWORD WINAPI kfwd_thread(void *param)
       case KAGEANT_FWD_FIND:
         job->found = kfwd_find(w, &job->comment);
         if (job->found >= 0)
-            job->holder = kfwd_holder_text(w, job->found);
+            kfwd_set_holder(w, job, job->found);
         break;
       case KAGEANT_FWD_SIGN:
         t = job->target;
@@ -525,7 +538,7 @@ static DWORD WINAPI kfwd_thread(void *param)
                                         w->sign_ms, true, &reply)))
             job->reply = reply;
         if (t >= 0 && t < w->ntargets)
-            job->holder = kfwd_holder_text(w, t);
+            kfwd_set_holder(w, job, t);
         break;
       case KAGEANT_FWD_REMOVE:
         job->found = kfwd_find(w, &job->comment);
@@ -538,7 +551,7 @@ static DWORD WINAPI kfwd_thread(void *param)
                                             w->sign_ms, true, &reply)))
                 job->reply = reply;
             strbuf_free(req);
-            job->holder = kfwd_holder_text(w, t);
+            kfwd_set_holder(w, job, t);
         }
         break;
       case KAGEANT_FWD_REMOVE_ALL:

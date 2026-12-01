@@ -165,7 +165,7 @@ The IDs:
 | Range | Source | Records |
 |---|---|---|
 | 0 | `KiTTY++` | text only, no longer written: listed for the records of earlier versions |
-| 100-199 | `KiTTY++_agent` | sign (100), confirm (101), session-bind (102), refused request (103), refused by a key's destination rules (104), add (110), load at startup (111), forget a path (112), retry (113), remove (114), remove all (115), rules changed in the rule editor (116), a startup key back on a drive (117), lock (120), unlock (121), Windows Hello enrol/protect/unlock (130-132), key file warning (140), a certificate expiring, expired or not yet valid (141), re-encrypt all (150), re-encrypt one key (151), decrypt a key (152), agent start/stop (160), another program holds the Pageant window (161), a further agent pipe (162), a pipe client refused (163), a forwarding target refused or not answering in time (164), log rotation (170), log chain anchor (171), a record repeated (172) |
+| 100-199 | `KiTTY++_agent` | sign (100), confirm (101), session-bind (102), refused request (103), refused by a key's destination rules (104), add (110), load at startup (111), forget a path (112), retry (113), remove (114), remove all (115), rules changed in the rule editor (116), a startup key back on a drive (117), lock (120), unlock (121), Windows Hello enrol/protect/unlock (130-132), key file warning (140), a certificate expiring, expired or not yet valid (141), re-encrypt all (150), re-encrypt one key (151), decrypt a key (152), agent start/stop (160), another program holds the Pageant window (161), a further agent pipe (162), a pipe client refused (163), a forwarding target refused or not answering in time (164), sign with a forwarded key (165), confirm a forwarded key (166), log rotation (170), log chain anchor (171), a record repeated (172) |
 | 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226), not checkable (227) or trusted (228), far-end request refused (230), file transferred (240) and failed (241) - ZModem and kitten transfers |
 | 300-399 | `KiTTY++_cli` | 300-328 as 200-228; file transferred (330) and failed (331) |
 | 400-499 | `KiTTY++_kittygen` | key generated (400), private key saved (401), public key saved (402), passphrase changed (403) |
@@ -898,8 +898,8 @@ Source `KiTTY++_agent`, `%1` = `sign`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; allowed, denied |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `dest` | the server the key is used for, from the client's verified session-bind: the hash of its host key (SHA256:...), then its host names - the one the client sent after the binding first, marked (client), then the ones found in the host-key store and known_hosts, five in all, +N for more; empty without a session-bind |
@@ -918,8 +918,8 @@ Source `KiTTY++_agent`, `%1` = `confirm`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; allowed, denied |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `dest` | the server the key is used for, from the client's verified session-bind: the hash of its host key (SHA256:...), then its host names - the one the client sent after the binding first, marked (client), then the ones found in the host-key store and known_hosts, five in all, +N for more; empty without a session-bind |
@@ -938,7 +938,7 @@ Source `KiTTY++_agent`, `%1` = `session-bind`.
 | `%2` | `result` | the outcome; accepted |
 | `%3` | `dest` | the server the client bound to, written the same way without the client's name |
 | `%4` | `forwarding` | yes when the client bound the connection for agent forwarding, else no |
-| `%5` | `req` | the file name of the program that asked the agent |
+| `%5` | `req` | the file name of the program that sent the request |
 | `%6` | `reqpath` | that program's full path |
 | `%7` | `pid` | the process that sent the request, empty when none did |
 | `%8` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -954,7 +954,7 @@ Source `KiTTY++_agent`, `%1` = `request`.
 |---:|---|---|
 | `%2` | `result` | the outcome; refused |
 | `%3` | `reason` | the agent's reason as text (key not found, window-messages - a request by window messages refused by allowwmcopydata, unrecognised message, key usage not confirmed by user, ...) |
-| `%4` | `req` | the file name of the program that asked the agent |
+| `%4` | `req` | the file name of the program that sent the request |
 | `%5` | `reqpath` | that program's full path |
 | `%6` | `pid` | the process that sent the request, empty when none did |
 | `%7` | `dest` | the server of the connection's verified session-bind, written the same way, empty without one |
@@ -974,7 +974,7 @@ Source `KiTTY++_agent`, `%1` = `restricted`.
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; sign-refused, remove-refused, store-damaged (the rule file cannot be read: every key is refused over the pipe), keys-added (known_hosts turned on as a host-key source: host keys found there added to the key's 'fixed list' destinations), no-key-offered (the key list a program received was empty: the destination rules left out every key kageant holds, the record without fp, comment and rule) |
 | `%5` | `reason` | a token - unbound (no session-bind), bind-failed, not-userauth (the data to sign is no login for the key), destination (no rule permits the server), forwarding-hop, session-id, hostkey, store-damaged, no-port (a CA destination's Valid hosts has a port condition, the client sent no port), known_hosts (result keys-added); for result no-key-offered one of destination, forwarding-hop (the last session-bind is for forwarding), bind-failed, store-damaged; for result store-damaged the file and why it cannot be read, as text |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `dest` | the server of the connection's verified session-bind, written the same way, empty without one |
@@ -994,8 +994,8 @@ Source `KiTTY++_agent`, `%1` = `add`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, blocked |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `path` | the key file |
@@ -1057,8 +1057,8 @@ Source `KiTTY++_agent`, `%1` = `remove`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, blocked |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1075,8 +1075,8 @@ Source `KiTTY++_agent`, `%1` = `remove-all`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, blocked |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1093,8 +1093,8 @@ Source `KiTTY++_agent`, `%1` = `rules`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; changed (the rule editor's OK changed the key's destination rules), removed, refused (kageant -R: every rule of the key removed after the confirmation, or kept - No, Windows Hello refused, no interactive desktop) |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `restrict` | the key's destination rules, written as in rule; empty for a key without rules (116: every rule of the key removed) |
@@ -1127,8 +1127,8 @@ Source `KiTTY++_agent`, `%1` = `lock`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, refused, waiting, unlock-shut, shut, blocked |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1145,8 +1145,8 @@ Source `KiTTY++_agent`, `%1` = `unlock`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, refused, waiting, unlock-shut, shut, blocked |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1235,8 +1235,8 @@ Source `KiTTY++_agent`, `%1` = `reencrypt-all`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, failed |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1253,8 +1253,8 @@ Source `KiTTY++_agent`, `%1` = `reencrypt`.
 | `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, failed |
-| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1272,7 +1272,7 @@ Source `KiTTY++_agent`, `%1` = `decrypt`.
 | `%3` | `comment` | the comment of the key concerned |
 | `%4` | `result` | the outcome; done, failed (a wrong passphrase), cancelled |
 | `%5` | `trigger` | what asked for the passphrase; values: first-use (a signature), gui (the key list's Decrypt) |
-| `%6` | `req` | the file name of the program that asked the agent |
+| `%6` | `req` | the file name of the program that sent the request |
 | `%7` | `reqpath` | that program's full path |
 | `%8` | `pid` | the process that sent the request, empty when none did |
 | `%9` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1298,7 +1298,7 @@ Source `KiTTY++_agent`, `%1` = `foreign-window`.
 
 | Position | Label | Meaning |
 |---:|---|---|
-| `%2` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read |
+| `%2` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
 | `%3` | `ownerpid` | the process id of the program that holds the Pageant window |
 | `%4` | `state` | started-beside (kageant runs beside it on its own pipe) or not-started (Windows XP, which cannot read a pipe's server). 162: opened, closed, held (another program serves the pipe), service-off (the Windows service stopped through kageant's box), service-on (turned back on there), sshauthsock-set, sshauthsock-removed, sshauthsock-kept (a value someone else set) |
 | `%5` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
@@ -1313,7 +1313,7 @@ Source `KiTTY++_agent`, `%1` = `agent-pipe`.
 | Position | Label | Meaning |
 |---:|---|---|
 | `%2` | `pipe` | the further pipe kageant serves: openssh-ssh-agent, or the name of [Agent] extrapipe |
-| `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read |
+| `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
 | `%4` | `state` | 161: started-beside (kageant runs beside it on its own pipe) or not-started (Windows XP, which cannot read a pipe's server). 162: opened, closed, held (another program serves the pipe), service-off (the Windows service stopped through kageant's box), service-on (turned back on there), sshauthsock-set, sshauthsock-removed, sshauthsock-kept (a value someone else set) |
 | `%5` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
 | `%6` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
@@ -1327,7 +1327,7 @@ Source `KiTTY++_agent`, `%1` = `pipe-client`.
 | Position | Label | Meaning |
 |---:|---|---|
 | `%2` | `pipe` | the full name of the pipe the program connected to, or the path of the -unix socket |
-| `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read |
+| `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
 | `%4` | `pid` | the process that sent the request, empty when none did |
 | `%5` | `result` | the outcome; refused, served (once per run on Windows XP) |
 | `%6` | `reason` | not-trusted (no entry with the role client matches the program), unknown-program (its process id or path could not be read), not-on-xp (result served: Windows XP reports no pipe client, every program is served) |
@@ -1343,7 +1343,7 @@ Source `KiTTY++_agent`, `%1` = `forward-target`.
 | Position | Label | Meaning |
 |---:|---|---|
 | `%2` | `target` | the forwarding target as [Agent] forwardtargetN holds it: the full pipe name, or window for the Pageant window |
-| `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read |
+| `%3` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
 | `%4` | `pid` | the process holding the target pipe or window, empty when it could not be read |
 | `%5` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...); empty but for result timeout with reason sign |
 | `%6` | `result` | the outcome; refused (once per target and program per run), served (each request to a program not trusted), timeout (reason list: once per target and program per run, reason sign: each time) |
@@ -1352,6 +1352,50 @@ Source `KiTTY++_agent`, `%1` = `forward-target`.
 | `%9` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
 | `%10` | `ts` | the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone |
 | `%11` | `prev` | the SHA-256 of the line before this record in the file (base64), none for the first line of a file, empty when the file is not written |
+
+### 165 forward-sign
+
+Source `KiTTY++_agent`, `%1` = `forward-sign`.
+
+| Position | Label | Meaning |
+|---:|---|---|
+| `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
+| `%3` | `comment` | the comment of the key concerned |
+| `%4` | `result` | the outcome; allowed, denied |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
+| `%7` | `reqpath` | that program's full path |
+| `%8` | `pid` | the process that sent the request, empty when none did |
+| `%9` | `dest` | the server the key is used for, from the client's verified session-bind: the hash of its host key (SHA256:...), then its host names - the one the client sent after the binding first, marked (client), then the ones found in the host-key store and known_hosts, five in all, +N for more; empty without a session-bind |
+| `%10` | `fwd` | the agent forwarding hops of the client's verified session-binds, in the order bound, each as in dest, separated by a comma; empty when there is none |
+| `%11` | `target` | the forwarding target as [Agent] forwardtargetN holds it: the full pipe name, or window for the Pageant window |
+| `%12` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
+| `%13` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
+| `%14` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
+| `%15` | `ts` | the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone |
+| `%16` | `prev` | the SHA-256 of the line before this record in the file (base64), none for the first line of a file, empty when the file is not written |
+
+### 166 forward-confirm
+
+Source `KiTTY++_agent`, `%1` = `forward-confirm`.
+
+| Position | Label | Meaning |
+|---:|---|---|
+| `%2` | `fp` | the key fingerprint; as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...) |
+| `%3` | `comment` | the comment of the key concerned |
+| `%4` | `result` | the outcome; allowed, denied |
+| `%5` | `reason` | a token - gui, cmdline, ipc, ipc-policy, forwarded (a key change or a lock over a connection bound for agent forwarding, refused by blockforwardedchanges), tray, cli (116: kageant -R), lifetime, device-removal, idle, windows-lock, windows-unlock, click-allow, click-deny, click-cancel-latch, pileup, suppress-latch, hello-verified, hello-denied, hello-unavailable, hello-error, known_hosts (100, 165: a destination rule permitted the signature only through a host name read from OpenSSH's known_hosts) |
+| `%6` | `req` | the file name of the program that sent the request |
+| `%7` | `reqpath` | that program's full path |
+| `%8` | `pid` | the process that sent the request, empty when none did |
+| `%9` | `dest` | the server the key is used for, from the client's verified session-bind: the hash of its host key (SHA256:...), then its host names - the one the client sent after the binding first, marked (client), then the ones found in the host-key store and known_hosts, five in all, +N for more; empty without a session-bind |
+| `%10` | `fwd` | the agent forwarding hops of the client's verified session-binds, in the order bound, each as in dest, separated by a comma; empty when there is none |
+| `%11` | `target` | the forwarding target as [Agent] forwardtargetN holds it: the full pipe name, or window for the Pageant window |
+| `%12` | `program` | 900: the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
+| `%13` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
+| `%14` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
+| `%15` | `ts` | the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone |
+| `%16` | `prev` | the SHA-256 of the line before this record in the file (base64), none for the first line of a file, empty when the file is not written |
 
 ### 170 logrotate
 
@@ -1571,7 +1615,7 @@ Source `KiTTY++_kitty`, `%1` = `farend-refused`.
 |---:|---|---|
 | `%2` | `session` | the saved session's name, empty when none was loaded |
 | `%3` | `host` | the host name as given for the connection; a serial line's name (COM3); a Local session's program (wsl.exe); with proxy set and in 225, 325: the proxy's |
-| `%4` | `request` | what the far end asked for; values: osc52-read, osc5522-read, far2l-clipboard, file-read, file-write |
+| `%4` | `request` | what the far end requested; values: osc52-read, osc5522-read, far2l-clipboard, file-read, file-write |
 | `%5` | `reason` | the reason as text |
 | `%6` | `detail` | the refusals the rate limit merged into this record (a number), open (a far2l clipboard open), the transfer id or the file name |
 | `%7` | `pid` | the process writing the record |
@@ -1868,7 +1912,7 @@ Source `KiTTY++`, `%1` = `program-refused`.
 |---:|---|---|
 | `%2` | `check` | the check that refused the program file; values: rename, signature, integrity |
 | `%3` | `found` | what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check |
-| `%4` | `program` | the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read |
+| `%4` | `program` | the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
 
 ### 901 log-retention
 

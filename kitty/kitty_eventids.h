@@ -197,6 +197,14 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 164, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "forward-target",
       "target program pid fp result reason seq sig ts prev",
       "Warning" },
+    /* 100 and 101 for a key another agent holds (pageant.c, the
+     * forwarded request): its target and the program serving it */
+    { 165, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "forward-sign",
+      "fp comment result reason req reqpath pid dest fwd target program seq sig ts prev",
+      "Information; Warning for a refusal or failure" },
+    { 166, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "forward-confirm",
+      "fp comment result reason req reqpath pid dest fwd target program seq sig ts prev",
+      "Information; Warning for a refusal or failure" },
     { 170, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "logrotate", "result seq sig ts prev",
       "Information; Warning for a refusal or failure" },
     /* the chain's anchors (kitty/kitty_auditchain.h): written whatever the
@@ -399,7 +407,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "days",
       "901: LogKeepDays as set, 0 = off" },
     { "dest",
-      "100, 101: the server the key is used for, from the client's "
+      "100, 101, 165, 166: the server the key is used for, from the client's "
       "verified session-bind: the hash of its host key (SHA256:...), then "
       "its host names - the one the client sent after the binding first, "
       "marked (client), then the ones found in the host-key store and "
@@ -464,7 +472,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "from",
       "200, 300: the local end of the connection, address and port" },
     { "fwd",
-      "100, 101, 103, 104: the agent forwarding hops of the client's verified "
+      "100, 101, 103, 104, 165, 166: the agent forwarding hops of the client's verified "
       "session-binds, in the order bound, each as in dest, separated by a "
       "comma; empty when there is none" },
     { "host",
@@ -548,7 +556,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "pipe, empty for a service or another user. 163: the refused "
       "program's path, empty when it could not be read. 164: the program "
       "holding the target pipe or window, empty when it could not be "
-      "read" },
+      "read. 165, 166: the agent holding the key: the program serving "
+      "the target, empty when it could not be read" },
     { "protection",
       "401, 403: none, passphrase or hello" },
     { "proto",
@@ -567,7 +576,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "lifetime, device-removal, idle, windows-lock, windows-unlock, "
       "click-allow, click-deny, click-cancel-latch, pileup, "
       "suppress-latch, hello-verified, hello-denied, hello-unavailable, "
-      "hello-error, known_hosts (100: a destination rule permitted the "
+      "hello-error, known_hosts (100, 165: a destination rule permitted the "
       "signature only through a host name read from OpenSSH's "
       "known_hosts); 104: a token - unbound (no session-bind), "
       "bind-failed, not-userauth (the data to sign is no login for the "
@@ -610,17 +619,17 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "protocol: the name; ZModem download: the name rz announced, or "
       "empty; kitten: the far end's name)" },
     { "req",
-      "100-170: the file name of the program that asked the agent" },
+      "100-170: the file name of the program that sent the request" },
     { "reqpath",
       "100-170: that program's full path" },
     { "request",
-      "230: what the far end asked for; values: osc52-read, "
+      "230: what the far end requested; values: osc52-read, "
       "osc5522-read, far2l-clipboard, file-read, file-write" },
     { "restrict",
       "110, 116: the key's destination rules, written as in rule; empty "
       "for a key without rules (116: every rule of the key removed)" },
     { "result",
-      "the outcome; 100, 101: allowed, denied; 102: accepted; 103: "
+      "the outcome; 100, 101, 165, 166: allowed, denied; 102: accepted; 103: "
       "refused; 104: sign-refused, remove-refused, store-damaged (the "
       "rule file cannot be read: every key is refused over the pipe), "
       "keys-added (known_hosts turned on as a host-key source: host keys "
@@ -690,7 +699,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "service-on (turned back on there), sshauthsock-set, "
       "sshauthsock-removed, sshauthsock-kept (a value someone else set)" },
     { "target",
-      "164: the forwarding target as [Agent] forwardtargetN holds it: "
+      "164-166: the forwarding target as [Agent] forwardtargetN holds it: "
       "the full pipe name, or window for the Pageant window" },
     { "tool",
       "400-403: kittygen or kittygen-cli" },

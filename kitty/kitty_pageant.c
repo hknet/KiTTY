@@ -3387,7 +3387,8 @@ void kageant_apply_saved_order(void)
  * key. Returns 0 to refuse, nonzero to allow. */
 extern int (*kageant_confirm_hook)(const char *comment, int key_confirm,
                                   const char *fp,
-                                  const struct kageant_dest *dest);
+                                  const struct kageant_dest *dest,
+                                  const struct kageant_holder *holder);
 
 int kageant_ipc_blocked(int op, const char *fp)
 {
@@ -3846,10 +3847,28 @@ int kageant_confirm_suppressed(void)
 
 static int kageant_confirm_ask(const char *comment, int key_confirm,
                                const char *fp, const char *box,
-                               const char *dest, const char *fwd);
+                               const char *dest, const char *fwd,
+                               const char *held,
+                               const struct kageant_holder *holder);
+
+/* The "Held by:" line of a forwarded key's confirmation and notice: the
+ * program, then the pipe or the window. NULL for kageant's own keys. */
+static char *kageant_held_line(const struct kageant_holder *h)
+{
+    const char *base;
+    if (!h || !h->target)
+        return NULL;
+    base = h->program ? strrchr(h->program, '\\') : NULL;
+    return dupprintf(KT_KA_HELD_BY_FMT,
+                     h->program ? (base ? base + 1 : h->program)
+                                : KT_KAF_HELD_UNKNOWN,
+                     strcmp(h->target, KAGEANT_FWD_WINDOW) ? h->target
+                                                           : KT_KAF_WINDOW_ROW);
+}
 
 int kageant_do_confirm(const char *comment, int key_confirm, const char *fp,
-                       const struct kageant_dest *d)
+                       const struct kageant_dest *d,
+                       const struct kageant_holder *holder)
 {
     int mode = kageant_confirm_mode();
     /* A key set to Hello confirm always asks, whatever the global mode: the
@@ -3861,32 +3880,47 @@ int kageant_do_confirm(const char *comment, int key_confirm, const char *fp,
     int needs = (key_confirm == 2) ||
                 (mode == KAGEANT_CONFIRM_YES) ||
                 (mode == KAGEANT_CONFIRM_AUTO && key_confirm);
-    char *box, *dest, *fwd;
+    char *box, *dest, *fwd, *held;
     int allowed;
     if (!needs)
         return 1;   /* this key does not require usage confirmation */
 
     /* The server the key is for, when the client sent a verified
-     * session-bind: lines for the box, fields for the log. */
+     * session-bind: lines for the box, fields for the log. A forwarded
+     * key: the agent holding it, a line under the key, its record
+     * forward-confirm. */
     box = kageant_dest_box_text(d);
     kageant_dest_fields(d, &dest, &fwd);
-    allowed = kageant_confirm_ask(comment, key_confirm, fp, box, dest, fwd);
+    held = kageant_held_line(holder);
+    allowed = kageant_confirm_ask(comment, key_confirm, fp, box, dest, fwd,
+                                  held, holder);
     sfree(box);
     sfree(dest);
     sfree(fwd);
+    sfree(held);
     return allowed;
 }
 
 /* The confirmation itself: box = the destination's lines (NULL: no
- * session-bind), dest and fwd = its agent log fields. */
+ * session-bind), dest and fwd = its agent log fields, held = the "Held
+ * by:" line, holder = the agent holding the key (NULL: kageant's own). */
 static int kageant_confirm_ask(const char *comment, int key_confirm,
                                const char *fp, const char *box,
-                               const char *dest, const char *fwd)
+                               const char *dest, const char *fwd,
+                               const char *held,
+                               const struct kageant_holder *holder)
 {
+    const char *keyname0 = comment && *comment ? comment : KT_KA_UNNAMED_KEY;
+    /* the key's name, the Held by line under it */
+    char *keyname = held ? dupprintf("%s\n%s", keyname0, held)
+                         : dupstr(keyname0);
+    int allowed;
+
     /* The user hit "deny & stop asking" during a storm: keep denying, no box. */
     if (g_confirm_suppress) {
-        kageant_audit_use_dest("confirm", fp, comment, "denied",
-                               "suppress-latch", 0, dest, fwd);
+        kageant_audit_use_holder("confirm", fp, comment, "denied",
+                                 "suppress-latch", 0, dest, fwd, holder);
+        sfree(keyname);
         return 0;
     }
 
@@ -3895,8 +3929,9 @@ static int kageant_confirm_ask(const char *comment, int key_confirm,
      * and stack another box on top. Deny the pile-up rather than let a bad
      * client fill the screen while the user is trying to say no. */
     if (g_confirm_active) {
-        kageant_audit_use_dest("confirm", fp, comment, "denied", "pileup", 0,
-                               dest, fwd);
+        kageant_audit_use_holder("confirm", fp, comment, "denied", "pileup",
+                                 0, dest, fwd, holder);
+        sfree(keyname);
         return 0;
     }
 
@@ -3912,26 +3947,37 @@ static int kageant_confirm_ask(const char *comment, int key_confirm,
      */
     if (key_confirm == 2 || kageant_hello_get()) {
         char *msg;
-        int hr, allowed;
+        int hr;
 
         g_confirm_active = 1;
-        msg = box ?
-            dupprintf(KT_KA_HELLO_ALLOW_USE_DEST_FMT,
-                      comment && *comment ? comment : KT_KA_UNNAMED_KEY, box) :
-            dupprintf(KT_KA_HELLO_ALLOW_USE_FMT,
-                      comment && *comment ? comment : KT_KA_UNNAMED_KEY);
+        /* the question holds the key's name alone, the Held by line under
+         * it */
+        if (held) {
+            char *q = dupprintf(KT_KA_HELLO_ALLOW_USE_FMT, keyname0);
+            msg = box ? dupprintf("%s\n%s\n%s", q, held, box)
+                      : dupprintf("%s\n%s", q, held);
+            sfree(q);
+        } else {
+            msg = box ?
+                dupprintf(KT_KA_HELLO_ALLOW_USE_DEST_FMT, keyname0, box) :
+                dupprintf(KT_KA_HELLO_ALLOW_USE_FMT, keyname0);
+        }
+        sfree(keyname);
+        /* test builds: the prompt's text for a harness (a guest has no
+         * Windows Hello to show it) */
+        kageant_trace_notice(KT_CAP_KA_CONFIRM_KEY_USAGE, msg);
         hr = kitty_hello_verify(traywindow, msg);
         sfree(msg);
         g_confirm_active = 0;
 
         allowed = (hr == KITTY_HELLO_VERIFIED);
-        kageant_audit_use_dest("confirm", fp, comment,
-                               allowed ? "allowed" : "denied",
-                               hr == KITTY_HELLO_VERIFIED    ? "hello-verified" :
-                               hr == KITTY_HELLO_DENIED      ? "hello-denied" :
-                               hr == KITTY_HELLO_UNAVAILABLE ? "hello-unavailable" :
-                                                               "hello-error", 0,
-                               dest, fwd);
+        kageant_audit_use_holder("confirm", fp, comment,
+                                 allowed ? "allowed" : "denied",
+                                 hr == KITTY_HELLO_VERIFIED    ? "hello-verified" :
+                                 hr == KITTY_HELLO_DENIED      ? "hello-denied" :
+                                 hr == KITTY_HELLO_UNAVAILABLE ? "hello-unavailable" :
+                                                                 "hello-error", 0,
+                                 dest, fwd, holder);
         if (!allowed && hr != KITTY_HELLO_DENIED && traywindow)
             kitty_notice_show(
                 KT_KA_NOTICE_USE_DENIED,
@@ -3945,24 +3991,24 @@ static int kageant_confirm_ask(const char *comment, int key_confirm,
 
     g_confirm_active = 1;
     {
-        const char *keyname = comment && *comment ? comment : KT_KA_UNNAMED_KEY;
         /* the destination's lines go under the key, a blank line between */
         char *keytext = box ? dupprintf("%s\n\n%s", keyname, box) :
                               dupstr(keyname);
         char *msg = dupprintf(KT_KA_CONFIRM_USE_FMT, keytext);
         int r;
         sfree(keytext);
+        sfree(keyname);
         r = MessageBox(NULL, msg, KT_CAP_KA_CONFIRM_KEY_USAGE,
                        MB_ICONQUESTION | MB_YESNOCANCEL | MB_SYSTEMMODAL |
                        MB_DEFBUTTON2);   /* default No */
         sfree(msg);
         g_confirm_active = 0;
 
-        kageant_audit_use_dest("confirm", fp, comment,
-                               r == IDYES ? "allowed" : "denied",
-                               r == IDYES    ? "click-allow" :
-                               r == IDCANCEL ? "click-cancel-latch" : "click-deny",
-                               0, dest, fwd);
+        kageant_audit_use_holder("confirm", fp, comment,
+                                 r == IDYES ? "allowed" : "denied",
+                                 r == IDYES    ? "click-allow" :
+                                 r == IDCANCEL ? "click-cancel-latch" : "click-deny",
+                                 0, dest, fwd, holder);
         if (r == IDCANCEL) {
             g_confirm_suppress = 1;
             if (kageant_notify_get() && traywindow)
@@ -4052,7 +4098,8 @@ int kageant_rules_remove_confirm(const char *fp, const char *comment,
  * into the agent core via kageant_notify_hook; gated by the "Notify when a key
  * is used" toggle (default on). Non-blocking (no Sleep). */
 extern void (*kageant_notify_hook)(const char *comment,
-                                   const char *fingerprint);
+                                   const char *fingerprint,
+                                   const struct kageant_holder *holder);
 /* KiTTY: the key list tints a row for a moment when that key is used, so a
  * signature you did not expect is visible while it happens. Amber = refused,
  * blue = signed, matching the notice windows. Keyed by public blob: the list
@@ -4098,7 +4145,8 @@ int kageant_flash_any(void)
 
 void kageant_note_keyuse(const char *fingerprint, const char *comment,
                          int allowed, unsigned long req_pid,
-                         const struct kageant_dest *d)
+                         const struct kageant_dest *d,
+                         const struct kageant_holder *holder)
 {
     DWORD now = GetTickCount();
     int i, use = -1;
@@ -4111,13 +4159,15 @@ void kageant_note_keyuse(const char *fingerprint, const char *comment,
      * server it signed for rides along when the client sent a verified
      * session-bind (dest, and fwd for agent forwarding hops). A signature a
      * destination rule permitted only through a name read from OpenSSH's
-     * known_hosts carries reason "known_hosts". */
+     * known_hosts carries reason "known_hosts". A key another agent holds
+     * is recorded as forward-sign with that agent's target and program. */
     if (kitty_audit_enabled())
         kageant_dest_fields(d, &dest, &fwd);
-    kageant_audit_use_dest("sign", fingerprint, comment,
-                           allowed ? "allowed" : "denied",
-                           allowed && d && d->via_known_hosts ?
-                           "known_hosts" : NULL, req_pid, dest, fwd);
+    kageant_audit_use_holder("sign", fingerprint, comment,
+                             allowed ? "allowed" : "denied",
+                             allowed && d && d->via_known_hosts ?
+                             "known_hosts" : NULL, req_pid, dest, fwd,
+                             holder);
     sfree(dest);
     sfree(fwd);
     for (i = 0; i < KAGEANT_FLASH_SLOTS; i++)            /* same key again? */
@@ -4169,21 +4219,33 @@ void kageant_warn_unprotected_memory(void)
     }
 }
 
-void kageant_do_notify(const char *comment, const char *fingerprint)
+void kageant_do_notify(const char *comment, const char *fingerprint,
+                       const struct kageant_holder *holder)
 {
+    char *text, *held;
     if (!kageant_notify_get() || !traywindow)
         return;
     /* KiTTY: our own notice window, not a tray balloon (the shell ignores
      * balloon durations and often suppresses them). Blue = kageant info; 5s;
-     * click opens View Keys. */
-    char text[512];
-    snprintf(text, sizeof(text), KT_KA_KEY_USED_FMT,
-             (comment && *comment) ? comment : KT_KA_UNNAMED_KEY,
-             (fingerprint && *fingerprint) ? "\n" : "",
-             (fingerprint && *fingerprint) ? fingerprint : "");
+     * click opens View Keys. A forwarded key: the Held by line last, its
+     * notice traced (KITTY_TEST_NOTICE_TRACE) - the other key-use notices
+     * are not, ten harnesses read that trace. */
+    text = dupprintf(KT_KA_KEY_USED_FMT,
+                     (comment && *comment) ? comment : KT_KA_UNNAMED_KEY,
+                     (fingerprint && *fingerprint) ? "\n" : "",
+                     (fingerprint && *fingerprint) ? fingerprint : "");
+    held = kageant_held_line(holder);
+    if (held) {
+        char *t = dupprintf("%s\n%s", text, held);
+        sfree(text);
+        text = t;
+        kageant_trace_notice(KT_KA_NOTICE_KEY_USED, text);
+    }
     kitty_notice_show(KT_KA_NOTICE_KEY_USED, text, KAGEANT_NOTICE_INFO,
                       kageant_notice_seconds(5), traywindow,
                       KAGEANT_WM_NOTICE_CLICK);
+    sfree(held);
+    sfree(text);
 }
 
 /* Seam accessor: the "Load keys on startup" tray handler (windows/pageant.c)

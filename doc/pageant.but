@@ -333,7 +333,8 @@ expired or not yet valid, 150 re-encrypt all, 151
 re-encrypt one key, 152 decrypt a key, 160 agent start/stop, 161 another program holds
 the Pageant window, 162 a further agent pipe, 163 a pipe client
 refused (\k{pageant-clients}), 164 a forwarding target refused or
-not answering in time, 170 log
+not answering in time, 165 sign with a forwarded key, 166 confirm a
+forwarded key (\k{pageant-forwarding}), 170 log
 rotation, 171 log chain anchor, 172 a record repeated
 (\k{pageant-logchain}). Refusals,
 failures, key file warnings and a certificate that is expired or not
@@ -1020,7 +1021,12 @@ greyed there, forwarding is off.
 The agent log records a refused target, a target not answering in time
 and a request served to a program not trusted (\c{forward-target},
 event ID 164). A refused target also shows a notice once per run. A
-click on the notice opens the Forwarding page. \q{Clients} decides
+click on the notice opens the Forwarding page. A signature with a
+forwarded key is recorded as \c{forward-sign} (event ID 165), its
+confirmation as \c{forward-confirm} (166): the fields of \c{sign} and
+\c{confirm}, then the target and the program holding the key. The
+confirmation and the key-use notice of a forwarded key show the line
+\q{Held by:} with the program and the target. \q{Clients} decides
 which programs may send requests to kageant, \q{Forwarding} which
 programs may sign them: the two settings are independent.
 

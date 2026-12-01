@@ -1353,7 +1353,8 @@ static bool request_passphrase(PageantClient *pc, PageantPrivateKey *priv)
  * passed the key comment and returns 0 to REFUSE signing, nonzero to allow. */
 int (*kageant_confirm_hook)(const char *comment, int key_confirm,
                            const char *fp,
-                           const struct kageant_dest *dest) = NULL;
+                           const struct kageant_dest *dest,
+                           const struct kageant_holder *holder) = NULL;
 
 /* KiTTY: every refused request, for the audit log (pageant.h). */
 void (*kageant_refused_hook)(const char *reason, unsigned long pid,
@@ -1399,7 +1400,8 @@ static bool priv_reserved_for_other(PageantPrivateKey *priv, unsigned long pid)
 }
 void (*kageant_keyuse_hook)(const char *fingerprint, const char *comment,
                             int allowed, unsigned long req_pid,
-                            const struct kageant_dest *dest) = NULL;
+                            const struct kageant_dest *dest,
+                            const struct kageant_holder *holder) = NULL;
 
 /* KiTTY: does this comment carry the per-key confirmation convention?
  * Consulted once at ADD time, turning the convention into a real, sticky
@@ -1662,7 +1664,8 @@ static void pageant_lock_request(PageantClient *pc, PageantClientRequestId *reqi
 /* KiTTY: optional "a key was just used" notification hook, set by kageant to show
  * a tray balloon. Fired after a successful signature. NULL outside the GUI agent. */
 void (*kageant_notify_hook)(const char *comment,
-                            const char *fingerprint) = NULL;
+                            const char *fingerprint,
+                            const struct kageant_holder *holder) = NULL;
 
 /*
  * KiTTY: a client just asked which keys we have.
@@ -1804,7 +1807,8 @@ static void signop_coroutine(PageantAsyncOp *pao)
 
         struct kageant_dest cd;
         bool allowed = kageant_confirm_hook(so->comment, so->confirm,
-                                            so->keyfp, signop_dest(so, &cd));
+                                            so->keyfp, signop_dest(so, &cd),
+                                            NULL);
 
         /* Pointer comparison ONLY: so->priv may be dangling by now and must
          * not be dereferenced. */
@@ -1859,7 +1863,7 @@ static void signop_coroutine(PageantAsyncOp *pao)
     if (kageant_keysigned_hook && so->pubblob)
         kageant_keysigned_hook(ptrlen_from_strbuf(so->pubblob));
     if (kageant_notify_hook)
-        kageant_notify_hook(so->comment, so->keyfp);
+        kageant_notify_hook(so->comment, so->keyfp, NULL);
 
     response = strbuf_new();
     put_byte(response, SSH2_AGENT_SIGN_RESPONSE);
@@ -1872,7 +1876,7 @@ static void signop_coroutine(PageantAsyncOp *pao)
     if (kageant_keyuse_hook && so->keyfp) {
         struct kageant_dest ud;
         kageant_keyuse_hook(so->keyfp, so->comment, so->signed_ok,
-                            so->req_pid, signop_dest(so, &ud));
+                            so->req_pid, signop_dest(so, &ud), NULL);
     }
     if (temp_skey)
         ssh_key_free(temp_skey);
@@ -2223,6 +2227,8 @@ void kageant_fwd_job_free(kageant_fwd_job *job)
     sfree(job->keyfp);
     sfree(job->comment);
     sfree(job->holder);
+    sfree(job->holder_target);
+    sfree(job->holder_program);
     sfree(job);
 }
 
@@ -2280,6 +2286,17 @@ static const struct kageant_dest *fwdop_dest(PageantFwdOp *fo,
     }
     d->via_known_hosts = false;
     return d;
+}
+
+/* the agent holding the key, as the last job found it (NULL none) */
+static const struct kageant_holder *fwdop_holder(PageantFwdOp *fo,
+                                                 struct kageant_holder *h)
+{
+    if (!fo->job || !fo->job->holder_target)
+        return NULL;
+    h->target = fo->job->holder_target;
+    h->program = fo->job->holder_program;
+    return h;
 }
 
 static void fwd_job_done(kageant_fwd_job *job)
@@ -2409,6 +2426,7 @@ static void fwdop_coroutine(PageantAsyncOp *pao)
     PageantClientRequestId *reqid = fo->pao.reqid;
     strbuf *response = NULL;
     struct kageant_dest cd;
+    struct kageant_holder hd;
     bool allowed, ok;
 
     crBegin(fo->crLine);
@@ -2471,7 +2489,8 @@ static void fwdop_coroutine(PageantAsyncOp *pao)
     }
     if (kageant_confirm_hook) {
         allowed = kageant_confirm_hook(fo->job->comment, 0, fo->keyfp,
-                                       fwdop_dest(fo, &cd));
+                                       fwdop_dest(fo, &cd),
+                                       fwdop_holder(fo, &hd));
         if (!allowed) {
             failure(pc, reqid, response, fo->failure_type,
                     "key usage not confirmed by user");
@@ -2496,7 +2515,8 @@ static void fwdop_coroutine(PageantAsyncOp *pao)
         pageant_client_log(pc, reqid, "reply: SSH2_AGENT_SIGN_RESPONSE"
                            " (signed at %s)", fo->job->holder);
         if (kageant_notify_hook)
-            kageant_notify_hook(fo->job->comment, fo->keyfp);
+            kageant_notify_hook(fo->job->comment, fo->keyfp,
+                                fwdop_holder(fo, &hd));
     } else {
         failure(pc, reqid, response, fo->failure_type,
                 pageant_lock_state ? "the agent is locked" :
@@ -2504,7 +2524,7 @@ static void fwdop_coroutine(PageantAsyncOp *pao)
     }
     if (kageant_keyuse_hook && fo->keyfp)
         kageant_keyuse_hook(fo->keyfp, fo->job->comment, ok, fo->req_pid,
-                            fwdop_dest(fo, &cd));
+                            fwdop_dest(fo, &cd), fwdop_holder(fo, &hd));
 
   respond:
     fwd_leave();
@@ -2787,7 +2807,8 @@ static PageantAsyncOp *pageant_make_op(
             char *cfp = kitty_rsa1_record_fp(priv->rkey);
             struct kageant_dest cd;
             bool confirmed = kageant_confirm_hook(pub->comment, priv_confirm(pub),
-                                                  cfp, info_dest(pc->info, &cd));
+                                                  cfp, info_dest(pc->info, &cd),
+                                                  NULL);
             sfree(cfp);
             if (!confirmed) {
                 fail("key usage not confirmed by user");
@@ -2824,12 +2845,12 @@ static PageantAsyncOp *pageant_make_op(
         if (kageant_notify_hook || kageant_keyuse_hook) {
             char *fp = kitty_rsa1_record_fp(priv->rkey);
             if (kageant_notify_hook)
-                kageant_notify_hook(pub->comment, fp);
+                kageant_notify_hook(pub->comment, fp, NULL);
             if (kageant_keyuse_hook && fp) {
                 struct kageant_dest ud;
                 kageant_keyuse_hook(fp, pub->comment, true,
                                     pageant_external_pid,
-                                    info_dest(pc->info, &ud));
+                                    info_dest(pc->info, &ud), NULL);
             }
             sfree(fp);
         }

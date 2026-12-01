@@ -200,6 +200,18 @@ Language=English
 %1%ntarget: %2%nprogram: %3%npid: %4%nfp: %5%nresult: %6%nreason: %7%nseq: %8%nsig: %9%nts: %10%nprev: %11%0
 .
 
+MessageId=165
+SymbolicName=KITTY_AGENT_FORWARD_SIGN
+Language=English
+%1%nfp: %2%ncomment: %3%nresult: %4%nreason: %5%nreq: %6%nreqpath: %7%npid: %8%ndest: %9%nfwd: %10%ntarget: %11%nprogram: %12%nseq: %13%nsig: %14%nts: %15%nprev: %16%0
+.
+
+MessageId=166
+SymbolicName=KITTY_AGENT_FORWARD_CONFIRM
+Language=English
+%1%nfp: %2%ncomment: %3%nresult: %4%nreason: %5%nreq: %6%nreqpath: %7%npid: %8%ndest: %9%nfwd: %10%ntarget: %11%nprogram: %12%nseq: %13%nsig: %14%nts: %15%nprev: %16%0
+.
+
 MessageId=170
 SymbolicName=KITTY_AGENT_LOGROTATE
 Language=English
