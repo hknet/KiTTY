@@ -1,0 +1,627 @@
+/*
+ * kitty_agentfwd.c - kageant forwards to other agents: the front end of the
+ * agent core's forwarding jobs (pageant.h, kageant_fwd_job).
+ *
+ * Targets: [Agent] forwardtargetN (kageant_fwd_targets_get), each a pipe
+ * path \\.\pipe\<name>, in the order the user set. A job runs on a thread
+ * of its own, so a slow or hung target never holds up kageant's windows or
+ * its other clients. Each target gets a connection of its own per step:
+ *
+ *   - the pipe is opened at identification level only (the server cannot
+ *     act as the user), then GetNamedPipeServerProcessId on that same
+ *     handle gives the program the request goes to;
+ *   - the loop guard: kageant itself or any kageant.exe receives nothing;
+ *   - "trusted agents only" (the default, KS_FORWARDHOLDERS): the program
+ *     must be ours or match a trusted agents entry with the role "agent"
+ *     (kitty_trustedagents.h); "any holder" serves any program and writes
+ *     a record per request to one that is neither;
+ *   - the key list waits per target (forwardlistwait, 1-30 s), a signature
+ *     and a removal wait forwardsignwait (5-300 s);
+ *   - every answer is checked for its length and form before the core gets
+ *     it.
+ *
+ * The thread touches no state of kageant: it works on a copy of the
+ * settings taken when the job starts. Finished jobs go to a queue. One
+ * event wakes kageant's message loop (add_handle_wait), which writes the
+ * records (event 164, forward-target) and hands each job back to the core
+ * on the main thread.
+ *
+ * Windows XP has no GetNamedPipeServerProcessId: nobody can be judged
+ * there, so forwarding stays off (kageant_fwd_active).
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "putty.h"
+#include "ssh.h"
+#include "pageant.h"
+#include "kitty_agentfwd.h"
+#include "kitty_auditlog.h"
+#include "kitty_globalsettings.h"
+#include "kitty_oldwin.h"
+#include "kitty_pageant.h"
+#include "kitty_trustedagents.h"
+
+#define KFWD_MAX_KEYS    1024   /* per target answer */
+
+enum {
+    KFWD_ST_NONE,        /* not reached (the job ended before it) */
+    KFWD_ST_ABSENT,      /* no such pipe now: nothing recorded */
+    KFWD_ST_OK,          /* answered */
+    KFWD_ST_UNTRUSTED,   /* answered: "any holder" served an untrusted one */
+    KFWD_ST_REFUSED,     /* neither ours nor trusted */
+    KFWD_ST_UNKNOWN,     /* its process or file could not be read */
+    KFWD_ST_LOOP,        /* kageant */
+    KFWD_ST_TIMEOUT,     /* no answer in time */
+    KFWD_ST_BROKEN,      /* an answer that is no agent message */
+};
+
+struct kfwd_result {
+    int state;
+    bool sign_wait;          /* the timeout was the sign or removal wait */
+    unsigned long pid;
+    char *program;
+};
+
+typedef struct kfwd_work kfwd_work;
+struct kfwd_work {
+    kageant_fwd_job *job;
+    int ntargets;
+    char *targets[KAGEANT_FWD_MAX_TARGETS];
+    int any;                 /* "any program holding the pipe" */
+    DWORD list_ms, sign_ms;
+    DWORD self_pid;
+    struct kfwd_result res[KAGEANT_FWD_MAX_TARGETS];
+    kfwd_work *next;
+};
+
+static CRITICAL_SECTION kfwd_cs;     /* the queue and the trust cache */
+static HANDLE kfwd_event;
+static kfwd_work *kfwd_queue;
+static bool kfwd_ready;
+
+/* ---- the program behind a pipe ---- */
+
+#define KFWD_CACHE 8
+static struct kfwd_cached {
+    char *path;
+    FILETIME written;
+    DWORD size_hi, size_lo;
+    int ours;                     /* kitty_program_is_ours */
+    int idok;                     /* id read */
+    struct kitty_program_id id;   /* its SHA-256 filled on demand, kept */
+} kfwd_cache[KFWD_CACHE];
+static int kfwd_cache_next;
+
+/* Ours, or a trusted agents entry with the role "agent": 1 yes, 0 no, -1
+ * the file cannot be read. A signature check per request would hold up
+ * every login, so the program's reading is kept per file (path, time,
+ * size), as kageant's Pipe clients keep theirs. The entries are read at
+ * every request: a new or removed entry counts at once. */
+static int kfwd_trusted(const char *path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    struct kfwd_cached *c = NULL;
+    int i, trusted;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &fa))
+        return -1;
+    EnterCriticalSection(&kfwd_cs);
+    for (i = 0; i < KFWD_CACHE; i++) {
+        struct kfwd_cached *k = &kfwd_cache[i];
+        if (k->path && !stricmp(k->path, path) &&
+            !CompareFileTime(&k->written, &fa.ftLastWriteTime) &&
+            k->size_hi == fa.nFileSizeHigh && k->size_lo == fa.nFileSizeLow) {
+            c = k;
+            break;
+        }
+    }
+    if (!c) {
+        c = &kfwd_cache[kfwd_cache_next];
+        kfwd_cache_next = (kfwd_cache_next + 1) % KFWD_CACHE;
+        sfree(c->path);
+        memset(c, 0, sizeof(*c));
+        c->path = dupstr(path);
+        c->written = fa.ftLastWriteTime;
+        c->size_hi = fa.nFileSizeHigh;
+        c->size_lo = fa.nFileSizeLow;
+        c->ours = kitty_program_is_ours(path);
+        if (!c->ours)
+            c->idok = kitty_program_identify(path, 0, &c->id);
+    }
+    trusted = c->ours ||
+        (c->idok && kitty_trust_match(&c->id, path, KITTY_TRUST_ROLE_AGENT,
+                                      NULL, NULL));
+    LeaveCriticalSection(&kfwd_cs);
+    return trusted;
+}
+
+/* the server of an open pipe: KFWD_ST_OK, _UNTRUSTED (served under "any
+ * holder"), _REFUSED, _UNKNOWN or _LOOP */
+static int kfwd_judge(kfwd_work *w, HANDLE h, struct kfwd_result *r)
+{
+    ULONG pid = 0;
+    const char *base;
+    int t;
+    if (!kitty_oldwin_GetNamedPipeServerProcessId(h, &pid) || !pid)
+        return KFWD_ST_UNKNOWN;
+    r->pid = pid;
+    if (pid == w->self_pid)
+        return KFWD_ST_LOOP;
+    sfree(r->program);
+    r->program = kageant_req_path_dup(pid);
+    if (!r->program)
+        return KFWD_ST_UNKNOWN;
+    base = strrchr(r->program, '\\');
+    base = base ? base + 1 : r->program;
+    if (!stricmp(base, "kageant.exe"))
+        return KFWD_ST_LOOP;
+    t = kfwd_trusted(r->program);
+    if (t < 0)
+        return KFWD_ST_UNKNOWN;
+    if (t)
+        return KFWD_ST_OK;
+    return w->any ? KFWD_ST_UNTRUSTED : KFWD_ST_REFUSED;
+}
+
+/* ---- one exchange with a target ---- */
+
+static DWORD kfwd_left(DWORD start, DWORD ms)
+{
+    DWORD gone = GetTickCount() - start;
+    return gone >= ms ? 0 : ms - gone;
+}
+
+/* len bytes written or read before the deadline: KFWD_ST_OK, _TIMEOUT or
+ * _BROKEN (the pipe closed, an error) */
+static int kfwd_io(HANDLE h, bool writing, void *buf, DWORD len,
+                   DWORD start, DWORD ms)
+{
+    OVERLAPPED ov;
+    DWORD done = 0, got;
+    int st = KFWD_ST_OK;
+    memset(&ov, 0, sizeof(ov));
+    ov.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+    if (!ov.hEvent)
+        return KFWD_ST_BROKEN;
+    while (done < len) {
+        BOOL ok;
+        ResetEvent(ov.hEvent);
+        if (writing)
+            ok = WriteFile(h, (char *)buf + done, len - done, NULL, &ov);
+        else
+            ok = ReadFile(h, (char *)buf + done, len - done, NULL, &ov);
+        if (!ok && GetLastError() != ERROR_IO_PENDING) {
+            st = KFWD_ST_BROKEN;
+            break;
+        }
+        if (WaitForSingleObject(ov.hEvent, kfwd_left(start, ms)) !=
+            WAIT_OBJECT_0) {
+            CancelIo(h);
+            GetOverlappedResult(h, &ov, &got, TRUE);
+            st = KFWD_ST_TIMEOUT;
+            break;
+        }
+        if (!GetOverlappedResult(h, &ov, &got, FALSE) || !got) {
+            st = KFWD_ST_BROKEN;
+            break;
+        }
+        done += got;
+    }
+    CloseHandle(ov.hEvent);
+    return st;
+}
+
+/* The request to target t and its answer (*reply, NULL unless the result
+ * is KFWD_ST_OK or _UNTRUSTED). ms: the wait for the whole exchange. The
+ * target's result keeps the worst state of the job. */
+static int kfwd_exchange(kfwd_work *w, int t, ptrlen req, DWORD ms,
+                         bool sign_wait, strbuf **reply)
+{
+    struct kfwd_result *r = &w->res[t];
+    const char *name = w->targets[t];
+    DWORD start = GetTickCount(), n;
+    unsigned char len4[4];
+    HANDLE h;
+    int judged, st;
+
+    *reply = NULL;
+    for (;;) {
+        h = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, NULL,
+                        OPEN_EXISTING,
+                        FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT |
+                        SECURITY_IDENTIFICATION, NULL);
+        if (h != INVALID_HANDLE_VALUE)
+            break;
+        if (GetLastError() != ERROR_PIPE_BUSY) {
+            st = KFWD_ST_ABSENT;
+            goto out;
+        }
+        n = kfwd_left(start, ms);
+        if (!n) {
+            st = KFWD_ST_TIMEOUT;
+            goto out;
+        }
+        WaitNamedPipeA(name, n < 1000 ? n : 1000);
+    }
+    judged = kfwd_judge(w, h, r);
+    if (judged != KFWD_ST_OK && judged != KFWD_ST_UNTRUSTED) {
+        CloseHandle(h);
+        st = judged;
+        goto out;
+    }
+    PUT_32BIT_MSB_FIRST(len4, req.len);
+    if ((st = kfwd_io(h, true, len4, 4, start, ms)) == KFWD_ST_OK &&
+        (st = kfwd_io(h, true, (void *)req.ptr, (DWORD)req.len, start,
+                      ms)) == KFWD_ST_OK &&
+        (st = kfwd_io(h, false, len4, 4, start, ms)) == KFWD_ST_OK) {
+        n = GET_32BIT_MSB_FIRST(len4);
+        if (!n || n > AGENT_MAX_MSGLEN) {
+            st = KFWD_ST_BROKEN;
+        } else {
+            strbuf *sb = strbuf_new_nm();
+            void *p = strbuf_append(sb, n);
+            st = kfwd_io(h, false, p, n, start, ms);
+            if (st == KFWD_ST_OK)
+                *reply = sb;
+            else
+                strbuf_free(sb);
+        }
+    }
+    CloseHandle(h);
+    if (st == KFWD_ST_OK)
+        st = judged;
+  out:
+    if (st == KFWD_ST_TIMEOUT)
+        r->sign_wait = sign_wait;
+    /* a step's result over an earlier one, unless that was a refusal */
+    if (r->state < KFWD_ST_REFUSED || st >= KFWD_ST_REFUSED)
+        r->state = st;
+    return st;
+}
+
+static bool kfwd_answered(int st)
+{
+    return st == KFWD_ST_OK || st == KFWD_ST_UNTRUSTED;
+}
+
+/* A target's key list: its entries (string blob + string comment) appended
+ * to out unless out already holds the blob. Returns the number added. A list that
+ * does not parse is BROKEN and adds nothing. With want set, *found is set
+ * when it lists that blob, its comment to *comment. */
+static unsigned kfwd_list_parse(struct kfwd_result *r, strbuf *reply,
+                                strbuf *out, ptrlen want, bool *found,
+                                char **comment)
+{
+    BinarySource src[1], seen[1];
+    unsigned long n, i;
+    unsigned added = 0;
+    strbuf *mine = strbuf_new_nm();
+
+    BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(reply));
+    if (get_byte(src) != SSH2_AGENT_IDENTITIES_ANSWER) {
+        r->state = KFWD_ST_BROKEN;
+        strbuf_free(mine);
+        return 0;
+    }
+    n = get_uint32(src);
+    if (get_err(src) || n > KFWD_MAX_KEYS) {
+        r->state = KFWD_ST_BROKEN;
+        strbuf_free(mine);
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        ptrlen blob = get_string(src), cmt = get_string(src);
+        if (get_err(src))
+            break;
+        put_stringpl(mine, blob);
+        put_stringpl(mine, cmt);
+    }
+    if (get_err(src) || get_avail(src)) {
+        r->state = KFWD_ST_BROKEN;
+        strbuf_free(mine);
+        return 0;
+    }
+    BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(mine));
+    for (i = 0; i < n; i++) {
+        ptrlen blob = get_string(src), cmt = get_string(src);
+        bool dup = false;
+        if (want.len && found && !*found && ptrlen_eq_ptrlen(blob, want)) {
+            *found = true;
+            if (comment)
+                *comment = mkstr(cmt);
+        }
+        if (!out)
+            continue;
+        BinarySource_BARE_INIT_PL(seen, ptrlen_from_strbuf(out));
+        while (get_avail(seen) && !get_err(seen)) {
+            ptrlen b = get_string(seen);
+            get_string(seen);
+            if (!get_err(seen) && ptrlen_eq_ptrlen(b, blob)) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) {
+            put_stringpl(out, blob);
+            put_stringpl(out, cmt);
+            added++;
+        }
+    }
+    strbuf_free(mine);
+    return added;
+}
+
+static char *kfwd_holder_text(kfwd_work *w, int t)
+{
+    const char *prog = w->res[t].program;
+    const char *base = prog ? strrchr(prog, '\\') : NULL;
+    return dupprintf("%s (%s)", w->targets[t],
+                     prog ? (base ? base + 1 : prog) : "?");
+}
+
+/* The first target that lists the job's key, from first, with its comment.
+ * -1 none. */
+static int kfwd_find(kfwd_work *w, char **comment)
+{
+    static const unsigned char list_req[] = { SSH2_AGENTC_REQUEST_IDENTITIES };
+    kageant_fwd_job *job = w->job;
+    int t;
+    for (t = 0; t < w->ntargets; t++) {
+        strbuf *reply;
+        bool found = false;
+        if (!kfwd_answered(kfwd_exchange(w, t, make_ptrlen(list_req, 1),
+                                         w->list_ms, false, &reply)))
+            continue;
+        kfwd_list_parse(&w->res[t], reply, NULL,
+                        ptrlen_from_strbuf(job->key), &found, comment);
+        strbuf_free(reply);
+        if (found)
+            return t;
+    }
+    return -1;
+}
+
+static DWORD WINAPI kfwd_thread(void *param)
+{
+    static const unsigned char list_req[] = { SSH2_AGENTC_REQUEST_IDENTITIES };
+    static const unsigned char rmall_req[] = { SSH2_AGENTC_REMOVE_ALL_IDENTITIES };
+    kfwd_work *w = (kfwd_work *)param;
+    kageant_fwd_job *job = w->job;
+    strbuf *reply;
+    int t;
+
+    switch (job->kind) {
+      case KAGEANT_FWD_LIST:
+        job->keys = strbuf_new_nm();
+        for (t = 0; t < w->ntargets; t++) {
+            if (!kfwd_answered(kfwd_exchange(w, t, make_ptrlen(list_req, 1),
+                                             w->list_ms, false, &reply)))
+                continue;
+            job->nkeys += kfwd_list_parse(&w->res[t], reply, job->keys,
+                                          make_ptrlen(NULL, 0), NULL, NULL);
+            strbuf_free(reply);
+        }
+        break;
+      case KAGEANT_FWD_FIND:
+        job->found = kfwd_find(w, &job->comment);
+        if (job->found >= 0)
+            job->holder = kfwd_holder_text(w, job->found);
+        break;
+      case KAGEANT_FWD_SIGN:
+        t = job->target;
+        if (t >= 0 && t < w->ntargets &&
+            kfwd_answered(kfwd_exchange(w, t,
+                                        ptrlen_from_strbuf(job->request),
+                                        w->sign_ms, true, &reply)))
+            job->reply = reply;
+        if (t >= 0 && t < w->ntargets)
+            job->holder = kfwd_holder_text(w, t);
+        break;
+      case KAGEANT_FWD_REMOVE:
+        job->found = kfwd_find(w, &job->comment);
+        if (job->found >= 0) {
+            strbuf *req = strbuf_new_nm();
+            put_byte(req, SSH2_AGENTC_REMOVE_IDENTITY);
+            put_stringpl(req, ptrlen_from_strbuf(job->key));
+            t = job->found;
+            if (kfwd_answered(kfwd_exchange(w, t, ptrlen_from_strbuf(req),
+                                            w->sign_ms, true, &reply)))
+                job->reply = reply;
+            strbuf_free(req);
+            job->holder = kfwd_holder_text(w, t);
+        }
+        break;
+      case KAGEANT_FWD_REMOVE_ALL:
+        for (t = 0; t < w->ntargets; t++) {
+            if (kfwd_answered(kfwd_exchange(w, t, make_ptrlen(rmall_req, 1),
+                                            w->list_ms, false, &reply)))
+                strbuf_free(reply);
+        }
+        break;
+    }
+
+    EnterCriticalSection(&kfwd_cs);
+    w->next = kfwd_queue;
+    kfwd_queue = w;
+    LeaveCriticalSection(&kfwd_cs);
+    SetEvent(kfwd_event);
+    return 0;
+}
+
+/* ---- the main thread: settings, records, the hand-back ---- */
+
+/* refusals and list timeouts once per target and program per run */
+#define KFWD_NOTED 32
+static struct { char *target, *program; int state; } kfwd_noted[KFWD_NOTED];
+static int kfwd_nnoted;
+
+static bool kfwd_note_once(const char *target, const char *program,
+                           int state)
+{
+    int i;
+    for (i = 0; i < kfwd_nnoted; i++)
+        if (kfwd_noted[i].state == state &&
+            !strcmp(kfwd_noted[i].target, target) &&
+            !strcmp(kfwd_noted[i].program, program ? program : ""))
+            return false;
+    if (kfwd_nnoted == KFWD_NOTED)
+        return true;            /* full: recorded every time from now on */
+    kfwd_noted[kfwd_nnoted].target = dupstr(target);
+    kfwd_noted[kfwd_nnoted].program = dupstr(program ? program : "");
+    kfwd_noted[kfwd_nnoted].state = state;
+    kfwd_nnoted++;
+    return true;
+}
+
+static void kfwd_record(kfwd_work *w, int t)
+{
+    struct kfwd_result *r = &w->res[t];
+    const char *result = NULL, *reason = NULL, *fp = NULL;
+    char pidbuf[16];
+    bool once = true;
+
+    switch (r->state) {
+      case KFWD_ST_REFUSED:
+        result = "refused"; reason = "not-trusted";
+        break;
+      case KFWD_ST_UNKNOWN:
+        result = "refused"; reason = "unknown-program";
+        break;
+      case KFWD_ST_LOOP:
+        result = "refused"; reason = "loop";
+        break;
+      case KFWD_ST_UNTRUSTED:
+        result = "served"; reason = "not-trusted";
+        once = false;
+        break;
+      case KFWD_ST_TIMEOUT:
+        result = "timeout";
+        if (r->sign_wait) {
+            reason = "sign";
+            fp = w->job->keyfp;
+            once = false;
+        } else {
+            reason = "list";
+        }
+        break;
+      default:
+        return;
+    }
+    if (once && !kfwd_note_once(w->targets[t], r->program, r->state))
+        return;
+    snprintf(pidbuf, sizeof(pidbuf), "%lu", r->pid);
+    kitty_audit("forward-target", "target", w->targets[t],
+                "program", r->program ? r->program : "",
+                "pid", r->pid ? pidbuf : NULL, "fp", fp,
+                "result", result, "reason", reason, (const char *)NULL);
+}
+
+static void kfwd_work_free(kfwd_work *w)
+{
+    int t;
+    for (t = 0; t < w->ntargets; t++) {
+        sfree(w->targets[t]);
+        sfree(w->res[t].program);
+    }
+    sfree(w);
+}
+
+static void kfwd_finish(kfwd_work *w)
+{
+    int t;
+    for (t = 0; t < w->ntargets; t++)
+        kfwd_record(w, t);
+    w->job->done(w->job);
+    kfwd_work_free(w);
+}
+
+/* the event: every finished job, oldest first */
+static void kfwd_drain(void *ctx)
+{
+    kfwd_work *list, *rev = NULL;
+    (void)ctx;
+    EnterCriticalSection(&kfwd_cs);
+    list = kfwd_queue;
+    kfwd_queue = NULL;
+    LeaveCriticalSection(&kfwd_cs);
+    while (list) {
+        kfwd_work *next = list->next;
+        list->next = rev;
+        rev = list;
+        list = next;
+    }
+    while (rev) {
+        kfwd_work *next = rev->next;
+        kfwd_finish(rev);
+        rev = next;
+    }
+}
+
+/* kageant_fwd_active_hook: the number of targets; 0 on Windows XP (no
+ * program can be judged) and before kageant_fwd_init */
+static int kfwd_active(void)
+{
+    char **targets;
+    int n, i;
+    if (!kfwd_ready)
+        return 0;
+    n = kageant_fwd_targets_get(&targets);
+    for (i = 0; i < n; i++)
+        sfree(targets[i]);
+    sfree(targets);
+    return n;
+}
+
+/* kageant_fwd_start_hook: the settings copied, the thread started. A
+ * thread that cannot start leaves the job unanswered by every target: it
+ * goes to the queue at once, as a finished one. */
+static void kfwd_start(kageant_fwd_job *job)
+{
+    kfwd_work *w = snew(kfwd_work);
+    char **targets;
+    HANDLE th;
+    int n, i;
+    memset(w, 0, sizeof(*w));
+    w->job = job;
+    n = kageant_fwd_targets_get(&targets);
+    for (i = 0; i < n; i++) {
+        if (w->ntargets < KAGEANT_FWD_MAX_TARGETS)
+            w->targets[w->ntargets++] = targets[i];
+        else
+            sfree(targets[i]);
+    }
+    sfree(targets);
+    w->any = kageant_fwd_any_get(NULL);
+    w->list_ms = (DWORD)kageant_fwd_listwait_get() * 1000;
+    w->sign_ms = (DWORD)kageant_fwd_signwait_get() * 1000;
+    w->self_pid = GetCurrentProcessId();
+    th = CreateThread(NULL, 0, kfwd_thread, w, 0, NULL);
+    if (th) {
+        CloseHandle(th);
+        return;
+    }
+    EnterCriticalSection(&kfwd_cs);
+    w->next = kfwd_queue;
+    kfwd_queue = w;
+    LeaveCriticalSection(&kfwd_cs);
+    SetEvent(kfwd_event);
+}
+
+void kageant_fwd_init(void)
+{
+    if (kfwd_ready)
+        return;
+    /* Windows XP: GetNamedPipeServerProcessId missing, nobody judged */
+    if (!GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                        "GetNamedPipeServerProcessId"))
+        return;
+    InitializeCriticalSection(&kfwd_cs);
+    kfwd_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+    if (!kfwd_event)
+        return;
+    add_handle_wait(kfwd_event, kfwd_drain, NULL);
+    kageant_fwd_active_hook = kfwd_active;
+    kageant_fwd_start_hook = kfwd_start;
+    kfwd_ready = true;
+}

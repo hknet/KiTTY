@@ -227,6 +227,21 @@ int kitty_settings_pipeclients_trusted(int *src)
     return on;
 }
 
+int kitty_settings_forwardholders_any(int *src)
+{
+    int s = KS_SOURCE_NONE, any = 0;
+    char *v = kitty_settings_hardening_dup(KS_FORWARDHOLDERS, &s);
+    if (v) {
+        any = !stricmp(v, "any");
+        free(v);
+    } else {
+        s = KS_SOURCE_NONE;
+    }
+    if (src)
+        *src = s;
+    return any;
+}
+
 int kitty_settings_machine_set(const char *name, const char *value)
 {
     HKEY k;

@@ -44,6 +44,7 @@
 #include "../kitty/kitty_theme_pref.h" /* KiTTY: the app-wide theme setting */
 #include "../kitty/kitty_anchor.h"    /* KiTTY: edge anchoring for the resizable windows */
 #include "../kitty/kitty_oldwin.h"   /* KiTTY: APIs newer than the oldest Windows we load on */
+#include "../kitty/kitty_agentfwd.h" /* KiTTY: forwarding to other agents */
 #include "../kitty/kitty_text.h"     /* KiTTY: shared captions and menu words */
 #include "../kitty/kitty_certinfo.h" /* KiTTY: a key's certificates in the key list */
 #include "../kitty/kitty_renameguard.h"  /* KiTTY: refuse a foreign file name */
@@ -11550,6 +11551,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         kar_ca_lookup = kageant_ca_by_name;           /* CA destinations */
         kkh_path_hook = kageant_known_hosts_path;     /* known_hosts opt-in */
         kageant_req_path_hook = kageant_req_path_dup; /* a rule's origin */
+        /* forwarding to other agents: the hooks and the event that
+         * brings finished jobs back (Windows XP: none, forwarding off) */
+        kageant_fwd_init();
         if (!kageant_rules_load()) {
             char *t = dupprintf(KT_KARULES_DAMAGED_NOTICE_FMT,
                                 kageant_rules_damage_text());

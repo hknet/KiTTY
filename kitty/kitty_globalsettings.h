@@ -75,6 +75,12 @@ int kitty_settings_machine_set(const char *name, const char *value);
 #define KS_PIPECLIENTS "pipeclients"
 /* 1 when it is "trusted"; src: KS_SOURCE_* of the value (may be NULL) */
 int kitty_settings_pipeclients_trusted(int *src);
+/* kageant's forwarding targets (REG_SZ "any": any program holding a
+ * target pipe, else trusted agents only, the default): read as
+ * KS_PIPECLIENTS is, never from the user's store (a process of the user
+ * could set "any"). 1 when it is "any". */
+#define KS_FORWARDHOLDERS "forwardholders"
+int kitty_settings_forwardholders_any(int *src);
 /* The trusted agents list (kitty_trustedagents.h): the REG_SZ values of the
  * subkey TrustedAgents below the machine policy key, the user policy key and
  * the machine key, in that order. Never the user's store: any process of the

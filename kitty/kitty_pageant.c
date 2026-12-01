@@ -3216,6 +3216,92 @@ void kageant_save_key_order(void)
     sfree(buf);
 }
 
+/* KiTTY: the forwarding targets (kitty_agentfwd.c), in order. kitty.ini
+ * where it is authoritative ([Agent] forwardtargetN), else the REG_MULTI_SZ
+ * ForwardTargets - the store of the key order. An entry that is no pipe
+ * path \\.\pipe\<name> is left out. */
+static bool kageant_fwd_target_valid(const char *t)
+{
+    size_t n = strlen(t);
+    return n > 9 && n < 256 && !strncmp(t, "\\\\.\\pipe\\", 9) &&
+        !strchr(t + 9, '\\');
+}
+
+int kageant_fwd_targets_get(char ***out)
+{
+    char **list = NULL;
+    int n = 0;
+
+    if (!kitty_inifile_registry_authoritative() && kitty_inifile_file()) {
+        char key[48], *val;
+        int i, gap;
+        for (i = 1, gap = 0; gap < 8; i++) {
+            snprintf(key, sizeof(key), "%s%d", KI_AGENT_FORWARDTARGET, i);
+            /* store-pairs: read file Agent * - the numbered [Agent] lists startupkeyN, keyorderN and forwardtargetN */
+            val = kageant_ini_read_dup(key);
+            if (!val) { gap++; continue; }
+            gap = 0;
+            if (kageant_fwd_target_valid(val)) {
+                list = sresize(list, n + 1, char *);
+                list[n++] = val;
+            } else {
+                sfree(val);
+            }
+        }
+    } else {
+        DWORD type = 0, sz = 0;
+        char *buf = kitty_settings_reg_value_dup(KS_HIVE_FIXED,
+                                                 KAGEANT_REG_FWDTARGETS,
+                                                 &type, &sz);
+        if (buf && type == REG_MULTI_SZ && sz > 0) {
+            for (char *p = buf; p < buf + sz && *p; p += strlen(p) + 1) {
+                if (!kageant_fwd_target_valid(p))
+                    continue;
+                list = sresize(list, n + 1, char *);
+                list[n++] = dupstr(p);
+            }
+        }
+        sfree(buf);
+    }
+    *out = list;
+    return n;
+}
+
+/* 1 stored; 0 not (kageant_set_note keeps the reason for the box) */
+int kageant_fwd_targets_set(char *const *targets, int n)
+{
+    if (kitty_store_readonly())
+        return 0;
+    if (!kitty_inifile_registry_authoritative() && kitty_inifile_file())
+        return kageant_set_note(
+            kageant_ini_numbered_write(KI_AGENT_FORWARDTARGET,
+                                       (const char *const *)targets, n),
+            KI_AGENT_FORWARDTARGET);
+    {
+        /* each entry with its NUL, then the closing NUL. An empty list
+         * is two NULs. */
+        size_t total = 1;
+        char *buf, *p;
+        int i, ok;
+        for (i = 0; i < n; i++)
+            total += strlen(targets[i]) + 1;
+        if (!n)
+            total = 2;
+        buf = snewn(total, char);
+        memset(buf, 0, total);
+        p = buf;
+        for (i = 0; i < n; i++) {
+            size_t len = strlen(targets[i]) + 1;
+            memcpy(p, targets[i], len);
+            p += len;
+        }
+        ok = kitty_settings_reg_set(KS_HIVE_FIXED, KAGEANT_REG_FWDTARGETS,
+                                    REG_MULTI_SZ, buf, (DWORD)total) == 1;
+        sfree(buf);
+        return kageant_set_note(ok, KAGEANT_REG_FWDTARGETS);
+    }
+}
+
 /* KiTTY: apply the saved offer order to the currently loaded keys. Called at
  * startup once StartupKeys have been re-added. */
 void kageant_apply_saved_order(void)

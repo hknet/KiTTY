@@ -43,6 +43,7 @@ FLAG | kitty/kitty_migrate.c | kitty_import_foreign_session | the session store 
 FLAG | kitty/kitty_osc52.c | kitty_osc52_save_deny_for_host | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_osc52.c | kitty_osc52_store_readonly | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_pageant.c | kageant_forget_startup_key | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
+FLAG | kitty/kitty_pageant.c | kageant_fwd_targets_set | the forwarding targets go to the store of the key order: the numbered kitty.ini list where it is authoritative, else the REG_MULTI_SZ value; readonly=yes keeps them
 FLAG | kitty/kitty_pageant.c | kageant_save_key_order | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_pageant.c | kageant_save_startup_keys | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_pageant.c | kageant_track_keypath | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses

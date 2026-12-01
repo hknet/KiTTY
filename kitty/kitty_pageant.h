@@ -314,6 +314,22 @@ int  kageant_allowwmcopydata_set(int on);
 /* no Pageant window: another program (KeeAgent) takes it (default no) */
 int  kageant_leavewindow_get(void);
 int  kageant_leavewindow_set(int on);
+/* Forwarding to other agents (kitty_agentfwd.c). The targets, in order:
+ * [Agent] forwardtargetN in kitty.ini, else the REG_MULTI_SZ
+ * ForwardTargets, each \\.\pipe\<name>. *out gets an array of n strings
+ * (sfree each and the array). Returns n. */
+int  kageant_fwd_targets_get(char ***out);
+int  kageant_fwd_targets_set(char *const *targets, int n);
+/* "Targets: any program holding the pipe" (KS_FORWARDHOLDERS any), else
+ * trusted agents only, the default. A policy, else the machine key, never
+ * the user's store. src: KS_SOURCE_* (may be NULL). */
+int  kageant_fwd_any_get(int *src);
+/* the key list wait per target, 1-30 s (default 2), then the sign wait,
+ * 5-300 s (default 60) */
+int  kageant_fwd_listwait_get(void);
+int  kageant_fwd_listwait_set(int seconds);
+int  kageant_fwd_signwait_get(void);
+int  kageant_fwd_signwait_set(int seconds);
 /* "Pipe clients": 1 KiTTY++ programs and trusted programs only (role
  * "client" of kitty_trustedagents.h), 0 every program, the default. src:
  * KS_SOURCE_* of the value (may be NULL). Never written here: only the

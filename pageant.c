@@ -2199,6 +2199,363 @@ static void nokey_report(PageantClient *pc)
     kageant_nokey_hook(why, pageant_external_pid, info_dest(info, &d));
 }
 
+/* ---- KiTTY: forwarding to other agents (pageant.h) ----
+ * A forwarded request is an async op of its own. It starts a job, waits for
+ * job->done, then answers the client. Everything that shows the requester
+ * (records, notices, the refusal hook) reads the pageant_external_* globals,
+ * which are back to 0 when the op resumes: fwd_enter() sets them to the
+ * values captured at creation for the time of each resumption. */
+int (*kageant_fwd_active_hook)(void) = NULL;
+void (*kageant_fwd_start_hook)(kageant_fwd_job *job) = NULL;
+
+void kageant_fwd_job_free(kageant_fwd_job *job)
+{
+    if (!job)
+        return;
+    if (job->key)
+        strbuf_free(job->key);
+    if (job->request)
+        strbuf_free(job->request);
+    if (job->keys)
+        strbuf_free(job->keys);
+    if (job->reply)
+        strbuf_free(job->reply);
+    sfree(job->keyfp);
+    sfree(job->comment);
+    sfree(job->holder);
+    sfree(job);
+}
+
+/* A target is set and the front end runs jobs. Checked per request: the
+ * target list is the user's to change at any time. */
+static bool fwd_active(void)
+{
+    return kageant_fwd_active_hook && kageant_fwd_start_hook &&
+        kageant_fwd_active_hook() > 0;
+}
+
+typedef struct PageantFwdOp PageantFwdOp;
+struct PageantFwdOp {
+    int crLine;
+    int type;                       /* the client's request type */
+    kageant_fwd_job *job;           /* the last job started, NULL none */
+    bool running;                   /* started, its done() not called yet */
+    strbuf *key;                    /* SIGN, REMOVE: the key's blob */
+    strbuf *request;                /* SIGN: the request as received */
+    char *keyfp;                    /* SIGN, REMOVE: SHA-256 fingerprint */
+    unsigned long req_pid;          /* captured at creation, as signop */
+    bool wmcd;                      /* by window messages */
+    size_t nbind;                   /* the connection's session-binds */
+    strbuf *bind_hostkey[KAGEANT_MAX_BINDINGS];   /* when the request came */
+    bool bind_fwd[KAGEANT_MAX_BINDINGS];
+    char *bind_host[KAGEANT_MAX_BINDINGS];
+    unsigned char failure_type;
+    PageantAsyncOp pao;
+};
+
+/* the globals of the request while the op runs a step, then back */
+static void fwd_enter(PageantFwdOp *fo)
+{
+    pageant_external_request = true;
+    pageant_external_pid = fo->req_pid;
+    pageant_external_wmcd = fo->wmcd;
+}
+static void fwd_leave(void)
+{
+    pageant_external_request = false;
+    pageant_external_pid = 0;
+    pageant_external_wmcd = false;
+}
+
+static const struct kageant_dest *fwdop_dest(PageantFwdOp *fo,
+                                             struct kageant_dest *d)
+{
+    if (!fo->nbind)
+        return NULL;
+    d->n = fo->nbind;
+    for (size_t i = 0; i < fo->nbind; i++) {
+        d->hostkey[i] = ptrlen_from_strbuf(fo->bind_hostkey[i]);
+        d->forwarding[i] = fo->bind_fwd[i];
+        d->host[i] = fo->bind_host[i];
+    }
+    d->via_known_hosts = false;
+    return d;
+}
+
+static void fwd_job_done(kageant_fwd_job *job)
+{
+    PageantFwdOp *fo = (PageantFwdOp *)job->op;
+    if (!fo) {                      /* the client went away meanwhile */
+        kageant_fwd_job_free(job);
+        return;
+    }
+    fo->running = false;
+    queue_toplevel_callback(pageant_async_op_callback, &fo->pao);
+}
+
+static void fwd_start(PageantFwdOp *fo, int kind)
+{
+    kageant_fwd_job *job = snew(kageant_fwd_job);
+    memset(job, 0, sizeof(*job));
+    job->kind = kind;
+    job->found = -1;
+    job->target = -1;
+    job->req_pid = fo->req_pid;
+    if (fo->key)
+        job->key = strbuf_dup(ptrlen_from_strbuf(fo->key));
+    if (fo->keyfp)
+        job->keyfp = dupstr(fo->keyfp);
+    if (kind == KAGEANT_FWD_SIGN) {
+        job->request = strbuf_dup(ptrlen_from_strbuf(fo->request));
+        job->target = fo->job ? fo->job->found : -1;
+    }
+    kageant_fwd_job_free(fo->job);
+    fo->job = job;
+    job->op = fo;
+    job->done = fwd_job_done;
+    fo->running = true;
+    kageant_fwd_start_hook(job);    /* done() always comes later */
+}
+
+static void fwdop_free(PageantAsyncOp *pao)
+{
+    PageantFwdOp *fo = container_of(pao, PageantFwdOp, pao);
+    if (fo->job) {
+        if (fo->running)
+            fo->job->op = NULL;     /* freed by its done() */
+        else
+            kageant_fwd_job_free(fo->job);
+    }
+    if (fo->key)
+        strbuf_free(fo->key);
+    if (fo->request)
+        strbuf_free(fo->request);
+    sfree(fo->keyfp);
+    for (size_t i = 0; i < fo->nbind; i++) {
+        strbuf_free(fo->bind_hostkey[i]);
+        sfree(fo->bind_host[i]);
+    }
+    sfree(fo);
+}
+
+/* The key list: kageant's own keys as this connection gets them, then the
+ * targets' keys. A key kageant holds is never taken from a target, also
+ * when this connection does not get it (withheld by its rules). A target's
+ * key passes the destination rules as kageant's own keys do. Read at the
+ * answer: the lock or the keys may have changed while the targets
+ * answered. */
+static strbuf *fwd_list_answer(PageantFwdOp *fo)
+{
+    PageantClientInfo *info = fo->pao.info;
+    strbuf *sb = strbuf_new_nm(), *own = strbuf_new_nm();
+    BinarySource src[1];
+    unsigned long n, nown;
+
+    put_byte(sb, SSH2_AGENT_IDENTITIES_ANSWER);
+    if (pageant_lock_state) {
+        put_uint32(sb, 0);
+        strbuf_free(own);
+        return sb;
+    }
+    nown = list_keys_for(BinarySink_UPCAST(own), 2, false, info);
+    n = nown;
+    {
+        strbuf *fwd = strbuf_new_nm();
+        BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(fo->job->keys));
+        for (unsigned i = 0; i < fo->job->nkeys; i++) {
+            ptrlen blob = get_string(src), comment = get_string(src);
+            const char *why;
+            if (get_err(src))
+                break;
+            if (findpubkey2(blob))
+                continue;           /* kageant's own key */
+            if (!restrict_allows(info, blob, NULL, NULL, &why, NULL, NULL))
+                continue;
+            put_stringpl(fwd, blob);
+            put_stringpl(fwd, comment);
+            n++;
+        }
+        put_uint32(sb, n);
+        put_data(sb, own->s + 4, own->len - 4);   /* after its count */
+        put_datapl(sb, ptrlen_from_strbuf(fwd));
+        strbuf_free(fwd);
+    }
+    strbuf_free(own);
+    if (n == 0)
+        nokey_report(info->pc);
+    if (kageant_identities_asked_hook)
+        kageant_identities_asked_hook(fo->req_pid);
+    return sb;
+}
+
+/* A target's SIGN_RESPONSE as a client may receive it: type 14, one
+ * string, nothing after it. Anything else becomes SSH_AGENT_FAILURE. */
+static bool fwd_sign_reply_ok(strbuf *reply)
+{
+    BinarySource src[1];
+    if (!reply || !reply->len)
+        return false;
+    BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(reply));
+    if (get_byte(src) != SSH2_AGENT_SIGN_RESPONSE)
+        return false;
+    get_string(src);
+    return !get_err(src) && get_avail(src) == 0;
+}
+
+static void fwdop_coroutine(PageantAsyncOp *pao)
+{
+    PageantFwdOp *fo = container_of(pao, PageantFwdOp, pao);
+    PageantClient *pc = fo->pao.info->pc;
+    PageantClientRequestId *reqid = fo->pao.reqid;
+    strbuf *response = NULL;
+    struct kageant_dest cd;
+    bool allowed, ok;
+
+    crBegin(fo->crLine);
+
+    if (fo->type == SSH2_AGENTC_REQUEST_IDENTITIES) {
+        fwd_start(fo, KAGEANT_FWD_LIST);
+        crReturnV;
+        fwd_enter(fo);
+        response = fwd_list_answer(fo);
+        pageant_client_log(pc, reqid, "reply: SSH2_AGENT_IDENTITIES_ANSWER"
+                           " (%u forwarded key(s) offered)", fo->job->nkeys);
+        goto respond;
+    }
+
+    if (fo->type == SSH2_AGENTC_REMOVE_ALL_IDENTITIES) {
+        fwd_start(fo, KAGEANT_FWD_REMOVE_ALL);
+        crReturnV;
+        fwd_enter(fo);
+        response = strbuf_new_nm();
+        put_byte(response, SSH_AGENT_SUCCESS);
+        pageant_client_log(pc, reqid, "reply: SSH_AGENT_SUCCESS");
+        goto respond;
+    }
+
+    if (fo->type == SSH2_AGENTC_REMOVE_IDENTITY) {
+        fwd_start(fo, KAGEANT_FWD_REMOVE);
+        crReturnV;
+        fwd_enter(fo);
+        response = strbuf_new_nm();
+        if (fo->job->found < 0) {
+            failure(pc, reqid, response, fo->failure_type, "key not found");
+        } else if (!fo->job->reply || fo->job->reply->len != 1 ||
+                   fo->job->reply->u[0] != SSH_AGENT_SUCCESS) {
+            failure(pc, reqid, response, fo->failure_type,
+                    "the forwarding target did not remove the key");
+        } else {
+            if (kageant_mutation_notice_hook)
+                kageant_mutation_notice_hook(KAGEANT_MUT_REMOVE,
+                                             fo->job->comment, fo->keyfp);
+            put_byte(response, SSH_AGENT_SUCCESS);
+            pageant_client_log(pc, reqid, "reply: SSH_AGENT_SUCCESS"
+                               " (removed at %s)", fo->job->holder);
+        }
+        goto respond;
+    }
+
+    /* SSH2_AGENTC_SIGN_REQUEST: the target holding the key, kageant's
+     * confirmation, then the signature */
+    fwd_start(fo, KAGEANT_FWD_FIND);
+    crReturnV;
+    fwd_enter(fo);
+    response = strbuf_new_nm();
+    if (pageant_lock_state) {
+        failure(pc, reqid, response, fo->failure_type, "the agent is locked");
+        goto respond;
+    }
+    if (fo->job->found < 0) {
+        failure(pc, reqid, response, fo->failure_type, "key not found");
+        goto respond;
+    }
+    if (kageant_confirm_hook) {
+        allowed = kageant_confirm_hook(fo->job->comment, 0, fo->keyfp,
+                                       fwdop_dest(fo, &cd));
+        if (!allowed) {
+            failure(pc, reqid, response, fo->failure_type,
+                    "key usage not confirmed by user");
+            goto respond;
+        }
+        if (pageant_lock_state) {   /* locked while the box was up */
+            failure(pc, reqid, response, fo->failure_type,
+                    "the agent is locked");
+            goto respond;
+        }
+    }
+    strbuf_free(response);
+    response = NULL;
+    fwd_leave();
+    fwd_start(fo, KAGEANT_FWD_SIGN);
+    crReturnV;
+    fwd_enter(fo);
+    response = strbuf_new_nm();
+    ok = !pageant_lock_state && fwd_sign_reply_ok(fo->job->reply);
+    if (ok) {
+        put_datapl(response, ptrlen_from_strbuf(fo->job->reply));
+        pageant_client_log(pc, reqid, "reply: SSH2_AGENT_SIGN_RESPONSE"
+                           " (signed at %s)", fo->job->holder);
+        if (kageant_notify_hook)
+            kageant_notify_hook(fo->job->comment, fo->keyfp);
+    } else {
+        failure(pc, reqid, response, fo->failure_type,
+                pageant_lock_state ? "the agent is locked" :
+                "the forwarding target did not sign");
+    }
+    if (kageant_keyuse_hook && fo->keyfp)
+        kageant_keyuse_hook(fo->keyfp, fo->job->comment, ok, fo->req_pid,
+                            fwdop_dest(fo, &cd));
+
+  respond:
+    fwd_leave();
+    pageant_client_got_response(pc, reqid, ptrlen_from_strbuf(response));
+    strbuf_free(response);
+    pageant_async_op_unlink_and_free(&fo->pao);
+    crFinishFreedV;
+}
+
+static const PageantAsyncOpVtable fwdop_vtable = {
+    .coroutine = fwdop_coroutine,
+    .free = fwdop_free,
+};
+
+/* A forwarded request, linked to the connection as signop is. key and
+ * request may be NULL (a list, a removal of all keys). */
+static PageantAsyncOp *fwdop_new(PageantClient *pc,
+                                 PageantClientRequestId *reqid, int type,
+                                 ptrlen key, ptrlen request,
+                                 unsigned char failure_type)
+{
+    PageantFwdOp *fo = snew(PageantFwdOp);
+    memset(fo, 0, sizeof(*fo));
+    fo->pao.vt = &fwdop_vtable;
+    fo->pao.info = pc->info;
+    fo->pao.cr.prev = pc->info->head.prev;
+    fo->pao.cr.next = &pc->info->head;
+    fo->pao.cr.prev->next = fo->pao.cr.next->prev = &fo->pao.cr;
+    fo->pao.reqid = reqid;
+    fo->type = type;
+    if (key.len) {
+        fo->key = strbuf_dup(key);
+        fo->keyfp = ssh2_fingerprint_blob(key, SSH_FPTYPE_SHA256);
+    }
+    if (request.len)
+        fo->request = strbuf_dup(request);
+    fo->req_pid = pageant_external_pid;       /* valid NOW, 0 later */
+    fo->wmcd = pageant_external_wmcd;
+    fo->nbind = pc->info->nbindings;
+    for (size_t bi = 0; bi < fo->nbind; bi++) {
+        fo->bind_hostkey[bi] =
+            strbuf_dup(ptrlen_from_strbuf(pc->info->bindings[bi].hostkey));
+        fo->bind_fwd[bi] = pc->info->bindings[bi].forwarding;
+        fo->bind_host[bi] = pc->info->bindings[bi].host ?
+            dupstr(pc->info->bindings[bi].host) : NULL;
+    }
+    fo->failure_type = failure_type;
+    fo->crLine = 0;
+    return &fo->pao;
+}
+
 static PageantAsyncOp *pageant_make_op(
     PageantClient *pc, PageantClientRequestId *reqid, ptrlen msgpl)
 {
@@ -2324,6 +2681,14 @@ static PageantAsyncOp *pageant_make_op(
          */
         pageant_client_log(pc, reqid,
                            "request: SSH2_AGENTC_REQUEST_IDENTITIES");
+
+        /* KiTTY: with a forwarding target the list waits for the
+         * targets' keys (fwdop_coroutine) */
+        if (pageant_external_request && fwd_active()) {
+            strbuf_free(sb);
+            return fwdop_new(pc, reqid, type, make_ptrlen(NULL, 0),
+                             make_ptrlen(NULL, 0), failure_type);
+        }
 
         put_byte(sb, SSH2_AGENT_IDENTITIES_ANSWER);
         /* KiTTY: an external client's list leaves out the restricted keys
@@ -2516,6 +2881,25 @@ static PageantAsyncOp *pageant_make_op(
             sfree(fingerprint);
         }
         if ((pub = findpubkey2(keyblob)) == NULL) {
+            /* KiTTY: a key kageant does not hold goes to the forwarding
+             * targets, after the destination rules kageant's own keys
+             * pass (a key's rules are by its fingerprint) */
+            if (pageant_external_request && fwd_active()) {
+                const char *fwhy;
+                char *frule;
+                if (!restrict_allows(pc->info, keyblob, &keyblob, &sigdata,
+                                     &fwhy, &frule, NULL)) {
+                    char *rfp = kar_key_fp(keyblob);
+                    restricted_refusal(pc, reqid, sb, failure_type, rfp,
+                                       NULL, "sign-refused", fwhy, frule);
+                    sfree(rfp);
+                    sfree(frule);
+                    goto responded;
+                }
+                strbuf_free(sb);
+                return fwdop_new(pc, reqid, type, keyblob, msgpl,
+                                 failure_type);
+            }
             fail("key not found");
             goto responded;
         }
@@ -2978,6 +3362,25 @@ static PageantAsyncOp *pageant_make_op(
 
         pub = findpubkey2(blob);
         if (!pub) {
+            /* KiTTY: removed at the forwarding target that holds it, the
+             * destination rules and the block settings as for kageant's
+             * own keys (checked above and here) */
+            if (pageant_external_request && fwd_active()) {
+                const char *fwhy;
+                char *frule;
+                if (!restrict_allows(pc->info, blob, NULL, NULL, &fwhy,
+                                     &frule, NULL)) {
+                    char *rfp = kar_key_fp(blob);
+                    restricted_refusal(pc, reqid, sb, failure_type, rfp,
+                                       NULL, "remove-refused", fwhy, frule);
+                    sfree(rfp);
+                    sfree(frule);
+                    goto responded;
+                }
+                strbuf_free(sb);
+                return fwdop_new(pc, reqid, type, blob, make_ptrlen(NULL, 0),
+                                 failure_type);
+            }
             fail("key not found");
             goto responded;
         }
@@ -3061,6 +3464,13 @@ static PageantAsyncOp *pageant_make_op(
         if (pageant_external_request && kageant_mutation_notice_hook)
             kageant_mutation_notice_hook(KAGEANT_MUT_REMOVE_ALL, NULL, NULL);
         keylist_update();
+
+        /* KiTTY: and at every forwarding target, the answer after them */
+        if (pageant_external_request && fwd_active()) {
+            strbuf_free(sb);
+            return fwdop_new(pc, reqid, type, make_ptrlen(NULL, 0),
+                             make_ptrlen(NULL, 0), failure_type);
+        }
 
         put_byte(sb, SSH_AGENT_SUCCESS);
 

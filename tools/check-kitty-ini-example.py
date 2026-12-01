@@ -117,6 +117,8 @@ ALLOW_TEMPLATE_UNREAD = {
     ("Agent", "agentloggeometry"),
     ("Agent", "agentlogcolumns"),
     ("Agent", "startupkey1"),
+    #   snprintf(key, ..., "%s%d", KI_AGENT_FORWARDTARGET, i)  kitty/kitty_pageant.c
+    ("Agent", "forwardtarget1"),
     #   kageant_int_setting("agentlogmaxkb", ...)  kitty/kitty_pageant.c
     #   kageant_setting_str_get("agentlogpath", ...)      - " -
     ("Agent", "agentlogpath"),

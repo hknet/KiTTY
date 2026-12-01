@@ -1701,6 +1701,22 @@ char default_init_file_content[] =
 ; allowwmcopydata has no effect while it is on. Applies at once. Windows\n\
 ; Vista and later. Default no: kageant holds the window.\n\
 ;leavepageantwindow=no\n\
+; forwardtargetN: the forwarding targets in order (forwardtarget1,\n\
+;    forwardtarget2, ...), pipes of other SSH agents: \\\\.\\pipe\\<name>.\n\
+;    kageant lists their keys after its own. A signature or a removal\n\
+;    for a key kageant does not hold goes to the first target that lists\n\
+;    it. A target receives requests only while a program it trusts holds\n\
+;    the pipe: a KiTTY++ program or a trusted agents entry with the role\n\
+;    agent (forwardholders=any in the machine key or a policy: any\n\
+;    program). Windows Vista and later. Default: none.\n\
+;forwardtarget1=\\\\.\\pipe\\openssh-ssh-agent\n\
+; forwardlistwait: seconds a key list waits for each forwarding target,\n\
+;    1 to 30. A target without an answer in time is left out of that\n\
+;    list. Default 2.\n\
+;forwardlistwait=2\n\
+; forwardsignwait: seconds a forwarded signature or removal waits for\n\
+;    the target, 5 to 300. Then the program gets a failure. Default 60.\n\
+;forwardsignwait=60\n\
 ; opensshpipe: kageant serves the Windows OpenSSH agent pipe\n\
 ;    (\\\\.\\pipe\\openssh-ssh-agent) beside its own: ssh.exe, ssh-add and\n\
 ;    KeePassXC's \"Use OpenSSH\" reach kageant with nothing else set. When\n\

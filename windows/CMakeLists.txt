@@ -284,6 +284,7 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hostkey_blob.c    # KiTTY: a stored host key's text -> its blob (the destination lookup)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_rules.c   # KiTTY: the destination rule file (DPAPI) and its editor's data
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_settings.c   # KiTTY: the agent settings facade
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_agentfwd.c   # KiTTY: forwarding to other agents (the core's jobs, pageant.h)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_oldwin.c   # KiTTY: APIs newer than the oldest Windows we load on
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winkeys.c   # KiTTY: Windows' own keys (kitty_winkeys.h)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_crashlog.c   # KiTTY: crash log beside the exe; MUST be listed per-target - as an archive member the linker drops it (nothing references a bare constructor)

@@ -260,6 +260,53 @@ extern char *(*kageant_req_path_hook)(unsigned long pid);
  * client's pid (0 when not known): false closes it before any request
  * (kageant's "Pipe clients"). NULL everywhere but kageant. */
 extern bool (*kageant_accept_hook)(unsigned long pid, const void *listener);
+
+/*
+ * KiTTY: forwarding to other agents (kitty/kitty_agentfwd.c). A request of
+ * an external client that kageant cannot answer from its own keys goes to
+ * the targets: a key list gets the targets' keys appended, a signature or
+ * a removal for a key kageant does not hold goes to the first target that
+ * lists it, a removal of all keys goes to every target as well. The core
+ * starts a job, the front end runs it off the main thread and calls
+ * job->done on the main thread. kageant_fwd_active_hook NULL or 0: no
+ * target, every request takes the path it took before.
+ */
+enum {
+    KAGEANT_FWD_LIST,         /* every target's key list */
+    KAGEANT_FWD_FIND,         /* the first target listing `key` */
+    KAGEANT_FWD_SIGN,         /* `request` to target `target` */
+    KAGEANT_FWD_REMOVE,       /* REMOVE_IDENTITY of `key` at the first
+                               * target listing it */
+    KAGEANT_FWD_REMOVE_ALL,   /* REMOVE_ALL_IDENTITIES to every target */
+};
+typedef struct kageant_fwd_job kageant_fwd_job;
+struct kageant_fwd_job {
+    int kind;                 /* KAGEANT_FWD_* */
+    strbuf *key;              /* FIND, REMOVE: the key's public blob */
+    strbuf *request;          /* SIGN: the client's SIGN_REQUEST */
+    int target;               /* SIGN: the target FIND returned */
+    unsigned long req_pid;    /* the requester, 0 when not known */
+    char *keyfp;              /* FIND, SIGN, REMOVE: the key's SHA-256
+                               * fingerprint, for the records */
+    /* the front end's answer */
+    strbuf *keys;             /* LIST: string blob + string comment per
+                               * key, the targets in order, a key listed
+                               * by two targets once */
+    unsigned nkeys;
+    int found;                /* FIND, REMOVE: the target, -1 none */
+    char *comment;            /* FIND, REMOVE: the key's comment there */
+    char *holder;             /* FIND, SIGN, REMOVE: "<target> (<program>)" */
+    strbuf *reply;            /* SIGN, REMOVE: the target's answer, checked
+                               * by the front end. NULL = no answer */
+    /* the core's */
+    void *op;                 /* the waiting request, NULL once it is gone:
+                               * done() then only frees the job */
+    void (*done)(kageant_fwd_job *job);
+};
+extern int (*kageant_fwd_active_hook)(void);
+extern void (*kageant_fwd_start_hook)(kageant_fwd_job *job);
+void kageant_fwd_job_free(kageant_fwd_job *job);
+
 /* KiTTY: kageant -h on a second instance: the destinations the next SSH-2
  * key files added through pageant_add_keyfile carry to the running agent,
  * as restrict-destination-v00@openssh.com (what ssh-add -h sends). NULL

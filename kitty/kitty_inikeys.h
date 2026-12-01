@@ -283,6 +283,9 @@ static inline void kitty_ext_dot(char *v, unsigned size)
 #define KI_AGENT_ALLOWIPCLOCK               "allowipclock"
 #define KI_AGENT_ALLOWWMCOPYDATA            "allowwmcopydata"
 #define KI_AGENT_LEAVEPAGEANTWINDOW         "leavepageantwindow"   /* [Agent] yes|no: kageant creates no Pageant window */
+#define KI_AGENT_FORWARDTARGET              "forwardtarget"   /* [Agent] forwardtargetN: the forwarding targets, \\.\pipe\<name>, in order */
+#define KI_AGENT_FORWARDLISTWAIT            "forwardlistwait"   /* [Agent] 1-30: seconds a key list waits per forwarding target */
+#define KI_AGENT_FORWARDSIGNWAIT            "forwardsignwait"   /* [Agent] 5-300: seconds a forwarded signature or removal waits */
 #define KI_AGENT_OPENSSHSERVICESTART        "opensshservicestart"   /* [Agent] auto|manual: the Windows OpenSSH agent service's start type before kageant disabled it */
 #define KI_AGENT_EXTRAPIPE                  "extrapipe"   /* [Agent] a pipe name: kageant serves \\.\pipe\<name> too */
 #define KI_AGENT_SETSSHAUTHSOCK             "setsshauthsock"   /* [Agent] yes|no: SSH_AUTH_SOCK of the Windows user = that pipe */

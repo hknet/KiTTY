@@ -194,6 +194,12 @@ Language=English
 %1%npipe: %2%nprogram: %3%npid: %4%nresult: %5%nreason: %6%nseq: %7%nsig: %8%nts: %9%nprev: %10%0
 .
 
+MessageId=164
+SymbolicName=KITTY_AGENT_FORWARD_TARGET
+Language=English
+%1%ntarget: %2%nprogram: %3%npid: %4%nfp: %5%nresult: %6%nreason: %7%nseq: %8%nsig: %9%nts: %10%nprev: %11%0
+.
+
 MessageId=170
 SymbolicName=KITTY_AGENT_LOGROTATE
 Language=English

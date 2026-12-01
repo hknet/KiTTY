@@ -328,6 +328,9 @@ static const char *const af_agentpipe[] = { "pipe", "program", "state", "seq", "
 static const char *const af_foreign[] = { "program", "ownerpid", "state", "seq", "sig", "ts", "prev", NULL };
 /* 163: a pipe client refused under "Pipe clients" */
 static const char *const af_pipeclient[] = { "pipe", "program", "pid", "result", "reason", "seq", "sig", "ts", "prev", NULL };
+/* 164: a forwarding target refused, not answering in time, or served
+ * while not trusted (kitty_agentfwd.c) */
+static const char *const af_fwdtarget[] = { "target", "program", "pid", "fp", "result", "reason", "seq", "sig", "ts", "prev", NULL };
 /* a refused request (kageant_refused_hook): the agent's reason, the
  * requester, and the server of a verified session-bind */
 static const char *const af_request[] = {
@@ -376,6 +379,7 @@ static const struct audit_kind {
     { "foreign-window",  161, af_foreign },
     { "agent-pipe",      162, af_agentpipe },
     { "pipe-client",     163, af_pipeclient },
+    { "forward-target",  164, af_fwdtarget },
     { "logrotate",       170, af_result },
     { "logchain",        171, af_logchain },
     { "repeated",        172, af_repeated },

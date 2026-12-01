@@ -192,6 +192,11 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 163, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "pipe-client",
       "pipe program pid result reason seq sig ts prev",
       "Warning" },
+    /* a forwarding target refused, not answering in time, or served while
+     * not trusted (kitty/kitty_agentfwd.c) */
+    { 164, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "forward-target",
+      "target program pid fp result reason seq sig ts prev",
+      "Warning" },
     { 170, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "logrotate", "result seq sig ts prev",
       "Information; Warning for a refusal or failure" },
     /* the chain's anchors (kitty/kitty_auditchain.h): written whatever the
@@ -451,7 +456,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "the key fingerprint; 100-170: as the agent shows it (ssh-ed25519 "
       "255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...); "
       "210-221, 310-321, 400-403: the hash alone (SHA256:...; an SSH-1 "
-      "key's MD5 hash, aa:bb:...), empty for a proxy's login" },
+      "key's MD5 hash, aa:bb:...), empty for a proxy's login; 164: "
+      "empty but for result timeout with reason sign" },
     { "fragment",
       "171 resumed: the bytes of the incomplete record a crash left at the "
       "end of the file, closed with CRLF before this record" },
@@ -520,8 +526,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "pattern",
       "901: the folder and the log file name pattern searched" },
     { "pid",
-      "100-170: the process that asked the agent, empty when none "
-      "did; 200-403: the process writing the record" },
+      "100-170 except 164: the process that asked the agent, empty when "
+      "none did; 164: the process serving the target pipe, empty when it "
+      "could not be read; 200-403: the process writing the record" },
     { "pipe",
       "162: the further pipe kageant serves: openssh-ssh-agent, or the "
       "name of [Agent] extrapipe; 163: the full name of the pipe the "
@@ -538,7 +545,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "900: the refused program file's path. 161: the program that "
       "holds the Pageant window. 162 held: the program that serves the "
       "pipe, empty for a service or another user. 163: the refused "
-      "program's path, empty when it could not be read" },
+      "program's path, empty when it could not be read. 164: the program "
+      "serving the target pipe, empty when it could not be read" },
     { "protection",
       "401, 403: none, passphrase or hello" },
     { "proto",
@@ -550,7 +558,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "socks4; 225, 325: the proxy's type: http, socks4, socks5, "
       "telnet, local-command" },
     { "reason",
-      "100-170 except 103, 104 and 163: a token - gui, cmdline, ipc, "
+      "100-170 except 103, 104, 163 and 164: a token - gui, cmdline, ipc, "
       "ipc-policy, forwarded (a key change or a lock over a connection "
       "bound for agent forwarding, refused by blockforwardedchanges), tray, "
       "cli (116: kageant -R), "
@@ -586,7 +594,12 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "(no entry with the role client matches the program), "
       "unknown-program (its process id or path could not be read), "
       "not-on-xp (result served: Windows XP reports no pipe client, "
-      "every program is served)" },
+      "every program is served); 164: not-trusted (no entry with the "
+      "role agent matches the program: result refused, or result served "
+      "under forwardholders=any), unknown-program (its process id or "
+      "path could not be read), loop (the target is served by kageant), "
+      "list (the key list wait passed), sign (the sign wait passed, for "
+      "a signature or a removal)" },
     { "refused",
       "113: startup keys refused" },
     { "remote",
@@ -628,7 +641,10 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "expired, not-yet-valid; "
       "150, 151: done, failed; 152: done, failed (a wrong passphrase), "
       "cancelled; 160: start, stop; 163: refused, served (once per run "
-      "on Windows XP); 170: failed; 171: start, resumed "
+      "on Windows XP); 164: refused (once per target and program per "
+      "run), served (each request to a program not trusted), timeout "
+      "(reason list: once per target and program per run, reason sign: "
+      "each time); 170: failed; 171: start, resumed "
       "(after a crash fragment), rotate, head (every 15 minutes with "
       "new records), stop, config (before a change of agentlog, "
       "agentlogpath or agentlogsink); 201, 301: closed, "
@@ -671,6 +687,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "service-off (the Windows service stopped through kageant's box), "
       "service-on (turned back on there), sshauthsock-set, "
       "sshauthsock-removed, sshauthsock-kept (a value someone else set)" },
+    { "target",
+      "164: the forwarding target, the full pipe name as [Agent] "
+      "forwardtargetN holds it" },
     { "tool",
       "400-403: kittygen or kittygen-cli" },
     { "transport",

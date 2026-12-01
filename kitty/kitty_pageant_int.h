@@ -42,6 +42,7 @@ char *kageant_ini_read_dup(const char *key);
 #define KAGEANT_REG_STARTUP "LoadKeysOnStartup"
 #define KAGEANT_REG_KEYS    "StartupKeys"
 #define KAGEANT_REG_ORDER   "KeyOrder"   /* SHA256 fingerprints in offer order */
+#define KAGEANT_REG_FWDTARGETS "ForwardTargets"   /* the forwarding targets, in order */
 #define KAGEANT_RUN_KEY     "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define KAGEANT_RUN_NAME    "KiTTY-kageant"
 #define KAGEANT_REG_NOTIFY "NotifyOnKeyUse"

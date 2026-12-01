@@ -979,6 +979,40 @@ int kageant_leavewindow_set(int on)
     return kageant_policy_set(KI_AGENT_LEAVEPAGEANTWINDOW,
                               "LeavePageantWindow", on);
 }
+/* Forwarding to other agents (kitty_agentfwd.c): "Targets: any program
+ * holding the pipe" from a policy or the machine key only, read at each
+ * job. The two waits come from the store in charge, clamped to their
+ * range. */
+int kageant_fwd_any_get(int *src)
+{
+    return kitty_settings_forwardholders_any(src);
+}
+int kageant_fwd_listwait_get(void)
+{
+    return kageant_int_setting(KI_AGENT_FORWARDLISTWAIT, "ForwardListWait",
+                               2, 1, 30);
+}
+int kageant_fwd_listwait_set(int seconds)
+{
+    char buf[16];
+    seconds = seconds < 1 ? 1 : seconds > 30 ? 30 : seconds;
+    snprintf(buf, sizeof(buf), "%d", seconds);
+    return kageant_setting_write(KI_AGENT_FORWARDLISTWAIT, buf,
+                                 "ForwardListWait", seconds);
+}
+int kageant_fwd_signwait_get(void)
+{
+    return kageant_int_setting(KI_AGENT_FORWARDSIGNWAIT, "ForwardSignWait",
+                               60, 5, 300);
+}
+int kageant_fwd_signwait_set(int seconds)
+{
+    char buf[16];
+    seconds = seconds < 5 ? 5 : seconds > 300 ? 300 : seconds;
+    snprintf(buf, sizeof(buf), "%d", seconds);
+    return kageant_setting_write(KI_AGENT_FORWARDSIGNWAIT, buf,
+                                 "ForwardSignWait", seconds);
+}
 /* "Pipe clients" (KS_PIPECLIENTS) - default every program. Read on every
  * new connection, no cache: a change by the elevated -pipeclients or by a
  * policy counts from the next connection. */
@@ -1156,6 +1190,42 @@ static char *kts_ag_base(void) { return dupstr(kitty_inifile_registry_base()); }
 static char *kts_ag_kbase(void) { return dupstr(KAGEANT_REG_BASE); }
 static char *kts_ag_xpipe(void) { char *v = kageant_extrapipe_dup(); return v ? v : dupstr("<null>"); }
 static int kts_as_xpipe(const char *v) { return kageant_extrapipe_set(v); }
+/* the forwarding targets as one text, split by '|' both ways */
+static char *kts_ag_fwdt(void)
+{
+    char **t;
+    int n = kageant_fwd_targets_get(&t), i;
+    strbuf *sb = strbuf_new();
+    for (i = 0; i < n; i++) {
+        put_fmt(sb, "%s%s", i ? "|" : "", t[i]);
+        sfree(t[i]);
+    }
+    sfree(t);
+    return strbuf_to_str(sb);
+}
+static int kts_as_fwdt(const char *v)
+{
+    char *copy = dupstr(v), *p, *items[16];
+    int n = 0, ok;
+    for (p = copy; *p && n < 16; ) {
+        char *bar = strchr(p, '|');
+        if (bar)
+            *bar = '\0';
+        if (*p)
+            items[n++] = p;
+        if (!bar)
+            break;
+        p = bar + 1;
+    }
+    ok = kageant_fwd_targets_set(items, n);
+    sfree(copy);
+    return ok;
+}
+static char *kts_ag_fwdany(void) { return kitty_testdoor_int_dup(kageant_fwd_any_get(NULL)); }
+static char *kts_ag_fwdlw(void) { return kitty_testdoor_int_dup(kageant_fwd_listwait_get()); }
+static int kts_as_fwdlw(const char *v) { return kageant_fwd_listwait_set(atoi(v)); }
+static char *kts_ag_fwdsw(void) { return kitty_testdoor_int_dup(kageant_fwd_signwait_get()); }
+static int kts_as_fwdsw(const char *v) { return kageant_fwd_signwait_set(atoi(v)); }
 static char *kts_ag_tab(void) { return kitty_testdoor_int_dup(kageant_settings_tab_get()); }
 static int kts_as_tab(const char *v) { return kageant_settings_tab_set(atoi(v)); }
 static char *kts_ag_startup(void) { return kitty_testdoor_int_dup(kageant_startup_get()); }
@@ -1207,6 +1277,10 @@ void kitty_testdoor_settings_kageant(void)
         { "store.base", kts_ag_base, NULL },
         { "store.kageantbase", kts_ag_kbase, NULL },
         { "extrapipe", kts_ag_xpipe, kts_as_xpipe },
+        { "forwardtargets", kts_ag_fwdt, kts_as_fwdt },
+        { "forwardholders", kts_ag_fwdany, NULL },
+        { "forwardlistwait", kts_ag_fwdlw, kts_as_fwdlw },
+        { "forwardsignwait", kts_ag_fwdsw, kts_as_fwdsw },
         { "settingstab", kts_ag_tab, kts_as_tab },
         { "loadkeysonstartup", kts_ag_startup, kts_as_startup },
         { "auxpos.QaProbe", NULL, kts_as_auxpos },
