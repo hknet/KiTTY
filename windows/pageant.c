@@ -1994,6 +1994,16 @@ static void keylist_fwd_rows(HWND hlist, struct keylist_update_ctx *ctx)
             }
         }
         ssh2_free_all_fingerprints(fps);
+        /* a certificate the target holds: for Key details (the list's
+         * Certificate cell stays empty for a forwarded key) */
+        {
+            kcert_info ci;
+            memset(&ci, 0, sizeof(ci));
+            if (kcert_info_get(blob, &ci)) {
+                sgrowarray(disp->certs, disp->certsize, disp->ncerts);
+                disp->certs[disp->ncerts++] = ci;
+            }
+        }
         disp->ssh_version = 2;
         disp->state = KEYSTATE_LOADED;
         disp->forwarded = 1;
@@ -4725,6 +4735,13 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
         SetDlgItemText(hwnd, IDC_KEYDETAIL_KEY, key);
         sfree(key);
 
+        if (disp->forwarded) {
+            /* a key another agent holds: its holder in place of a state */
+            char *held = dupprintf(KT_KAKEYS_DETAIL_HELDBY_FMT,
+                                   disp->heldby ? disp->heldby : "");
+            SetDlgItemText(hwnd, IDC_KEYDETAIL_STATE, held);
+            sfree(held);
+        } else
         SetDlgItemText(hwnd, IDC_KEYDETAIL_STATE,
                        disp->state == KEYSTATE_ENCRYPTED ?
                            KT_KAKEYS_DETAIL_ENCRYPTED :
@@ -4780,7 +4797,10 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
         SetDlgItemText(hwnd, IDC_KEYDETAIL_COMMENT, disp->comment->s);
         keydetail_show_certs(hwnd, disp);
 
-        if (disp->pending) {
+        if (disp->forwarded) {
+            /* no file of kageant's: the other agent holds the key */
+            SetDlgItemText(hwnd, IDC_KEYDETAIL_PATHS, "");
+        } else if (disp->pending) {
             /* The stored path IS the identity of a not-loaded entry. */
             SetDlgItemText(hwnd, IDC_KEYDETAIL_PATHS, disp->pendpath);
         } else {
@@ -4814,7 +4834,9 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
          * Decrypt/Re-encrypt now live on the key-list window's single action
          * button, not here. */
         char *keypath = NULL;
-        if (disp->pending)
+        if (disp->forwarded)
+            keypath = NULL;                 /* not a key kageant loaded */
+        else if (disp->pending)
             keypath = dupstr(disp->pendpath);
         else if (disp->blob->len)
             keypath = kageant_file_of_blob(ptrlen_from_strbuf(disp->blob));
@@ -4860,12 +4882,13 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
                                (disp->confirm >= 0 && disp->confirm <= 2) ?
                                disp->confirm : 0, 0);
             EnableWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_CONFIRM),
-                         !disp->pending);
+                         !disp->pending && !disp->forwarded);
         }
         /* KiTTY: this key's own idle re-encrypt time. Blank = the agent's
          * default; the note says what that is right now, or that the agent
-         * setting is enforced (then the field is greyed and ignored). */
-        keydetail_autoenc_refresh(hwnd, disp->pending);
+         * setting is enforced (then the field is greyed and ignored). A
+         * forwarded key: greyed as a not-loaded one. */
+        keydetail_autoenc_refresh(hwnd, disp->pending || disp->forwarded);
 
         /* KiTTY: accepting a changed key file, or one with no fingerprint on
          * record. Only ever offered for a row that IS a mismatch or
@@ -4909,6 +4932,11 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
             EnableWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_PROTECT), can_protect);
             EnableWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_FORGET),
                          keypath != NULL);
+            /* a forwarded key: neither applies at all */
+            if (disp->forwarded) {
+                ShowWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_PROTECT), SW_HIDE);
+                ShowWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_FORGET), SW_HIDE);
+            }
         }
 
         /* KiTTY: the Lifetime line, ticking while the dialog is open. */
@@ -4920,6 +4948,8 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
                                          &set_s, &rem_s);
         }
         keydetail_show_lifetime(hwnd);
+        if (disp->forwarded)
+            SetDlgItemText(hwnd, IDC_KEYDETAIL_LIFETIME, "");
         if (keydetail_had_lifetime)
             SetTimer(hwnd, TID_KEYDETAIL_LIFETIME, 1000, NULL);
 
@@ -8267,13 +8297,7 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             nm->code == LVN_ITEMACTIVATE) {
             NMITEMACTIVATE *ia = (NMITEMACTIVATE *)lParam;
             HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
-            struct keylist_display_data *ad = keylist_row_data(hlist,
-                                                               ia->iItem);
-            /* a forwarded key has no details here (yet) */
-            if (ad && ad->forwarded)
-                MessageBeep(0);
-            else
-                keylist_show_details(hwnd, ad);
+            keylist_show_details(hwnd, keylist_row_data(hlist, ia->iItem));
         }
         if (nm->idFrom == IDC_KEYLIST_LISTBOX && nm->code == NM_CUSTOMDRAW) {
             /* KiTTY: see keylist_flash_paint below for the key-use tint. */
@@ -8510,12 +8534,10 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             {
                 HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
                 if (GetFocus() == hlist) {
-                    struct keylist_display_data *fd = keylist_row_data(
-                        hlist, ListView_GetNextItem(hlist, -1, LVNI_FOCUSED));
-                    if (fd && fd->forwarded)
-                        MessageBeep(0);
-                    else
-                        keylist_show_details(hwnd, fd);
+                    keylist_show_details(
+                        hwnd, keylist_row_data(
+                            hlist, ListView_GetNextItem(hlist, -1,
+                                                        LVNI_FOCUSED)));
                     return 0;
                 }
             }
