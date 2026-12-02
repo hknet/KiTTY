@@ -3640,6 +3640,13 @@
 #define KT_KAKEYS_COL_CONFIRM                        "Confirm"
 #define KT_KAKEYS_COL_CERTIFICATE                    "Certificate"
 #define KT_KAKEYS_COL_COMMENT                        "Comment"
+/* the forwarded keys (kitty_agentfwd.c): the column, shown only while a
+ * forwarding target is set, the cache line under the list, the mark of a
+ * target without an answer */
+#define KT_KAKEYS_COL_HELDBY                         "Held by"
+#define KT_KAKEYS_HELDBY_FMT                         "%s (%s)"
+#define KT_KAKEYS_FWD_ASOF_FMT                       "Forwarded keys as of %s"
+#define KT_KAKEYS_FWD_NOANSWER                       "(no answer)"
 /* the key list's right-click menu (moved there from the tray menu) */
 #define KT_KAKEYS_MENU_REMOVE_ALL                    "&Remove All Keys"
 #define KT_KAKEYS_MENU_REENCRYPT_ALL                 "R&e-encrypt All Keys"

@@ -927,6 +927,9 @@ enum {
     KL_COL_ALG, KL_COL_BITS, KL_COL_FP, KL_COL_STATE, KL_COL_LIFETIME,
     KL_COL_CONFIRM, KL_COL_CERT, KL_COL_COMMENT, KL_NCOLS
 };
+/* Held by: after the others, only while a forwarding target is set
+ * (keylist_fwd_column) */
+#define KL_COL_HELDBY KL_NCOLS
 
 /* KiTTY: what a row's State column can say. KEYSTATE_ENCRYPTED is a deferred
  * key (no cleartext in the agent yet, passphrase asked at first use);
@@ -983,7 +986,33 @@ struct keylist_display_data {
     size_t ncerts, certsize;
     char *certcol;        /* the Certificate column */
     int certlevel;        /* its marking: 0 normal, 1 amber, 2 red */
+    /* KiTTY: a key another agent holds (the last view of the forwarding
+     * targets): shown, never acted on as an agent key. heldby is its Held
+     * by column. */
+    int forwarded;
+    char *heldby;
 };
+
+/* KiTTY: a row of a key kageant holds - what every key action needs. Not a
+ * not-loaded startup entry, not a forwarded key. */
+static bool keylist_own_key(const struct keylist_display_data *d)
+{
+    return d && !d->pending && !d->forwarded && d->blob->len;
+}
+
+/* KiTTY: the forwarded keys. The Key List shows the last view of the
+ * targets at once and queries a new one when it opens, after OK on the
+ * Forwarding page and after a forwarded signature (keylist_fwd_query): a
+ * client's key list is always queried live, this cache is for the display
+ * only. */
+static struct kageant_fwd_view *keylist_fwd;   /* the last view, NULL none */
+static time_t keylist_fwd_when;                 /* its time */
+static bool keylist_fwd_busy;                   /* a query is running */
+static bool keylist_fwd_col;                    /* the Held by column is in */
+static bool keylist_fwd_line;                   /* the line under the list
+                                                 * shows (fixed at open) */
+static int keylist_fwd_colw = -1;               /* its stored width */
+static void keylist_fwd_query(void);
 
 static void keylist_update_callback(
     void *vctx, char **fingerprints, const char *comment, uint32_t ext_flags,
@@ -1142,6 +1171,9 @@ static void keylist_insert_row(HWND hlist, int index,
                          disp->certcol ? disp->certcol : "");
     ListView_SetItemText(hlist, row, KL_COL_COMMENT,
                          disp->pending ? disp->pendpath : disp->comment->s);
+    if (keylist_fwd_col)
+        ListView_SetItemText(hlist, row, KL_COL_HELDBY,
+                             disp->heldby ? disp->heldby : "");
 }
 
 /* KiTTY: the local time's offset from UTC now, in seconds (daylight saving
@@ -1217,6 +1249,7 @@ static void keylist_disp_free(struct keylist_display_data *disp)
     sfree(disp->certs);
     sfree(disp->certcol);
     sfree(disp->pendpath);
+    sfree(disp->heldby);
     sfree(disp);
 }
 
@@ -1347,7 +1380,7 @@ static void keylist_tick_lifetimes(void)
     for (int i = 0; i < nitems; i++) {
         struct keylist_display_data *disp = keylist_row_data(hlist, i);
         unsigned set_s, rem_s;
-        if (!disp || disp->pending || !disp->blob->len)
+        if (!keylist_own_key(disp))
             continue;
         if (kageant_key_lifetime_get(ptrlen_from_strbuf(disp->blob),
                                      &set_s, &rem_s)) {
@@ -1391,7 +1424,7 @@ static int keylist_action_for(struct keylist_display_data *disp,
 {
     if (path_out)
         *path_out = NULL;
-    if (!disp || disp->pending || !disp->blob->len)
+    if (!keylist_own_key(disp))
         return KLBTN_NONE;
 
     if (disp->state == KEYSTATE_REENCRYPTABLE)
@@ -1449,7 +1482,7 @@ static int keylist_row_for_target(struct keylist_display_data *disp,
 {
     if (path_out)
         *path_out = NULL;
-    if (!disp || disp->pending || !disp->blob->len)
+    if (!keylist_own_key(disp))
         return 0;
 
     if (target == KLBTN_DECRYPT) {
@@ -1790,6 +1823,211 @@ static void keylist_set_title(HWND hwnd)
     sfree(base);
 }
 
+/* ---- KiTTY: the forwarded keys in the Key List ---- */
+
+static int keylist_row_of_blob(HWND hlist, ptrlen blob);
+static void keylist_fit_last_column(HWND hlist);
+
+static int keylist_fwd_targets(void)
+{
+    return kageant_fwd_active_hook ? kageant_fwd_active_hook() : 0;
+}
+
+/* a forwarded key's Held by: the program and the pipe or the window, a
+ * target without an answer marked */
+static char *keylist_fwd_heldby(const struct kageant_fwd_view *v, int t)
+{
+    const char *prog = v->program[t];
+    const char *base = prog ? strrchr(prog, '\\') : NULL;
+    char *s = dupprintf(KT_KAKEYS_HELDBY_FMT,
+                        prog ? (base ? base + 1 : prog) : KT_KAF_HELD_UNKNOWN,
+                        strcmp(v->target[t], KAGEANT_FWD_WINDOW) ?
+                        v->target[t] : KT_KAF_WINDOW_ROW);
+    if (v->state[t] == KFWD_VIEW_NOANSWER) {
+        char *n = dupprintf("%s %s", s, KT_KAKEYS_FWD_NOANSWER);
+        sfree(s);
+        s = n;
+    }
+    return s;
+}
+
+/* A new view: a target without an answer keeps its rows of the last view,
+ * the keys in target order. */
+static void keylist_fwd_merge(struct kageant_fwd_view *v)
+{
+    struct kageant_fwd_view *o = keylist_fwd;
+    struct kageant_fwd_vkey *keys = NULL;
+    size_t ksize = 0, n = 0;
+    for (int t = 0; t < v->ntargets; t++) {
+        for (int k = 0; k < v->nkeys; k++)
+            if (v->keys[k].target == t) {
+                sgrowarray(keys, ksize, n);
+                keys[n++] = v->keys[k];
+            }
+        if (v->state[t] != KFWD_VIEW_NOANSWER || !o)
+            continue;
+        for (int ot = 0; ot < o->ntargets; ot++) {
+            if (strcmp(o->target[ot], v->target[t]))
+                continue;
+            for (int k = 0; k < o->nkeys; k++) {
+                bool have = false;
+                if (o->keys[k].target != ot)
+                    continue;
+                for (size_t j = 0; j < n && !have; j++)
+                    have = ptrlen_eq_ptrlen(
+                        ptrlen_from_strbuf(keys[j].blob),
+                        ptrlen_from_strbuf(o->keys[k].blob));
+                if (have)
+                    continue;
+                sgrowarray(keys, ksize, n);
+                keys[n].blob = strbuf_dup(ptrlen_from_strbuf(o->keys[k].blob));
+                keys[n].comment = dupstr(o->keys[k].comment);
+                keys[n].target = t;
+                n++;
+            }
+            break;
+        }
+    }
+    sfree(v->keys);
+    v->keys = keys;
+    v->nkeys = (int)n;
+    v->keysize = ksize;
+}
+
+static void keylist_fwd_done(struct kageant_fwd_view *v, void *ctx)
+{
+    (void)ctx;
+    keylist_fwd_busy = false;
+    keylist_fwd_merge(v);
+    kageant_fwd_view_free(keylist_fwd);
+    keylist_fwd = v;
+    keylist_fwd_when = time(NULL);
+    if (keylist)
+        keylist_update();
+}
+
+/* a new view of the targets while the Key List is open. None while one
+ * runs or the agent is locked (kageant_fwd_view_start). */
+static void keylist_fwd_query(void)
+{
+    if (keylist_fwd_busy || !keylist)
+        return;
+    if (kageant_fwd_view_start(keylist_fwd_done, NULL))
+        keylist_fwd_busy = true;
+}
+
+/* kitty_pageant.h: a forwarded signature, OK on the Forwarding page */
+void kageant_keylist_fwd_refresh(void)
+{
+    if (!keylist)
+        return;
+    keylist_update();
+    keylist_fwd_query();
+}
+
+/* the Held by column in while a target is set, out without one (the cache
+ * then goes too). The last column takes the width left over. */
+static void keylist_fwd_column(HWND hlist)
+{
+    bool want = keylist_fwd_targets() > 0;
+    if (!want && keylist_fwd) {
+        kageant_fwd_view_free(keylist_fwd);
+        keylist_fwd = NULL;
+    }
+    if (want == keylist_fwd_col)
+        return;
+    if (want) {
+        LVCOLUMN lvc;
+        memset(&lvc, 0, sizeof(lvc));
+        lvc.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_FMT;
+        lvc.pszText = (char *)KT_KAKEYS_COL_HELDBY;
+        lvc.cx = 60;
+        lvc.fmt = LVCFMT_LEFT;
+        ListView_InsertColumn(hlist, KL_COL_HELDBY, &lvc);
+    } else {
+        ListView_DeleteColumn(hlist, KL_COL_HELDBY);
+    }
+    keylist_fwd_col = want;
+    keylist_fit_last_column(hlist);
+}
+
+/* one row per forwarded key kageant does not hold itself, after its own */
+static void keylist_fwd_rows(HWND hlist, struct keylist_update_ctx *ctx)
+{
+    for (int k = 0; k < keylist_fwd->nkeys; k++) {
+        const struct kageant_fwd_vkey *vk = &keylist_fwd->keys[k];
+        ptrlen blob = ptrlen_from_strbuf(vk->blob);
+        if (keylist_row_of_blob(hlist, blob) >= 0)
+            continue;                           /* kageant's own row */
+        char **fps = ssh2_all_fingerprints_for_blob(blob);
+        ptrlen fpw = ptrlen_from_asciz(fps[ssh2_pick_fingerprint(fps, fptype)]);
+        const ssh_keyalg *alg = pubkey_blob_to_alg(blob);
+        struct keylist_display_data *disp = snew(struct keylist_display_data);
+        memset(disp, 0, sizeof(*disp));
+        disp->alg = strbuf_new();
+        disp->bits = strbuf_new();
+        disp->hash = strbuf_new();
+        disp->comment = strbuf_new();
+        disp->info = strbuf_new();
+        disp->expires = strbuf_new();
+        disp->blob = strbuf_dup(blob);
+        disp->base = strbuf_dup(blob);
+        ptrlen typew = ptrlen_get_word(&fpw, " ");
+        if (alg) {
+            char *desc = ssh_keyalg_desc(alg);
+            put_dataz(disp->alg, desc);
+            sfree(desc);
+        } else {
+            put_datapl(disp->alg, typew);
+        }
+        ptrlen bitsw = ptrlen_get_word(&fpw, " ");
+        if (alg && ssh_keyalg_variable_size(alg))
+            put_datapl(disp->bits, bitsw);
+        put_datapl(disp->hash, ptrlen_get_word(&fpw, " "));
+        put_dataz(disp->comment, vk->comment);
+        /* every fingerprint form: the key-use tint finds the row */
+        for (size_t t = 0; t < SSH_N_FPTYPES; t++) {
+            disp->fp_full[t] = fps[t] ? dupstr(fps[t]) : NULL;
+            if (fps[t]) {
+                sgrowarray(disp->fps, disp->fpsize, disp->nfps);
+                disp->fps[disp->nfps++] = dupstr(fps[t]);
+            }
+        }
+        ssh2_free_all_fingerprints(fps);
+        disp->ssh_version = 2;
+        disp->state = KEYSTATE_LOADED;
+        disp->forwarded = 1;
+        disp->heldby = keylist_fwd_heldby(keylist_fwd, vk->target);
+        keylist_insert_row(hlist, ctx->index++, disp);
+    }
+}
+
+/* the line under the list: the forwarded keys' time, the settings file of
+ * kitty.ini mode */
+static void keylist_fwd_line_text(void)
+{
+    const char *ini = kageant_ini_status();
+    char *asof = NULL, *inimsg = NULL, *msg;
+    if (!keylist || (!ini && !keylist_fwd_line))
+        return;
+    if (keylist_fwd_col && keylist_fwd) {
+        struct tm *tm = localtime(&keylist_fwd_when);
+        char hms[16];
+        snprintf(hms, sizeof(hms), "%02d:%02d:%02d",
+                 tm ? tm->tm_hour : 0, tm ? tm->tm_min : 0,
+                 tm ? tm->tm_sec : 0);
+        asof = dupprintf(KT_KAKEYS_FWD_ASOF_FMT, hms);
+    }
+    if (ini)
+        inimsg = dupprintf(KT_KAKEYS_INI_STATUS_FMT, ini);
+    msg = asof && inimsg ? dupprintf("%s  %s", asof, inimsg) :
+          dupstr(asof ? asof : inimsg ? inimsg : "");
+    SetDlgItemText(keylist, IDC_KEYLIST_INISTATUS, msg);
+    sfree(msg);
+    sfree(asof);
+    sfree(inimsg);
+}
+
 void keylist_update(void)
 {
     /* KiTTY: a key came or went - its certificates' validity */
@@ -1798,6 +2036,7 @@ void keylist_update(void)
         return;
 
     HWND hlist = GetDlgItem(keylist, IDC_KEYLIST_LISTBOX);
+    keylist_fwd_column(hlist);
 
     /*
      * KiTTY: this is called at any time - device events and the agent both
@@ -1850,6 +2089,9 @@ void keylist_update(void)
     assert(!errmsg);
     keylist_insert_groups(ctx);
     sfree(ctx->items);
+    /* KiTTY: the forwarded keys after kageant's own, in the offer order */
+    if (keylist_fwd_col && keylist_fwd)
+        keylist_fwd_rows(hlist, ctx);
 
     /*
      * KiTTY: append the startup entries that are NOT in the agent - file
@@ -1956,6 +2198,7 @@ void keylist_update(void)
      * refresh has just read. */
     EnableWindow(GetDlgItem(keylist, IDC_KEYLIST_RETRY),
                  kageant_pending_count() > 0);
+    keylist_fwd_line_text();
 }
 
 /*
@@ -2385,9 +2628,13 @@ static bool keylist_layout_ready = false;
 static void keylist_fit_last_column(HWND hlist)
 {
     RECT rc;
-    int i, used, avail, client, want, guard;
+    int i, used, avail, client, want, guard, ncols;
 
     if (!hlist)
+        return;
+    /* eight columns, nine with Held by (keylist_fwd_column) */
+    ncols = Header_GetItemCount(ListView_GetHeader(hlist));
+    if (ncols < 2)
         return;
     GetClientRect(hlist, &rc);
     client = rc.right - rc.left;
@@ -2422,11 +2669,11 @@ static void keylist_fit_last_column(HWND hlist)
      * set through a control that may clamp them, so "keep taking until it
      * fits" is not a promise this code can make.
      */
-    for (guard = 0; guard < KL_NCOLS; guard++) {
+    for (guard = 0; guard < ncols; guard++) {
         int widest = -1, widest_w = 0, shortfall;
 
         used = 0;
-        for (i = 0; i < KL_NCOLS - 1; i++) {
+        for (i = 0; i < ncols - 1; i++) {
             int w = ListView_GetColumnWidth(hlist, i);
             used += w;
             if (w > widest_w) { widest_w = w; widest = i; }
@@ -2446,7 +2693,7 @@ static void keylist_fit_last_column(HWND hlist)
 
     if (avail < 60)
         avail = 60;    /* narrower than this and it is not a column */
-    ListView_SetColumnWidth(hlist, KL_NCOLS - 1, avail);
+    ListView_SetColumnWidth(hlist, ncols - 1, avail);
 }
 
 static void keylist_capture_layout(HWND hwnd)
@@ -6760,6 +7007,7 @@ static void keysettings_fwd_store(void)
         t[i] = kaf_rows[i].target;
     kageant_fwd_targets_set(t, kaf_n);
     kaf_changed = false;
+    kageant_keylist_fwd_refresh();   /* an open Key List: the new targets */
 }
 
 /*
@@ -7788,9 +8036,15 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             kitty_theme_align_row(hwnd, IDC_KEYLIST_FPTYPE, row_ids);
         }
 
-        /* The ini-path row exists only in kitty.ini mode; otherwise the
-         * list grows over it. Before the capture, so the anchors keep it. */
-        if (!kageant_ini_status()) {
+        /* The ini-path row exists only in kitty.ini mode or while a
+         * forwarding target is set (the forwarded keys' time). Otherwise
+         * the list grows over it. Before the capture, so the anchors keep
+         * it. Fixed for the window's life: a target set while it is open
+         * shows the line at the next opening. */
+        keylist_fwd_line = keylist_fwd_targets() > 0;
+        /* a new ListView: no Held by column yet (keylist_fwd_column) */
+        keylist_fwd_col = false;
+        if (!kageant_ini_status() && !keylist_fwd_line) {
             HWND st = GetDlgItem(hwnd, IDC_KEYLIST_INISTATUS);
             HWND lv = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
             RECT rs, rl;
@@ -7952,12 +8206,10 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             EnableWindow(GetDlgItem(hwnd, IDC_KEYLIST_CONFIRM_AUTO), live);
             EnableWindow(GetDlgItem(hwnd, IDC_KEYLIST_CONFIRM_NO), live);
         }
-        if (kageant_ini_status()) {
-            char *inimsg = dupprintf(KT_KAKEYS_INI_STATUS_FMT,
-                                     kageant_ini_status());
-            SetDlgItemText(hwnd, IDC_KEYLIST_INISTATUS, inimsg);
-            sfree(inimsg);
-        }
+        /* the line under the list (keylist_fwd_line_text), then the
+         * forwarding targets queried for the forwarded keys */
+        keylist_fwd_line_text();
+        keylist_fwd_query();
         return 0;
       }
       case WM_SIZE:
@@ -8015,7 +8267,13 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             nm->code == LVN_ITEMACTIVATE) {
             NMITEMACTIVATE *ia = (NMITEMACTIVATE *)lParam;
             HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
-            keylist_show_details(hwnd, keylist_row_data(hlist, ia->iItem));
+            struct keylist_display_data *ad = keylist_row_data(hlist,
+                                                               ia->iItem);
+            /* a forwarded key has no details here (yet) */
+            if (ad && ad->forwarded)
+                MessageBeep(0);
+            else
+                keylist_show_details(hwnd, ad);
         }
         if (nm->idFrom == IDC_KEYLIST_LISTBOX && nm->code == NM_CUSTOMDRAW) {
             /* KiTTY: see keylist_flash_paint below for the key-use tint. */
@@ -8121,7 +8379,8 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
             struct keylist_display_data *disp =
                 keylist_row_data(hlist, nml->iItem);
-            if (disp && disp->blob->len) {
+            /* a forwarded key's place is the target list's: not moved */
+            if (disp && disp->blob->len && !disp->forwarded) {
                 keylist_drag_cancel(hwnd);   /* stale state, just in case */
                 keylist_dragblob =
                     strbuf_dup(ptrlen_from_strbuf(disp->blob));
@@ -8251,10 +8510,12 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             {
                 HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
                 if (GetFocus() == hlist) {
-                    keylist_show_details(
-                        hwnd, keylist_row_data(
-                            hlist, ListView_GetNextItem(hlist, -1,
-                                                        LVNI_FOCUSED)));
+                    struct keylist_display_data *fd = keylist_row_data(
+                        hlist, ListView_GetNextItem(hlist, -1, LVNI_FOCUSED));
+                    if (fd && fd->forwarded)
+                        MessageBeep(0);
+                    else
+                        keylist_show_details(hwnd, fd);
                     return 0;
                 }
             }
@@ -8332,6 +8593,10 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                     hlist, ListView_GetNextItem(hlist, -1, LVNI_SELECTED));
                 if (!disp)
                     break;
+                if (disp->forwarded) {
+                    MessageBeep(0);            /* the target list's order */
+                    break;
+                }
                 int dir = (LOWORD(wParam) == IDC_KEYLIST_MOVEUP) ? -1 : 1;
                 if (pageant_reorder_priv(ptrlen_from_strbuf(disp->blob), dir)) {
                     kageant_save_key_order();
@@ -8344,7 +8609,16 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             if (HIWORD(wParam) == BN_CLICKED ||
                 HIWORD(wParam) == BN_DOUBLECLICKED) {
                 HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
-                int numSelected = ListView_GetSelectedCount(hlist);
+                int numSelected = 0;
+                /* KiTTY: the rows Remove acts on - a forwarded key is not
+                 * removed here */
+                for (int r = -1; (r = ListView_GetNextItem(
+                                      hlist, r, LVNI_SELECTED)) >= 0;) {
+                    struct keylist_display_data *rd =
+                        keylist_row_data(hlist, r);
+                    if (rd && !rd->forwarded)
+                        numSelected++;
+                }
 
                 /* none selected? that was silly */
                 if (numSelected == 0) {
@@ -8392,7 +8666,7 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                         continue;
                     struct keylist_display_data *disp =
                         keylist_row_data(hlist, row);
-                    if (!disp)
+                    if (!disp || disp->forwarded)
                         continue;
                     /* A not-loaded startup entry has nothing in the agent:
                      * Remove drops it from the startup list (memory AND

@@ -504,6 +504,73 @@ static int kfwd_find(kfwd_work *w, char **comment)
     return -1;
 }
 
+/* the Key List's view (kageant_fwd_view_start): the job's front-end part */
+struct kfwd_view_fe {
+    struct kageant_fwd_view *view;
+    void (*done)(struct kageant_fwd_view *v, void *ctx);
+    void *ctx;
+};
+
+static int kfwd_view_state(int st)
+{
+    switch (st) {
+      case KFWD_ST_OK:
+      case KFWD_ST_UNTRUSTED:
+        return KFWD_VIEW_OK;
+      case KFWD_ST_REFUSED:
+      case KFWD_ST_UNKNOWN:
+      case KFWD_ST_LOOP:
+        return KFWD_VIEW_REFUSED;
+      case KFWD_ST_TIMEOUT:
+      case KFWD_ST_BROKEN:
+        return KFWD_VIEW_NOANSWER;
+      default:
+        return KFWD_VIEW_NONE;
+    }
+}
+
+/* every target's key list into the view, each key with its target */
+static void kfwd_view_fill(kfwd_work *w, struct kageant_fwd_view *v)
+{
+    static const unsigned char list_req[] = { SSH2_AGENTC_REQUEST_IDENTITIES };
+    strbuf *all = strbuf_new_nm(), *reply;
+    BinarySource src[1];
+    int *from = NULL, t, i;
+    size_t fromsize = 0, total = 0;
+
+    v->ntargets = w->ntargets;
+    for (t = 0; t < w->ntargets; t++) {
+        unsigned added = 0;
+        if (kfwd_answered(kfwd_exchange(w, t, make_ptrlen(list_req, 1),
+                                        w->list_ms, false, &reply))) {
+            added = kfwd_list_parse(&w->res[t], reply, all,
+                                    make_ptrlen(NULL, 0), NULL, NULL);
+            strbuf_free(reply);
+        }
+        v->target[t] = dupstr(w->targets[t]);
+        v->program[t] = w->res[t].program ? dupstr(w->res[t].program)
+                                          : NULL;
+        v->state[t] = kfwd_view_state(w->res[t].state);
+        for (; added; added--) {
+            sgrowarray(from, fromsize, total);
+            from[total++] = t;
+        }
+    }
+    BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(all));
+    for (i = 0; i < (int)total; i++) {
+        ptrlen blob = get_string(src), cmt = get_string(src);
+        if (get_err(src))
+            break;
+        sgrowarray(v->keys, v->keysize, v->nkeys);
+        v->keys[v->nkeys].blob = strbuf_dup(blob);
+        v->keys[v->nkeys].comment = mkstr(cmt);
+        v->keys[v->nkeys].target = from[i];
+        v->nkeys++;
+    }
+    sfree(from);
+    strbuf_free(all);
+}
+
 static DWORD WINAPI kfwd_thread(void *param)
 {
     static const unsigned char list_req[] = { SSH2_AGENTC_REQUEST_IDENTITIES };
@@ -561,6 +628,9 @@ static DWORD WINAPI kfwd_thread(void *param)
                 strbuf_free(reply);
         }
         break;
+      case KAGEANT_FWD_VIEW:
+        kfwd_view_fill(w, ((struct kfwd_view_fe *)job->fe)->view);
+        break;
     }
 
     EnterCriticalSection(&kfwd_cs);
@@ -614,6 +684,8 @@ static void kfwd_record(kfwd_work *w, int t)
         result = "refused"; reason = "loop";
         break;
       case KFWD_ST_UNTRUSTED:
+        if (w->job->kind == KAGEANT_FWD_VIEW)
+            return;             /* the Key List: kageant is the requester */
         result = "served"; reason = "not-trusted";
         once = false;
         break;
@@ -809,6 +881,55 @@ static void kfwd_start(kageant_fwd_job *job)
     kfwd_queue = w;
     LeaveCriticalSection(&kfwd_cs);
     SetEvent(kfwd_event);
+}
+
+static void kfwd_view_done(kageant_fwd_job *job)
+{
+    struct kfwd_view_fe *fe = (struct kfwd_view_fe *)job->fe;
+    job->fe = NULL;
+    kageant_fwd_job_free(job);
+    fe->done(fe->view, fe->ctx);
+    sfree(fe);
+}
+
+int kageant_fwd_view_start(void (*done)(struct kageant_fwd_view *v,
+                                        void *ctx), void *ctx)
+{
+    kageant_fwd_job *job;
+    struct kfwd_view_fe *fe;
+    if (!kfwd_ready || kfwd_active() <= 0 || pageant_lock_flags())
+        return 0;
+    fe = snew(struct kfwd_view_fe);
+    fe->view = snew(struct kageant_fwd_view);
+    memset(fe->view, 0, sizeof(*fe->view));
+    fe->done = done;
+    fe->ctx = ctx;
+    job = snew(kageant_fwd_job);
+    memset(job, 0, sizeof(*job));
+    job->kind = KAGEANT_FWD_VIEW;
+    job->found = job->target = -1;
+    job->fe = fe;
+    job->op = fe;
+    job->done = kfwd_view_done;
+    kfwd_start(job);
+    return 1;
+}
+
+void kageant_fwd_view_free(struct kageant_fwd_view *v)
+{
+    int i;
+    if (!v)
+        return;
+    for (i = 0; i < v->ntargets; i++) {
+        sfree(v->target[i]);
+        sfree(v->program[i]);
+    }
+    for (i = 0; i < v->nkeys; i++) {
+        strbuf_free(v->keys[i].blob);
+        sfree(v->keys[i].comment);
+    }
+    sfree(v->keys);
+    sfree(v);
 }
 
 void kageant_fwd_init(void)

@@ -4188,6 +4188,8 @@ void kageant_note_keyuse(const char *fingerprint, const char *comment,
     g_flash[use].until = now + KAGEANT_FLASH_MS;
     g_flash[use].allowed = allowed;
     kageant_keylist_flash_changed();     /* windows/pageant.c: repaint + timer */
+    if (holder)
+        kageant_keylist_fwd_refresh();   /* the forwarded keys as they are now */
 }
 
 /* KiTTY: warn ONCE when the in-memory key protection is not working -

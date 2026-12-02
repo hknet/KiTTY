@@ -487,5 +487,8 @@ void kageant_note_keyuse(const char *fingerprint, const char *comment,
                          const struct kageant_dest *dest,
                          const struct kageant_holder *holder);
 void kageant_keylist_flash_changed(void);
+/* windows/pageant.c: an open Key List queries the forwarding targets again
+ * (a forwarded signature, a changed target list) */
+void kageant_keylist_fwd_refresh(void);
 
 #endif /* KITTY_PAGEANT_H */

@@ -287,6 +287,8 @@ enum {
     KAGEANT_FWD_REMOVE,       /* REMOVE_IDENTITY of `key` at the first
                                * target listing it */
     KAGEANT_FWD_REMOVE_ALL,   /* REMOVE_ALL_IDENTITIES to every target */
+    KAGEANT_FWD_VIEW,         /* every target's key list for the Key List
+                               * (kitty_agentfwd.h, kageant_fwd_view_start) */
 };
 typedef struct kageant_fwd_job kageant_fwd_job;
 struct kageant_fwd_job {
@@ -307,6 +309,7 @@ struct kageant_fwd_job {
     char *holder;             /* FIND, SIGN, REMOVE: "<target> (<program>)" */
     char *holder_target;      /* FIND, SIGN, REMOVE: the target */
     char *holder_program;     /* and its program's path, NULL not read */
+    void *fe;                 /* VIEW: the front end's own, freed by it */
     strbuf *reply;            /* SIGN, REMOVE: the target's answer, checked
                                * by the front end. NULL = no answer */
     /* the core's */

@@ -31,6 +31,37 @@ enum {
 int kageant_fwd_probe(const char *target, char **program, char **signer,
                       int *trusted);
 
+/* The Key List's view of the targets: every target's key list, judged and
+ * waited for as a client's key list is, with the target each key came from
+ * (a key two targets list: the first). A target served under "any program"
+ * writes no record 164 served here: kageant itself is the requester. */
+enum {
+    KFWD_VIEW_NONE,         /* no such pipe or window now */
+    KFWD_VIEW_OK,           /* answered: its keys are in the view */
+    KFWD_VIEW_NOANSWER,     /* no answer in time, or no valid one */
+    KFWD_VIEW_REFUSED,      /* not trusted, not readable, or kageant */
+};
+struct kageant_fwd_vkey {
+    strbuf *blob;
+    char *comment;
+    int target;             /* its index in the view's targets */
+};
+struct kageant_fwd_view {
+    int ntargets;
+    char *target[KAGEANT_FWD_MAX_TARGETS];
+    char *program[KAGEANT_FWD_MAX_TARGETS];   /* path, NULL not read */
+    int state[KAGEANT_FWD_MAX_TARGETS];       /* KFWD_VIEW_* */
+    struct kageant_fwd_vkey *keys;
+    int nkeys;
+    size_t keysize;
+};
+/* 1: started, done(view, ctx) follows on the main thread, the view is the
+ * callee's (kageant_fwd_view_free). 0: not started - no target, Windows XP,
+ * or the agent locked (a locked agent forwards nothing). */
+int kageant_fwd_view_start(void (*done)(struct kageant_fwd_view *v,
+                                        void *ctx), void *ctx);
+void kageant_fwd_view_free(struct kageant_fwd_view *v);
+
 /* A refused target (not trusted), once per target and program per run:
  * set by the front end to show the notice. */
 extern void (*kageant_fwd_refused_hook)(const char *target,
