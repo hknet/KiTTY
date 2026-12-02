@@ -26,7 +26,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   holds its pipe or window (`forwardholders` `any`: every program, with a
   warning per request). The Key List shows the forwarded keys with the
   program holding them (column **Held by**). Key details and Remove work
-  for them. The agent log records each use and confirmation of a
+  for them. A pipe target gets the client's session-binds first (not
+  after an RSA host key), so KeeAgent's destination constraints apply to
+  forwarded requests. The agent log records each use and confirmation of a
   forwarded key (event IDs 165, 166) and a refused or silent target
   (164). Windows Vista and later.
 

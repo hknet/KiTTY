@@ -20,7 +20,14 @@
  *   - the key list waits per target (forwardlistwait, 1-30 s), a signature
  *     and a removal wait forwardsignwait (5-300 s);
  *   - every answer is checked for its length and form before the core gets
- *     it.
+ *     it;
+ *   - a pipe target gets the client's session-binds first, on the same
+ *     connection, each answered before the next: a target that enforces
+ *     destination rules (KeeAgent) checks the request as kageant does. A
+ *     target without the extension refuses them and gets the request
+ *     unbound. A window target gets none: every window message is a
+ *     connection of its own. None either after a server with an RSA host
+ *     key (pageant.c fwdop_new).
  *
  * The thread touches no state of kageant: it works on a copy of the
  * settings taken when the job starts. Finished jobs go to a queue. One
@@ -315,6 +322,37 @@ static int kfwd_window_exchange(kfwd_work *w, struct kfwd_result *r,
     return st;
 }
 
+/* One message on an open pipe and its answer (*reply, set only for
+ * KFWD_ST_OK) before the deadline */
+static int kfwd_roundtrip(HANDLE h, ptrlen req, DWORD start, DWORD ms,
+                          strbuf **reply)
+{
+    unsigned char len4[4];
+    DWORD n;
+    int st;
+
+    *reply = NULL;
+    PUT_32BIT_MSB_FIRST(len4, req.len);
+    if ((st = kfwd_io(h, true, len4, 4, start, ms)) != KFWD_ST_OK ||
+        (st = kfwd_io(h, true, (void *)req.ptr, (DWORD)req.len, start,
+                      ms)) != KFWD_ST_OK ||
+        (st = kfwd_io(h, false, len4, 4, start, ms)) != KFWD_ST_OK)
+        return st;
+    n = GET_32BIT_MSB_FIRST(len4);
+    if (!n || n > AGENT_MAX_MSGLEN)
+        return KFWD_ST_BROKEN;
+    {
+        strbuf *sb = strbuf_new_nm();
+        void *p = strbuf_append(sb, n);
+        st = kfwd_io(h, false, p, n, start, ms);
+        if (st == KFWD_ST_OK)
+            *reply = sb;
+        else
+            strbuf_free(sb);
+    }
+    return st;
+}
+
 /* The request to target t and its answer (*reply, NULL unless the result
  * is KFWD_ST_OK or _UNTRUSTED). ms: the wait for the whole exchange. The
  * target's result keeps the worst state of the job. */
@@ -324,9 +362,8 @@ static int kfwd_exchange(kfwd_work *w, int t, ptrlen req, DWORD ms,
     struct kfwd_result *r = &w->res[t];
     const char *name = w->targets[t];
     DWORD start = GetTickCount(), n;
-    unsigned char len4[4];
     HANDLE h;
-    int judged = KFWD_ST_OK, st;
+    int judged = KFWD_ST_OK, st = KFWD_ST_OK;
 
     *reply = NULL;
     if (!strcmp(name, KAGEANT_FWD_WINDOW)) {
@@ -359,24 +396,22 @@ static int kfwd_exchange(kfwd_work *w, int t, ptrlen req, DWORD ms,
         st = judged;
         goto out;
     }
-    PUT_32BIT_MSB_FIRST(len4, req.len);
-    if ((st = kfwd_io(h, true, len4, 4, start, ms)) == KFWD_ST_OK &&
-        (st = kfwd_io(h, true, (void *)req.ptr, (DWORD)req.len, start,
-                      ms)) == KFWD_ST_OK &&
-        (st = kfwd_io(h, false, len4, 4, start, ms)) == KFWD_ST_OK) {
-        n = GET_32BIT_MSB_FIRST(len4);
-        if (!n || n > AGENT_MAX_MSGLEN) {
-            st = KFWD_ST_BROKEN;
-        } else {
-            strbuf *sb = strbuf_new_nm();
-            void *p = strbuf_append(sb, n);
-            st = kfwd_io(h, false, p, n, start, ms);
+    if (w->job->binds) {
+        BinarySource src[1];
+        BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(w->job->binds));
+        while (st == KFWD_ST_OK && get_avail(src)) {
+            ptrlen bind = get_string(src);
+            strbuf *ans;
+            if (get_err(src))
+                break;
+            /* any answer will do: a refusal leaves the request unbound */
+            st = kfwd_roundtrip(h, bind, start, ms, &ans);
             if (st == KFWD_ST_OK)
-                *reply = sb;
-            else
-                strbuf_free(sb);
+                strbuf_free(ans);
         }
     }
+    if (st == KFWD_ST_OK)
+        st = kfwd_roundtrip(h, req, start, ms, reply);
     CloseHandle(h);
     if (st == KFWD_ST_OK)
         st = judged;

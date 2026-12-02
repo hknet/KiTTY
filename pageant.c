@@ -92,6 +92,9 @@ struct PageantKeyRequestNode {
 typedef struct PageantBinding {
     strbuf *hostkey;            /* the server's host key blob */
     strbuf *sid;                /* the session id the server signed */
+    strbuf *sig;                /* the server's signature over sid: passed
+                                 * on to a forwarding target with the rest
+                                 * (PageantFwdOp binds) */
     bool forwarding;            /* bound for agent forwarding, not a login */
     char *host;                 /* the client's name for the server
                                  * (session-bind-host-v00@kapper.net), NULL
@@ -1188,6 +1191,7 @@ void pageant_unregister_client(PageantClient *pc)
     for (size_t i = 0; i < info->nbindings; i++) {
         strbuf_free(info->bindings[i].hostkey);
         strbuf_free(info->bindings[i].sid);
+        strbuf_free(info->bindings[i].sig);
         sfree(info->bindings[i].host);
     }
     sfree(pc->info);
@@ -2224,6 +2228,8 @@ void kageant_fwd_job_free(kageant_fwd_job *job)
         strbuf_free(job->keys);
     if (job->reply)
         strbuf_free(job->reply);
+    if (job->binds)
+        strbuf_free(job->binds);
     sfree(job->keyfp);
     sfree(job->comment);
     sfree(job->holder);
@@ -2255,6 +2261,8 @@ struct PageantFwdOp {
     strbuf *bind_hostkey[KAGEANT_MAX_BINDINGS];   /* when the request came */
     bool bind_fwd[KAGEANT_MAX_BINDINGS];
     char *bind_host[KAGEANT_MAX_BINDINGS];
+    strbuf *binds;                  /* the same binds as a target gets them
+                                     * (kageant_fwd_job), NULL none */
     unsigned char failure_type;
     PageantAsyncOp pao;
 };
@@ -2322,6 +2330,8 @@ static void fwd_start(PageantFwdOp *fo, int kind)
         job->key = strbuf_dup(ptrlen_from_strbuf(fo->key));
     if (fo->keyfp)
         job->keyfp = dupstr(fo->keyfp);
+    if (fo->binds)
+        job->binds = strbuf_dup(ptrlen_from_strbuf(fo->binds));
     if (kind == KAGEANT_FWD_SIGN) {
         job->request = strbuf_dup(ptrlen_from_strbuf(fo->request));
         job->target = fo->job ? fo->job->found : -1;
@@ -2352,6 +2362,8 @@ static void fwdop_free(PageantAsyncOp *pao)
         strbuf_free(fo->bind_hostkey[i]);
         sfree(fo->bind_host[i]);
     }
+    if (fo->binds)
+        strbuf_free(fo->binds);
     sfree(fo);
 }
 
@@ -2570,6 +2582,39 @@ static PageantAsyncOp *fwdop_new(PageantClient *pc,
         fo->bind_fwd[bi] = pc->info->bindings[bi].forwarding;
         fo->bind_host[bi] = pc->info->bindings[bi].host ?
             dupstr(pc->info->bindings[bi].host) : NULL;
+    }
+    /* each binding as the client sent it, a session-bind@openssh.com
+     * message of its own: a target that enforces destination rules
+     * (KeeAgent) checks the request against these, as kageant does.
+     * All or none: a chain with a hop left out would let a target's rule
+     * pass a request that came through another server. None when a host
+     * key is RSA: the server signs the binding with rsa-sha2-256/512,
+     * which KeeAgent 0.13.8 checks as ssh-rsa only. Its error path stops
+     * the connection (WerFault in KeePass).
+     * Unbound, such a target refuses to sign with a key that has
+     * destination rules: leaving the bindings out never allows more. */
+    bool rsa = false;
+    for (size_t bi = 0; bi < fo->nbind; bi++) {
+        BinarySource src[1];
+        BinarySource_BARE_INIT_PL(
+            src, ptrlen_from_strbuf(pc->info->bindings[bi].hostkey));
+        if (ptrlen_eq_string(get_string(src), "ssh-rsa"))
+            rsa = true;
+    }
+    if (fo->nbind && !rsa) {
+        fo->binds = strbuf_new_nm();
+        for (size_t bi = 0; bi < fo->nbind; bi++) {
+            PageantBinding *b = &pc->info->bindings[bi];
+            strbuf *m = strbuf_new_nm();
+            put_byte(m, SSH2_AGENTC_EXTENSION);
+            put_stringz(m, "session-bind@openssh.com");
+            put_stringpl(m, ptrlen_from_strbuf(b->hostkey));
+            put_stringpl(m, ptrlen_from_strbuf(b->sid));
+            put_stringpl(m, ptrlen_from_strbuf(b->sig));
+            put_bool(m, b->forwarding);
+            put_stringpl(fo->binds, ptrlen_from_strbuf(m));
+            strbuf_free(m);
+        }
     }
     fo->failure_type = failure_type;
     fo->crLine = 0;
@@ -3835,6 +3880,7 @@ static PageantAsyncOp *pageant_make_op(
             PageantBinding *b = &info->bindings[info->nbindings++];
             b->hostkey = strbuf_dup(hostkey);
             b->sid = strbuf_dup(sid);
+            b->sig = strbuf_dup(sig);
             b->forwarding = forwarding;
             b->host = NULL;
             b->port = 0;

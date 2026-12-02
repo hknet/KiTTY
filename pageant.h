@@ -297,6 +297,10 @@ struct kageant_fwd_job {
     strbuf *request;          /* SIGN: the client's SIGN_REQUEST */
     int target;               /* SIGN: the target FIND returned */
     unsigned long req_pid;    /* the requester, 0 when not known */
+    strbuf *binds;            /* the client's session-binds, each a
+                               * string holding one session-bind@openssh.com
+                               * message, sent ahead of the request on a
+                               * pipe target's connection. NULL none */
     char *keyfp;              /* FIND, SIGN, REMOVE: the key's SHA-256
                                * fingerprint, for the records */
     /* the front end's answer */
