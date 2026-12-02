@@ -285,6 +285,23 @@ struct kitty_auditchain_verify_in {
  * holder of the run key, who could as well have signed it right: full
  * reports it too. The Event Log copies are checked the same way along the
  * chain of their prev fields (kac_events). */
+/* Counts of the last verification, for the test door
+ * KITTY_TEST_VERIFYLOG_TIMES (kitty_auditverify.c) */
+struct kitty_auditchain_stats {
+    unsigned long sigchecks;     /* signatures checked */
+    size_t events;               /* agent events read */
+    size_t notinfile;            /* events that are not their file line */
+    size_t ends;                 /* of those, checked by their signature */
+    size_t otherkeys, filekeys;  /* run keys of other files, of this one */
+};
+extern struct kitty_auditchain_stats kitty_auditchain_stats;
+#include "kitty_buildlabel.h"
+#ifdef KITTY_TEST_BUILD_LABEL
+void kitty_auditchain_trace(const char *fmt, ...);
+#else
+#define kitty_auditchain_trace(...) ((void)0)
+#endif
+
 int kitty_auditchain_verify(const struct kitty_auditchain_verify_in *in,
                             struct strbuf *out);
 

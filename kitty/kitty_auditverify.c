@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "kitty_auditchain.h"
+#include "kitty_buildlabel.h"   /* KITTY_TEST_BUILD_LABEL: the test door */
 #include "kitty_auditverify.h"
 #include "kitty_auditlog.h"     /* KITTY_AUDIT_EVENT_SOURCE, _LOG */
 #include "kitty_text.h"
@@ -446,6 +447,9 @@ int kitty_auditverify(const char *path, const char *evtx,
     char *where = NULL, *whereagent = NULL, *whereapp = NULL, *full;
     int gen, code, have = 0;
     DWORD err = 0, n;
+#ifdef KITTY_TEST_BUILD_LABEL
+    DWORD t0 = GetTickCount(), t1, t2;
+#endif
 
     /* the anchors carry the full path kageant wrote to */
     n = GetFullPathNameA(path, 0, NULL, NULL);
@@ -458,6 +462,7 @@ int kitty_auditverify(const char *path, const char *evtx,
     base = strrchr(path, '\\');
     base = base ? base + 1 : path;
     memset(&s, 0, sizeof(s));
+    kitty_auditchain_trace("start: %s", path);
     /* the anchors and the events, BEFORE the files: a record the running
      * kageant writes meanwhile is then in the file, never an anchor beyond
      * its end */
@@ -490,6 +495,7 @@ int kitty_auditverify(const char *path, const char *evtx,
                 s.since = av_oldest(L"" KITTY_AUDIT_EVENT_LOG,
                                     AV_QUERY_CHANNEL);
             }
+            kitty_auditchain_trace("query %s", whereapp);
             if (av_query(&s, whereapp, L"Application", AV_QUERY_CHANNEL)) {
                 if (!have)
                     s.since = av_oldest(L"Application", AV_QUERY_CHANNEL);
@@ -504,6 +510,9 @@ int kitty_auditverify(const char *path, const char *evtx,
         }
     }
 
+#ifdef KITTY_TEST_BUILD_LABEL
+    t1 = GetTickCount();
+#endif
     /* the generations, oldest first, then the active file */
     for (gen = 99; gen >= 0; gen--) {
         char *p = gen ? dupprintf("%s.%d", path, gen) : dupstr(path);
@@ -563,7 +572,22 @@ int kitty_auditverify(const char *path, const char *evtx,
     in.anchors_where = where ? where : KT_KAC_WHERE_NONE;
     in.path = path;
     in.live_run = live_run;
+    memset(&kitty_auditchain_stats, 0, sizeof(kitty_auditchain_stats));
+#ifdef KITTY_TEST_BUILD_LABEL
+    t2 = GetTickCount();
+#endif
+    kitty_auditchain_trace("event log %lu ms (%u anchors, %u events), files "
+                           "%lu ms", (unsigned long)(t1 - t0), (unsigned)s.n,
+                           (unsigned)s.ne, (unsigned long)(t2 - t1));
     code = kitty_auditchain_verify(&in, out);
+    kitty_auditchain_trace("check %lu ms (%lu signatures; %u events not "
+                           "their line, %u checked, keys %u other, %u this "
+                           "file)", (unsigned long)(GetTickCount() - t2),
+                           kitty_auditchain_stats.sigchecks,
+                           (unsigned)kitty_auditchain_stats.notinfile,
+                           (unsigned)kitty_auditchain_stats.ends,
+                           (unsigned)kitty_auditchain_stats.otherkeys,
+                           (unsigned)kitty_auditchain_stats.filekeys);
 
     for (i = 0; i < nf; i++) {
         sfree(bufs[i]);

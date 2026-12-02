@@ -6,14 +6,17 @@
  * Plain C over PuTTY's crypto and utils, no Win32: test/test_auditchain.c
  * links this file alone.
  */
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "putty.h"
 #include "ssh.h"
 #include "mpint.h"
 
 #include "kitty_auditchain.h"
+#include "kitty_buildlabel.h"   /* KITTY_TEST_BUILD_LABEL: the test door */
 #include "kitty_text.h"
 #define KITTY_EVENTIDS_TABLE        /* the field list of every agent ID */
 #include "kitty_eventids.h"
@@ -176,6 +179,32 @@ void kitty_auditchain_sign(struct ssh_key *key, const void *data, size_t len,
     strbuf_free(sb);
 }
 
+struct kitty_auditchain_stats kitty_auditchain_stats;
+
+#ifdef KITTY_TEST_BUILD_LABEL
+/* Test builds, KITTY_TEST_VERIFYLOG_TIMES=<file>: one line per step of a
+ * verification, with the time since the first, appended and flushed at
+ * once (a run stopped from outside keeps its lines). */
+void kitty_auditchain_trace(const char *fmt, ...)
+{
+    static clock_t t0;
+    const char *path = getenv("KITTY_TEST_VERIFYLOG_TIMES");
+    FILE *fp;
+    va_list ap;
+    if (!path || !*path || !(fp = fopen(path, "a")))
+        return;
+    if (!t0)
+        t0 = clock();
+    fprintf(fp, "test: %lu ms: ",
+            (unsigned long)((clock() - t0) * 1000 / CLOCKS_PER_SEC));
+    va_start(ap, fmt);
+    vfprintf(fp, fmt, ap);
+    va_end(ap);
+    fputs("\n", fp);
+    fclose(fp);
+}
+#endif
+
 int kitty_auditchain_verify_sig(const unsigned char pub[KITTY_AUDITCHAIN_PUBLEN],
                                 const void *data, size_t len,
                                 const unsigned char sig[KITTY_AUDITCHAIN_SIGLEN])
@@ -183,6 +212,7 @@ int kitty_auditchain_verify_sig(const unsigned char pub[KITTY_AUDITCHAIN_PUBLEN]
     strbuf *pb = strbuf_new(), *sb = strbuf_new();
     ssh_key *k;
     int ok = 0;
+    kitty_auditchain_stats.sigchecks++;
     put_stringz(pb, ssh_ecdsa_ed25519.ssh_id);
     put_string(pb, pub, KITTY_AUDITCHAIN_PUBLEN);
     k = ssh_key_new_pub(&ssh_ecdsa_ed25519, ptrlen_from_strbuf(pb));
@@ -1357,37 +1387,65 @@ struct kac_ev {
 
 static struct kac_ev *kac_sort_ev;
 
+/* A time 2026-12-02T13:10:09Z as seconds (days from 1970 by the civil
+ * calendar), -1 when it does not read */
+static long long kac_secs(const char *t)
+{
+    int y, mo, d, h, mi, se;
+    long long yy, era, yoe, doy, doe;
+    if (!t || sscanf(t, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi,
+                     &se) != 6 || mo < 1 || mo > 12)
+        return -1;
+    yy = y - (mo <= 2);
+    era = (yy >= 0 ? yy : yy - 399) / 400;
+    yoe = yy - era * 400;
+    doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return ((era * 146097 + doe - 719468) * 24 + h) * 3600 + mi * 60 + se;
+}
+
+/* Whether a time lies in a run of this file, from its first line to its
+ * last (a run without a stop line: to now), with 2 s on either side: the
+ * Event Log stamps an event a little after its line. A time that does not
+ * read: yes. */
+static int kac_in_runs(const struct kac_ctx *c, const char *t)
+{
+    long long ts = kac_secs(t), a, b;
+    size_t j;
+    if (ts < 0)
+        return 1;
+    for (j = 0; j < c->nruns; j++) {
+        const struct kac_run *r = &c->runs[j];
+        a = kac_secs(r->start_ts);
+        b = r->has_stop ? kac_secs(r->stop_ts) : -1;
+        if (a < 0 || (ts >= a - 2 && (!r->has_stop || b < 0 || ts <= b + 2)))
+            return 1;
+    }
+    return 0;
+}
+
 static int kac_ev_hash_cmp(const void *a, const void *b)
 {
     return strcmp(kac_sort_ev[*(const size_t *)a].hash,
                   kac_sort_ev[*(const size_t *)b].hash);
 }
 
-/* The other agent events against their runs and the file. An event whose
- * bytes are its line's is that line, whose signature the walk checked. Any
- * other is checked by its signature: under a run of another log file it is
- * that log's. Under a run of this file it must have its line here. Signed
- * by no run known and written while a run of this file was writing, it is
- * forged or edited. The events form chains by their prev fields: only the
- * end of a chain is checked by its signature, the events it binds take its
- * run. A forged event added anywhere is the end of a chain of its own. */
-static void kac_events(struct kac_ctx *c)
+/* A run key of another log file */
+struct kac_oth {
+    char id[KITTY_AUDITCHAIN_RUNLEN + 8];
+    unsigned char pub[KITTY_AUDITCHAIN_PUBLEN];
+};
+
+/* The run keys of the other log files, from their anchors that are signed
+ * by those keys. Read only when an event needs them: each anchor costs a
+ * signature check. An Event Log can hold the anchors of a thousand runs. */
+static void kac_other_runs(struct kac_ctx *c, struct kac_oth **othp,
+                           size_t *nothp, size_t *othsizep)
 {
     const struct kitty_auditchain_verify_in *in = c->in;
-    struct { char id[KITTY_AUDITCHAIN_RUNLEN + 8];
-             unsigned char pub[KITTY_AUDITCHAIN_PUBLEN]; } *oth = NULL;
-    size_t noth = 0, othsize = 0, i, j, k;
-    unsigned long long nok = 0, minseq = 0;
-    struct kac_ev *ev = NULL;
-    size_t nev = 0, evsize = 0;
+    struct kac_oth *oth = *othp;
+    size_t noth = *nothp, othsize = *othsizep, i, j;
 
-    for (i = 0; i < c->n; i++)
-        if (c->l[i].chained && !c->l[i].fragment &&
-            (!minseq || c->l[i].seq < minseq))
-            minseq = c->l[i].seq;
-
-    /* the run keys of the other log files, from their anchors that are
-     * signed by those keys */
     for (i = 0; i < in->nanchors; i++) {
         const char *const *v = in->anchors[i].v;
         unsigned char pub[KITTY_AUDITCHAIN_PUBLEN], sig[KITTY_AUDITCHAIN_SIGLEN];
@@ -1417,6 +1475,36 @@ static void kac_events(struct kac_ctx *c)
         memcpy(oth[noth].pub, pub, sizeof(pub));
         noth++;
     }
+
+    *othp = oth;
+    *nothp = noth;
+    *othsizep = othsize;
+}
+
+/* The other agent events against their runs and the file. An event whose
+ * bytes are its line's is that line, whose signature the walk checked. Any
+ * other is checked by its signature: under a run of another log file it is
+ * that log's. Under a run of this file it must have its line here. Signed
+ * by no run known and written while a run of this file was writing, it is
+ * forged or edited. The events form chains by their prev fields: only the
+ * end of a chain is checked by its signature, the events it binds take its
+ * run. A forged event added anywhere is the end of a chain of its own. An
+ * event outside every run of this file is not checked by its signature:
+ * whoever signed it, the report stays the same. */
+static void kac_events(struct kac_ctx *c)
+{
+    const struct kitty_auditchain_verify_in *in = c->in;
+    struct kac_oth *oth = NULL;
+    size_t noth = 0, othsize = 0, i, j, k;
+    int othread = 0;
+    unsigned long long nok = 0, minseq = 0;
+    struct kac_ev *ev = NULL;
+    size_t nev = 0, evsize = 0;
+
+    for (i = 0; i < c->n; i++)
+        if (c->l[i].chained && !c->l[i].fragment &&
+            (!minseq || c->l[i].seq < minseq))
+            minseq = c->l[i].seq;
 
     /* phase 1: the events that are their file line pass; the others are
      * kept with their signed line, its full hash and their prev */
@@ -1489,6 +1577,9 @@ static void kac_events(struct kac_ctx *c)
             }
         }
         sfree(byhash);
+        kitty_auditchain_stats.events = in->nevents;
+        kitty_auditchain_stats.notinfile = nev;
+        kitty_auditchain_stats.filekeys = c->nruns;
         for (k = 0; k < 2; k++)          /* the chain ends, then the rest */
             for (i = 0; i < nev; i++) {
                 struct kac_ev *u = &ev[i];
@@ -1497,11 +1588,19 @@ static void kac_events(struct kac_ctx *c)
                 long v;
                 if (u->done || (k == 0 && u->haschild))
                     continue;
+                /* Outside every run of this file the report is the same
+                 * whoever signed the event: another file's, or no run's,
+                 * which is a problem only inside a run of this file. A run
+                 * of this file signs only inside its own run. Its signature
+                 * is not checked then: an Event Log with the events of
+                 * hundreds of runs took minutes for a check against every
+                 * run key. Its chain's other events are checked on their
+                 * own. */
+                if (!kac_in_runs(c, u->e->time)) {
+                    u->done = 1;
+                    continue;
+                }
                 if (u->sigform) {
-                    for (j = 0; j < noth && !who; j++)
-                        if (kitty_auditchain_verify_sig(oth[j].pub, u->line->s,
-                                                        u->line->len, u->sig))
-                            who = 1;
                     for (j = 0; j < c->nruns && !who; j++)
                         if (c->runs[j].have_pub &&
                             kitty_auditchain_verify_sig(c->runs[j].pub,
@@ -1511,10 +1610,25 @@ static void kac_events(struct kac_ctx *c)
                             who = 2;
                             mine = &c->runs[j];
                         }
+                    if (!who && !othread) {
+                        kac_other_runs(c, &oth, &noth, &othsize);
+                        othread = 1;
+                    }
+                    for (j = 0; j < noth && !who; j++)
+                        if (kitty_auditchain_verify_sig(oth[j].pub, u->line->s,
+                                                        u->line->len, u->sig))
+                            who = 1;
                 }
                 u->done = 1;
                 u->who = who;
                 u->mine = mine;
+                kitty_auditchain_stats.ends++;
+#ifdef KITTY_TEST_BUILD_LABEL
+                if (!(kitty_auditchain_stats.ends % 200))
+                    kitty_auditchain_trace("%u events checked, %lu signatures",
+                                           (unsigned)kitty_auditchain_stats.ends,
+                                           kitty_auditchain_stats.sigchecks);
+#endif
                 if (!who)
                     continue;
                 for (v = u->parent; v >= 0 && !ev[v].done; v = ev[v].parent) {
@@ -1565,6 +1679,7 @@ static void kac_events(struct kac_ctx *c)
             }
         }
     }
+    kitty_auditchain_stats.otherkeys = noth;
     sfree(ev);
     if (nok) {
         char n[24];
@@ -1594,11 +1709,19 @@ int kitty_auditchain_verify(const struct kitty_auditchain_verify_in *in,
     kac_split(&c);
     kac_mark_fragments(&c);
     kac_index(&c);
+    kitty_auditchain_trace("lines split: %u", (unsigned)c.n);
     kac_presign(&c);
+    kitty_auditchain_trace("presign: %lu signatures",
+                           kitty_auditchain_stats.sigchecks);
     kac_walk(&c);
+    kitty_auditchain_trace("walk: %lu signatures, %u runs",
+                           kitty_auditchain_stats.sigchecks,
+                           (unsigned)c.nruns);
     kac_rotation(&c);
     if (in->have_anchors) {
         kac_anchors(&c);
+        kitty_auditchain_trace("anchors: %lu signatures",
+                               kitty_auditchain_stats.sigchecks);
         kac_events(&c);
     }
 
