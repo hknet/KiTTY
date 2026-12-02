@@ -16,6 +16,19 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   creates no Pageant window, so KeePass with KeeAgent serves its keys
   whether KeePass starts before or after kageant. Programs built on PuTTY
   before 0.75 then reach this other program, not our kageant!
+- **kageant forwards to other SSH agents** (kageant Settings > Forwarding,
+  `[Agent] forwardtargetN`, also Group Policy): KeePass with KeeAgent,
+  Bitwarden, gpg-agent or another program's Pageant window. kageant lists
+  their keys after its own. A signature or a removal for a key it does not
+  hold goes to the first target that lists the key, after kageant's
+  confirmation and destination rules. A target is served only while a
+  KiTTY++ program or a program on the trusted list with the role `agent`
+  holds its pipe or window (`forwardholders` `any`: every program, with a
+  warning per request). The Key List shows the forwarded keys with the
+  program holding them (column **Held by**). Key details and Remove work
+  for them. The agent log records each use and confirmation of a
+  forwarded key (event IDs 165, 166) and a refused or silent target
+  (164). Windows Vista and later.
 
 ### Fixed
 

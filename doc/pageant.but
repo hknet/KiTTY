@@ -132,6 +132,12 @@ it. With several, the most urgent one comes first and \q{(+1)} counts
 the others. Remove, Move up, Move down and dragging act on the key and
 every certificate of it.
 
+\b \q{Held by}, only while a forwarding target is set
+(\k{pageant-forwarding}): empty for kageant's own keys. A key another
+agent holds shows the program and its pipe or window,
+\c{KeePass.exe (\\\\.\\pipe\\openssh-ssh-agent)}, with \q{(no answer)}
+when that target did not answer in time.
+
 \S{pageant-mainwin-certnotices} Certificate notices
 
 kageant checks the validity of its certificates shortly after keys are
@@ -1011,6 +1017,19 @@ an answer in time is left out of that key list. \q{Sign wait} (5 to
 300 s, default 60): a signature or a removal without an answer in time
 fails. A sign wait above the server's login time limit (OpenSSH
 \c{LoginGraceTime}) has no effect.
+
+The key list shows the targets' keys after kageant's own, in the order a
+program gets them, with the column \q{Held by}. It shows the keys of the
+last query at once and queries the targets again when it opens, after
+OK on the Forwarding page and after a forwarded signature: the line
+under the list reads \q{Forwarded keys as of 14:32:10}. A target without
+an answer in time keeps its rows, marked \q{(no answer)}. These rows
+cannot be moved. \q{Remove} removes the key at the agent holding it,
+after a question with that agent. Key details shows the agent in place
+of the state. \q{Restrict...} sets destination rules for the key,
+checked before a request goes to the target (\k{pageant-destination}):
+without a session-bind a forwarded key is listed, but signs nothing, as
+kageant's own keys.
 
 The settings are \c{forwardtarget}\e{N}, \c{forwardlistwait} and
 \c{forwardsignwait} in the \c{[Agent]} section of kitty.ini. A policy's
