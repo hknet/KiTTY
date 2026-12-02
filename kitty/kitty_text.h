@@ -3647,6 +3647,10 @@
 #define KT_KAKEYS_HELDBY_FMT                         "%s (%s)"
 #define KT_KAKEYS_FWD_ASOF_FMT                       "Forwarded keys as of %s"
 #define KT_KAKEYS_FWD_NOANSWER                       "(no answer)"
+/* Remove on forwarded rows: the key goes at the agent holding it (the Held
+ * by cell) */
+#define KT_KAKEYS_REMOVE_FWD_ONE_Q_FMT               "Remove the selected key from %s?"
+#define KT_KAKEYS_REMOVE_FWD_MANY_Q_FMT              "Remove the %d selected keys? Keys another agent holds are removed there."
 /* Key details of a forwarded key, its State line: the Held by cell */
 #define KT_KAKEYS_DETAIL_HELDBY_FMT                  "Held by: %s"
 /* the key list's right-click menu (moved there from the tray menu) */

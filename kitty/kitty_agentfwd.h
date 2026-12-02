@@ -62,6 +62,14 @@ int kageant_fwd_view_start(void (*done)(struct kageant_fwd_view *v,
                                         void *ctx), void *ctx);
 void kageant_fwd_view_free(struct kageant_fwd_view *v);
 
+/* The Key List's Remove of a forwarded key: REMOVE_IDENTITY to the first
+ * target listing it, judged as a client's removal is. 1: started,
+ * done(ok, ctx) follows on the main thread, ok when the target answered
+ * SSH_AGENT_SUCCESS. 0: not started (no target, Windows XP, the agent
+ * locked). */
+int kageant_fwd_remove_start(ptrlen blob, const char *keyfp,
+                             void (*done)(int ok, void *ctx), void *ctx);
+
 /* A refused target (not trusted), once per target and program per run:
  * set by the front end to show the notice. */
 extern void (*kageant_fwd_refused_hook)(const char *target,

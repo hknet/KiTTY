@@ -915,6 +915,46 @@ int kageant_fwd_view_start(void (*done)(struct kageant_fwd_view *v,
     return 1;
 }
 
+/* the Key List's removal: the job's front-end part */
+struct kfwd_remove_fe {
+    void (*done)(int ok, void *ctx);
+    void *ctx;
+};
+
+static void kfwd_remove_done(kageant_fwd_job *job)
+{
+    struct kfwd_remove_fe *fe = (struct kfwd_remove_fe *)job->fe;
+    int ok = job->found >= 0 && job->reply && job->reply->len == 1 &&
+        job->reply->u[0] == SSH_AGENT_SUCCESS;
+    job->fe = NULL;
+    kageant_fwd_job_free(job);
+    fe->done(ok, fe->ctx);
+    sfree(fe);
+}
+
+int kageant_fwd_remove_start(ptrlen blob, const char *keyfp,
+                             void (*done)(int ok, void *ctx), void *ctx)
+{
+    kageant_fwd_job *job;
+    struct kfwd_remove_fe *fe;
+    if (!kfwd_ready || kfwd_active() <= 0 || pageant_lock_flags())
+        return 0;
+    fe = snew(struct kfwd_remove_fe);
+    fe->done = done;
+    fe->ctx = ctx;
+    job = snew(kageant_fwd_job);
+    memset(job, 0, sizeof(*job));
+    job->kind = KAGEANT_FWD_REMOVE;
+    job->found = job->target = -1;
+    job->key = strbuf_dup(blob);
+    job->keyfp = keyfp ? dupstr(keyfp) : NULL;
+    job->fe = fe;
+    job->op = fe;
+    job->done = kfwd_remove_done;
+    kfwd_start(job);
+    return 1;
+}
+
 void kageant_fwd_view_free(struct kageant_fwd_view *v)
 {
     int i;

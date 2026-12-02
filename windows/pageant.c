@@ -2009,7 +2009,40 @@ static void keylist_fwd_rows(HWND hlist, struct keylist_update_ctx *ctx)
         disp->forwarded = 1;
         disp->heldby = keylist_fwd_heldby(keylist_fwd, vk->target);
         keylist_insert_row(hlist, ctx->index++, disp);
+        ctx->enable_remove_controls = true;   /* it goes at the target */
     }
+}
+
+/* Remove on a forwarded row: the record when the target removed it, then
+ * the targets queried again */
+struct keylist_fwd_rm {
+    char *fp, *comment;
+};
+
+static void keylist_fwd_removed(int ok, void *vctx)
+{
+    struct keylist_fwd_rm *rm = (struct keylist_fwd_rm *)vctx;
+    if (ok)
+        kageant_audit_use("remove", rm->fp, rm->comment, "done", "gui", 0);
+    sfree(rm->fp);
+    sfree(rm->comment);
+    sfree(rm);
+    kageant_keylist_fwd_refresh();
+}
+
+/* 1 started, 0 not (the agent locked, no target) */
+static int keylist_fwd_remove(const struct keylist_display_data *disp)
+{
+    struct keylist_fwd_rm *rm = snew(struct keylist_fwd_rm);
+    ptrlen blob = ptrlen_from_strbuf(disp->blob);
+    rm->fp = kageant_record_fp_of_blob(blob);
+    rm->comment = dupstr(disp->comment->s);
+    if (kageant_fwd_remove_start(blob, rm->fp, keylist_fwd_removed, rm))
+        return 1;
+    sfree(rm->fp);
+    sfree(rm->comment);
+    sfree(rm);
+    return 0;
 }
 
 /* the line under the list: the forwarded keys' time, the settings file of
@@ -8631,15 +8664,20 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             if (HIWORD(wParam) == BN_CLICKED ||
                 HIWORD(wParam) == BN_DOUBLECLICKED) {
                 HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
-                int numSelected = 0;
-                /* KiTTY: the rows Remove acts on - a forwarded key is not
-                 * removed here */
+                int numSelected = 0, numFwd = 0;
+                const struct keylist_display_data *fwd1 = NULL;
+                /* KiTTY: a forwarded key goes at the agent holding it */
                 for (int r = -1; (r = ListView_GetNextItem(
                                       hlist, r, LVNI_SELECTED)) >= 0;) {
                     struct keylist_display_data *rd =
                         keylist_row_data(hlist, r);
-                    if (rd && !rd->forwarded)
-                        numSelected++;
+                    if (!rd)
+                        continue;
+                    numSelected++;
+                    if (rd->forwarded) {
+                        numFwd++;
+                        fwd1 = rd;
+                    }
                 }
 
                 /* none selected? that was silly */
@@ -8657,11 +8695,17 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                  * configuration change, not just a reload.
                  */
                 {
-                    char *msg = dupprintf(
-                        numSelected == 1 ?
-                        KT_KAKEYS_REMOVE_ONE_Q :
-                        KT_KAKEYS_REMOVE_MANY_Q_FMT,
-                        numSelected);
+                    char *msg =
+                        numFwd && numSelected == 1 ?
+                        dupprintf(KT_KAKEYS_REMOVE_FWD_ONE_Q_FMT,
+                                  fwd1->heldby ? fwd1->heldby : "") :
+                        numFwd ?
+                        dupprintf(KT_KAKEYS_REMOVE_FWD_MANY_Q_FMT,
+                                  numSelected) :
+                        dupprintf(numSelected == 1 ?
+                                  KT_KAKEYS_REMOVE_ONE_Q :
+                                  KT_KAKEYS_REMOVE_MANY_Q_FMT,
+                                  numSelected);
                     int r = MessageBox(hwnd, msg, APPNAME,
                                        MB_YESNO | MB_ICONQUESTION |
                                        MB_DEFBUTTON2);
@@ -8688,8 +8732,14 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                         continue;
                     struct keylist_display_data *disp =
                         keylist_row_data(hlist, row);
-                    if (!disp || disp->forwarded)
+                    if (!disp)
                         continue;
+                    if (disp->forwarded) {
+                        /* at the target, the list queried again after */
+                        if (!keylist_fwd_remove(disp))
+                            MessageBeep(0);     /* locked: nothing goes */
+                        continue;
+                    }
                     /* A not-loaded startup entry has nothing in the agent:
                      * Remove drops it from the startup list (memory AND
                      * store). */
