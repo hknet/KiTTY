@@ -330,5 +330,6 @@ void scb_panel_application(struct controlbox *b, bool midsession);   /* kitty_co
 void scb_panel_applications(struct controlbox *b);   /* kitty_config_apps.c: Security > Applications */
 void scb_panel_trusted_agents(struct controlbox *b); /* kitty_config_trusted.c: Security > Trusted Agents */
 dlgcontrol *kitty_apps_fill_ctrl(void);   /* kitty_config_apps.c: its list, for the fill hook */
+dlgcontrol *kitty_ta_fill_ctrl(void);     /* kitty_config_trusted.c: the same */
 
 #endif /* KITTY_CONFIG_INT_H */

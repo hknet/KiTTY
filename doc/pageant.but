@@ -274,43 +274,141 @@ or to keys you added remotely using agent forwarding (see
 
 \S{pageant-mainwin-settings} The \q{Settings} button
 
-The \q{Settings} button opens kageant's own settings, on five pages.
-Everything here is saved as soon as you press OK; it belongs to this
-installation of kageant, not to any key.
+The \q{Settings} button opens kageant's own settings, on six pages:
+\q{Agent}, \q{Security}, \q{Removable media}, \q{Log}, \q{Clients} and
+\q{Forwarding}. OK stores them and applies them at once, without a restart
+of kageant. They belong to this installation of kageant, not to any key. A
+setting a Group Policy holds is greyed.
 With \c{readonly=yes} in kitty.ini the dialog shows \q{Read-only
 (readonly=yes): changes apply until kageant exits.} - nothing is
 stored, key list changes included.
 
-\b \q{Agent}: \q{Register as Windows OpenSSH agent}, \q{Serve the
-Windows OpenSSH agent pipe}, \q{Additional named pipe} with \q{Set
-SSH_AUTH_SOCK to the additional named pipe}, \q{Read the OpenSSH
-known_hosts file} (off by default, \k{pageant-knownhosts}), \q{Start
-kageant at login}, \q{Load remembered keys at startup}, \q{Notify on key
-use}, \q{Notify when startup keys become available} (on by default: a
-notification when startup keys that were not there come back on a drive
-and can sign again, event 117 in the agent log with either setting),
-\q{Notification display time} and \q{Colour theme}.
+F1 opens the section of the page in front. On a setting with a section of
+its own, F1 opens that section.
 
-\b \q{Security}: \q{Block keys added by client programs}, \q{Block key
-removal by client programs}, \q{Allow client programs to lock the
-agent}, \q{Block changes through agent forwarding (add, remove, lock)}
-(on by default, \k{pageant-forward-changes}), \q{Allow requests by
-window messages (PuTTY before 0.75)} (off by default,
-\k{pageant-wmcopydata}), \q{Confirm key use with Windows Hello},
-\q{Passphrase cache time} and \q{Windows Hello cache time} (how long a
-typed passphrase and a Windows Hello unlock are kept for a batch of
-keys), \q{Re-encrypt idle keys} - the mode and the time after which an
-unused key goes back to its encrypted state (\k{pageant-autoencrypt}) -
-and \q{Action when Windows is locked}.
+\b \q{Agent}: the pipes kageant serves, its start and its notifications
+(\k{pageant-settings-agent}).
 
-\b \q{Removable media}: \q{Load startup keys from newly attached
-drives} (startup keys whose drive was absent at login), \q{Unload keys
-when their drive is removed} and \q{Suppress notifications for missing
-startup keys}.
+\b \q{Security}: what client programs may change, confirmations, caches
+and locking (\k{pageant-settings-security}).
 
-\b \q{Log}: the agent log - whether it is enabled, its file path, the
-maximum file size, the number of rotated files to keep and their
-retention. It can also go to the Windows Event Log (\q{Agent log
+\b \q{Removable media}: startup keys on drives that come and go
+(\k{pageant-settings-media}).
+
+\b \q{Log}: the agent log (\k{pageant-settings-log}).
+
+\b \q{Clients}: \q{Pipe clients} - which programs kageant serves on its
+pipes - and the programs refused since kageant started, with
+\q{Trust...} (\k{pageant-clients}). \q{Trusted Agents...} opens the
+KiTTY++ configuration window on Application > Security > Trusted Agents
+(\k{kitty-cfg-trusted-agents}).
+
+\b \q{Forwarding}: the other SSH agents kageant forwards to
+(\k{pageant-forwarding}).
+
+\S2{pageant-settings-agent} The \q{Agent} page
+
+\b \q{Register as Windows OpenSSH agent}: kageant writes
+\c{%USERPROFILE%\\.ssh\\kageant.conf} with an \c{IdentityAgent} line for
+its pipe and adds a block to \c{.ssh\\config} that includes it, so
+Windows' \c{ssh.exe} uses kageant (\k{pageant-cmdline-openssh}). Off
+removes the block again.
+
+\b \q{Serve the Windows OpenSSH agent pipe (ssh.exe, ssh-add, KeePassXC)}:
+kageant also serves \c{\\\\.\\pipe\\openssh-ssh-agent}, the pipe
+Windows' \c{ssh.exe} and \c{ssh-add} use with nothing else set. Off by
+default. \q{Windows OpenSSH service...} stops the Windows service
+OpenSSH Authentication Agent when it holds the pipe, or turns it back
+on.
+
+\b \q{Additional named pipe}: a further pipe of a fixed name. \q{Set
+SSH_AUTH_SOCK to the additional named pipe} sets that variable for the
+Windows user: programs started afterwards find kageant through it.
+
+\b \q{Read the OpenSSH known_hosts file}: off by default
+(\k{pageant-knownhosts}).
+
+\b \q{Start kageant at login}: a Run entry or a Startup shortcut for
+this kageant.
+
+\b \q{Load remembered keys at startup}: kageant adds the keys of its
+startup list when it starts, encrypted: the passphrase is needed at the
+first use. Off by default.
+
+\b \q{Notify on key use}: a notification for each signature and for each
+key a program adds or removes. On by default.
+
+\b \q{Notify when startup keys become available}: a notification when
+startup keys that were not there come back on a drive and can sign
+again. On by default. The agent log records each such key (event 117)
+with either setting.
+
+\b \q{Notification display time}: 2 to 120 seconds for every
+notification of kageant. Blank: each notification's own time.
+
+\b \q{Colour theme}: follow the system, light or dark. Dark needs
+Windows 10 1809 or later.
+
+\S2{pageant-settings-security} The \q{Security} page
+
+\b \q{Block keys added by client programs} and \q{Block key removal by
+client programs}: requests of other programs (the pipes and window
+messages). kageant's own buttons are not affected. Off by default.
+
+\b \q{Allow client programs to lock the agent (ssh-add -x / -X)}: off by
+default (\k{pageant-lock}).
+
+\b \q{Block changes through agent forwarding (add, remove, lock)}: on by
+default (\k{pageant-forward-changes}).
+
+\b \q{Allow requests by window messages (PuTTY before 0.75)}: off by
+default (\k{pageant-wmcopydata}).
+
+\b \q{Leave the Pageant window to another program (KeeAgent,
+gpg-agent)}: off by default (\k{pageant-leavewindow}).
+
+\b \q{Confirm key use with Windows Hello}: every key-use confirmation
+needs a Windows Hello check instead of a Yes button. When Hello cannot
+run, the request is refused. Off by default.
+
+\b \q{Passphrase cache time (seconds)}: how long a typed passphrase
+unlocks further keys of a batch: 0 to 300, default 60.
+
+\b \q{Windows Hello cache time (seconds)}: the same for a Windows Hello
+unlock: 0 to 300, default 60.
+
+\b \q{Re-encrypt idle keys}: \k{pageant-autoencrypt}.
+
+\b \q{Action when Windows is locked}: \q{No action} (the default),
+\q{Lock the agent} or \q{Re-encrypt the keys}. A disconnected remote
+desktop counts as locked.
+
+\S2{pageant-settings-media} The \q{Removable media} page
+
+\b \q{Load startup keys from newly attached drives}: startup keys whose
+drive was absent at start load when it arrives. \q{Never}, \q{From the
+stored path} (the default) or \q{From any drive letter}: the stored path
+on the drive letter that arrived, a key only when its fingerprint is the
+recorded one.
+
+\b \q{Unload keys when their drive is removed}: the key goes back on the
+waiting list and returns with its drive. Off by default: pulling a drive
+does not break a login that is running.
+
+\b \q{Suppress notifications for missing startup keys}: no notification
+for startup keys whose drive is absent. A key file that exists but does
+not load is still reported. Off by default.
+
+\S2{pageant-settings-log} The \q{Log} page
+
+The agent log records key use, key changes and refused requests.
+\q{Enable the agent log} is on by default. \q{Agent log file path}: blank
+is the default file, next to kitty.ini in a portable installation, else
+\c{%LOCALAPPDATA%\\kapper.net\\KiTTY\\kageant.log}. \q{Maximum log file
+size (KB)} (default 5120): the file is rotated when it grows beyond it.
+\q{Number of rotated files to keep} (default 3). \q{Rotated file retention
+(days, 0 = never deleted)} (default 90): older rotated files are deleted at
+the next rotation. It can also go to the Windows Event Log (\q{Agent log
 destination}): its own log \c{KiTTY++_Agent} when KiTTY++ is installed
 for all users, otherwise the Application log under the source
 \c{KiTTY++_agent}. Each kind of record has its own event ID and each
@@ -321,7 +419,6 @@ kageant signs anchor records (event 171)...} under the settings: with
 the log on, the anchors of its chain go to the Windows Event Log with
 every destination, the file alone included (\k{pageant-logchain}).
 
-\lcont{
 The system-wide installation creates the \c{KiTTY++_Agent} log with a
 maximum size of 20 MB; when it is full, the oldest records are
 overwritten. To change that, for example to 50 MB:
@@ -365,17 +462,6 @@ same kind: result \c{removed} or \c{refused}, reason \c{cli}. A key whose rules 
 the same gets none. Cancel writes none. A rule set with \c{ssh-add
 -h} or kageant's \c{-h} is in the \c{restrict} field of the add record
 (110).
-}
-
-\b \q{Clients}: \q{Pipe clients} - which programs kageant serves on its
-pipes - and the programs refused since kageant started, with
-\q{Trust...} (\k{pageant-clients}).
-
-\b \q{Forwarding}: the other SSH agents kageant forwards to
-(\k{pageant-forwarding}).
-
-Press F1 on any page for this section; on the idle row it opens the
-idle section.
 
 \S{pageant-logchain} The agent log's chain: \c{-verifylog} and
 \q{Verify}

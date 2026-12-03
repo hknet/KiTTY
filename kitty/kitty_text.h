@@ -5804,6 +5804,8 @@
 #define KT_RC_KEYSETTINGS_PIPECLIENTS_CHANGE         "Change..."
 #define KT_RC_KEYSETTINGS_REFUSED_LABEL              "Refused since kageant started:"
 #define KT_RC_KEYSETTINGS_TRUSTCLIENT                "Trust..."
+/* the Clients page: opens kitty.exe on Application > Security > Trusted Agents */
+#define KT_RC_KEYSETTINGS_TAPANEL                    "Trusted Agents..."
 #define KT_RC_KEYSETTINGS_CLIENTS_NOTE               "The list of trusted programs: KiTTY++ settings, Application > Security > " \
         "Trusted Agents. Requests by window messages follow their own setting on the Security page."
 /* the Forwarding page: no accelerators, the letters are taken on this dialog */
@@ -5824,6 +5826,8 @@
         "Forwarding decides which programs may sign them."
 #define KT_RC_FWDPIPE_CAPTION                        "Add pipe"
 #define KT_RC_FWDPIPE_PREFIX                         "\\\\.\\pipe\\"
+#define KT_RC_FWDPIPE_HINT                           "KeeAgent, gpg-agent, Bitwarden and the Windows OpenSSH agent: " \
+        "openssh-ssh-agent"
 #define KT_RC_KEYSETTINGS_OPENSSHPIPE                "Serve the &Windows OpenSSH agent pipe (ssh.exe, ssh-add, KeePassXC)"
 #define KT_RC_KEYSETTINGS_OSSHSERVICE                "Windows OpenSSH service..."
 #define KT_RC_KEYSETTINGS_EXTRAPIPE                  "Additional named pipe \\\\.\\pipe\\"

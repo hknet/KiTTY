@@ -128,6 +128,8 @@
 #define IDC_SET_L_FWDSIGNHINT 394    /* "s (5-300)" */
 #define IDC_SET_L_FWDNOTE 395        /* Clients / Forwarding, or why greyed */
 #define IDC_FWDPIPE_NAME 396         /* the Add pipe box's edit field */
+#define IDC_FWDPIPE_HINT 397         /* the Add pipe box's line under it */
+#define IDC_SET_TAPANEL 398          /* Clients: opens Trusted Agents */
 
 /* KiTTY: the key-details dialog */
 #define IDC_KEYDETAIL_KEY 100

@@ -337,6 +337,17 @@ typedef const char *HelpCtx;
 #define WINHELP_CTX_pageant_keydetails "pageant-mainwin-keydetails" /* KiTTY */
 #define WINHELP_CTX_pageant_restrict "pageant-restrict"           /* KiTTY */
 #define WINHELP_CTX_pageant_knownhosts "pageant-knownhosts"       /* KiTTY */
+/* KiTTY: kageant's Settings, one section per page and the settings with
+ * a section of their own */
+#define WINHELP_CTX_pageant_set_agent "pageant-settings-agent"
+#define WINHELP_CTX_pageant_set_security "pageant-settings-security"
+#define WINHELP_CTX_pageant_set_media "pageant-settings-media"
+#define WINHELP_CTX_pageant_set_log "pageant-settings-log"
+#define WINHELP_CTX_pageant_clients "pageant-clients"
+#define WINHELP_CTX_pageant_forwarding "pageant-forwarding"
+#define WINHELP_CTX_pageant_wmcopydata "pageant-wmcopydata"
+#define WINHELP_CTX_pageant_leavewindow "pageant-leavewindow"
+#define WINHELP_CTX_pageant_forward_changes "pageant-forward-changes"
 #define WINHELP_CTX_pgpfingerprints "pgpkeys"
 #define WINHELP_CTX_puttygen_general "pubkey-puttygen"
 #define WINHELP_CTX_puttygen_keytype "puttygen-keytype"

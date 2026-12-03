@@ -6334,7 +6334,7 @@ static const int keysettings_page_log[] = {
 static const int keysettings_page_clients[] = {
     IDC_SET_L_PIPECLIENTS, IDC_SET_PIPECLIENTS, IDC_SET_PIPECLIENTS_CHG,
     IDC_SET_L_PIPEPOLICY, IDC_SET_L_REFUSED, IDC_SET_REFUSED,
-    IDC_SET_TRUSTCLIENT, IDC_SET_L_CLIENTSNOTE,
+    IDC_SET_TRUSTCLIENT, IDC_SET_L_CLIENTSNOTE, IDC_SET_TAPANEL,
 };
 #define KEYSETTINGS_PAGE_CLIENTS 4   /* its index below */
 static const int keysettings_page_forwarding[] = {
@@ -6967,6 +6967,37 @@ static void keysettings_fwd_add(HWND hwnd, const char *target)
 /* Add pipe...: the full pipe path the box returns (EndDialog 1) */
 static char kaf_pipe_path[224];
 
+/* Test builds, KITTY_TEST_HELP_TRACE=<file>: the topic each F1 opens, one
+ * line each, so a harness can check it without the help viewer. */
+static void kageant_help_trace(const char *topic)
+{
+#ifdef KITTY_TEST_BUILD_LABEL
+    const char *path = getenv("KITTY_TEST_HELP_TRACE");
+    FILE *fp;
+    if (path && *path && (fp = fopen(path, "a")) != NULL) {
+        fprintf(fp, "%s\n", topic);
+        fclose(fp);
+    }
+#else
+    (void)topic;
+#endif
+}
+
+/* The Clients page's Trusted Agents...: the kitty.exe beside kageant on that
+ * panel, after the check every tray launch passes. */
+static void kageant_open_trusted_agents(HWND hwnd)
+{
+    char *args;
+    if (!kageant_kitty_launch_allowed(hwnd))
+        return;
+    args = dupprintf("%s-cfgpanel \"Application/Security/Trusted Agents\"",
+                     restrict_putty_acl ? "-restrict-acl " : "");
+    if ((INT_PTR)ShellExecute(hwnd, NULL, putty_path, args, _T(""),
+                              SW_SHOW) <= 32)
+        kageant_start_failed(hwnd, putty_path);
+    sfree(args);
+}
+
 static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam)
 {
@@ -6977,6 +7008,10 @@ static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
         SendDlgItemMessage(hwnd, IDC_FWDPIPE_NAME, EM_SETLIMITTEXT, 200, 0);
         kitty_theme_preview(hwnd, kitty_theme_pref_get());
         SetFocus(GetDlgItem(hwnd, IDC_FWDPIPE_NAME));
+        return 0;
+      case WM_HELP:
+        kageant_help_trace(WINHELP_CTX_pageant_forwarding);
+        launch_help(hwnd, WINHELP_CTX_pageant_forwarding);
         return 0;
       case WM_COMMAND:
         switch (LOWORD(wParam)) {
@@ -7844,13 +7879,34 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
         kac_elev_done(hwnd, (DWORD)wParam, (int)lParam, kac_trust_path);
         return 0;
       case WM_HELP: {
-        /* F1: the idle re-encrypt row has its own section, the rest of the
-         * dialog the Settings section. */
+        /* F1: a setting with a section of its own opens that section, any
+         * other control the section of the page in front. */
+        static const char *const page_topic[] = {
+            WINHELP_CTX_pageant_set_agent, WINHELP_CTX_pageant_set_security,
+            WINHELP_CTX_pageant_set_media, WINHELP_CTX_pageant_set_log,
+            WINHELP_CTX_pageant_clients, WINHELP_CTX_pageant_forwarding,
+        };
         int id = ((LPHELPINFO)lParam)->iCtrlId;
-        launch_help(hwnd, (id == IDC_SET_AUTOENC || id == IDC_SET_AUTOENCMODE ||
-                           id == IDC_SET_L_AUTOENC || id == IDC_SET_L_AUTOENCHINT) ?
-                          WINHELP_CTX_pageant_autoencrypt :
-                          WINHELP_CTX_pageant_settings);
+        int page = (int)SendDlgItemMessage(hwnd, IDC_SET_TABS, TCM_GETCURSEL,
+                                           0, 0);
+        const char *topic;
+        if (id == IDC_SET_AUTOENC || id == IDC_SET_AUTOENCMODE ||
+            id == IDC_SET_L_AUTOENC || id == IDC_SET_L_AUTOENCHINT)
+            topic = WINHELP_CTX_pageant_autoencrypt;
+        else if (id == IDC_SET_KNOWNHOSTS)
+            topic = WINHELP_CTX_pageant_knownhosts;
+        else if (id == IDC_SET_ALLOWWMCD)
+            topic = WINHELP_CTX_pageant_wmcopydata;
+        else if (id == IDC_SET_LEAVEWINDOW)
+            topic = WINHELP_CTX_pageant_leavewindow;
+        else if (id == IDC_SET_BLOCKFWD)
+            topic = WINHELP_CTX_pageant_forward_changes;
+        else if (page >= 0 && page < (int)lenof(page_topic))
+            topic = page_topic[page];
+        else
+            topic = WINHELP_CTX_pageant_settings;
+        kageant_help_trace(topic);
+        launch_help(hwnd, topic);
         return 0;
       }
       case WM_SETTINGCHANGE:
@@ -7886,6 +7942,9 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
             return 0;
           case IDC_SET_TRUSTCLIENT:
             kac_trust(hwnd);
+            return 0;
+          case IDC_SET_TAPANEL:
+            kageant_open_trusted_agents(hwnd);
             return 0;
           /* KiTTY: the Forwarding page */
           case IDC_SET_FWDADDPIPE:

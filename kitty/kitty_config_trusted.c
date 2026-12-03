@@ -43,6 +43,15 @@ struct ta_data {
     size_t rowsize;
 };
 
+/* the panel's list for the fill hook (kitty_config.c): the one of the
+ * box built last */
+static dlgcontrol *ta_listbox;
+
+dlgcontrol *kitty_ta_fill_ctrl(void)
+{
+    return ta_listbox;
+}
+
 static void ta_free_rows(struct ta_data *t)
 {
     int i;
@@ -333,6 +342,7 @@ void scb_panel_trusted_agents(struct controlbox *b)
     t->listbox = ctrl_listbox(s, NULL, NO_SHORTCUT, HELPCTX(kitty_trusted_agents),
                               kitty_ta_handler, P(t));
     t->listbox->context2 = I(3);
+    ta_listbox = t->listbox;
     t->listbox->listbox.height = 4;
     t->listbox->listbox.multisel = 2;
     t->listbox->listbox.headerrow = true;
