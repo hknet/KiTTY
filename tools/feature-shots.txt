@@ -37,5 +37,5 @@ docs/features/img/config_kittygen.png      | MANUAL                           | 
 docs/features/img/ex_kageant.png           | MANUAL                           | kageant key list with a key loaded (guest gate row shot_scene_kageant)
 docs/features/img/StdoutToClipboard.png    | MANUAL                           | Remote-controlled printing to the Windows clipboard (guest gate row shot_scene_printclip)
 docs/features/img/ex_protected.png         | MANUAL                           | A protected terminal: (PROTECTED) in its title (guest gate row shot_scene_protected)
-docs/features/img/ex_fonts.png             | MANUAL                           | Font Up / Font Down, Invert colours, Black on white in the terminal menu (guest gate row shot_scene_fonts)
+docs/features/img/ex_fonts.png             | MANUAL                           | Font Up / Font Down / Font Reset, Invert colours, Black on white in the terminal menu (guest gate row shot_scene_fonts)
 docs/features/img/ex_background.png        | MANUAL                           | A terminal over a background image (guest gate row shot_scene_background)

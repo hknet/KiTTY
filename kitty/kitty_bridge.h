@@ -26,6 +26,7 @@ void kitty_dup_session(HWND hwnd, Conf *conf);
 void kitty_export_settings(HWND hwnd, Conf *conf);
 void kitty_font_resize(Terminal *term, Conf *conf, int dec);
 void kitty_font_reset(Terminal *term, Conf *conf);
+bool kitty_font_can_reset(Conf *conf);   /* a reset would change the size */
 void kitty_get_file(HWND hwnd);
 void kitty_launcher_hide(HWND hwnd);
 void kitty_launcher_switch_hide(HWND hwnd);

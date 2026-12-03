@@ -4146,6 +4146,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             }
             AppendMenu(winmenu, MF_ENABLED, IDM_FONTUP,       KT_SYSMENU_FONT_UP);
             AppendMenu(winmenu, MF_ENABLED, IDM_FONTDOWN,     KT_SYSMENU_FONT_DOWN);
+            /* greyed in WM_INITMENUPOPUP while there is nothing to reset */
+            AppendMenu(winmenu, MF_GRAYED,  IDM_FONTRESET,    KT_SYSMENU_FONT_RESET);
             AppendMenu(winmenu, MF_SEPARATOR, 0, 0);
             AppendMenu(winmenu, MF_ENABLED, IDM_FONTNEGATIVE, KT_SYSMENU_INVERT_COLOURS);
             AppendMenu(winmenu, MF_ENABLED, IDM_FONTBLACKANDWHITE, KT_SYSMENU_BLACK_ON_WHITE);
@@ -7773,6 +7775,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
          * the window is open; the menu was built once, so re-check it here. */
         kitty_sync_transparency_menu((HMENU)wParam, wgs->conf, IDM_TRANSPARUP,
                                      IDM_TRANSPARDOWN, IDM_FONTUP);
+        /* Font Reset: only after a Font Up/Down or Ctrl+wheel step */
+        EnableMenuItem((HMENU)wParam, IDM_FONTRESET, MF_BYCOMMAND |
+                       (kitty_font_can_reset(wgs->conf) ? MF_ENABLED : MF_GRAYED));
         {
             /* KiTTY: the two log items. Both are dead without a log, and the
              * second one does two different jobs: with a time in the file name
@@ -8719,6 +8724,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
             break;
           case IDM_FONTDOWN:
             kitty_font_resize(wgs->term, wgs->conf, -1);
+            break;
+          case IDM_FONTRESET:
+            kitty_font_reset(wgs->term, wgs->conf);
             break;
           case IDM_PROTECT:
             kitty_protect(wgs->term_hwnd, &wgs->termwin, wgs->conf);

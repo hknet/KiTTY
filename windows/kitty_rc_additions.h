@@ -299,6 +299,9 @@
 #ifndef IDM_FONTDOWN
 #define IDM_FONTDOWN 0xB060
 #endif
+#ifndef IDM_FONTRESET
+#define IDM_FONTRESET 0xB0A0
+#endif
 #ifndef IDM_PROTECT
 #define IDM_PROTECT 0xA860
 #endif

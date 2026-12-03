@@ -1430,11 +1430,11 @@ Always on top (formerly "Always visible") keeps a KiTTY++ window in the foregrou
 
 ### Font management
 
-KiTTY++ puts font and colour controls into the terminal's menu, under **Window**: **Font Up** and **Font Down** change the font size on the fly, **Invert colours** swaps the text and background colours, and **Black on white** switches to a light screen. Font size can also be changed quickly by holding **CTRL** and scrolling the mouse wheel.
+KiTTY++ puts font and colour controls into the terminal's menu, under **Window**: **Font Up** and **Font Down** change the font size on the fly, **Font Reset** returns to the size the window had before the first change, **Invert colours** swaps the text and background colours, and **Black on white** switches to a light screen. Font size can also be changed quickly by holding **CTRL** and scrolling the mouse wheel.
 
-**How to enable:** terminal menu > **Window** > **Font Up / Font Down** to resize the terminal font on the fly.
+**How to enable:** terminal menu > **Window** > **Font Up / Font Down / Font Reset** to resize the terminal font on the fly.
 
-<img src="docs/features/img/ex_fonts.png" width="660" height="642" alt="Font Up / Font Down, Invert colours, Black on white in the terminal menu">
+<img src="docs/features/img/ex_fonts.png" width="704" height="639" alt="Font Up / Font Down / Font Reset, Invert colours, Black on white in the terminal menu">
 
 ### Line spacing
 

@@ -235,7 +235,7 @@ static const struct sc_action sc_actions[] = {
 	SC_ACT( fullscreen,        KI_SC_FULLSCREEN,        0,                         KT_SC_ACT_FULLSCREEN,         IDM_FULLSCREEN,         SC_CODE, NULL ),
 	SC_ACT( fontup,            KI_SC_FONTUP,            CONTROLKEY+VK_ADD,         KT_SC_ACT_FONTUP,             IDM_FONTUP,             SC_CODE, NULL ),
 	SC_ACT( fontdown,          KI_SC_FONTDOWN,          CONTROLKEY+VK_SUBTRACT,    KT_SC_ACT_FONTDOWN,           IDM_FONTDOWN,           SC_CODE, NULL ),
-	SC_ACT( fontreset,         KI_SC_FONTRESET,         CONTROLKEY+VK_NUMPAD0,     KT_SC_ACT_FONTRESET,          0,                      SC_CODE, NULL ),
+	SC_ACT( fontreset,         KI_SC_FONTRESET,         CONTROLKEY+VK_NUMPAD0,     KT_SC_ACT_FONTRESET,          IDM_FONTRESET,          SC_CODE, NULL ),
 	SC_ACT( copyall,           KI_SC_COPYALL,           0,                         KT_SC_ACT_COPYALL,            IDM_COPYALL,            SC_CODE, NULL ),
 	SC_ACT( fontnegative,      KI_SC_FONTNEGATIVE,      0,                         KT_SC_ACT_FONTNEGATIVE,       IDM_FONTNEGATIVE,       SC_CODE, NULL ),
 	SC_ACT( fontblackandwhite, KI_SC_FONTBLACKANDWHITE, 0,                         KT_SC_ACT_FONTBLACKANDWHITE,  IDM_FONTBLACKANDWHITE,  SC_CODE, NULL ),

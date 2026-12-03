@@ -44,7 +44,8 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 - **Font size reset** (Ctrl+Num 0, `[Shortcuts] fontreset`): the terminal
   window closed with a crash. The reset now returns to the font size the
-  window had before its first Font Up or Font Down. Refs hknet/KiTTY#98
+  window had before its first Font Up or Font Down. The terminal menu got
+  it too: Window > Font Reset. Refs hknet/KiTTY#98
 
 ## 0.85.1.23-beta — 2026-11-30
 

@@ -4393,6 +4393,7 @@
 #define KT_SYSMENU_TRANSPARENCY_DOWN                 "Transparency &-"
 #define KT_SYSMENU_FONT_UP                           "Font &Up"
 #define KT_SYSMENU_FONT_DOWN                         "Font &Down"
+#define KT_SYSMENU_FONT_RESET                        "Font &Reset"
 #define KT_SYSMENU_INVERT_COLOURS                    "Invert co&lours"
 #define KT_SYSMENU_BLACK_ON_WHITE                    "&Black on white"
 #define KT_SYSMENU_ALWAYS_ON_TOP                     "Always On &Top"

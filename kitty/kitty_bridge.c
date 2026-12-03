@@ -771,6 +771,13 @@ void kitty_font_resize(Terminal *term, Conf *conf, int dec) {
     kitty_font_set_height(conf, cur, h);
 }
 
+/* The test of kitty_font_reset: a step set the font, nothing set it since,
+ * and the size differs from the one before the first step. */
+bool kitty_font_can_reset(Conf *conf) {
+    FontSpec *cur = conf_get_fontspec(conf, CONF_font);
+    return kfz_base >= 0 && cur->height == kfz_set && cur->height != kfz_base;
+}
+
 void kitty_font_reset(Terminal *term, Conf *conf) {
     (void)term;
     FontSpec *cur = conf_get_fontspec(conf, CONF_font);
