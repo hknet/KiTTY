@@ -637,6 +637,13 @@
 ;    (Pageant before 0.75). Application -> Security, group SSH key authentication.
 ;agentpipewait=5
 
+; agentwmcopydata: the terminal and klink/kscp/ksftp send agent requests
+;    by window messages to the program holding the "Pageant" window when
+;    no agent pipe exists (Pageant before 0.75): for logins and for agent
+;    forwarding. no: agent pipes only. Application -> Security, group SSH
+;    key authentication.
+;agentwmcopydata=yes
+
 ; notes: the application notification - one note this installation shows to
 ;    whoever starts KiTTY++. The first window every KiTTY++ process opens (the
 ;    terminal, the launcher, the configuration window) raises it in the small

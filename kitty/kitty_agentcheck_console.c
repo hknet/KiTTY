@@ -69,10 +69,29 @@ static void console_pipe_busy(unsigned seconds)
     fflush(stderr);
 }
 
+/* [KiTTY] agentwmcopydata as kitty.exe reads it (kitty_win.c): yes unless no */
+static int console_wm_allowed(void)
+{
+    char v[16];
+    kitty_console_global_read(KI_AGENTWMCOPYDATA, v, sizeof(v));
+    return stricmp(v, "no") != 0;
+}
+
+/* off while a "Pageant" window is there: one line with -v */
+static void console_wm_off(void)
+{
+    if (!cmdline_verbose())
+        return;
+    fprintf(stderr, KT_CON_AGENT_WM_OFF_FMT, console_program);
+    fflush(stderr);
+}
+
 void kitty_agentcheck_install_console(const char *program)
 {
     console_program = program;
     agent_serving_check_hook = console_check;
     agent_pipe_wait_hook = console_pipe_wait;
     agent_pipe_busy_hook = console_pipe_busy;
+    agent_wmcopydata_allowed_hook = console_wm_allowed;
+    agent_wmcopydata_off_hook = console_wm_off;
 }

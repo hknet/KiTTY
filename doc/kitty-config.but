@@ -3391,6 +3391,18 @@ where no pipe exists at all (Pageant before 0.75). It is stored per installation
 as \c{agentpipewait} in \c{kitty.ini}. A Group Policy can set it
 (\q{Busy agent pipe: maximum wait (seconds)}).
 
+\q{Use window messages when no agent pipe exists (Pageant before 0.75):
+logins and agent forwarding}, on by default.
+
+Switched off, a terminal window, klink, kscp and ksftp use agent pipes
+only: a program that holds only the \q{Pageant} window then counts as no
+agent. When such a window is there, the Terminal Window's Event Log and
+the \c{-v} output of klink, kscp and ksftp show one line. kageant's
+forwarding to other agents is not affected. It is stored per
+installation, as \c{agentwmcopydata} in \c{kitty.ini}. A Group Policy can
+set it (\q{Use window messages when no agent pipe exists (Pageant before
+0.75)}).
+
 \q{Diagnostics}, at the bottom of the panel: \q{Extra tracing in the
 Terminal Window's Event Log} logs session lookups, the automatic
 command, key remappings and the helper command lines - it traces more

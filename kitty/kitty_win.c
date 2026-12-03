@@ -597,11 +597,29 @@ static void kitty_agent_pipe_busy(unsigned seconds)
     debug_logevent(KT_WIN_AGENT_PIPE_BUSY_FMT, seconds);
 }
 
+/* [KiTTY] agentwmcopydata: window messages when no agent pipe exists, yes
+ * unless the value is no. A policy holds it through ReadParameterN. */
+static int kitty_agent_wm_allowed(void)
+{
+    char cfg[16];
+    return !ReadParameterN(KI_SECTION_KITTY, KI_AGENTWMCOPYDATA, cfg, sizeof(cfg)) ||
+           stricmp(cfg, "no") != 0;
+}
+
+/* off while a "Pageant" window is there: one line in the Terminal Window's
+ * Event Log */
+static void kitty_agent_wm_off(void)
+{
+    debug_logevent("%s", KT_WIN_AGENT_WM_OFF);
+}
+
 void kitty_install_agent_check(void)
 {
     agent_serving_check_hook = kitty_agent_serving_check;
     agent_pipe_wait_hook = kitty_agent_pipe_wait;
     agent_pipe_busy_hook = kitty_agent_pipe_busy;
+    agent_wmcopydata_allowed_hook = kitty_agent_wm_allowed;
+    agent_wmcopydata_off_hook = kitty_agent_wm_off;
 }
 
 /*

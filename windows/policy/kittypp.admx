@@ -307,6 +307,12 @@
         <decimal id="AgentPipeWait_Value" valueName="agentpipewait" minValue="0" maxValue="60" required="true" />
       </elements>
     </policy>
+    <policy name="AgentWmCopyData" class="Both" displayName="$(string.AgentWmCopyData)" explainText="$(string.AgentWmCopyData_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="agentwmcopydata">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>yes</string></enabledValue>
+      <disabledValue><string>no</string></disabledValue>
+    </policy>
     <policy name="AgentLog" class="Both" displayName="$(string.AgentLog)" explainText="$(string.AgentLog_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="AgentLog">
       <parentCategory ref="AgentLog" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
@@ -553,6 +559,12 @@
       <elements>
         <decimal id="AgentPipeWait_Value" valueName="agentpipewait" minValue="0" maxValue="60" required="true" />
       </elements>
+    </policy>
+    <policy name="AgentWmCopyData_Recommended" class="Both" displayName="$(string.AgentWmCopyData_Recommended)" explainText="$(string.AgentWmCopyData_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="agentwmcopydata">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>yes</string></enabledValue>
+      <disabledValue><string>no</string></disabledValue>
     </policy>
     <policy name="AgentLog_Recommended" class="Both" displayName="$(string.AgentLog_Recommended)" explainText="$(string.AgentLog_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="AgentLog">
       <parentCategory ref="AgentLog_Rec" />

@@ -1031,6 +1031,8 @@ Turn the warning off if you deliberately use an agent that cannot be verified an
 
 When every instance of the SSH agent's pipe is taken, a terminal window, klink, kscp and ksftp wait up to a set time for one to come free (default 5 seconds, 0 to 60). Then the agent request fails with the line "SSH agent pipe busy: no answer within N s", in the Terminal Window's Event Log (the window shows it) and on standard error of the console tools. A request to an agent with a pipe never falls back to window messages: kageant refuses those by default. Window messages are used only where no pipe exists at all (Pageant before 0.75).
 
+**Agent pipes only.** *"Use window messages when no agent pipe exists (Pageant before 0.75): logins and agent forwarding"* (`[KiTTY] agentwmcopydata`, on by default, also a Group Policy) switched off: the terminal, klink, kscp and ksftp use agent pipes only. A program that holds only the "Pageant" window then counts as no agent. When such a window is there, the Terminal Window's Event Log and the `-v` output of klink, kscp and ksftp show one line. kageant's forwarding to other agents is not affected.
+
 **How to enable:** **Application > Security**, group *SSH key authentication*, *"Busy agent pipe: wait up to, in seconds (0 = no wait)"*. Stored per installation (`[KiTTY] agentpipewait` in `kitty.ini`). The Group Policy "Busy agent pipe: maximum wait (seconds)" sets it for every user.
 
 (no screenshot)

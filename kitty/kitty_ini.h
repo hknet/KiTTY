@@ -640,6 +640,13 @@ char default_init_file_content[] =
 ;    (Pageant before 0.75). Application -> Security, group SSH key authentication.\n\
 ;agentpipewait=5\n\
 \n\
+; agentwmcopydata: the terminal and klink/kscp/ksftp send agent requests\n\
+;    by window messages to the program holding the \"Pageant\" window when\n\
+;    no agent pipe exists (Pageant before 0.75): for logins and for agent\n\
+;    forwarding. no: agent pipes only. Application -> Security, group SSH\n\
+;    key authentication.\n\
+;agentwmcopydata=yes\n\
+\n\
 ; notes: the application notification - one note this installation shows to\n\
 ;    whoever starts KiTTY++. The first window every KiTTY++ process opens (the\n\
 ;    terminal, the launcher, the configuration window) raises it in the small\n\

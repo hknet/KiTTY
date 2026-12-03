@@ -23,6 +23,8 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 | added | Leave the Pageant window to another program | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 | value added | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\TrustedAgents |
 | value removed | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `entry*` | a subkey: Software\Policies\kapper.net\KiTTY++\TrustedAgents | - |
+| added | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ | `agentwmcopydata` | - | REG_SZ: yes (Enabled), no (Disabled) |
+| added | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ - Default Settings (users can override) | `agentwmcopydata` | - | REG_SZ: yes (Enabled), no (Disabled) |
 <!-- gen-admx: end of the changes -->
 
 - [How policies apply](#how-policies-apply)
@@ -491,6 +493,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | REG_DWORD: 1 to 30, default 2 | yes |
 | Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | REG_DWORD: 5 to 300, default 60 | yes |
 | Busy agent pipe: maximum wait (seconds) | KiTTY++ | `agentpipewait` | REG_DWORD: 0 to 60, default 5 | yes |
+| Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ | `agentwmcopydata` | REG_SZ: yes, no | yes |
 | Enable the agent log | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLog` | REG_DWORD: 1 on, 0 off | yes |
 | Agent log file path | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogPath` | REG_SZ: up to 260 characters | yes |
 | Agent log destination | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogSink` | REG_SZ: file, eventlog, both | yes |

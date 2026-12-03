@@ -1181,6 +1181,9 @@
 #define KT_SECURITY_WARN_WHEN_AN_UNVERIFIED_AGENT    "Warn if an unknown agent serves our SSH keys"
 /* [KiTTY] agentpipewait (agent-client.c agent_pipe_open) */
 #define KT_SECURITY_AGENT_PIPE_WAIT                  "Busy agent pipe: wait up to, in seconds (0 = no wait):"
+/* [KiTTY] agentwmcopydata (agent-client.c agent_query, agent_exists) */
+#define KT_SECURITY_AGENT_WMCOPYDATA                 "Use window messages when no agent pipe exists (Pageant before 0.75): " \
+        "logins and agent forwarding"
 #define KT_SECURITY_WINDOWS_SUPPORTED_FEATURES       "Windows: supported features"
 #define KT_SECURITY_NOTIFY_UNSUPPORTED_LIBS          "Report missing Windows features in terminal"
 #define KT_SECURITY_MISSING_CAN_LIMIT                "Missing libraries can limit:"
@@ -2602,6 +2605,9 @@
  * standard error with the program name first */
 #define KT_WIN_AGENT_PIPE_BUSY_FMT                   "SSH agent pipe busy: no answer within %u s"
 #define KT_CON_AGENT_PIPE_BUSY_FMT                   "%s: SSH agent pipe busy: no answer within %u s\n"
+/* [KiTTY] agentwmcopydata=no and a "Pageant" window without a pipe */
+#define KT_WIN_AGENT_WM_OFF                          "Agent: a \"Pageant\" window exists, but window messages are off (Application > Security)"
+#define KT_CON_AGENT_WM_OFF_FMT                      "%s: Agent: a \"Pageant\" window exists, but window messages are off (Application > Security)\n"
 #define KT_WIN_TITLEVAR_H                            "Hostname (the configured host if none is known yet)"
 #define KT_WIN_TITLEVAR_S                            "Saved session name"
 #define KT_WIN_TITLEVAR_U                            "Username configured for the session"

@@ -407,6 +407,16 @@ Registry value: agentpipewait (REG_DWORD).</string>
 Registry value: agentpipewait (REG_DWORD).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="AgentWmCopyData">Use window messages when no agent pipe exists (Pageant before 0.75)</string>
+      <string id="AgentWmCopyData_Help">If you enable this policy setting, or do not configure it, the terminal, klink, kscp and ksftp send agent requests by window messages to the program holding the &quot;Pageant&quot; window when no agent pipe exists (Pageant before 0.75, KeeAgent in its window mode): for logins and for agent forwarding. If you disable this policy setting, they use agent pipes only: a program that holds only the Pageant window counts as no agent. kageant's forwarding to other agents is not affected.
+
+Registry value: agentwmcopydata (REG_SZ).</string>
+      <string id="AgentWmCopyData_Recommended">Use window messages when no agent pipe exists (Pageant before 0.75)</string>
+      <string id="AgentWmCopyData_Recommended_Help">If you enable this policy setting, or do not configure it, the terminal, klink, kscp and ksftp send agent requests by window messages to the program holding the &quot;Pageant&quot; window when no agent pipe exists (Pageant before 0.75, KeeAgent in its window mode): for logins and for agent forwarding. If you disable this policy setting, they use agent pipes only: a program that holds only the Pageant window counts as no agent. kageant's forwarding to other agents is not affected.
+
+Registry value: agentwmcopydata (REG_SZ).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="AgentLog">Enable the agent log</string>
       <string id="AgentLog_Help">If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by &quot;Agent log destination&quot;.
 

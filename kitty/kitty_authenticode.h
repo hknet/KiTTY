@@ -60,6 +60,13 @@ void kitty_install_agent_check(void);   /* kitty.exe: install the hook */
  * without a hook). The busy hook reports that none came free in that time.
  * kitty.exe and the console tools install both. */
 extern int (*agent_pipe_wait_hook)(void);
+/* agent-client.c: window messages to a "Pageant" window when no agent pipe
+ * exists ([KiTTY] agentwmcopydata): the allowed hook answers whether they
+ * may be used (yes without a hook), the off hook reports once per process
+ * that a window exists while they are off. Logins and in-session agent
+ * forwarding (agentf.c) both reach the agent through agent_query. */
+extern int (*agent_wmcopydata_allowed_hook)(void);
+extern void (*agent_wmcopydata_off_hook)(void);
 extern void (*agent_pipe_busy_hook)(unsigned seconds);
 /* agent-client.c: judge who serves the agent before a helper program uses
  * it - a connection opened and closed, no request */

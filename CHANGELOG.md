@@ -33,6 +33,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   (164). Windows Vista and later. The setup for each agent:
   [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md). KeePassXC adds its
   keys to kageant instead: [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
+- **Agent pipes only** (Application > Security > SSH key authentication,
+  `[KiTTY] agentwmcopydata`, also a Group Policy): switched off, the
+  terminal, klink, kscp and ksftp send no window messages to a "Pageant"
+  window, for logins and for agent forwarding. A program that holds only
+  that window (Pageant before 0.75) then counts as no agent. On by default.
 
 ### Changed
 

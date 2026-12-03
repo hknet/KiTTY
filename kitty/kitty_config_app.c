@@ -2401,6 +2401,9 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_editbox(s, KT_SECURITY_AGENT_PIPE_WAIT, NO_SHORTCUT, 25,
                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
                  KSET(KI_AGENTPIPEWAIT), ED_STR);
+    ctrl_checkbox(s, KT_SECURITY_AGENT_WMCOPYDATA, NO_SHORTCUT,
+                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
+                  KSET(KI_AGENTWMCOPYDATA));
 
     /* What this Windows is too old to provide. On the Security panel because
      * most of what goes missing on an old system protects something - Windows

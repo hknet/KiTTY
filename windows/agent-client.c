@@ -45,6 +45,25 @@ static void agent_serving_report(unsigned long spid, int transport)
 int (*agent_pipe_wait_hook)(void) = NULL;
 void (*agent_pipe_busy_hook)(unsigned seconds) = NULL;
 
+/* KiTTY: [KiTTY] agentwmcopydata (kitty_authenticode.h) */
+int (*agent_wmcopydata_allowed_hook)(void) = NULL;
+void (*agent_wmcopydata_off_hook)(void) = NULL;
+static bool wm_copydata_agent_exists(void);
+
+/* Window messages may be used. Off and a "Pageant" window there: reported
+ * once per process. */
+static bool agent_wmcopydata_allowed(void)
+{
+    static bool reported = false;
+    if (!agent_wmcopydata_allowed_hook || agent_wmcopydata_allowed_hook())
+        return true;
+    if (!reported && agent_wmcopydata_off_hook && wm_copydata_agent_exists()) {
+        reported = true;
+        agent_wmcopydata_off_hook();
+    }
+    return false;
+}
+
 static bool named_pipe_agent_exists(void);
 
 static HANDLE agent_pipe_open(const char *pipename, char **err)
@@ -233,7 +252,9 @@ static bool named_pipe_agent_exists(void)
 
 bool agent_exists(void)
 {
-    return named_pipe_agent_exists() || wm_copydata_agent_exists();
+    if (named_pipe_agent_exists())
+        return true;
+    return agent_wmcopydata_allowed() && wm_copydata_agent_exists();
 }
 
 /* KiTTY: an agent with a pipe - kageant's rule for "already running". A
@@ -645,6 +666,9 @@ agent_pending_query *agent_query(
      * broken connection) gets no window-message request: kageant refuses
      * those by default, so the request fails on the pipe. */
     if (named_pipe_agent_exists())
+        return NULL;
+    /* ...and only while [KiTTY] agentwmcopydata allows them */
+    if (!agent_wmcopydata_allowed())
         return NULL;
     wm_copydata_agent_query(query, out, outlen);
     return NULL;
