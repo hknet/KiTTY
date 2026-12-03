@@ -37,6 +37,7 @@ AI agentic use cases: [docs/AGENTIC-USE.md](docs/AGENTIC-USE.md) is for the huma
   - [Private-key usage confirmation](#private-key-usage-confirmation)
   - [kageant — Windows OpenSSH agent integration](#kageant--windows-openssh-agent-integration)
   - [Windows Hello protected keys](#windows-hello-protected-keys)
+  - [kageant — forwarding to other SSH agents](#kageant--forwarding-to-other-ssh-agents)
   - [kageant — load keys on startup](#kageant--load-keys-on-startup)
   - [kageant — reorder loaded keys](#kageant--reorder-loaded-keys)
   - [kageant — lock the agent](#kageant--lock-the-agent)
@@ -727,6 +728,14 @@ values ignored, for a site whose rules demand it) - and the
 time; a key's own time lives in its key details. From **kitty.ini**:
 `[Agent] autoencryptmode=off|default|enforce` and `autoencryptseconds=` (seconds,
 `10m`, `2h`, `1d`, or `use` / `immediately` for right after each signature; 30 s to 7 d). In kageant both time fields are combo boxes listing these values; any other time can be typed.
+
+### kageant — forwarding to other SSH agents
+
+kageant forwards key requests to other SSH agents on the same PC: KeePass with KeeAgent, gpg-agent, the Windows OpenSSH agent or another program's Pageant window. Programs see one agent: kageant's keys first, then the keys of each target. A signature or a removal for a key kageant does not hold goes to the first target that lists the key, after kageant's confirmation and destination rules. A target is served only while a KiTTY++ program or a program on the trusted list with the role `agent` holds its pipe or window. The Key List shows the forwarded keys with the program holding them (column **Held by**). The agent log records each use and confirmation of a forwarded key (event IDs 165, 166) and a refused or silent target (164). The setup for each agent and the programs that cannot be targets: [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md). KeePassXC is no agent: it adds its keys to kageant, see [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
+
+**How to enable:** kageant **Settings > Forwarding**, **Add pipe...** or **Add window**. From **kitty.ini**: `[Agent] forwardtarget1=\\.\pipe\openssh-ssh-agent`. Windows Vista and later.
+
+(no screenshot)
 
 ### kageant — load keys on startup
 
