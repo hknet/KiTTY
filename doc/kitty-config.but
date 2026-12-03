@@ -594,7 +594,9 @@ Stored in the session as \c{TermPos_<layout>}, one value per monitor
 layout; the shared position as \c{WinPos_<layout>} under
 \c{WindowPos}. Deleting a session removes its entries with it, and a
 session saved under a new name takes the loaded session's entries
-along, so the copy opens where its original does.
+along, so the copy opens where its original does. Session Lockdown
+(\k{kitty-cfg-comment}) does not stop it: a locked session still
+stores its window position.
 
 \S{kitty-cfg-winpos} \q{Open the window at a \i{fixed position}}
 

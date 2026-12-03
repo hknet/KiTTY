@@ -1491,7 +1491,7 @@ Both can be set, and then the fixed position wins: an explicit instruction beats
 
 *Save settings on exit* (Window > Behaviour) is unchanged: it saves everything the session holds, position and size included, so with it on a fixed position moves along with the window.
 
-**How to enable:** **Window > Appearance > Position**, *Remember window position* - on by default. Stored in the session as `TermPos_<layout>`, one value per monitor layout; deleting a session removes them with it, and a session saved under a new name takes the loaded session's entries along, so the copy opens where its original does.
+**How to enable:** **Window > Appearance > Position**, *Remember window position* - on by default. Stored in the session as `TermPos_<layout>`, one value per monitor layout; deleting a session removes them with it, and a session saved under a new name takes the loaded session's entries along, so the copy opens where its original does. Session Lockdown (Session > Comment & Lock) does not stop it: a locked session still stores its window position.
 
 (no screenshot)
 
