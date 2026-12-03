@@ -548,12 +548,12 @@ encoded at all, so there is nothing to remap.
 \H{kitty-cfg-window} The Window panels
 
 The Window > Appearance > Position panel holds the two ways of placing a
-session's \i{window position}: \q{Remember window position}
+session's \i{window position}: \q{Remember window position and size}
 (\k{kitty-cfg-winpos-remember}) follows the window as you move it, and
 \q{Open the window at a fixed position} (\k{kitty-cfg-winpos}) pins it
 where you set it.
 
-\S{kitty-cfg-winpos-remember} \q{\i{Remember window position}}
+\S{kitty-cfg-winpos-remember} \q{\i{Remember window position and size}}
 
 Re-opens this session's window where you last left it, at the terminal
 size it had. When the window closes, its top-left and its size in
@@ -605,7 +605,7 @@ would put it. Top and Left are in screen pixels, counted from the
 top-left corner of the main monitor: a monitor to its left or above it
 has negative values.
 
-It is the companion to \q{Remember window position}
+It is the companion to \q{Remember window position and size}
 (\k{kitty-cfg-winpos-remember}): that one follows the window as you
 move it, this one pins it. Both can be set, and then the fixed position
 wins - an explicit instruction beats a convenience. That order matters
@@ -2047,7 +2047,7 @@ that windows without a session of their own keep - an unnamed session,
 or a window opened as \q{Default Settings} - for the monitor layout the
 configuration window is on now: left, top and columns x rows, or that
 none is saved; and how many monitor layouts hold one. It is written when
-such a window closes, gated by \q{Remember window position} in Default
+such a window closes, gated by \q{Remember window position and size} in Default
 Settings, and a named session opens at it once while it has no entry of
 its own (\k{kitty-cfg-winpos-remember}). \q{Reset} sets nothing: it
 removes the shared position for every monitor layout, so that until a
@@ -4509,7 +4509,7 @@ maximised keeps its size from before the maximise and opens maximised
 again. An unnamed session
 has nothing to be saved into, and \q{Default Settings} is never written
 by a closing window. Where the window opens is a matter for
-\q{Remember window position} (\k{kitty-cfg-winpos-remember}) on Window
+\q{Remember window position and size} (\k{kitty-cfg-winpos-remember}) on Window
 > Appearance > Position: the one keeps the window's place, this one
 keeps everything else.
 

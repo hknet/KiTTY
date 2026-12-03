@@ -1478,19 +1478,19 @@ Resizing the window keeps the scroll position: a view scrolled up into the scrol
 
 ### A fixed window position
 
-A session can open its window at a position you choose, instead of wherever Windows puts it. It is the companion to *Remember window position* — that one follows the window around as you move it, this one pins it.
+A session can open its window at a position you choose, instead of wherever Windows puts it. It is the companion to *Remember window position and size* — that one follows the window around as you move it, this one pins it.
 
 Both can be set, and then the fixed position wins: an explicit instruction beats a convenience. That order matters if you use both, because a remembered position silently stops having any effect once a fixed one is set.
 
 **A position that no longer exists cannot strand a window.** Monitors get unplugged and resolutions change, and a position saved against a screen that is no longer there would otherwise open the window somewhere you cannot reach it. KiTTY++ checks the pinned spot against the monitors you have now and moves the window onto the nearest one if it does not fit on any of them.
 
-**How to enable:** **Window > Appearance > Position**; the remembering variant, *Remember window position*, is on the same panel.
+**How to enable:** **Window > Appearance > Position**; the remembering variant, *Remember window position and size*, is on the same panel.
 
 (no screenshot)
 
 ### The window position, per session and per monitor layout
 
-*Remember window position* re-opens a session's window where you last left it, at the terminal size it had. When the window closes, its top-left and its size in columns x rows are saved for **this session** and for **the arrangement of monitors it was on**; opening the session again on that layout puts the window back there, at that size. Docking a laptop or unplugging a screen therefore never drags a window onto a monitor that is no longer there - each layout keeps its own entry - and because the size is kept as a terminal grid rather than in pixels, a layout with another DPI gets the same columns and rows at the pixel size they need there. A maximised window (also one minimised from maximised) is remembered with its normal place and opens maximised again; un-maximising returns the window to its place. A window closed while minimised from its normal size is not remembered.
+*Remember window position and size* re-opens a session's window where you last left it, at the terminal size it had. When the window closes, its top-left and its size in columns x rows are saved for **this session** and for **the arrangement of monitors it was on**; opening the session again on that layout puts the window back there, at that size. Docking a laptop or unplugging a screen therefore never drags a window onto a monitor that is no longer there - each layout keeps its own entry - and because the size is kept as a terminal grid rather than in pixels, a layout with another DPI gets the same columns and rows at the pixel size they need there. A maximised window (also one minimised from maximised) is remembered with its normal place and opens maximised again; un-maximising returns the window to its place. A window closed while minimised from its normal size is not remembered.
 
 **Never out of reach.** An entry whose top-left is on no current monitor is moved onto the nearest monitor's work area, and a grid larger than that work area is reduced to fit.
 
@@ -1500,7 +1500,7 @@ Both can be set, and then the fixed position wins: an explicit instruction beats
 
 *Save settings on exit* (Window > Behaviour) is unchanged: it saves everything the session holds, position and size included, so with it on a fixed position moves along with the window.
 
-**How to enable:** **Window > Appearance > Position**, *Remember window position* - on by default. Stored in the session as `TermPos_<layout>`, one value per monitor layout; deleting a session removes them with it, and a session saved under a new name takes the loaded session's entries along, so the copy opens where its original does. Session Lockdown (Session > Comment & Lock) does not stop it: a locked session still stores its window position.
+**How to enable:** **Window > Appearance > Position**, *Remember window position and size* - on by default. Stored in the session as `TermPos_<layout>`, one value per monitor layout; deleting a session removes them with it, and a session saved under a new name takes the loaded session's entries along, so the copy opens where its original does. Session Lockdown (Session > Comment & Lock) does not stop it: a locked session still stores its window position.
 
 (no screenshot)
 

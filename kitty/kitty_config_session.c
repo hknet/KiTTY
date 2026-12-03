@@ -151,7 +151,7 @@ static void icon_pick_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int e
     sfree(path);
 }
 
-/* KiTTY: "Remember window position" keeps one entry per session and monitor
+/* KiTTY: "Remember window position and size" keeps one entry per session and monitor
  * layout (kitty_winpos.c). With it on, the Position panel's Top/Left and the
  * Window panel's Columns/Rows show and edit that entry for the layout the
  * configuration box is on now: Load copies the entry into the conf, Save
@@ -1821,7 +1821,7 @@ static bool load_session_at(struct sessionsaver_data *ssd, dlgparam *dlg,
     /* KiTTY: what is genuinely in the box now, for the Save guard. */
     sfree(ssd->loaded_from);
     ssd->loaded_from = dupstr(ssd->sesslist.sessions[i]);
-    /* KiTTY: with "Remember window position" on, Top/Left and Columns/Rows
+    /* KiTTY: with "Remember window position and size" on, Top/Left and Columns/Rows
      * show this session's remembered entry for the monitor layout the box is
      * on now, so what the panel shows is what the window will open with. Only
      * then - with it off, a typed fixed position must not be overwritten by
@@ -5727,7 +5727,7 @@ void scb_panel_session(struct controlbox *b, bool midsession)
     /* "Close window on exit" and "Save settings on exit" are on Window >
      * Behaviour ("Closing the window" / "Remembering"): both decide what the
      * WINDOW does when its session ends, and the closing hook in window.c
-     * treats "Save settings on exit" and "Remember window position" as a
+     * treats "Save settings on exit" and "Remember window position and size" as a
      * pair. "Hide this session from the launcher" is on Session/Startup. */
 
     /* KiTTY: settings about the APPLICATION rather than this connection, in
@@ -7037,7 +7037,7 @@ void scb_panel_window(struct controlbox *b, bool midsession, int protocol)
                   conf_checkbox_handler, I(CONF_warn_on_close));
     s = ctrl_getset(b, "Window/Behaviour", "remember",
                     KT_BEHAVIOUR_REMEMBERING);
-    /* KiTTY: "Remember window position" used to sit here too; it is on
+    /* KiTTY: "Remember window position and size" used to sit here too; it is on
      * Window > Appearance > Position now, beside the fixed position it
      * combines with (the Window/Appearance/Position leaf below). */
     /* KiTTY: writes this session back when its window closes - the settings

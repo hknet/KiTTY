@@ -4341,7 +4341,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 #ifdef MOD_PERSO
     /* KiTTY feature: maximize on start (no-global; reads this seat's conf).
      * Also a window that was closed maximised: "Save settings on exit" keeps
-     * that as WindowState, "Remember window position" in its entry. Shown
+     * that as WindowState, "Remember window position and size" in its entry. Shown
      * maximised over the normal placement applied above, which un-maximising
      * returns to. WindowState counts only while "Save settings on exit" is on:
      * nothing else rewrites it, and no panel shows it. Skipped when embedded
@@ -15745,7 +15745,7 @@ void kitty_apply_transparency(WinGuiSeat *wgs)
 
 #ifdef MOD_PERSO
 /* ===== KiTTY: window position memory =====
- * "Remember window position" keeps, PER SESSION and per monitor LAYOUT, the
+ * "Remember window position and size" keeps, PER SESSION and per monitor LAYOUT, the
  * window's top-left and its terminal size in columns x rows (so a docked
  * dual-monitor layout and an undocked single screen each remember their own
  * spot, Word-style). The layout hash and the two stores - the session's own
@@ -15836,7 +15836,7 @@ static inline void kitty_winpos_dbg_off(const char *fmt, ...) { (void)fmt; }
  * save. A sixth route would have silently skipped it.
  *
  * Two independent per-session options:
- *   "Remember window position"  -> this session's entry for the current
+ *   "Remember window position and size"  -> this session's entry for the current
  *                                  monitor layout (position + columns x rows);
  *                                  a window without a session of its own
  *                                  writes the SHARED entry instead.

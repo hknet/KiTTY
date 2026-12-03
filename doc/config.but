@@ -1320,7 +1320,7 @@ the behaviour of \I{KiTTY window}KiTTY++'s window. Its first group,
 \q{Closing the window}, holds \q{Close window on exit}
 (\k{config-closeonexit}) and the warning below; \q{Remembering} holds
 \q{Save settings on exit} (\k{kitty-cfg-save-on-exit}). Where the
-window opens - \q{Remember window position} and the fixed position - is
+window opens - \q{Remember window position and size} and the fixed position - is
 on Window > Appearance > Position (\k{kitty-cfg-winpos-remember}).
 
 \S{config-closeonexit} \q{\ii{Close window} on exit}

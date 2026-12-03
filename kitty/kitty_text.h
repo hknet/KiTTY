@@ -558,13 +558,13 @@
 /* Moved here from Window > Behaviour: per session and per monitor layout,
  * position and columns x rows. "[ColxRow]" in the note is literal, on
  * purpose. */
-#define KT_APPEARANCE_REMEMBER_WINDOW_POSITION       "Remember window position"
+#define KT_APPEARANCE_REMEMBER_WINDOW_POSITION       "Remember window position and size"
 #define KT_APPEARANCE_REMEMBER_NOTE                  "Saves the Terminal position for this monitor layout on close, " \
         "also stores dimension [ColxRow]"
 #define KT_APPEARANCE_OPEN_THE_WINDOW                "Open the window at a fixed position"
 #define KT_APPEARANCE_TOP                            "Top:"
 #define KT_APPEARANCE_LEFT                           "Left:"
-#define KT_APPEARANCE_A_FIXED_POSITION_WINS_OVER     "Wins over \"Remember window position\". Off-screen is " \
+#define KT_APPEARANCE_A_FIXED_POSITION_WINS_OVER     "Wins over \"Remember window position and size\". Off-screen is " \
         "moved onto the nearest monitor."
 
 /* Window/Icon */

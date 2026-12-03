@@ -1,7 +1,7 @@
 /*
  * kitty_winpos.c - where a terminal window is remembered.
  *
- * "Remember window position" (Window > Appearance > Position) keeps, for
+ * "Remember window position and size" (Window > Appearance > Position) keeps, for
  * each session and each monitor layout, the window's top-left and its
  * terminal size in columns x rows. The layout is an order-independent hash
  * of the monitor rectangles, so a docked and an undocked laptop each keep

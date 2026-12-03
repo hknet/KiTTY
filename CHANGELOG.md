@@ -34,6 +34,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md). KeePassXC adds its
   keys to kageant instead: [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
 
+### Changed
+
+- **Remember window position and size** (Window > Appearance > Position):
+  the checkbox's new label. It always stored the size in columns x rows
+  too. Refs hknet/KiTTY#99
+
 ### Fixed
 
 - **Font size reset** (Ctrl+Num 0, `[Shortcuts] fontreset`): the terminal
