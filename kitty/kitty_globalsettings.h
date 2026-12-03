@@ -89,9 +89,18 @@ int kitty_settings_forwardholders_any(int *src);
 #define KS_TRUSTED_SUBKEY "TrustedAgents"
 int kitty_settings_trusted_each(int (*fn)(const char *entry, int src,
                                           void *ctx), void *ctx);
-/* An entry into the machine key's list (add 1) or out of it (add 0); the
- * value's name is the entry itself. Needs an elevated process. 1 done, 0
- * failed (the reason in GetLastError()). */
+/* The same, fn getting the value's name too: a label for the reader ("agent:
+ * <program path>" since 0.85.1.24, the entry itself before, entryN in a
+ * policy key). Never used to match. */
+int kitty_settings_trusted_each_named(int (*fn)(const char *name,
+                                                const char *entry, int src,
+                                                void *ctx), void *ctx);
+/* An entry into the machine key's list (add 1) under the value name `name`,
+ * or out of it (add 0): every value whose data is the entry, whatever its
+ * name. Needs an elevated process. 1 done, 0 failed (the reason in
+ * GetLastError()). In the plain form the value name is the entry itself. */
+int kitty_settings_machine_trusted_set_named(const char *name,
+                                             const char *entry, int add);
 int kitty_settings_machine_trusted_set(const char *entry, int add);
 /* A policy's value of the registry name as text (free() it), NULL when no
  * policy key holds one. */

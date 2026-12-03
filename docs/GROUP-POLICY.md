@@ -21,6 +21,8 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 | added | Forwarding: sign wait (seconds) | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | - | REG_DWORD: 5 to 300 |
 | added | Leave the Pageant window to another program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 | added | Leave the Pageant window to another program | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
+| value added | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\TrustedAgents |
+| value removed | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `entry*` | a subkey: Software\Policies\kapper.net\KiTTY++\TrustedAgents | - |
 <!-- gen-admx: end of the changes -->
 
 - [How policies apply](#how-policies-apply)
@@ -374,16 +376,18 @@ reg add "HKLM\Software\Policies\kapper.net\KiTTY++\TrustedAgents" /v agent1 /t R
 ```
 
 **In the template:** KiTTY++ > kageant (SSH agent) > Requests from client
-programs > **Trusted agents and pipe clients**, one entry per line of its
-list. It writes the values `entry1`, `entry2`, ... and replaces the ones it
-wrote before.
+programs > **Trusted agents and pipe clients**, one entry per row of its
+list: the value name and the value. The name is a label that Application >
+Security > Trusted Agents shows (the program's path, for example). The
+policy replaces the values it wrote before.
 
 **Set it in the program:** Application > Security > Trusted Agents shows
 the agent that serves now. **Trust this agent...** stores its entry in the
-machine key. The button runs `kitty.exe -trustagent "<program>"` elevated:
+machine key, with the program's path as the value name (`agent:
+C:\Program Files\GnuPG\bin\gpg-agent.exe`). The button runs `kitty.exe -trustagent "<program>"` elevated:
 the elevated copy reads the program itself and shows the entry it stores,
 with No as the default. **Remove...** runs `kitty.exe -untrustagent
-"<entry>"` elevated. Policy entries are shown with their origin and are
+"<entry>" ...` elevated, one argument per selected entry. Policy entries are shown with their origin and are
 removed by their policy only. Exit codes: 0 done, 1 failed, 2 declined in
 the confirmation, 3 the program cannot be trusted (a broken signature, or a
 file that cannot be read).
@@ -481,7 +485,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Additional named pipe | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ExtraPipe` | REG_SZ: up to 200 characters | yes |
 | Set SSH_AUTH_SOCK | KiTTY++ > kageant (SSH agent) > Requests from client programs | `SetSshAuthSock` | REG_DWORD: 1 on, 0 off | yes |
 | Serve only KiTTY++ programs and trusted programs | KiTTY++ > kageant (SSH agent) > Requests from client programs | `pipeclients` | REG_SZ: trusted (Enabled), the value deleted (Disabled) | no |
-| Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `TrustedAgents` | a subkey: one REG_SZ value per entry, named entry1, entry2, ... | no |
+| Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `TrustedAgents` | a subkey: one REG_SZ value per entry, any name (a label) | no |
 | Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardTargets` | a subkey: one REG_SZ value per entry, named target1, target2, ... | no |
 | Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | REG_SZ: any (Enabled), the value deleted (Disabled) | no |
 | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | REG_DWORD: 1 to 30, default 2 | yes |

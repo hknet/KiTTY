@@ -3669,8 +3669,18 @@ judge SHA-256 signatures: there only SHA-256 entries match.
 \q{Trusted agents (all users of this PC)} lists the entries with their
 roles, signer, issuer, program and origin: \q{Administrator} for an entry
 of this panel, \q{Policy (PC)} or \q{Policy (user)} for an entry of a Group
-Policy. \q{Remove...} takes an administrator entry out (the Windows prompt
-again). A policy entry is removed by its policy only.
+Policy. \q{Remove...} takes the selected administrator entries out (one
+Windows prompt for all of them). A policy entry is removed by its policy
+only.
+
+An entry that \q{Trust this agent...} or kageant's \q{Trust...} stored
+carries the program's path in the name of its registry value, for
+example \c{agent: C:\\Program Files\\GnuPG\\bin\\gpg-agent.exe}. The list
+shows the file name of an entry stored by its SHA-256. The line under the
+list shows the path and the full hash of the selected entry. An entry
+stored before KiTTY++ 0.85.1.24 shows \q{unknown file}. The name is a
+label only: an entry matches by its value. In a Group Policy each entry
+of the list gets a name of the administrator's choice.
 
 The list is stored where only an administrator writes: the subkey
 \c{TrustedAgents} of \c{HKLM\\Software\\kapper.net\\KiTTY++} (this panel),

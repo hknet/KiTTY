@@ -312,7 +312,12 @@ int kitty_trust_confirm_store(const char *program, const char *role)
                                        KT_CAP_TA_CONFIRM))
         code = 2;
     else
-        code = kitty_settings_machine_trusted_set(entry, 1) ? 0 : 1;
+    {
+        /* the value's name: what the entry is for, for the reader */
+        char *label = dupprintf("%s: %s", role, program);
+        code = kitty_settings_machine_trusted_set_named(label, entry, 1) ? 0 : 1;
+        sfree(label);
+    }
     sfree(msg);
     sfree(entry);
     return code;

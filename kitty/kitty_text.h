@@ -1474,12 +1474,24 @@
 #define KT_TA_BY_MACHINE                             "Administrator"
 #define KT_TA_PROG_ANY                               "(every program)"
 #define KT_TA_PROG_FILE_FMT                          "%s (file name)"
-#define KT_TA_PROG_SHA_FMT                           "SHA256 %.16s..."
+/* a sha256 entry: its program from the value's name, or unknown (an entry
+ * stored before 0.85.1.24, a policy's entryN) */
+#define KT_TA_PROG_SHA_NAMED_FMT                     "%s (SHA256 %.16s...)"
+#define KT_TA_PROG_SHA_UNKNOWN_FMT                   "unknown file (SHA256 %.16s...)"
+/* the line under the list: the selected entry's program and hash */
+#define KT_TA_SEL_SHA_FMT                            "%s, SHA256 %s"
+#define KT_TA_SEL_SHA_OLD_FMT                        "File unknown (stored before KiTTY++ 0.85.1.24), SHA256 %s"
 #define KT_TA_ADDED                                  "Trusted for all users of this PC."
 #define KT_TA_REMOVED                                "Removed."
+/* Remove... with several entries selected */
+#define KT_TA_REMOVED_ONE                            "1 entry removed."
+#define KT_TA_REMOVED_N_FMT                          "%d entries removed."
+/* ...then, with policy entries among the selected, one of these after it */
+#define KT_TA_SKIPPED_POLICY_ONE                     "1 set by a policy: only the administrator's policy removes it."
+#define KT_TA_SKIPPED_POLICY_N_FMT                   "%d set by a policy: only the administrator's policy removes them."
 #define KT_TA_DECLINED                               "Nothing changed: declined in the confirmation."
 #define KT_TA_POLICY_ENTRY                           "Set by a policy: only the administrator's policy removes it."
-#define KT_TA_SELECT                                 "Select an entry first."
+#define KT_TA_SELECT                                 "Select one or more entries first."
 #define KT_TA_NOT_TRUSTABLE                          "Nothing changed: this program cannot be trusted (broken signature, or the file cannot be read)."
 #define KT_CAP_TA_CONFIRM                            "KiTTY++: Trust SSH agent"
 #define KT_TA_CONFIRM_FMT                            "Trust this program as the SSH agent for all users of this PC?\n\nProgram: %s\nEntry: %s\n\nKiTTY++, klink, kscp and ksftp then accept it without a warning. An SSH agent sees every key a session uses and can sign with it."

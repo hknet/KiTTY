@@ -223,14 +223,16 @@ add("PipeClients", "pipeclients", "AgentAccess", "strdel", "trusted",
     "Serve only KiTTY++ programs and trusted programs",
     "If you enable this policy setting, kageant serves on its pipes only KiTTY++'s own programs and the programs listed with the role client in \"Trusted agents and pipe clients\". Every other program is refused, and the agent log records it (event 163). If you disable or do not configure this policy setting, every program of the user is served. Windows XP cannot report the program of a pipe client: kageant there serves every program.\n\n"
     "Registry value: pipeclients (REG_SZ trusted).", False)
-# list: one REG_SZ value per entry in the subkey valueName, named entry1, entry2, ...
-add("TrustedAgents", "TrustedAgents", "AgentAccess", "list", "entry",
+# list: one REG_SZ value per entry in the subkey valueName, named entry1,
+# entry2, ... (the prefix), or with the prefix None named by the admin
+# (explicitValue: the name a label KiTTY++ shows)
+add("TrustedAgents", "TrustedAgents", "AgentAccess", "list", None,
     "Trusted agents and pipe clients",
-    "Lists foreign programs that KiTTY++ trusts. One entry per line: roles|signer|issuer|program.\n\n"
+    "Lists foreign programs that KiTTY++ trusts. One entry per row: the value name is a label, which Application > Security > Trusted Agents shows (the program's path, for example, as kitty.exe -trustagent stores it: agent: C:\\Program Files\\GnuPG\\bin\\gpg-agent.exe). The value is roles|signer|issuer|program.\n\n"
     "roles: agent (the terminal, klink, kscp and ksftp accept the program as the SSH agent without the \"not verified\" warning), client (kageant serves it under \"Serve only KiTTY++ programs and trusted programs\"), or both, separated by a comma.\n"
     "signer, issuer: the CN of the Authenticode signer and the CN of the CA that issued the signing certificate.\n"
     "program: original:<name> (the OriginalFilename of the version resource), file:<name> (the file name on disk), sha256:<hex> (an unsigned program, signer and issuer empty), or empty for every program of that signer.\n\n"
-    "Registry key: TrustedAgents (one REG_SZ value per entry).", False)
+    "Registry key: TrustedAgents (one REG_SZ value per entry, any name).", False)
 # --- kageant: forwarding to other agents
 add("ForwardTargets", "ForwardTargets", "AgentAccess", "list", "target",
     "Forwarding targets",
@@ -337,6 +339,8 @@ def policy_xml(pid, vname, cat, kind, prm, rec):
         el += f'        <decimal id="{pid}_Value" valueName="{vname}" minValue="{lo}" maxValue="{hi}" required="true" />\n'
     elif kind == "text":
         el += f'        <text id="{pid}_Value" valueName="{vname}" maxLength="{prm}" required="true" />\n'
+    elif kind == "list" and prm is None:
+        el += f'        <list id="{pid}_Value" key="{esc(key + chr(92) + vname)}" explicitValue="true" />\n'
     elif kind == "list":
         el += f'        <list id="{pid}_Value" key="{esc(key + chr(92) + vname)}" valuePrefix="{prm}" />\n'
     else:
@@ -441,6 +445,8 @@ def values(kind, prm):
         return "REG_SZ: no (Enabled), yes (Disabled)"
     if kind == "strdel":
         return f"REG_SZ: {prm} (Enabled), the value deleted (Disabled)"
+    if kind == "list" and prm is None:
+        return "a subkey: one REG_SZ value per entry, any name (a label)"
     if kind == "list":
         return f"a subkey: one REG_SZ value per entry, named {prm}1, {prm}2, ..."
     if kind == "dec":
@@ -494,6 +500,9 @@ def contract(admx_bytes):
                 vals[e.get("valueName")] = "dec=%s..%s" % (e.get("minValue"), e.get("maxValue"))
             elif tag == "text":
                 vals[e.get("valueName")] = "text=%s" % e.get("maxLength")
+            elif tag == "list" and e.get("explicitValue") == "true":
+                # the values of a subkey, any name: the subkey holds the GPO
+                vals["*"] = "list=" + e.get("key")
             elif tag == "list":
                 # the values of a subkey: its name and their prefix hold the GPO
                 vals[e.get("valuePrefix") + "*"] = "list=" + e.get("key")
@@ -566,6 +575,10 @@ def check_baseline(base, cur_rev, cur, retired):
         if ckey != key:
             bad.append(f"policy {name} writes {ckey}, release {rel} wrote {key}")
         for v, d in sorted(vals.items()):
+            if v not in cvals and v.endswith("*") and cvals.get("*") == d:
+                # prefix list -> named list on the same subkey: the walker
+                # reads every value of it, a GPO's <prefix>N included
+                continue
             if v not in cvals:
                 bad.append(f"policy {name}: value {v} of release {rel} is gone")
             elif not value_ok(d, cvals[v]):
@@ -692,7 +705,8 @@ def self_test():
     }
     failed = [c for c, (cur, rev) in cases.items() if not check_baseline(base, rev, cur, {})]
     clean = [("same", good, "1.0"), ("added + raised", {**good, "E": ("K", {"e": "bool=d1/d0"})}, "1.1"),
-             ("widened + raised", {**good, "B": ("K", {"b": "dec=0..20"})}, "1.1")]
+             ("widened + raised", {**good, "B": ("K", {"b": "dec=0..20"})}, "1.1"),
+             ("prefix list named + raised", {**good, "F": ("K", {"*": "list=K\\F"})}, "1.1")]
     failed += [c for c, cur, rev in clean if check_baseline(base, rev, cur, {})]
     if check_baseline(base, "1.1", {n: p for n, p in good.items() if n != "A"}, {"A": "test"}):
         failed.append("retired")

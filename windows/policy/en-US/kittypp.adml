@@ -362,13 +362,13 @@ Recommended policy: applies while the user has no value of their own. The mandat
 
 Registry value: pipeclients (REG_SZ trusted).</string>
       <string id="TrustedAgents">Trusted agents and pipe clients</string>
-      <string id="TrustedAgents_Help">Lists foreign programs that KiTTY++ trusts. One entry per line: roles|signer|issuer|program.
+      <string id="TrustedAgents_Help">Lists foreign programs that KiTTY++ trusts. One entry per row: the value name is a label, which Application &gt; Security &gt; Trusted Agents shows (the program's path, for example, as kitty.exe -trustagent stores it: agent: C:\Program Files\GnuPG\bin\gpg-agent.exe). The value is roles|signer|issuer|program.
 
 roles: agent (the terminal, klink, kscp and ksftp accept the program as the SSH agent without the &quot;not verified&quot; warning), client (kageant serves it under &quot;Serve only KiTTY++ programs and trusted programs&quot;), or both, separated by a comma.
 signer, issuer: the CN of the Authenticode signer and the CN of the CA that issued the signing certificate.
 program: original:&lt;name&gt; (the OriginalFilename of the version resource), file:&lt;name&gt; (the file name on disk), sha256:&lt;hex&gt; (an unsigned program, signer and issuer empty), or empty for every program of that signer.
 
-Registry key: TrustedAgents (one REG_SZ value per entry).</string>
+Registry key: TrustedAgents (one REG_SZ value per entry, any name).</string>
       <string id="ForwardTargets">Forwarding targets</string>
       <string id="ForwardTargets_Help">Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\.\pipe\&lt;name&gt; (KeeAgent's OpenSSH pipe: \\.\pipe\openssh-ssh-agent), or window for the Pageant window of another program (used only while &quot;Leave the Pageant window to another program&quot; is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. A target is served only while a trusted program holds it (&quot;Forwarding targets: any program&quot;). The users' own list is not used while this policy setting is enabled. Windows Vista and later.
 

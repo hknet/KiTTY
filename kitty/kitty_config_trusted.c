@@ -31,12 +31,14 @@
 #define TA_EXIT_UNTRUSTABLE 3
 
 struct ta_row {
+    char *name;                 /* the value's name: a label, never matched */
     char *entry;
     int src;
 };
 
 struct ta_data {
     dlgcontrol *detail, *trust, *listbox, *remove, *result;
+    dlgcontrol *seldetail;      /* the line under the list */
     char *agent_path;           /* the program serving now, trustable */
     struct ta_row *rows;
     int nrows;
@@ -55,17 +57,21 @@ dlgcontrol *kitty_ta_fill_ctrl(void)
 static void ta_free_rows(struct ta_data *t)
 {
     int i;
-    for (i = 0; i < t->nrows; i++)
+    for (i = 0; i < t->nrows; i++) {
+        sfree(t->rows[i].name);
         sfree(t->rows[i].entry);
+    }
     sfree(t->rows);
     t->rows = NULL;
     t->nrows = t->rowsize = 0;
 }
 
-static int ta_collect(const char *entry, int src, void *vctx)
+static int ta_collect(const char *name, const char *entry, int src,
+                      void *vctx)
 {
     struct ta_data *t = (struct ta_data *)vctx;
     sgrowarray(t->rows, t->rowsize, t->nrows);
+    t->rows[t->nrows].name = dupstr(name);
     t->rows[t->nrows].entry = dupstr(entry);
     t->rows[t->nrows].src = src;
     t->nrows++;
@@ -76,6 +82,26 @@ static const char *ta_source_text(int src)
 {
     return src == KS_SOURCE_MACHINE_POLICY ? KT_TA_BY_MPOL :
            src == KS_SOURCE_USER_POLICY ? KT_TA_BY_UPOL : KT_TA_BY_MACHINE;
+}
+
+/* The program path a row's value name holds ("<role>: <path>", written
+ * since 0.85.1.24), NULL when it holds none (the entry itself, entryN, any
+ * other label). */
+static const char *ta_row_path(const struct ta_row *r)
+{
+    const char *p = r->name ? strstr(r->name, ": ") : NULL;
+    if (!p || !strcmp(r->name, r->entry))
+        return NULL;
+    p += 2;
+    return (strchr(p, '\\') || strchr(p, '/')) ? p : NULL;
+}
+
+/* The file name of a path */
+static const char *ta_leaf(const char *path)
+{
+    const char *a = strrchr(path, '\\'), *b = strrchr(path, '/');
+    if (b > a) a = b;
+    return a ? a + 1 : path;
 }
 
 /* One list row: roles, signer, issuer, program, set by. */
@@ -89,8 +115,11 @@ static char *ta_row_text(const struct ta_row *r)
     }
     if (!*f.kind)
         prog = dupstr(KT_TA_PROG_ANY);
-    else if (!stricmp(f.kind, "sha256"))
-        prog = dupprintf(KT_TA_PROG_SHA_FMT, f.name);
+    else if (!stricmp(f.kind, "sha256")) {
+        const char *pp = ta_row_path(r);
+        prog = pp ? dupprintf(KT_TA_PROG_SHA_NAMED_FMT, ta_leaf(pp), f.name) :
+                    dupprintf(KT_TA_PROG_SHA_UNKNOWN_FMT, f.name);
+    }
     else if (!stricmp(f.kind, "file"))
         prog = dupprintf(KT_TA_PROG_FILE_FMT, f.name);
     else
@@ -106,7 +135,7 @@ static void ta_fill(struct ta_data *t, dlgparam *dlg)
 {
     int i;
     ta_free_rows(t);
-    kitty_settings_trusted_each(ta_collect, t);
+    kitty_settings_trusted_each_named(ta_collect, t);
     dlg_update_start(t->listbox, dlg);
     dlg_listbox_clear(t->listbox, dlg);
     dlg_listbox_addwithid(t->listbox, dlg, KT_TA_COL_HEAD, -1);
@@ -246,6 +275,31 @@ static void ta_elevated(struct ta_data *t, dlgparam *dlg, const char *args,
     sfree(exe);
 }
 
+static int ta_selected(struct ta_data *t, dlgparam *dlg);
+
+/* the line under the list: the selected row's program path and full hash */
+static void ta_show_selected(struct ta_data *t, dlgparam *dlg)
+{
+    int i = ta_selected(t, dlg);
+    char *buf, *line = NULL;
+    struct kitty_trust_fields f;
+    const char *pp;
+    if (i < 0 || i >= t->nrows) {
+        dlg_text_set(t->seldetail, dlg, " ");
+        return;
+    }
+    pp = ta_row_path(&t->rows[i]);
+    buf = dupstr(t->rows[i].entry);
+    if (kitty_trust_entry_split(buf, &f) && !stricmp(f.kind, "sha256"))
+        line = pp ? dupprintf(KT_TA_SEL_SHA_FMT, pp, f.name) :
+                    dupprintf(KT_TA_SEL_SHA_OLD_FMT, f.name);
+    else if (pp)
+        line = dupstr(pp);
+    dlg_text_set(t->seldetail, dlg, line ? line : " ");
+    sfree(line);
+    sfree(buf);
+}
+
 /* the one selected list row, -1 for none or the header */
 static int ta_selected(struct ta_data *t, dlgparam *dlg)
 {
@@ -290,25 +344,55 @@ static void kitty_ta_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data,
         }
         break;
       case 3:
-        if (event == EVENT_REFRESH)
+        if (event == EVENT_REFRESH) {
             ta_fill(t, dlg);
+            dlg_text_set(t->seldetail, dlg, " ");
+        } else if (event == EVENT_SELCHANGE) {
+            ta_show_selected(t, dlg);
+        }
         break;
       case 4:
         if (event == EVENT_REFRESH) {
             ta_shield(ctrl, dlg);
         } else if (event == EVENT_ACTION) {
-            int i = ta_selected(t, dlg);
-            if (i < 0 || i >= t->nrows) {
+            /* every selected row: the administrator entries in one elevated
+             * command (one prompt), a policy entry skipped and counted */
+            int i, nadm = 0, npol = 0;
+            strbuf *args = strbuf_new();
+            for (i = 1; i <= t->nrows; i++) {
+                int id;
+                if (!dlg_listbox_issel(t->listbox, dlg, i))
+                    continue;
+                id = dlg_listbox_getid(t->listbox, dlg, i);
+                if (id < 0 || id >= t->nrows)
+                    continue;
+                if (t->rows[id].src != KS_SOURCE_MACHINE_KEY) {
+                    npol++;
+                    continue;
+                }
+                put_fmt(args, "%s\"%s\"", nadm ? " " : "-untrustagent ",
+                        t->rows[id].entry);
+                nadm++;
+            }
+            if (!nadm && !npol) {
                 dlg_text_set(t->result, dlg, KT_TA_SELECT);
-            } else if (t->rows[i].src != KS_SOURCE_MACHINE_KEY) {
+            } else if (!nadm) {
                 dlg_text_set(t->result, dlg, KT_TA_POLICY_ENTRY);
             } else {
-                char *args = dupprintf("-untrustagent \"%s\"", t->rows[i].entry);
-                ta_elevated(t, dlg, args, KT_TA_REMOVED);
-                sfree(args);
+                char *done, *rem, *pol;
+                rem = nadm > 1 ? dupprintf(KT_TA_REMOVED_N_FMT, nadm) :
+                      dupstr(npol ? KT_TA_REMOVED_ONE : KT_TA_REMOVED);
+                pol = npol > 1 ? dupprintf(KT_TA_SKIPPED_POLICY_N_FMT, npol) :
+                      dupstr(npol ? KT_TA_SKIPPED_POLICY_ONE : "");
+                done = npol ? dupprintf("%s %s", rem, pol) : dupstr(rem);
+                sfree(rem);
+                sfree(pol);
+                ta_elevated(t, dlg, args->s, done);
+                sfree(done);
                 ta_fill(t, dlg);
                 ta_show_agent(t, dlg);
             }
+            strbuf_free(args);
         }
         break;
     }
@@ -353,6 +437,8 @@ void scb_panel_trusted_agents(struct controlbox *b)
     t->listbox->listbox.percentages[2] = 26;   /* Issuer */
     t->listbox->listbox.percentages[3] = 24;   /* Program */
     t->listbox->listbox.percentages[4] = 16;   /* Set by */
+    /* the selected row's program path and full hash */
+    t->seldetail = ctrl_text(s, " ", HELPCTX(kitty_trusted_agents));
     ctrl_columns(s, 2, 50, 50);
     c = ctrl_pushbutton(s, KT_TA_REMOVE, NO_SHORTCUT,
                         HELPCTX(kitty_trusted_agents), kitty_ta_handler, P(t));

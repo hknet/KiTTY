@@ -707,14 +707,21 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                 /* KiTTY: Application > Security > Trusted Agents starts this
                  * elevated. -trustagent <program>: kitty_trust_confirm_store
                  * with role "agent" (this process reads the program and
-                 * asks, No the default). -untrustagent <entry>: that value
-                 * out of the machine key's list. Exit 0 done, 1 failed,
-                 * 2 declined, 3 the program cannot be trusted. */
+                 * asks, No the default). -untrustagent <entry> [<entry>...]:
+                 * those values out of the machine key's list (Remove... hands
+                 * every selected row over, one prompt). Exit 0 done,
+                 * 1 failed, 2 declined, 3 the program cannot be trusted. */
                 const char *a = cmdline_arg_to_str(arglist->args[arglistpos++]);
                 int code;
-                if (!strcmp(p, "-untrustagent"))
+                if (!strcmp(p, "-untrustagent")) {
                     code = (a && *a && kitty_settings_machine_trusted_set(a, 0)) ? 0 : 1;
-                else
+                    /* nargs counts the list's closing NULL: walk to it */
+                    while (arglist->args[arglistpos]) {
+                        const char *e = cmdline_arg_to_str(arglist->args[arglistpos++]);
+                        if (!e || !*e || !kitty_settings_machine_trusted_set(e, 0))
+                            code = 1;
+                    }
+                } else
                     code = kitty_trust_confirm_store(a, KITTY_TRUST_ROLE_AGENT);
                 cleanup_exit(code);
             } else if (!strcmp(p, "-fileassoc")) {

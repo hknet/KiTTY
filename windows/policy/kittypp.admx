@@ -270,7 +270,7 @@
       <parentCategory ref="AgentAccess" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_23" />
       <elements>
-        <list id="TrustedAgents_Value" key="Software\Policies\kapper.net\KiTTY++\TrustedAgents" valuePrefix="entry" />
+        <list id="TrustedAgents_Value" key="Software\Policies\kapper.net\KiTTY++\TrustedAgents" explicitValue="true" />
       </elements>
     </policy>
     <policy name="ForwardTargets" class="Both" displayName="$(string.ForwardTargets)" explainText="$(string.ForwardTargets_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.ForwardTargets)">

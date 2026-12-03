@@ -274,9 +274,12 @@ int kitty_settings_machine_set(const char *name, const char *value)
     return 1;
 }
 
-/* The REG_SZ values of root\path whole, each passed to fn. */
+/* The REG_SZ values of root\path whole, each passed to fn - or, with fnn,
+ * to fnn with the value's name too. */
 static int ks_each_sz(HKEY root, const char *path, REGSAM extra, int src,
                       int (*fn)(const char *entry, int src, void *ctx),
+                      int (*fnn)(const char *name, const char *entry, int src,
+                                 void *ctx),
                       void *ctx)
 {
     HKEY k;
@@ -303,7 +306,8 @@ static int ks_each_sz(HKEY root, const char *path, REGSAM extra, int src,
             continue;              /* grew in between or another kind: skipped */
         data[dn] = data[dn + 1] = '\0';
         if (data[0])
-            ret = fn((const char *)data, src, ctx);
+            ret = fnn ? fnn(name, (const char *)data, src, ctx) :
+                        fn((const char *)data, src, ctx);
     }
     free(data);
     free(name);
@@ -317,13 +321,30 @@ int kitty_settings_trusted_each(int (*fn)(const char *entry, int src,
     const char *pol = KS_POLICY_PATH "\\" KS_TRUSTED_SUBKEY;
     const char *mach = KS_MACHINE_PATH "\\" KS_TRUSTED_SUBKEY;
     int ret = ks_each_sz(HKEY_LOCAL_MACHINE, pol, 0, KS_SOURCE_MACHINE_POLICY,
-                         fn, ctx);
+                         fn, NULL, ctx);
     if (!ret)
         ret = ks_each_sz(HKEY_CURRENT_USER, pol, 0, KS_SOURCE_USER_POLICY,
-                         fn, ctx);
+                         fn, NULL, ctx);
     if (!ret)
         ret = ks_each_sz(HKEY_LOCAL_MACHINE, mach, KEY_WOW64_64KEY,
-                         KS_SOURCE_MACHINE_KEY, fn, ctx);
+                         KS_SOURCE_MACHINE_KEY, fn, NULL, ctx);
+    return ret;
+}
+
+int kitty_settings_trusted_each_named(int (*fn)(const char *name,
+                                                const char *entry, int src,
+                                                void *ctx), void *ctx)
+{
+    const char *pol = KS_POLICY_PATH "\\" KS_TRUSTED_SUBKEY;
+    const char *mach = KS_MACHINE_PATH "\\" KS_TRUSTED_SUBKEY;
+    int ret = ks_each_sz(HKEY_LOCAL_MACHINE, pol, 0, KS_SOURCE_MACHINE_POLICY,
+                         NULL, fn, ctx);
+    if (!ret)
+        ret = ks_each_sz(HKEY_CURRENT_USER, pol, 0, KS_SOURCE_USER_POLICY,
+                         NULL, fn, ctx);
+    if (!ret)
+        ret = ks_each_sz(HKEY_LOCAL_MACHINE, mach, KEY_WOW64_64KEY,
+                         KS_SOURCE_MACHINE_KEY, NULL, fn, ctx);
     return ret;
 }
 
@@ -396,7 +417,39 @@ int kitty_settings_policy_list_dup(const char *subkey, const char *prefix,
     return n;
 }
 
+/* the names of the machine key's values whose data is `entry` (removal by
+ * data: the name is a label since 0.85.1.24, the entry itself before) */
+struct ks_trusted_names {
+    const char *entry;
+    char **names;
+    size_t n, size;
+};
+static int ks_trusted_name_of(const char *name, const char *data, int src,
+                              void *ctx)
+{
+    struct ks_trusted_names *c = (struct ks_trusted_names *)ctx;
+    (void)src;
+    char **grown;
+    if (strcmp(data, c->entry))
+        return 0;
+    if (c->n == c->size) {
+        c->size = c->size ? c->size * 2 : 4;
+        if ((grown = realloc(c->names, c->size * sizeof(*grown))) == NULL)
+            return 1;
+        c->names = grown;
+    }
+    if ((c->names[c->n] = _strdup(name)) != NULL)
+        c->n++;
+    return 0;
+}
+
 int kitty_settings_machine_trusted_set(const char *entry, int add)
+{
+    return kitty_settings_machine_trusted_set_named(entry, entry, add);
+}
+
+int kitty_settings_machine_trusted_set_named(const char *name,
+                                             const char *entry, int add)
 {
     HKEY k;
     LONG rc;
@@ -414,12 +467,24 @@ int kitty_settings_machine_trusted_set(const char *entry, int add)
         return 0;
     }
     if (add)
-        rc = RegSetValueExA(k, entry, 0, REG_SZ, (const BYTE *)entry,
+        rc = RegSetValueExA(k, name, 0, REG_SZ, (const BYTE *)entry,
                             (DWORD)(strlen(entry) + 1));
     else {
-        rc = RegDeleteValueA(k, entry);
-        if (rc == ERROR_FILE_NOT_FOUND)
-            rc = ERROR_SUCCESS;
+        /* every value holding the entry, whatever its name */
+        struct ks_trusted_names c;
+        size_t i;
+        memset(&c, 0, sizeof(c));
+        c.entry = entry;
+        ks_each_sz(HKEY_LOCAL_MACHINE, mach, KEY_WOW64_64KEY,
+                   KS_SOURCE_MACHINE_KEY, NULL, ks_trusted_name_of, &c);
+        rc = ERROR_SUCCESS;
+        for (i = 0; i < c.n; i++) {
+            LONG r = RegDeleteValueA(k, c.names[i]);
+            if (r != ERROR_SUCCESS && r != ERROR_FILE_NOT_FOUND)
+                rc = r;
+            free(c.names[i]);
+        }
+        free(c.names);
     }
     RegCloseKey(k);
     if (rc != ERROR_SUCCESS) {

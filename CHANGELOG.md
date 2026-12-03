@@ -39,6 +39,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99
+- **Trusted Agents** (Application > Security): an entry trusted by its
+  SHA-256 shows its program. Trust this agent... and kageant's Trust...
+  store the program's path as the name of the registry value
+  (`agent: C:\Program Files\GnuPG\bin\gpg-agent.exe`). The line under the
+  list shows the selected entry's path and full hash. An entry stored
+  before shows "unknown file". In the Group Policy list "Trusted agents and
+  pipe clients" each entry gets a name of the administrator's choice.
 
 ### Fixed
 
@@ -46,6 +53,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   window closed with a crash. The reset now returns to the font size the
   window had before its first Font Up or Font Down. The terminal menu got
   it too: Window > Font Reset. Refs hknet/KiTTY#98
+- **Trusted Agents** (Application > Security): Remove... with several
+  entries selected removed nothing ("Select an entry first."). It now
+  removes every selected entry, with one Windows prompt.
 
 ## 0.85.1.23-beta — 2026-11-30
 
