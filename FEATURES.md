@@ -1098,8 +1098,10 @@ Both can be given keys in `kitty.ini`, which is worth doing if you check logs of
 
 ```ini
 [Shortcuts]
-openlogfile={CONTROL}{SHIFT}L ; open this session's log file
-eventlog={CONTROL}{SHIFT}E    ; show the Terminal Window's Event Log
+; open this session's log file
+openlogfile={CONTROL}{SHIFT}L
+; show the Terminal Window's Event Log
+eventlog={CONTROL}{SHIFT}E
 ```
 
 **A log file that already exists, with nobody at the desktop** (a service, a scheduled task that runs whether a user is logged on or not): the session logs nothing instead of waiting on a question nobody sees. Event 907 with the log file goes to the Windows Event Log (Application log, source KiTTY++). Session > Logging > "What to do if the log file already exists", `-logoverwrite` or `-logappend` set the choice beforehand.

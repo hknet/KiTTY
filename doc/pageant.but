@@ -492,7 +492,7 @@ these keys; see \k{pageant-deferred-decryption}.
 \I{-h-kageant}\c{-h} restricts every key file of the command line to a
 destination, as OpenSSH's \c{ssh-add -h} does (\k{pageant-restrict}):
 
-\c C:\KiTTY\kageant.exe -h web01 -h "jump01>deploy@web02" d:\main.ppk
+\c C:\KiTTY\kageant.exe -h web01 -h "jump01>ops@web02" d:\main.ppk
 
 The values are OpenSSH's: \c{host}, \c{user@host}, \c{via>host} or
 \c{via>user@host}, a host also as \c{host:port} or \c{[host]:port}.

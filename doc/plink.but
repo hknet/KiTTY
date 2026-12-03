@@ -61,7 +61,8 @@ use klink:
 \c   -preconnectcommand command
 \c             run 'command' before making network connection
 \c   -knock sequence
-\c             port knocking before the connection (2001,1:s,2002:udp)
+\c             port knocking before the connection
+\c             (2001,1:s,2002:udp)
 \c   -sercfg configuration-string (e.g. 19200,8,n,1,X)
 \c             Specify the serial configuration (serial only)
 \c The following options only apply to SSH connections:
@@ -101,7 +102,8 @@ use klink:
 \c   -no-antispoof   omit anti-spoofing prompt after authentication
 \c   -scan [-t type,..] host[:port]
 \c             fetch the host's keys (no login), compare with store
-\c             -J or -proxy*: through the jump host, the target's keys
+\c             -J or -proxy*: the target's keys, through the jump
+\c             host
 \c   -knownhosts [host[:port]]
 \c             list the stored host keys
 \c   -json     -scan/-knownhosts output as one JSON array
