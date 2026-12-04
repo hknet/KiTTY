@@ -1,0 +1,681 @@
+# SSH security in KiTTY++
+
+For administrators and security-minded users. This page explains how
+kitty.exe, klink, kscp, ksftp, kageant and kittygen protect an SSH
+connection. It covers what each security setting does and what it does not
+do, then the strictest configuration KiTTY++ offers and its cost. The
+manual remains the reference for every single setting: this page links its
+sections by title (`kitty.chm`).
+
+KiTTY++ is built on PuTTY 0.85. The SSH protocol code is PuTTY's. KiTTY++
+adds the host key store tools, the post-quantum warning, kageant's
+destination rules, the agent checks and the Group Policy template.
+
+- [1. The layers of an SSH connection](#1-the-layers-of-an-ssh-connection)
+- [2. The settings, panel by panel](#2-the-settings-panel-by-panel)
+- [3. The strictest configuration](#3-the-strictest-configuration)
+- [4. Old servers without weaker defaults](#4-old-servers-without-weaker-defaults)
+- [5. KiTTY++ and OpenSSH 10.6](#5-kitty-and-openssh-106)
+- [6. Further reading](#6-further-reading)
+
+
+## 1. The layers of an SSH connection
+
+An SSH-2 connection is built in this order. Each layer protects against a
+different attacker. None of them replaces another.
+
+**Key exchange.** Client and server agree on a shared secret over the open
+network. Every session key comes from it. It protects the confidentiality
+of the whole session against a passive listener, also against one who
+records the traffic today and attacks it later. A post-quantum hybrid key
+exchange (ML-KEM or Streamlined NTRU Prime, each combined with a classical
+elliptic-curve exchange) also protects against a future quantum computer
+that decrypts recorded traffic ("store now, decrypt later"). It does not
+authenticate the server: a key exchange with an attacker in the middle is
+just as post-quantum as one with the real server. Authentication is the
+job of the host key.
+
+**Host key.** The server signs the key exchange with its host key. This
+proves that the other end holds the private host key. It protects against
+an active attacker in the middle only if the client checks the key against
+a value it already trusts: a stored key, a manual host key, a fingerprint
+compared out of band, or a certificate from a trusted CA. A key accepted
+unchecked on first contact protects nothing on that first connection. Host
+key signatures are classical today (Ed25519, ECDSA, RSA). An attacker
+needs a quantum computer at the time of the connection to forge one: there
+is no "store now, forge later". The OpenSSH project lists key agreement and
+signatures as the parts of SSH a quantum computer affects
+([openssh.com/pq.html](https://www.openssh.org/pq.html)).
+
+**Cipher and MAC.** The session keys encrypt every packet and protect it
+against changes. AES-GCM and ChaCha20-Poly1305 encrypt and authenticate in
+one step. AES-CTR and AES-CBC use a separate MAC. This layer protects the
+packets in transit. It does not protect against a weak key exchange (the
+keys are only as secret as the exchange) or against an unchecked host key
+(the packets then go to the attacker, well encrypted). The symmetric
+ciphers are not the subject of the post-quantum warning.
+
+**Strict key exchange.** The Terrapin attack (CVE-2023-48795) deletes
+packets at the start of a connection unnoticed. Strict key exchange, which
+both sides must support, stops it. Without it, ChaCha20-Poly1305 and CBC
+ciphers with an encrypt-then-MAC (`-etm`) MAC are open to the attack.
+
+**User authentication.** The client proves the user's identity: a public
+key signature, a password, keyboard-interactive or GSSAPI (Kerberos). A key
+signature covers the session identifier: a server cannot replay it to
+another server (RFC 4252, section 7). A password reaches the server in
+plain text inside the encrypted channel: a server posing as the real one
+receives it. User authentication does not authenticate the server.
+
+**Agent and forwarding.** kageant holds private keys and signs on request.
+Any program that reaches its pipe can request a signature. Agent forwarding
+lets a server request signatures from kageant for as long as the session
+runs. A compromised server can then log in elsewhere with your keys. It
+cannot copy them. kageant's confirmation, destination rules and session
+binding limit what such a request achieves.
+
+
+## 2. The settings, panel by panel
+
+The algorithm lists are per session: each saved session holds its own.
+The configuration paths below are those of the configuration box. Session
+keys are the value names in the registry and in session files.
+
+### The "warn below here" line
+
+The Kex, Host keys and Cipher panels each hold one list in order of
+preference and one entry `-- warn below here --`.
+
+**Does:** KiTTY++ offers every entry of the list to the server in list
+order. The client's order decides: the first algorithm of the client's
+list that the server also supports is used (RFC 4253, section 7.1). When
+that algorithm sits below the line, kitty.exe shows a confirmation before
+the connection goes on, once per algorithm and connection. Its text reads,
+for a cipher:
+
+```
+The first cipher supported by the server
+is single-DES, which is below the configured
+warning threshold.
+Do you want to continue with this connection?
+```
+
+`modalweakkeyconfirmation=no` in `[KiTTY]` shows it inline in the terminal
+(type `yes`). klink, kscp and ksftp show it on the console with `(y/n)`.
+With `-batch` they end the connection with "Cannot confirm a weak crypto
+primitive in batch mode". With the inline form, a weak algorithm in a rekey
+of a running session ends the connection: the terminal cannot take an
+answer then. An algorithm accepted once is not prompted for again in the
+same connection.
+
+**Does not:** the line does not switch anything off. An algorithm below the
+line is still offered and still used when the server supports nothing
+better. Several entries also bundle a strong and a weak wire algorithm that
+cannot be separated (see the tables). The GSSAPI key exchange methods and
+the MACs are outside every list (below).
+
+### Kex panel: key exchange
+
+Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
+
+| Entry | `KEX` word | Wire names, in offer order | Kind | Standard |
+|---|---|---|---|---|
+| NTRU Prime / Curve25519 hybrid kex | `ntru-curve25519` | `sntrup761x25519-sha512`, `sntrup761x25519-sha512@openssh.com` | post-quantum hybrid | RFC 9941 |
+| ML-KEM / Curve25519 hybrid kex | `mlkem-curve25519` | `mlkem768x25519-sha256` | post-quantum hybrid | RFC 10042 |
+| ML-KEM / NIST ECDH hybrid kex | `mlkem-nist` | `mlkem1024nistp384-sha384`, `mlkem768nistp256-sha256` | post-quantum hybrid | RFC 10042 |
+| ECDH key exchange | `ecdh` | `curve448-sha512`, `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521` | classical | RFC 8731, RFC 5656 |
+| Diffie-Hellman group exchange | `dh-gex-sha1` | `diffie-hellman-group-exchange-sha256`, `diffie-hellman-group-exchange-sha1` | classical | RFC 9142 |
+| Diffie-Hellman group 18 (8192-bit) to group 15 (3072-bit) | `dh-group18-sha512` to `dh-group15-sha512` | `diffie-hellman-group18-sha512` to `diffie-hellman-group15-sha512` | classical | RFC 9142 |
+| Diffie-Hellman group 14 (2048-bit) | `dh-group14-sha1` | `diffie-hellman-group14-sha256`, `diffie-hellman-group14-sha1` | classical | RFC 9142 |
+| Diffie-Hellman group 1 (1024-bit) | `dh-group1-sha1` | `diffie-hellman-group1-sha1` | classical, weak | RFC 4253 |
+| RSA-based key exchange | `rsa` | `rsa2048-sha256`, `rsa1024-sha1` | classical | RFC 9142 |
+
+The `KEX` words `dh-gex-sha1` and `dh-group14-sha1` cover the SHA-256
+variant too, despite their names.
+
+The default order: NTRU Prime / Curve25519, ML-KEM / Curve25519, ML-KEM /
+NIST ECDH, ECDH, group exchange, groups 18, 17, 16, 15, 14, RSA-based,
+then the line, then group 1.
+
+**Does:** a post-quantum hybrid is used with every server that supports
+one. All five post-quantum wire names count as post-quantum for the
+warning.
+
+**Does not:**
+
+- The SHA-1 variants of group exchange and group 14 and the 1024-bit RSA
+  exchange sit above the line by default. Their entries cannot drop the
+  SHA-1 variant: moving the entry below the line moves both variants.
+- `mlkem1024nistp384-sha384` is not in OpenSSH. An OpenSSH server uses the
+  next common entry.
+- No key exchange authenticates the server.
+
+**Attempt GSSAPI key exchange** (session key `AuthGSSAPIKEX`, on by
+default) takes effect only when the user holds Kerberos V5 credentials.
+Then the GSSAPI methods (`gss-...` names, among them a group 1 SHA-1 form)
+are put before the whole list, outside the warning line. The Kerberos
+exchange then verifies the server instead of the host key: no host key
+prompt appears. Its order is fixed. See the manual, Kex panel, "GSSAPI-based
+key exchange".
+
+**Warn if Key Exchange is not post-quantum secure** (session key
+`SshWarnPreQuantum`, on by default): after the first key exchange with a
+classical algorithm, the terminal shows OpenSSH's three-line warning.
+klink, kscp and ksftp write it to standard error. It changes nothing in the
+negotiation. The full rules and the differences from OpenSSH: the manual,
+Kex panel, "Post-quantum key exchange warning".
+
+**Strict key exchange** has no setting. KiTTY++ always offers both
+`kex-strict-c` (draft-ietf-sshm-strict-kex) and
+`kex-strict-c-v00@openssh.com` in its first KEXINIT. Strict mode is on
+when the server offers `kex-strict-s` or `kex-strict-s-v00@openssh.com`.
+Without it, a vulnerable cipher and MAC combination (ChaCha20-Poly1305, or
+CBC with an `-etm` MAC) leads to a Terminal Window's Event Log line and a
+confirmation. klink, kscp and ksftp with `-batch` end the connection. The
+confirmation has no setting and no per-host exception: it comes back on
+every connection. For an old server without strict key exchange, save a
+session with ChaCha20 below the line on the Cipher panel: AES-GCM or
+AES-CTR is then used and the connection is not open to the attack. The box
+mentions it when this avoids the attack with that server. The manual, Kex
+panel, "Strict key exchange and the Terrapin warning".
+
+**Repeat key exchange:** **Max minutes before rekey (0 for no limit)**
+(`RekeyTime`, default 60) and **Max data before rekey (0 for no limit)**
+(`RekeyBytes`, default `1G`). A rekey renews the session keys. It keeps the
+host key algorithm of the first exchange: the server must present the
+same host key again. A changed Kex or Cipher list applied in Change
+Settings starts a rekey at once. Do not set the data limit to 0: the
+integrity of SSH-2 depends on a rekey before the 32-bit packet sequence
+number wraps. The manual, Kex panel, "Repeat key exchange".
+
+### Host keys panel
+
+Connection > SSH > Host keys, **Algorithm selection policy:**, session key
+`HostKey`.
+
+| Entry | `HostKey` word | Wire names, in offer order | Standard |
+|---|---|---|---|
+| Ed25519 | `ed25519` | `ssh-ed25519` | RFC 8709 |
+| Ed448 | `ed448` | `ssh-ed448` | RFC 8709 |
+| ECDSA | `ecdsa` | `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521` | RFC 5656 |
+| DSA | `dsa` | `ssh-dss` (SHA-1 signature) | RFC 4253 |
+| RSA | `rsa` | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` (SHA-1 signature) | RFC 8332, RFC 4253 |
+
+Each entry also covers its OpenSSH certificate form (`...-cert-v01@openssh.com`)
+except Ed448, for which OpenSSH defines none. The certificate forms are
+offered only when a CA of the CA store covers the host by its **Valid
+hosts**. The default order: Ed448, Ed25519, ECDSA, RSA, DSA, then the line.
+
+**Does:** the type decides which host key the server must prove.
+**Prefer algorithms for which a host key is known** (`PreferKnownHostKeys`,
+on by default) moves the types with a stored key for this host to the top,
+so a known server is checked against its stored key.
+
+**Does not:**
+
+- `ssh-dss` and `ssh-rsa` with SHA-1 sit above the line by default. A
+  server that offers only `ssh-rsa` connects without a warning. Moving RSA
+  below the line also moves `rsa-sha2-512` and `rsa-sha2-256`.
+- With **Prefer algorithms for which a host key is known** on, the order
+  of the KEXINIT shows a listener which key types are stored for the host.
+  Off, the list order alone decides, at the cost of a new key prompt when
+  the server's preferred type differs from the stored one.
+- The type list does not verify anything: the check against the store, the
+  manual host keys or a CA does.
+
+**Manually configure host keys for this connection**, **Host keys or
+fingerprints to accept:** (session key `SSHManualHostKeys`, on the command
+line `-hostkey`). A SHA256 fingerprint, an MD5 fingerprint or an OpenSSH
+public key. **Does:** when the list holds an entry, the server's key must be
+one of them. The host key store is neither read nor written. **Does not:**
+an MD5 fingerprint is weaker than SHA256. Prefer SHA256. The manual, Host
+Keys panel, "Manually configuring host keys".
+
+**Configure host CAs** (the CA store of the installation: Application >
+Security > Certificate Authorities). A CA record holds the CA's public key
+and **Valid hosts**, an expression of host name patterns and ports.
+**Does:** a host certificate signed by that CA, valid now, for a host name
+that **Valid hosts** admits, is accepted without a prompt. RSA CA
+signatures accept SHA-256 and SHA-512 by default. **Does not:** a CA with
+`*` in **Valid hosts** can pose as any server: keep it to the domains the
+CA is responsible for. A certificate without names is valid for no host,
+as in OpenSSH 10.3, unless **Accept certificates without names** is
+ticked for that CA. The manual, Host Keys panel, "Configuring KiTTY++ to
+accept host certificates".
+The CA side: [SSH-CERTIFICATES.md](SSH-CERTIFICATES.md).
+
+**Accept new host keys** (session key `AcceptNewHostKeys`, off by default.
+For one run: `-accept-new`. For every session: `[KiTTY]
+autostoresshkey=yes`.) **Does:** an unknown host key is stored without the
+prompt and recorded in the Terminal Window's Event Log,
+as OpenSSH's `accept-new`.
+**Does not:** it does not verify the first connection: that is trust on
+first use. A changed key is never accepted this way. A new key type for a
+host that already has a stored key of another type still requires the
+prompt.
+
+**Scan/Edit**, **Pin** and the Host Keys panel (Application > Security >
+Host Keys). **Does:** queries the server for its keys before any login and
+compares them with the store. **Pin** puts the SHA256 fingerprints into the
+session's manual host keys. **Verify** repeats the check for stored keys.
+**Does not:** a scan reads what the network delivers now. A scan through
+an attacker shows the attacker's key. Compare a new fingerprint with one
+from the server's console or its administrator.
+
+**Host key update** (Application > Security > Host Keys > Settings).
+**Keys the server proves (hostkeys-00):** `[KiTTY] updatehostkeys`, `yes`
+(default), `ask` or `no`. **Keys per type and host:** `[KiTTY]
+hostkeyspertype`, 1 to 32, default 2. **Does:** after the login an OpenSSH
+server lists all its host keys. KiTTY++ stores a new key only after the
+server signed it for this connection. It removes a stored key the server
+no longer offers. This lets a server rotate its key without a changed-key
+warning. **Does not:** it runs only when the connection was verified by the
+store (not for Connect Once, a manual host key, a certificate or
+`readonly=yes`). A DSA key and a key of a type below the warning line are
+never stored this way. The manual, Host Keys panel, "Host key update".
+
+**Read-only store** (`[KiTTY] readonly=yes`, also a Group Policy). No
+program writes to the settings store: a new host key is accepted for one
+connection only. The host key update does not run.
+
+### Cipher panel
+
+Connection > SSH > Cipher, **Encryption cipher selection policy:**,
+session key `Cipher`.
+
+| Entry | `Cipher` word | Wire names, in offer order |
+|---|---|---|
+| AES (SSH-2 only) | `aes` | `aes256-ctr`, `aes256-cbc`, `rijndael-cbc@lysator.liu.se`, `aes192-ctr`, `aes192-cbc`, `aes128-ctr`, `aes128-cbc` |
+| ChaCha20 (SSH-2 only) | `chacha20` | `chacha20-poly1305@openssh.com` |
+| AES-GCM (SSH-2 only) | `aesgcm` | `aes128-gcm@openssh.com`, `aes256-gcm@openssh.com` |
+| 3DES | `3des` | `3des-ctr`, `3des-cbc` |
+| Blowfish | `blowfish` | `blowfish-ctr`, `blowfish-cbc` |
+| Arcfour (SSH-2 only) | `arcfour` | `arcfour256`, `arcfour128` |
+| DES | `des` | `des-cbc`, `des-cbc@ssh.com` (only with **Enable legacy use of single-DES in SSH-2**, `SSH2DES`, off by default) |
+
+The default order: AES, ChaCha20, AES-GCM, 3DES, then the line, then DES,
+Blowfish, Arcfour.
+
+**Does:** the cipher is negotiated for each direction.
+
+**Does not:**
+
+- The AES entry includes the CBC modes, in this order: `aes256-cbc` comes
+  before `aes192-ctr` and `aes128-ctr`. A server without `aes256-ctr` but
+  with `aes256-cbc` gets CBC without a warning, even when it also offers
+  `aes128-ctr`.
+- 3DES sits above the line by default.
+- The cipher does not decide the security of the session keys: the key
+  exchange does.
+
+### MACs (no panel)
+
+The MAC list is fixed. KiTTY++ offers, in this order: `hmac-sha2-256`,
+`hmac-sha2-512`, `hmac-sha1`, `hmac-sha1-96`, `hmac-md5`, then the same
+five as `-etm@openssh.com`. A server that the version string identifies
+as one with the old HMAC key bug gets `hmac-sha1`, `hmac-sha1-96` and
+`hmac-md5` in their buggy form (the manual, Bugs panel, "Miscomputes SSH-2
+HMAC keys").
+
+**Does:** a MAC protects the packets of AES-CTR, AES-CBC and the other
+non-AEAD ciphers against changes. AES-GCM and ChaCha20-Poly1305 bring their
+own authentication: the MAC list does not apply to them.
+
+**Does not:** the MAC list has no warning line. `hmac-md5` and
+`hmac-sha1-96` are offered and used without a warning when the server
+supports nothing better. `umac-64` and `umac-128` are not offered. A
+configurable MAC list with a warning line is planned, not shipped.
+
+### Auth panel and Credentials
+
+Connection > SSH > Auth.
+
+- **Attempt authentication using kageant** (`TryAgent`, on by default):
+  the keys kageant holds are offered.
+- **Disconnect if authentication succeeds trivially** (`SshNoTrivialAuth`,
+  off by default): ends the connection when a server lets the user in
+  without a password, signature or token. **Does:** stops a malicious
+  server that skips authentication to show a fake passphrase prompt.
+  **Does not:** works only where every server requires real
+  authentication. A public server or a gateway to a legacy login breaks.
+- **Allow agent forwarding** (`AgentFwd`, off by default): the server may
+  open agent connections back to kageant. See "Agent" below.
+- **Bypass authentication entirely** (`SshNoAuth`, off by default) and
+  **Allow attempted changes of username in SSH-2** (`ChangeUsername`, off
+  by default): leave both off.
+
+Connection > SSH > Auth > Credentials:
+
+- **Private key file for authentication** selects one key file (or a
+  `.pub` file as the selector of an agent key).
+- **Certificate to use with the private key** adds a user certificate
+  from a CA the server trusts. **Does:** the server accepts the key
+  without an `authorized_keys` entry, until the certificate expires.
+  **Does not:** it does not replace the key's protection: whoever holds
+  the key file and the certificate logs in. See
+  [SSH-CERTIFICATES.md](SSH-CERTIFICATES.md).
+- **Record fingerprint of the key file** fills **Pinned key fingerprint
+  (empty = no check):**. **Does:** every connection checks the key file
+  against the fingerprint before it offers the key or prompts for its
+  passphrase. A replaced file is refused. **Does not:** it pins the key,
+  not a certificate: a renewed certificate passes.
+- A PPK file in version 1, or an encrypted PPK in version 2 (SHA-1
+  passphrase derivation), is reported before the connection. Version 3,
+  kittygen's default, uses Argon2. Load the file into kittygen and save it
+  again to convert it.
+
+User key types:
+
+| Type | Signature on the wire | Notes |
+|---|---|---|
+| Ed25519 | `ssh-ed25519` | the first choice |
+| Ed448 | `ssh-ed448` | not supported by OpenSSH 10.6 |
+| ECDSA | `ecdsa-sha2-nistp256/384/521` | |
+| RSA | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` | see below |
+| DSA | `ssh-dss` | SHA-1 signature: do not use |
+| FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com` | through kageant, Windows 10 1903 or later |
+
+An RSA key signs with `rsa-sha2-512`, else `rsa-sha2-256`, when the
+server lists it in `server-sig-algs` (RFC 8308). A server that sends no
+such list gets an `ssh-rsa` signature with SHA-1, without a warning. A
+FIDO key keeps its secret on the device. Each login needs the touch, plus
+the PIN for a key made with `verify-required`. See
+[FIDO-KEYS.md](FIDO-KEYS.md).
+
+### GSSAPI panel
+
+Connection > SSH > Auth > GSSAPI. **Attempt GSSAPI authentication
+(SSH-2 only)** (`AuthGSSAPI`, on by default), **Attempt GSSAPI key exchange**
+(`AuthGSSAPIKEX`, on by default), **Allow GSSAPI credential delegation**
+(`GssapiFwd`, off by default). These matter only on a machine with Kerberos
+V5 credentials. Delegation hands the server a ticket that acts as the user
+elsewhere: enable it only for a server that needs it. The manual, GSSAPI
+panel.
+
+### Agent: kageant and the client side
+
+**Which program serves the agent.** Application > Security, **Warn when an
+unverified agent serves the keys** (`[KiTTY] verifyagent`). **Does:** a
+signed KiTTY++ checks the program behind the agent pipe before the first
+request and again when another program answers. It warns when that program
+is not a signed build it recognises, or when it cannot check the program.
+**Does not:** the warning does not stop the agent: klink, kscp and ksftp
+write it to standard error ("It sees every key of this connection and can
+sign with them"). Windows XP cannot verify a SHA-256 signature: the release's
+integrity stamp decides there.
+
+**Trusted Agents** (Application > Security > Trusted Agents, HKLM and the
+policy keys only). Foreign agents an administrator accepts without the
+warning, identified by signer, issuing CA and the program's
+`OriginalFilename`, or by SHA-256 for an unsigned program. The user's own
+store is never read for this list.
+
+**Agent pipes only:** **Use window messages when no agent pipe exists
+(Pageant before 0.75): logins and agent forwarding** (`[KiTTY]
+agentwmcopydata`, on by default). Off, the terminal, klink, kscp and ksftp
+use agent pipes only. A window message carries no reliable identity of the
+program that sent it. **Busy agent pipe: wait up to, in seconds (0 =
+no wait):** (`[KiTTY] agentpipewait`, default 5): a request never falls
+back to window messages when a pipe exists.
+
+**kageant confirmation.** **Require confirmation for every key use** in the
+tray menu, `[Agent] askconfirmation=yes|auto|no` (default `auto`: only keys
+whose comment contains `confirmation`), or **Confirm each use** per key,
+also with Windows Hello. **Does:** each signature needs a click (or Hello),
+which shows the destination on a bound connection. **Does not:** with
+`no`, the per-key prompts are silent too, except a key set to Windows
+Hello.
+
+**Session binding and destination rules.** kitty.exe, klink, kscp and ksftp
+bind their agent connection to the server's host key
+(`session-bind@openssh.com`). kageant verifies the server's signature. A
+key restricted to destinations (Key details > Restrict..., or `ssh-add -h`)
+signs only on a connection bound to one of its servers. **Does:** a
+forwarded agent on a compromised server cannot use such a key for a server
+outside its rules. **Does not:** a binding signed with SHA-1 (`ssh-rsa`,
+`ssh-dss`) is refused, so a restricted key is not used there. A client
+without session-bind (PuTTY, OpenSSH before 8.9) gets no signature from a
+restricted key. A host name the client sends is shown for orientation only:
+the host key fingerprint is the verified part. The manual, kageant chapter,
+"Restricting a key to destinations".
+
+**Agent forwarding to the server** (session setting **Allow agent
+forwarding**). kageant knows a forwarded request by the binding marked for
+forwarding. **Block changes through agent forwarding (add, remove, lock)**
+(`[Agent] blockforwardedchanges=yes`, the default) refuses changes from a
+forwarded connection. Forwarding uses OpenSSH's names
+(`auth-agent-req@openssh.com`, `auth-agent@openssh.com`). The manual,
+kageant chapter, "Using agent forwarding" and "Security considerations".
+
+**kageant forwarding to other agents** is a different feature: kageant
+passes requests for keys it does not hold to other agents on the same PC.
+It is configured in kageant and described in
+[AGENT-FORWARDING.md](AGENT-FORWARDING.md).
+
+**Clients of kageant.** `pipeclients=trusted` (Group Policy or machine key
+only) makes kageant serve KiTTY++'s programs and the trusted clients only.
+Every other program stops working with kageant, Windows' own `ssh.exe`
+included until it has an entry. See [GROUP-POLICY.md](GROUP-POLICY.md),
+"kageant's pipe clients".
+
+### Process hardening
+
+**Restrict access to KiTTY++ processes (restrictacl)** (Application >
+Security > Hardening, `[KiTTY] restrictacl=yes`, `-restrict-acl`). Other
+processes of the same user can no longer open kitty.exe or kageant, for
+example to read session passwords or loaded keys from their memory. The
+restriction also blocks same-user tools such as screen readers.
+KiTTY++ ends instead of running unprotected when the ACL cannot be set.
+kittygen reads only the command-line switch.
+
+
+## 3. The strictest configuration
+
+### The settings
+
+Per session, best in Default Settings before sessions are created:
+
+| Panel | Setting | Value |
+|---|---|---|
+| Connection > SSH | SSH protocol version | 2 |
+| Kex | Algorithm selection policy | ML-KEM / Curve25519, NTRU Prime / Curve25519, ML-KEM / NIST ECDH, ECDH, `-- warn below here --`, then the rest |
+| Kex | Warn if Key Exchange is not post-quantum secure | on |
+| Kex | Attempt GSSAPI key exchange | off, unless Kerberos is in use |
+| Kex | Max minutes / Max data before rekey | 60 / `1G` (the defaults), never 0 |
+| Host keys | Algorithm selection policy | Ed25519, Ed448, ECDSA, RSA, `-- warn below here --`, DSA |
+| Host keys | Accept new host keys | off |
+| Host keys | Manual host keys or host CA | one of the two for every server whose key is known in advance |
+| Cipher | Encryption cipher selection policy | ChaCha20, AES-GCM, AES, `-- warn below here --`, 3DES, Blowfish, Arcfour, DES |
+| Cipher | Enable legacy use of single-DES in SSH-2 | off |
+| Auth | Disconnect if authentication succeeds trivially | on |
+| Auth | Allow agent forwarding | off, on only for the session that needs it |
+| GSSAPI | Allow GSSAPI credential delegation | off |
+| Credentials | Record fingerprint of the key file | on, for a key file |
+
+For the whole installation:
+
+- `[KiTTY] autostoresshkey=no` (the default) and `updatehostkeys=yes` (the
+  default) or `ask`.
+- `[KiTTY] restrictacl=yes`.
+- `[KiTTY] verifyagent` on, `agentwmcopydata=no`.
+- kageant: Ed25519 or FIDO keys, **Confirm each use** or destination rules
+  for keys that reach servers you do not control, `blockforwardedchanges=yes`.
+- `pipeclients=trusted` where every client of kageant is known.
+- Key files in PPK version 3 with a passphrase, or Windows Hello protection.
+
+### What it costs
+
+- **Old servers:** a server without curve25519 or ECDH key exchange, with
+  only DSA host keys, or with only 3DES gets the weak-crypto prompt in
+  kitty.exe. klink, kscp and ksftp with `-batch` stop with "Cannot confirm a
+  weak crypto primitive in batch mode". Section 4 shows how to allow one
+  such server.
+- **Classical servers:** the post-quantum warning appears on every
+  connection to a server without a post-quantum hybrid. It does not stop
+  the connection.
+- **ChaCha20 first:** a server without strict key exchange that supports
+  ChaCha20 gets the Terrapin confirmation. With `-batch` the connection
+  ends. AES-GCM first avoids that prompt with such servers, or a session
+  for the one server with ChaCha20 below the line.
+- **Group exchange and group 14 below the line:** their SHA-256 variants
+  prompt too, since one entry holds both variants.
+- **What the lists cannot exclude:** `ssh-rsa` with SHA-1 inside the RSA
+  host key entry, the CBC modes inside the AES entry, the MACs
+  `hmac-sha1-96` and `hmac-md5`. A server that offers only those still
+  connects without a warning.
+- **Trivial authentication:** servers that let users in without
+  authentication break.
+
+### Enforcing it
+
+Group Policy cannot set per-session settings: the algorithm lists, the
+post-quantum warning and the Auth settings stay in each session
+([GROUP-POLICY.md](GROUP-POLICY.md), "How policies apply"). An
+administrator provisions them instead:
+
+- Default Settings with the lists above, before users create sessions.
+- `[KiTTY] inheritdefaultsettings=yes`: a session that leaves a setting out
+  takes it from Default Settings. A session saved with its own lists keeps
+  them.
+- Session files distributed with the lists, with `readonly=yes`: users
+  can still change a setting for the running process, but nothing is
+  saved.
+
+Group Policy enforces the global settings
+(`Software\Policies\kapper.net\KiTTY++`):
+
+| Value | Setting |
+|---|---|
+| `restrictacl` = `yes` | process ACL |
+| `readonly` = `yes` | read-only settings store, no host key stored |
+| `agentwmcopydata` = `no` | agent pipes only |
+| `agentpipewait` | busy pipe wait |
+| `pipeclients` = `trusted`, subkey `TrustedAgents` | kageant serves known programs only |
+| `ConfirmKeyUse`, `HelloConfirm`, `BlockForwardedChanges`, `AllowWmCopyData` | kageant |
+
+A global setting outside the template is enforced as a `REG_SZ` value under
+its `kitty.ini` name in the same key ([GROUP-POLICY.md](GROUP-POLICY.md),
+"How policies apply"). For SSH security these are `verifyagent`,
+`autostoresshkey`, `updatehostkeys` and `hostkeyspertype`: kitty.exe and
+klink, kscp and ksftp read each of them from the policy key first.
+
+
+## 4. Old servers without weaker defaults
+
+An old server (an embedded device, a switch, an old distribution) often
+supports only `diffie-hellman-group1-sha1` or `group14-sha1`, `ssh-rsa` or
+`ssh-dss` host keys and CBC ciphers.
+
+**kitty.exe:** the connection stops at the weak-crypto prompt for each
+algorithm below the line. Accept it once, for this connection. Nothing is
+stored. The next connection prompts again.
+
+**klink, kscp, ksftp:** without `-batch` the same prompt appears on the
+console. With `-batch` the connection ends.
+
+**One old device, defaults unchanged:** save a session for that device
+alone. Move exactly the algorithms it needs above the line in that session
+(for example Diffie-Hellman group 1 on the Kex panel, DSA on the Host keys
+panel). Every other session keeps its lists. Scripts use the session:
+
+```
+klink -batch -load "switch-floor3" show version
+```
+
+Add the device's host key to the session's manual host keys or store it
+once. The pin fixes which key is accepted. It does not make a weak key
+type stronger.
+
+**What remains weak:** the session to that device uses the weak
+algorithms. For group 1 the manual states: "Neither we nor current SSH
+standards recommend using this method any longer". Keep such devices on a
+management network.
+
+
+## 5. KiTTY++ and OpenSSH 10.6
+
+OpenSSH 10.6p2 (client defaults from `ssh -G`) next to KiTTY++. "Planned"
+marks work that is not in a release.
+
+| Topic | OpenSSH 10.6p2 | KiTTY++ | State |
+|---|---|---|---|
+| ML-KEM hybrids | `mlkem768x25519-sha256` first by default, `mlkem768nistp256-sha256` supported | all three RFC 10042 names, `mlkem1024nistp384-sha384` too | matches |
+| sntrup761 | both names | both names | matches |
+| First key exchange by default | `mlkem768x25519-sha256` | `sntrup761x25519-sha512` | ML-KEM first is planned |
+| SHA-1 key exchange, group 1 | supported, not in the defaults | above the line (group 1 below) | below the line is planned |
+| RSA key exchange (`rsa2048-sha256`, `rsa1024-sha1`) | not supported | above the line | below the line is planned |
+| `curve448-sha512` | not supported | offered in the ECDH entry | differs |
+| Post-quantum warning | three lines, INFO level, off when `KexAlgorithms` is set | the same lines, every verbosity, a checkbox | differs in detail (manual) |
+| Strict key exchange | `-v00@openssh.com` names | standard and `-v00@openssh.com` names | done |
+| Terrapin warning | none, strict key exchange only | warning and confirmation without strict key exchange | differs |
+| Host key types | `ssh-dss` not supported, `ssh-rsa` (SHA-1) not in the defaults | `ssh-dss` and `ssh-rsa` above the line | below the line is planned |
+| `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | not supported | planned |
+| `ssh-mldsa87-p384` | not supported | not supported | planned |
+| Ciphers | ChaCha20, AES-GCM, AES-CTR only | also AES-CBC and 3DES above the line | 3DES and CBC below the line is planned |
+| MACs | UMAC and `-etm` first, no MD5, no `-96` | fixed list, `-etm` last, MD5 and `-96` included, no UMAC | a configurable list is planned |
+| Certificates without names | valid for no host (since 10.3) | the same | matches |
+| `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
+| `session-bind@openssh.com`, destination rules | ssh-agent | kageant | matches |
+| Agent forwarding names | RFC 9987 `agent-req` / `agent-connect` | `@openssh.com` names | RFC 9987 names planned |
+| FIDO keys | `sk-` user keys and host keys, resident keys | user keys through kageant only, no `sk-` host keys, no resident keys on Windows | differs |
+
+A planned change of a default order reaches new sessions only. A planned
+split of an entry (the SHA-1 key exchange variants, `ssh-rsa`, AES-CBC)
+adds a new entry. A new entry takes its default place in saved sessions
+too: an old device that connects silently today then gets the
+weak-crypto prompt. Its `-batch` scripts stop. Section 4 applies.
+
+
+## 6. Further reading
+
+SSH protocol (IETF):
+
+- [RFC 4251: The Secure Shell (SSH) Protocol Architecture](https://www.rfc-editor.org/rfc/rfc4251)
+- [RFC 4252: The Secure Shell (SSH) Authentication Protocol](https://www.rfc-editor.org/rfc/rfc4252)
+- [RFC 4253: The Secure Shell (SSH) Transport Layer Protocol](https://www.rfc-editor.org/rfc/rfc4253)
+- [RFC 4254: The Secure Shell (SSH) Connection Protocol](https://www.rfc-editor.org/rfc/rfc4254)
+- [RFC 4344: The Secure Shell (SSH) Transport Layer Encryption Modes](https://www.rfc-editor.org/rfc/rfc4344)
+- [RFC 5647: AES Galois Counter Mode for the Secure Shell Transport Layer Protocol](https://www.rfc-editor.org/rfc/rfc5647)
+- [RFC 5656: Elliptic Curve Algorithm Integration in the Secure Shell Transport Layer](https://www.rfc-editor.org/rfc/rfc5656)
+- [RFC 6668: SHA-2 Data Integrity Verification for the Secure Shell (SSH) Transport Layer Protocol](https://www.rfc-editor.org/rfc/rfc6668)
+- [RFC 8308: Extension Negotiation in the Secure Shell (SSH) Protocol](https://www.rfc-editor.org/rfc/rfc8308)
+- [RFC 8332: Use of RSA Keys with SHA-256 and SHA-512 in the Secure Shell (SSH) Protocol](https://www.rfc-editor.org/rfc/rfc8332)
+- [RFC 8709: Ed25519 and Ed448 Public Key Algorithms for the Secure Shell (SSH) Protocol](https://www.rfc-editor.org/rfc/rfc8709)
+- [RFC 8731: Secure Shell (SSH) Key Exchange Method Using Curve25519 and Curve448](https://www.rfc-editor.org/rfc/rfc8731)
+- [RFC 9142: Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH)](https://www.rfc-editor.org/rfc/rfc9142)
+- [RFC 9941: Secure Shell (SSH) Key Exchange Method Using Hybrid Streamlined NTRU Prime sntrup761 and X25519 with SHA-512](https://www.rfc-editor.org/rfc/rfc9941)
+- [RFC 9987: Secure Shell (SSH) Agent Protocol](https://www.rfc-editor.org/rfc/rfc9987)
+- [RFC 10042: Post-Quantum/Traditional Hybrid Key Exchange with the Module-Lattice-Based Key-Encapsulation Mechanism for Use in SSH](https://www.rfc-editor.org/rfc/rfc10042)
+
+Drafts of the IETF Secure Shell Maintenance (sshm) working group
+([datatracker.ietf.org/wg/sshm](https://datatracker.ietf.org/wg/sshm/about/)).
+A draft changes until it is an RFC: read the current revision.
+
+- [draft-ietf-sshm-strict-kex: SSH Strict KEX extension](https://datatracker.ietf.org/doc/draft-ietf-sshm-strict-kex/)
+- [draft-ietf-sshm-composite-sigs: Post-Quantum Composite Signatures in SSH](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/)
+- [draft-ietf-sshm-cert: SSH Certificate Format](https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/)
+
+OpenSSH:
+
+- [OpenSSH: Specifications](https://www.openssh.org/specs.html): every
+  protocol document OpenSSH implements, its own extensions included.
+- [OpenSSH: Post-Quantum Cryptography](https://www.openssh.org/pq.html):
+  the reason for the post-quantum warning.
+- [OpenSSH release notes](https://www.openssh.org/releasenotes.html)
+
+Post-quantum cryptography (NIST):
+
+- [FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard](https://csrc.nist.gov/pubs/fips/203/final) (ML-KEM)
+- [FIPS 204: Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final) (ML-DSA)
+- [FIPS 205: Stateless Hash-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/205/final) (SLH-DSA)
+- [NIST IR 8547: Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final)
+
+National recommendations:
+
+- [BSI TR-02102-4: Cryptographic Mechanisms: Recommendations and Key Lengths - Use of Secure Shell (SSH)](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-4.html)
+  (Federal Office for Information Security, Germany, version 2026-01)
+
+In the KiTTY++ manual: the Kex, Host Keys, Cipher, Auth and GSSAPI panels
+of the configuration chapter, plus the kageant chapter. In this folder:
+[SSH-CERTIFICATES.md](SSH-CERTIFICATES.md), [FIDO-KEYS.md](FIDO-KEYS.md),
+[AGENT-FORWARDING.md](AGENT-FORWARDING.md), [GROUP-POLICY.md](GROUP-POLICY.md).

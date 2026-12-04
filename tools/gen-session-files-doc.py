@@ -727,7 +727,7 @@ def keys(root, strict=True):
         for key, kind, fmt in SAVE_CUSTOM[name]:
             m = re.match(r'^@(\w+)@$', fmt)
             if m and m.group(1) in tables:
-                fmt = ('comma-separated, in order of preference: ' +
+                fmt = ('comma-separated, in order of preference, from the words: ' +
                        code_list(tables[m.group(1)]) +
                        ('; `WARN` marks the warning threshold'
                         if m.group(1) != 'gsslibkeywords' else ''))
