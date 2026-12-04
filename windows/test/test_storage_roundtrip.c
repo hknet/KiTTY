@@ -371,30 +371,22 @@ static void test_portable(void)
     check(fbuf && strstr(fbuf, PSECRET) == NULL,
           "portable: stored form is not plaintext");
     {
-        /* the seeded store had the cost of 0.85.1.23: its first unlock
-         * moved it to a KDF that holds its cost (MPW3) */
+        /* the seeded store has the cost of 0.85.1.23: a save writes under
+         * the store's KDF and does not move the store (only the unlock at
+         * start does, test_mpw3_migration) */
         char *pv = fbuf ? file_value(fbuf, "Password") : NULL;
         kmpw_value v;
-        int good = pv && kmpw_value_parse(pv, &v) == 1 && v.kdf.v3;
+        int good = pv && kmpw_value_parse(pv, &v) == 1 && !v.kdf.v3 &&
+                   !memcmp(v.kdf.salt, salt, KITTY_MPW_SALT_LEN);
         if (pv && good) kmpw_value_free(&v);
-        check(good, "portable: the saved value carries the new KDF (25-byte tag)");
+        check(good, "portable: a save writes under the store's KDF (16-byte tag)");
         free(pv);
     }
     {
-        char *vp = st_path("%s\\MasterPwVerifier", sec);
-        char *sp = st_path("%s\\MasterPwSalt", sec);
-        char *vb = read_whole_file(vp), *sb = read_whole_file(sp);
-        kmpw_kdf k;
-        if (sb) sb[strcspn(sb, "\r\n")] = '\0';
-        check(vb && !strncmp(vb, "MPW2:Aw", 7),
-              "portable: the old verifier is replaced by a self-contained one");
-        check(sb && kmpw_kdf_from_b64(sb, &k) && k.v3 &&
-              k.mem == 8192 && k.passes == KMPW_NEW_PASSES_MIN,
-              "portable: MasterPwSalt holds the new tag (the test cost)");
-        check(vb && !strstr(vb, "KiTTY-MPW-verify"),
-              "portable: ...the verifier is not plain");
+        char *vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+        check(vb && !strncmp(vb, "MPW1:", 5),
+              "portable: a save does not move the store (the verifier stays)");
         free(vb);
-        free(sb);
     }
     if (fbuf) free(fbuf);
 
@@ -514,7 +506,7 @@ static void test_portable(void)
                  * from the passphrase */
                 {
                     unsigned char k2[KITTY_MPW_DERIVED_LEN];
-                    same = hb.wrapped != 2 && hb.version == 2 && hb.kdf.v3 &&
+                    same = hb.wrapped != 2 && hb.version == 2 &&
                            kitty_mpw_derive_kdf(PPASS, &hb.kdf, k2) &&
                            !memcmp(hb.key, k2, sizeof(k2));
                     smemclr(k2, sizeof(k2));
@@ -3087,12 +3079,12 @@ static char *read_pw(const char *sess)    /* snewn'd or NULL */
 }
 
 /* A legacy store in a fresh temp tree: salt 0x50.., verifier under PPASS. */
-static void mig_seed(const char *sec, unsigned char *salt)
+static void mig_seed(const char *sec, unsigned char *salt, int base)
 {
     unsigned char key[KITTY_MPW_DERIVED_LEN];
     char *ver, *sb;
     for (int i = 0; i < KITTY_MPW_SALT_LEN; i++)
-        salt[i] = (unsigned char)(0x50 + i);
+        salt[i] = (unsigned char)(base + i);
     kitty_mpw_derive(PPASS, salt, KITTY_MPW_SALT_LEN, key);
     ver = kitty_mpw_protect("KiTTY-MPW-verify", key);
     sb = ksec_b64_encode(salt, KITTY_MPW_SALT_LEN);
@@ -3129,7 +3121,7 @@ static void test_mpw3_migration(void)
     CreateDirectoryA(root, NULL);
     CreateDirectoryA(sess, NULL);
     CreateDirectoryA(sec, NULL);
-    mig_seed(sec, salt);
+    mig_seed(sec, salt, 0x50);   /* a salt of its own per store */
 
     for (int i = 0; i < KITTY_MPW_SALT_LEN; i++)
         fsalt[i] = (unsigned char)(0x60 + i);
@@ -3152,6 +3144,18 @@ static void test_mpw3_migration(void)
     check(vb && !strncmp(vb, "MPW2:Aw", 7), "mpw3: the verifier is replaced, self-contained");
     check(sb && kmpw_kdf_from_b64(sb, &store) && store.v3,
           "mpw3: MasterPwSalt holds the new tag");
+    {
+        char *ob = read_whole_file(st_path("%s\\MasterPwSaltV1", sec));
+        char *ov = read_whole_file(st_path("%s\\MasterPwVerifierV1", sec));
+        char *want = ksec_b64_encode(salt, KITTY_MPW_SALT_LEN);
+        if (ob) ob[strcspn(ob, "\r\n")] = '\0';
+        check(ob && want && !strcmp(ob, want) && ov && !strncmp(ov, "MPW1:", 5),
+              "mpw3: the old salt and verifier are archived (MasterPwSaltV1)");
+        check(GetFileAttributesA(st_path("%s\\MasterPwPending", sec)) ==
+              INVALID_FILE_ATTRIBUTES,
+              "mpw3: MasterPwPending is gone after the move");
+        free(ob); free(ov); free(want);
+    }
     {
         /* what a build up to 0.85.1.23 does with the new verifier: it
          * derives with the old cost and opens MPW1 only - the text comes
@@ -3191,6 +3195,18 @@ static void test_mpw3_migration(void)
         if (p2) sfree(p2);
     }
 
+    /* an MPW1 value the move did not reach (a file restored from a backup)
+     * opens with the archived salt */
+    {
+        char *p5;
+        check(write_session(sess, MSESS4, v2), "mpw3: an MPW1 file is restored after the move");
+        kitty_set_master_passphrase(PPASS);
+        p5 = read_pw(MSESS4);
+        check(p5 && !strcmp(p5, "pw-mpw1-legacy"),
+              "mpw3: ...it opens with the archived salt");
+        if (p5) sfree(p5);
+    }
+
     /* a second unlock: the store is at the current cost, nothing moves */
     {
         char *g1;
@@ -3204,36 +3220,123 @@ static void test_mpw3_migration(void)
     kitty_set_storage_mode(0);
     mig_cleanup(root, sess, sec);
 
-    /* A value under the old KDF that does not open: the switch stops, the
-     * old state stays (an MPW1 value still needs the old salt). */
+    /* A value under the old KDF that the old key does not open is left as
+     * it is and does not stop the move. A file held by another program
+     * does: the old state stays, the new KDF waits in MasterPwPending. Then
+     * the next start takes the same KDF and finishes. */
     CreateDirectoryA(root, NULL);
     CreateDirectoryA(sess, NULL);
     CreateDirectoryA(sec, NULL);
-    mig_seed(sec, salt);
+    mig_seed(sec, salt, 0x70);   /* a salt of its own per store */
+    free(v1); free(v2);   /* the values of this store's salt */
+    v1 = legacy_value(salt, PPASS, "pw-mpw2-legacy", 0);
+    v2 = legacy_value(salt, PPASS, "pw-mpw1-legacy", 1);
     {
         char *bad = legacy_value(salt, PPASS, "pw-broken", 0);
         size_t n = bad ? strlen(bad) : 0;
         if (n > 8)
             bad[n - 6] = bad[n - 6] == 'A' ? 'B' : 'A';   /* the MAC fails */
-        check(bad && write_session(sess, MSESS4, bad) &&
-              write_session(sess, MSESS2, v2),
-              "mpw3: a broken value and an MPW1 value are written");
+        check(bad && write_session(sess, MSESS3, bad) &&
+              write_session(sess, MSESS2, v2) && write_session(sess, MSESS1, v1),
+              "mpw3: a broken value, an MPW1 and an MPW2 value are written");
         free(bad);
     }
-    kitty_set_session_dir(sess);
-    kitty_set_storage_mode(1);
-    kitty_set_master_passphrase(PPASS);
-    check(kitty_mpw_startup_unlock() == 1, "mpw3: the store with a broken value unlocks");
-    vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
-    check(vb && !strncmp(vb, "MPW1:", 5),
-          "mpw3: a value that does not open keeps the old verifier");
     {
-        char *p2 = read_pw(MSESS2);
-        check(p2 && !strcmp(p2, "pw-mpw1-legacy"),
-              "mpw3: ...and the MPW1 value still opens");
-        if (p2) sfree(p2);
+        HANDLE held = CreateFileA(st_path("%s\\%s", sess, MSESS1), GENERIC_READ,
+                                  0, NULL, OPEN_EXISTING, 0, NULL);
+        char *pend, *f2a, *f2b, *f3a = read_whole_file(st_path("%s\\%s", sess, MSESS3));
+        kmpw_kdf pk, sk2;
+        check(held != INVALID_HANDLE_VALUE, "mpw3: another program holds one file");
+        kitty_set_session_dir(sess);
+        kitty_set_storage_mode(1);
+        kitty_set_master_passphrase(PPASS);
+        check(kitty_mpw_startup_unlock() == 1, "mpw3: the store unlocks");
+        vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+        pend = read_whole_file(st_path("%s\\MasterPwPending", sec));
+        check(vb && !strncmp(vb, "MPW1:", 5),
+              "mpw3: a file that cannot be read keeps the old verifier");
+        check(pend && !strncmp(pend, "MPW2:Aw", 7),
+              "mpw3: ...the new KDF waits in MasterPwPending");
+        {
+            char *p2 = read_pw(MSESS2);
+            check(p2 && !strcmp(p2, "pw-mpw1-legacy"),
+                  "mpw3: ...and the values open meanwhile");
+            if (p2) sfree(p2);
+        }
+        f2a = read_whole_file(st_path("%s\\%s", sess, MSESS2));
+        if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+        free(vb);
+
+        kitty_set_master_passphrase(PPASS);
+        check(kitty_mpw_startup_unlock() == 1, "mpw3: the next start unlocks");
+        vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+        sb = read_whole_file(st_path("%s\\MasterPwSalt", sec));
+        if (sb) sb[strcspn(sb, "\r\n")] = '\0';
+        check(vb && !strncmp(vb, "MPW2:Aw", 7),
+              "mpw3: ...and finishes the move");
+        {
+            kmpw_value pv;
+            int got = pend && kmpw_value_parse(pend, &pv) == 1;
+            if (got) { pk = pv.kdf; kmpw_value_free(&pv); }
+            check(got && sb && kmpw_kdf_from_b64(sb, &sk2) && kmpw_kdf_equal(&pk, &sk2),
+                  "mpw3: ...with the KDF from MasterPwPending");
+        }
+        f2b = read_whole_file(st_path("%s\\%s", sess, MSESS2));
+        check(f2a && f2b && !strcmp(f2a, f2b),
+              "mpw3: a value moved in the first run is not written again");
+        {
+            char *f3b = read_whole_file(st_path("%s\\%s", sess, MSESS3));
+            check(f3a && f3b && !strcmp(f3a, f3b),
+                  "mpw3: the value the old key does not open is left as it is");
+            free(f3b);
+        }
+        {
+            char *p1 = read_pw(MSESS1);
+            check(p1 && !strcmp(p1, "pw-mpw2-legacy"),
+                  "mpw3: the held file is moved by the second run");
+            if (p1) sfree(p1);
+        }
+        free(pend); free(f2a); free(f2b); free(f3a); free(vb); free(sb);
     }
-    free(vb);
+    kitty_set_storage_mode(0);
+    kitty_set_master_passphrase(NULL);
+    mig_cleanup(root, sess, sec);
+
+    /* A save under a store at the old cost (the store is not moved by a
+     * save): the other secret of the session keeps its value. */
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    CreateDirectoryA(sec, NULL);
+    mig_seed(sec, salt, 0x90);   /* a salt of its own per store */
+    free(v1); free(v2);   /* the values of this store's salt */
+    v1 = legacy_value(salt, PPASS, "pw-mpw2-legacy", 0);
+    v2 = legacy_value(salt, PPASS, "pw-mpw1-legacy", 1);
+    {
+        char *m = ksf_munge(v2);
+        char *text = dupprintf("HostName=mpw3.example\nPassword=%s\nProxyPassword=%s", m, m);
+        settings_w *w;
+        char *err = NULL;
+        check(write_text(sess, MSESS2, text), "mpw3: a session with two MPW1 secrets");
+        sfree(m); sfree(text);
+        kitty_set_session_dir(sess);
+        kitty_set_storage_mode(1);
+        kitty_set_master_passphrase(PPASS);
+        w = open_settings_w(MSESS2, &err);
+        if (w) {
+            write_setting_s(w, "Password", "pw-changed");
+            close_settings_w(w);
+        }
+        {
+            settings_r *r = open_settings_r(MSESS2);
+            char *pp = r ? read_setting_s(r, "ProxyPassword") : NULL;
+            char *pw = r ? read_setting_s(r, "Password") : NULL;
+            if (r) close_settings_r(r);
+            check(pw && !strcmp(pw, "pw-changed") && pp && !strcmp(pp, "pw-mpw1-legacy"),
+                  "mpw3: a save changes its secret, the other one keeps its value");
+            if (pw) sfree(pw);
+            if (pp) sfree(pp);
+        }
+    }
     kitty_set_storage_mode(0);
     kitty_set_master_passphrase(NULL);
     mig_cleanup(root, sess, sec);

@@ -582,9 +582,11 @@ static void mpw_migrate_store(const char *pass);
 
 /* Derive (and cache) the master key. creating=1 (a save) may generate the KDF +
  * verifier. creating=0 (a load) requires an existing store. Returns 1 if unlocked.
- * A store at the cost of 0.85.1.23 and before is moved to the current cost
- * right after an unlock with the passphrase (mpw_migrate_store). */
-static int mpw_ensure_unlocked(int creating)
+ * passout (may be NULL): the passphrase that unlocked, malloc'd, for the move
+ * of an older store to the current cost (kitty_mpw_startup_unlock only: no
+ * save is open there, so no session line loaded before the move is written
+ * back over a moved file). */
+static int mpw_ensure_unlocked_x(int creating, char **passout)
 {
     g_mpw_setup_failed_reported = 0;             /* a new save reports for itself */
     if (g_mpw_unlocked) return 1;
@@ -628,6 +630,8 @@ static int mpw_ensure_unlocked(int creating)
             smemclr(key, sizeof(key));
             g_mpw_kdf = kdf;
             g_mpw_salt_valid = 1; g_mpw_unlocked = 1;
+            if (passout && g_mpw_passphrase)   /* a supplied one: the move can run */
+                *passout = mpw_supplied_dup();
             free(ver); return 1;
         }
         smemclr(key, sizeof(key));
@@ -717,9 +721,9 @@ static int mpw_ensure_unlocked(int creating)
         g_mpw_salt_valid = 1;
         g_mpw_unlocked = 1;
         g_mpw_setup_declined = 0;
-        if (!kdf.v3)
-            mpw_migrate_store(okpass);
-        if (okpass) { smemclr(okpass, strlen(okpass)); free(okpass); }
+        if (passout && okpass)
+            *passout = okpass;
+        else if (okpass) { smemclr(okpass, strlen(okpass)); free(okpass); }
         return 1;
     }
     kitty_pwdebug("mpw unlock FAILED: first_time=%d supplied=%d prompt=%d declined=%d",
@@ -735,6 +739,10 @@ static int mpw_ensure_unlocked(int creating)
     if (wrong && g_mpw_wrong)
         g_mpw_wrong(from_supplied);
     return 0;
+}
+static int mpw_ensure_unlocked(int creating)
+{
+    return mpw_ensure_unlocked_x(creating, NULL);
 }
 
 /* Unprotect an "MPW1:..." payload whose KDF is KNOWN (named by an MPW2
@@ -1118,13 +1126,20 @@ void kitty_mpw_consume_cmdline_switch(char *cl) {
  * every start came up even in a store whose passwords are all DPAPI1
  * (hknet/KiTTY#69). A value still MPW2 brings the prompt when it is read. */
 int kitty_mpw_startup_unlock(void) {
+    char *pass = NULL ;
+    int ok ;
     if (g_mpw_unlocked) return 1 ;
     if (!store_is_file()) return 0 ;
     if (g_portable_pw_mode != KITTY_PORTABLE_PW_MASTER) return 0 ;
     char *ver = mpw_state_get("MasterPwVerifier") ;
     if (!ver) return 0 ;
     free(ver) ;
-    return mpw_ensure_unlocked(0) ;
+    ok = mpw_ensure_unlocked_x(0, &pass) ;
+    /* a store at the cost of 0.85.1.23 and before moves now (MPW3) */
+    if (ok && pass && !g_mpw_kdf.v3)
+        mpw_migrate_store(pass) ;
+    if (pass) { smemclr(pass, strlen(pass)) ; free(pass) ; }
+    return ok ;
 }
 
 /* plaintext -> stored form (malloc'd), backend-scoped policy:
@@ -1389,6 +1404,23 @@ int ksec_unprotect(const char *stored, char **out)
             smemclr(k, sizeof(k));
             if (rv == 1 && pt) { char *res = ksec_dup(pt); smemclr(pt, strlen(pt)); sfree(pt); *out = res; return 1; }
             if (pt) { smemclr(pt, strlen(pt)); sfree(pt); }
+            /* A moved store (MPW3) keeps its old salt in MasterPwSaltV1: an
+             * MPW1 value the move did not reach (a backup, a copied file)
+             * opens with it. */
+            if (g_mpw_kdf.v3) {
+                char *ob = mpw_state_get("MasterPwSaltV1");
+                kmpw_kdf ok1;
+                if (ob && kmpw_kdf_from_b64(ob, &ok1) && !ok1.v3 &&
+                    mpw_unprotect_with_kdf(stored, &ok1, &pt) == 1 && pt) {
+                    char *res = ksec_dup(pt);
+                    smemclr(pt, strlen(pt)); sfree(pt);
+                    free(ob);
+                    *out = res;
+                    return 1;
+                }
+                if (pt) { smemclr(pt, strlen(pt)); sfree(pt); }
+                free(ob);
+            }
         }
         *out = ksec_dup(""); return -1;   /* MPW locked/wrong -> undecryptable (never-wipe) */
     }
@@ -1774,23 +1806,29 @@ static int ksf_dir_has_mpw(const char *dir)
 
 /* ---- the move of a store to the current cost (MPW3) ----------------------
  * A store set up before 0.85.1.24 derives its key with 8 MiB and 13 passes
- * and names no cost. At the first unlock with the passphrase it moves to a
- * new KDF (64 MiB, passes measured to about 500 ms):
+ * and holds no cost. At the first unlock with the passphrase at start
+ * (kitty_mpw_startup_unlock: no save is open then) it moves to a new KDF
+ * (64 MiB, passes measured to about 500 ms):
  *
  *   1. under Security\migrate.lock (one process at a time, another one
- *      skips and the next unlock tries again)
- *   2. every session and proxy file: a value under the old KDF (MPW1, or
- *      MPW2 with it in the tag) is opened with the old key and written as MPW2
- *      under the new KDF. Values of other KDFs stay as they are.
- *   3. only when every such value was written: the new verifier, then the
- *      new tag in MasterPwSalt. Until then the old state stays - an MPW1
- *      value needs the old salt.
+ *      skips and the next start tries again)
+ *   2. the new KDF goes to Security\MasterPwPending first (a verifier in
+ *      MPW2 form). A rerun takes it again, so a value moved before stays
+ *      moved and needs no other key.
+ *   3. every session and proxy file: a value under the old KDF (MPW1, or
+ *      MPW2 with it in the tag) is opened with the old key and written as
+ *      MPW2 under the new KDF. Values of other KDFs stay as they are, so
+ *      does a value the old key does not open (it never will).
+ *   4. only when every such value was written: the old salt and verifier
+ *      to MasterPwSaltV1 / MasterPwVerifierV1 (an MPW1 value the walk did
+ *      not reach, in a backup or a copied file, opens with them), the new
+ *      verifier, the new tag in MasterPwSalt, MasterPwPending removed.
  *
- * Values are self-contained, so a stop between 2 and 3 leaves values the
- * same passphrase opens. A rerun finds them done. Builds up to
- * 0.85.1.23 read the new verifier as a wrong master password and a new
- * value as locked. They change neither. Read-only, registry and non-master
- * stores are not moved. */
+ * Until 4 the old state stays. This process opens moved values with the
+ * pending key, another one prompts once for them. Builds up to 0.85.1.23
+ * read the new verifier as a wrong master password and a new value as
+ * locked. They change neither. Read-only, registry and non-master stores
+ * are not moved. */
 struct mpw_mig {
     const kmpw_kdf *oldkdf;
     const unsigned char *oldkey;
@@ -1819,12 +1857,10 @@ static int mpw_mig_value(struct mpw_mig *m, const char *val, char **out)
         return 0;                     /* another KDF: left as it is */
     }
     if (g_mpw_unprotect(v.m1, m->oldkey, &pt) != 1 || !pt) {
-        int kind = v.kind;
         if (pt) sfree(pt);
         kmpw_value_free(&v);
-        /* MPW1 under another store's salt cannot be told apart: only an MPW2
-         * with the old KDF in its tag that does not open counts as a failure */
-        return kind == KMPW_V2 ? -1 : 0;
+        /* the old key does not open it now or later: left as it is */
+        return 0;
     }
     kmpw_value_free(&v);
     m1 = g_mpw_protect(pt, m->newkey);
@@ -1889,7 +1925,13 @@ static void mpw_mig_file(struct mpw_mig *m, const char *path, int classic)
     char *before, *after;
     size_t blen, alen;
     int i, failed0 = m->failed;
+    FILE *probe = fopen(path, "rb");
 
+    if (!probe) {                     /* held by another program: not now */
+        m->failed++;
+        return;
+    }
+    fclose(probe);
     if (!ksf_text_has_mpw(path))
         return;
     before = mpw_mig_read_all(path, &blen);
@@ -1955,13 +1997,21 @@ static void mpw_mig_dir(struct mpw_mig *m, const char *dir, int classic,
     FindClose(h);
 }
 
+static void mpw_set_fkey(const kmpw_kdf *k, const unsigned char *key)
+{
+    mpw_slot_put(&g_mpw_fkey, key);
+    g_mpw_fkdf = *k;
+    g_mpw_f_valid = 1;
+}
+
 static void mpw_migrate_store(const char *pass)
 {
     struct mpw_mig m;
     kmpw_kdf oldkdf, newkdf, curkdf;
     unsigned char oldkey[KSEC_MPW_KEYLEN], newkey[KSEC_MPW_KEYLEN];
-    char *sec, *lockpath, *ver, *vb, *sb, *prox;
+    char *sec, *lockpath, *pendpath, *ver, *oldver, *pend, *vb, *sb, *prox;
     HANDLE lock;
+    int have_new = 0;
 
     if (!pass || !pass[0] || !store_is_file() || kitty_store_readonly() ||
         g_portable_pw_mode != KITTY_PORTABLE_PW_MASTER ||
@@ -1970,37 +2020,57 @@ static void mpw_migrate_store(const char *pass)
     sec = portable_subdir_path(KSEC_MPW_SUBDIR);
     if (!sec) return;
     lockpath = dupprintf("%s\\migrate.lock", sec);
+    pendpath = dupprintf("%s\\MasterPwPending", sec);
     sfree(sec);
     lock = CreateFileA(lockpath, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, NULL);
     sfree(lockpath);
     if (lock == INVALID_HANDLE_VALUE) {
         kitty_pwdebug("mpw move: another process holds the lock, not now");
+        sfree(pendpath);
         return;
     }
 
     /* Another process may have moved the store meanwhile: take its KDF. */
-    ver = mpw_state_get("MasterPwVerifier");
-    if (ver && mpw_load_kdf(&curkdf, ver) && curkdf.v3) {
+    oldver = mpw_state_get("MasterPwVerifier");
+    if (oldver && mpw_load_kdf(&curkdf, oldver) && curkdf.v3) {
         if (g_mpw_derive(pass, &curkdf, newkey) &&
-            mpw_verifier_opens(ver, newkey)) {
+            mpw_verifier_opens(oldver, newkey)) {
             mpw_slot_put(&g_mpw_key, newkey);
             g_mpw_kdf = curkdf;
             kitty_pwdebug("mpw move: done by another process, its KDF taken");
         }
         smemclr(newkey, sizeof(newkey));
-        free(ver);
+        free(oldver);
+        sfree(pendpath);
         CloseHandle(lock);
         return;
     }
-    if (ver) free(ver);
-
     oldkdf = g_mpw_kdf;
-    if (!mpw_key_get(oldkey)) {
+    if (!oldver || !mpw_key_get(oldkey)) {
+        if (oldver) free(oldver);
+        sfree(pendpath);
         CloseHandle(lock);
         return;
     }
-    g_mpw_newkdf(pass, &newkdf, newkey);
+
+    /* the KDF of a move that did not finish, else a new one - stored before
+     * the first value is written */
+    pend = mpw_state_get("MasterPwPending");
+    if (pend && mpw_load_kdf(&newkdf, pend) && newkdf.v3 &&
+        g_mpw_derive(pass, &newkdf, newkey) && mpw_verifier_opens(pend, newkey))
+        have_new = 1;
+    if (pend) free(pend);
+    if (!have_new) {
+        g_mpw_newkdf(pass, &newkdf, newkey);
+        vb = mpw_make_verifier(&newkdf, newkey);
+        have_new = vb && mpw_state_set("MasterPwPending", vb);
+        if (vb) free(vb);
+        if (!have_new) {
+            kitty_pwdebug("mpw move: MasterPwPending not written, not now");
+            goto done;
+        }
+    }
 
     memset(&m, 0, sizeof(m));
     m.oldkdf = &oldkdf;
@@ -2015,25 +2085,44 @@ static void mpw_migrate_store(const char *pass)
     sfree(m.vals);
 
     if (m.failed) {
+        /* the old state stays. This process opens the moved values. */
+        mpw_set_fkey(&newkdf, newkey);
         kitty_pwdebug("mpw move: %d values moved, %d not - the old state stays",
                       m.moved, m.failed);
-    } else {
-        vb = mpw_make_verifier(&newkdf, newkey);
-        if (vb && mpw_state_set("MasterPwVerifier", vb)) {
-            sb = kmpw_kdf_to_b64(&newkdf);
-            if (!sb || !mpw_state_set("MasterPwSalt", sb))
-                kitty_pwdebug("mpw move: MasterPwSalt not written");
-            if (sb) free(sb);
-            mpw_slot_put(&g_mpw_key, newkey);
-            g_mpw_kdf = newkdf;
-            kitty_pwdebug("mpw move: %d values moved, the store is at %u KiB, %u passes",
-                          m.moved, newkdf.mem, newkdf.passes);
-        } else
-            kitty_pwdebug("mpw move: the new verifier was not written - the old state stays");
-        if (vb) free(vb);
+        goto done;
     }
+    /* the old state archived first: the old salt never goes */
+    sb = kmpw_kdf_to_b64(&oldkdf);
+    if (!sb || !mpw_state_set("MasterPwSaltV1", sb) ||
+        !mpw_state_set("MasterPwVerifierV1", oldver)) {
+        if (sb) free(sb);
+        mpw_set_fkey(&newkdf, newkey);
+        kitty_pwdebug("mpw move: the old state not archived - it stays");
+        goto done;
+    }
+    free(sb);
+    vb = mpw_make_verifier(&newkdf, newkey);
+    if (vb && mpw_state_set("MasterPwVerifier", vb)) {
+        sb = kmpw_kdf_to_b64(&newkdf);
+        if (!sb || !mpw_state_set("MasterPwSalt", sb))
+            kitty_pwdebug("mpw move: MasterPwSalt not written");
+        if (sb) free(sb);
+        DeleteFileA(pendpath);
+        mpw_slot_put(&g_mpw_key, newkey);
+        g_mpw_kdf = newkdf;
+        mpw_set_fkey(&oldkdf, oldkey);     /* MPW1 values the walk missed */
+        kitty_pwdebug("mpw move: %d values moved, the store is at %u KiB, %u passes",
+                      m.moved, newkdf.mem, newkdf.passes);
+    } else {
+        mpw_set_fkey(&newkdf, newkey);
+        kitty_pwdebug("mpw move: the new verifier was not written - the old state stays");
+    }
+    if (vb) free(vb);
+  done:
     smemclr(oldkey, sizeof(oldkey));
     smemclr(newkey, sizeof(newkey));
+    free(oldver);
+    sfree(pendpath);
     CloseHandle(lock);
 }
 

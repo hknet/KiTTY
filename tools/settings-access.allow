@@ -58,7 +58,7 @@ FLAG | kitty/kitty_regbackup.c | kitty_sav_backup_report_dup | the session store
 FLAG | kitty/kitty_regbackup.c | sav_backup | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_registry.c | CreateFileAssoc | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_secretstore.c | kitty_migrate_portable_mpw_state | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
-FLAG | kitty/kitty_secretstore.c | mpw_ensure_unlocked | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
+FLAG | kitty/kitty_secretstore.c | mpw_ensure_unlocked_x | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_secretstore.c | mpw_state_set | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_secretstore.c | mpw_migrate_store | the session store and its files: the move to the current cost rewrites them and skips a read-only store (TODO one session-store module)
 FLAG | kitty/kitty_sessionrename.c | kitty_session_order_forget | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
