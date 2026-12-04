@@ -2785,8 +2785,10 @@ hash function.
 \b \q{Group 15}, a well-known 3072-bit group, used with the SHA-512
 hash function.
 
-\b \q{Group 14}: a well-known 2048-bit group, used with the SHA-256
-hash function or, if the server doesn't support that, SHA-1.
+\b \q{Group 14 (2048-bit, SHA-256)}: a well-known 2048-bit group,
+used with the SHA-256 hash function. \q{Group 14 (2048-bit, SHA-1)} is
+the same group with SHA-1, a list entry of its own below the warning
+line.
 
 \b \q{Group 1}: a well-known 1024-bit group, used with the SHA-1
 hash function. Neither we nor current SSH standards recommend using
@@ -2799,19 +2801,59 @@ old server software.
 of using a fixed group, KiTTY++ requests that the server suggest a group
 to use for a subsequent Diffie-Hellman key exchange; the server can
 avoid groups known to be weak, and possibly invent new ones over time,
-without any changes required to KiTTY++'s configuration. This key
-exchange method uses the SHA-256 hash or, if the server doesn't
-support that, SHA-1.
+without any changes required to KiTTY++'s configuration. \q{Diffie-Hellman
+group exchange (SHA-256)} uses the SHA-256 hash. \q{Diffie-Hellman group
+exchange (SHA-1)} uses SHA-1, a list entry of its own below the warning
+line.
 
-\b \q{\i{RSA-based key exchange}}: this requires much less computational
-effort on the part of the client, and somewhat less on the part of
-the server, than Diffie-Hellman key exchange.
+\b \q{\i{RSA-based key exchange} (2048-bit)}: this requires much less
+computational effort on the part of the client, and somewhat less on the
+part of the server, than Diffie-Hellman key exchange. It uses a 2048-bit
+key with SHA-256. \q{RSA-based key exchange (1024-bit, SHA-1)} is the
+older form, a list entry of its own below the warning line.
 
 \b \q{GSSAPI key exchange}: see \k{config-ssh-gssapi-kex}.
 
 If the first algorithm KiTTY++ finds is below the \q{warn below here}
 line, you will see a warning box when you make the connection, similar
 to that for cipher selection (see \k{config-ssh-encryption}).
+
+The default order puts \q{ML-KEM / Curve25519 hybrid} first, as OpenSSH
+does. The three SHA-1 entries and \q{Group 1} are below the warning line.
+
+\S2{config-ssh-split-entries} The entries split out in 0.85.1.24
+
+Before 0.85.1.24, five list entries each covered a SHA-1 or CBC algorithm
+next to a stronger one: the SHA-1 variants of group exchange, of group 14
+and of the RSA-based key exchange, \c{ssh-rsa} in the RSA host key entry,
+and the CBC modes in the AES cipher entry. Each is now a list entry of its
+own, below the warning line. A saved session gains these entries directly
+below its warning line. Its other entries keep their places.
+
+A server that offers only such an algorithm connected without a question
+before. It now gets the weak-crypto confirmation. klink, kscp and ksftp
+with \c{-batch} end the connection. The Terminal Window's Event Log shows
+the entry (klink, kscp and ksftp write the line to standard error):
+
+\c 'ssh-rsa' is below the warning line since KiTTY++ 0.85.1.24: entry
+\c "RSA (SHA-1, ssh-rsa)" on the Host keys panel
+
+To connect to such a server without the question, move that entry above
+the warning line in the server's own session. Every other session keeps
+its lists. The entries and their words in session files:
+
+\b \c{dh-gex-legacy-sha1}: \q{Diffie-Hellman group exchange (SHA-1)},
+Kex panel
+
+\b \c{dh-group14-legacy-sha1}: \q{Diffie-Hellman group 14 (2048-bit,
+SHA-1)}, Kex panel
+
+\b \c{rsa1024-sha1}: \q{RSA-based key exchange (1024-bit, SHA-1)}, Kex
+panel
+
+\b \c{rsa-sha1}: \q{RSA (SHA-1, ssh-rsa)}, Host keys panel
+
+\b \c{aes-cbc}: \q{AES-CBC (SSH-2 only)}, Cipher panel
 
 \S2{config-ssh-gssapi-kex} GSSAPI-based key exchange
 
@@ -3038,9 +3080,15 @@ has a higher security level than Ed25519).
 \b \q{ECDSA}: \i{elliptic curve} \i{DSA} using one of the
 \i{NIST}-standardised elliptic curves.
 
-\b \q{DSA}: straightforward \i{DSA} using modular exponentiation.
+\b \q{DSA}: straightforward \i{DSA} using modular exponentiation. Its
+signatures use SHA-1. The default list puts it below the warning line.
 
-\b \q{RSA}: the ordinary \i{RSA} algorithm.
+\b \q{RSA (SHA-256, SHA-512)}: the ordinary \i{RSA} algorithm, with the
+signatures \c{rsa-sha2-512} and \c{rsa-sha2-256}.
+
+\b \q{RSA (SHA-1, ssh-rsa)}: RSA with \c{ssh-rsa} signatures, which use
+SHA-1. Below the warning line by default, see
+\k{config-ssh-split-entries}.
 
 If KiTTY++ already has one or more host keys stored for the server,
 it will by default prefer to use one of those, even if the server has
@@ -3409,8 +3457,11 @@ KiTTY++ currently supports the following algorithms:
 
 \b \i{ChaCha20-Poly1305}, a combined cipher and \i{MAC} (SSH-2 only)
 
-\b \i{AES} (Rijndael) - 256, 192, or 128-bit SDCTR or CBC, or
-256 or 128-bit GCM (SSH-2 only)
+\b \i{AES} (Rijndael) - 256, 192, or 128-bit SDCTR (\q{AES-CTR}), or
+256 or 128-bit GCM (\q{AES-GCM}) (SSH-2 only)
+
+\b AES-CBC - 256, 192, or 128-bit CBC (SSH-2 only), a list entry of its
+own below the warning line, see \k{config-ssh-split-entries}
 
 \b \i{Arcfour} (RC4) - 256 or 128-bit stream cipher (SSH-2 only)
 
@@ -3433,7 +3484,8 @@ secure one. Typically you would put the \q{warn below here} line
 between the encryptions you consider secure and the ones you
 consider substandard. By default, KiTTY++ supplies a preference order
 intended to reflect a reasonable preference in terms of security and
-speed.
+speed. The default list puts AES-CBC and Triple-DES below the warning
+line.
 
 In SSH-2, the encryption algorithm is negotiated independently for
 each direction of the connection, although KiTTY++ does not support

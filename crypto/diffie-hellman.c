@@ -189,13 +189,22 @@ const ssh_kex ssh_diffiehellman_group14_sha1 = {
     .extra = &extra_group14,
 };
 
+/* KiTTY: the SHA-1 variant is a list entry of its own (KEX_DHGROUP14_SHA1),
+ * so it can sit below the warning line while SHA-256 stays above it */
 static const ssh_kex *const group14_list[] = {
     &ssh_diffiehellman_group14_sha256,
-    &ssh_diffiehellman_group14_sha1
 };
 
 const ssh_kexes ssh_diffiehellman_group14 = {
     lenof(group14_list), group14_list
+};
+
+static const ssh_kex *const group14_sha1_list[] = {
+    &ssh_diffiehellman_group14_sha1,
+};
+
+const ssh_kexes ssh_diffiehellman_group14_sha1only = {
+    lenof(group14_sha1_list), group14_sha1_list
 };
 
 static const struct dh_extra extra_gex = { true };
@@ -216,12 +225,21 @@ static const ssh_kex ssh_diffiehellman_gex_sha1 = {
     .extra = &extra_gex,
 };
 
+/* KiTTY: as for group 14, the SHA-1 variant is its own entry
+ * (KEX_DHGEX_SHA1) */
 static const ssh_kex *const gex_list[] = {
     &ssh_diffiehellman_gex_sha256,
-    &ssh_diffiehellman_gex_sha1
 };
 
 const ssh_kexes ssh_diffiehellman_gex = { lenof(gex_list), gex_list };
+
+static const ssh_kex *const gex_sha1_list[] = {
+    &ssh_diffiehellman_gex_sha1,
+};
+
+const ssh_kexes ssh_diffiehellman_gex_sha1only = {
+    lenof(gex_sha1_list), gex_sha1_list
+};
 
 static const ssh_kex ssh_gssk5_diffiehellman_gex_sha1 = {
     .name = "gss-gex-sha1-" GSS_KRB5_OID_HASH,

@@ -58,6 +58,18 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Key exchange list in Change Settings**: Apply starts a key exchange at
   once, as for the cipher list. Before, the new list took effect at the
   next rekey only, up to an hour later.
+- **SSH algorithm lists: SHA-1 and CBC below the warning line**
+  (Connection > SSH > Kex, Host keys, Cipher). Five entries held a SHA-1 or
+  CBC algorithm next to a stronger one. Each of these is now an entry of
+  its own below the warning line, in saved sessions too: "Diffie-Hellman
+  group exchange (SHA-1)", "Diffie-Hellman group 14 (2048-bit, SHA-1)",
+  "RSA-based key exchange (1024-bit, SHA-1)", "RSA (SHA-1, ssh-rsa)" and
+  "AES-CBC (SSH-2 only)". A server that offers only such an algorithm now
+  gets the weak-crypto confirmation. klink, kscp and ksftp with `-batch`
+  end the connection. The Terminal Window's Event Log shows the entry to
+  move above the line in that server's session. New sessions also put
+  ML-KEM / Curve25519 first (as OpenSSH does) with DSA and 3DES below the
+  line. See KNOWN-ISSUES.md, "After the update to 0.85.1.24".
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99

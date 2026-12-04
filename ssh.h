@@ -1336,7 +1336,8 @@ extern const ssh_cipheralg ssh_arcfour128_ssh2;
 extern const ssh_cipheralg ssh2_chacha20_poly1305;
 extern const ssh2_ciphers ssh2_3des;
 extern const ssh2_ciphers ssh2_des;
-extern const ssh2_ciphers ssh2_aes;
+extern const ssh2_ciphers ssh2_aes;      /* KiTTY: CTR modes only */
+extern const ssh2_ciphers ssh2_aes_cbc;  /* KiTTY: the CBC modes */
 extern const ssh2_ciphers ssh2_blowfish;
 extern const ssh2_ciphers ssh2_arcfour;
 extern const ssh2_ciphers ssh2_ccp;
@@ -1370,6 +1371,10 @@ extern const ssh_kexes ssh_diffiehellman_group16;
 extern const ssh_kexes ssh_diffiehellman_group17;
 extern const ssh_kexes ssh_diffiehellman_group18;
 extern const ssh_kexes ssh_diffiehellman_gex;
+/* KiTTY: the SHA-1 variants as list entries of their own */
+extern const ssh_kexes ssh_diffiehellman_gex_sha1only;
+extern const ssh_kexes ssh_diffiehellman_group14_sha1only;
+extern const ssh_kexes ssh_rsa1024_kex;
 extern const ssh_kex ssh_diffiehellman_group1_sha1;
 extern const ssh_kex ssh_diffiehellman_group14_sha256;
 extern const ssh_kex ssh_diffiehellman_group14_sha1;
@@ -1397,6 +1402,10 @@ bool ssh_kex_is_post_quantum(const ssh_kex *kex);
  * red. kitty.exe sets it (its terminal reads the colour codes), the console
  * tools leave it false. */
 extern bool ssh_pq_warning_ansi;
+/* KiTTY: the upgrade hint for an algorithm split out of a list entry in
+ * 0.85.1.24 (ssh/transport2.c) also goes to standard error. kitty.exe
+ * clears it: there the hint is an Event Log line only. */
+extern bool ssh_weak_split_hint_to_stderr;
 extern const pq_kemalg ssh_mlkem512;
 extern const pq_kemalg ssh_mlkem768;
 extern const pq_kemalg ssh_mlkem1024;

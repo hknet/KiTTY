@@ -11,7 +11,9 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 
 ## Changed since 0.85.1.23
 
-No key added, removed or changed.
+| Change | Key | Was | Now |
+|---|---|---|---|
+| default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed25519,ecdsa,rsa,WARN,dsa` |
 
 ## Keys
 
@@ -85,7 +87,7 @@ No key added, removed or changed.
 | `CapsLockCyr` | `0` / `1` | `0` | Window/Charset translation | This feature allows you to switch between a US/UK keyboard layout and a Cyrillic keyboard layout by using the Caps Lock key, if you need to type (for example) Russian and English side by side in the same document. |
 | `ChangeUsername` | `0` / `1` | `0` | Connection/SSH/Auth | In the SSH-1 protocol, it is impossible to change username after failing to authenticate. |
 | `CheckUpdateStartup` | `0` / `1` | `1` | - | Retired: the update check is `[KiTTY] checkupdate` in kitty.ini; the key is removed when the session is next saved. |
-| `Cipher` | comma-separated, in order of preference, from the words: `aes`, `chacha20`, `aesgcm`, `3des`, `WARN`, `des`, `blowfish`, `arcfour`; `WARN` marks the warning threshold | - | Connection/SSH/Cipher | SSH encryption algorithms in order of preference; those after `WARN` raise a warning before use. |
+| `Cipher` | comma-separated, in order of preference, from the words: `aes`, `chacha20`, `aesgcm`, `WARN`, `aes-cbc`, `3des`, `des`, `blowfish`, `arcfour`; `WARN` marks the warning threshold | - | Connection/SSH/Cipher | SSH encryption algorithms in order of preference; those after `WARN` raise a warning before use. |
 | `CJKAmbigWide` | `0` / `1` | `0` | Window/Charset translation | There are some Unicode characters whose width is not well-defined. |
 | `ClipboardActivityMark` | `0` / `1` | `1` | Window/Copy & Paste/Remote clipboard/Notifications | `1` shows a marker at the front of the window title when the host reads or writes the clipboard. |
 | `ClipboardActivitySeconds` | number | `5` | Window/Copy & Paste/Remote clipboard/Notifications | Seconds the clipboard activity marker stays in the title. |
@@ -146,7 +148,7 @@ No key added, removed or changed.
 | `GSSLibs` | comma-separated, in order of preference, from the words: `gssapi32`, `sspi`, `custom` | - | Connection/SSH/Auth/GSSAPI | GSSAPI libraries to try, in order of preference. |
 | `HideMousePtr` | `0` / `1` | `0` | Window/Appearance | If you enable this option, the mouse pointer will disappear if the KiTTY++ window is selected and you press a key. |
 | `HostAlt` | text | *(empty)* | - | Unused legacy key from classic KiTTY; nothing reads it. |
-| `HostKey` | comma-separated, in order of preference, from the words: `ed25519`, `ed448`, `ecdsa`, `dsa`, `rsa`, `WARN`; `WARN` marks the warning threshold | `ed25519,ecdsa,rsa,dsa,WARN` | Connection/SSH/Host keys | KiTTY++ supports a variety of SSH-2 host key types, and allows you to choose which one you prefer to use to identify the server. |
+| `HostKey` | comma-separated, in order of preference, from the words: `ed25519`, `ed448`, `ecdsa`, `dsa`, `rsa`, `WARN`, `rsa-sha1`; `WARN` marks the warning threshold | `ed25519,ecdsa,rsa,WARN,dsa` | Connection/SSH/Host keys | KiTTY++ supports a variety of SSH-2 host key types, and allows you to choose which one you prefer to use to identify the server. |
 | `HostName` | text | *(empty)* | Session | Host name or IP address of the server. |
 | `HostNotify` | number | `1` | Terminal/Notifications | Desktop notifications, on the Terminal > Notifications panel: lets a program on the host show a notice near the clock (OSC 9, OSC 777, OSC 99), for example when a long job ends. |
 | `HyperlinkBrowser` | path | - | Window/Hyperlinks | Program that opens links when `HyperlinkBrowserUseDefault` is `0`. |
@@ -163,7 +165,7 @@ No key added, removed or changed.
 | `Icone` | number | `0` | Window/Title & Icon | Number of the built-in icon for the window, taskbar and tray; `IconeFile` wins when set. |
 | `IconeFile` | path | - | Window/Title & Icon | Icon file (`.ico`) for the window, taskbar and tray; wins over `Icone`; `%VAR%` is expanded. |
 | `ItermImages` | `0` / `1` | `1` | Terminal/Image Protocols | Lets a program on the host show pictures with iTerm2's `OSC 1337 File=` sequence, as `imgcat`, `chafa -f iterm` and several file managers do, also in parts (`MultipartFile=`). |
-| `KEX` | comma-separated, in order of preference, from the words: `ntru-curve25519`, `mlkem-curve25519`, `mlkem-nist`, `ecdh`, `dh-gex-sha1`, `dh-group14-sha1`, `dh-group1-sha1`, `rsa`, `dh-group15-sha512`, `dh-group16-sha512`, `dh-group17-sha512`, `dh-group18-sha512`, `WARN`; `WARN` marks the warning threshold | - | Connection/SSH/Kex | SSH key exchange methods in order of preference; those after `WARN` raise a warning before use. |
+| `KEX` | comma-separated, in order of preference, from the words: `mlkem-curve25519`, `ntru-curve25519`, `mlkem-nist`, `ecdh`, `dh-gex-sha1`, `dh-group14-sha1`, `dh-group1-sha1`, `rsa`, `dh-group15-sha512`, `dh-group16-sha512`, `dh-group17-sha512`, `dh-group18-sha512`, `WARN`, `dh-gex-legacy-sha1`, `dh-group14-legacy-sha1`, `rsa1024-sha1`; `WARN` marks the warning threshold | - | Connection/SSH/Kex | SSH key exchange methods in order of preference; those after `WARN` raise a warning before use. |
 | `KittyGraphics` | `0` / `1` | `1` | Terminal/Image Protocols | Lets a program on the host show pictures in the terminal with the kitty graphics protocol, as the pi coding agent, `kitten icat` and several file managers do. |
 | `KscpDragDrop` | `0` / `1` | `1` | Connection/SSH/KSCP | `1` uploads files dropped on the terminal window with kscp; `0` refuses drops. |
 | `KscpDropTypePath` | `0` / `1` | `0` | Connection/SSH/KSCP | `1` types the remote paths of uploaded dropped files at the cursor, without Enter. |

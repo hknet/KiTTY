@@ -96,6 +96,8 @@ static bool ssh2_transport_timer_update(struct ssh2_transport_state *s,
 static SeatPromptResult ssh2_transport_confirm_weak_crypto_primitive(
     struct ssh2_transport_state *s, const char *type, const char *name,
     const void *alg, WeakCryptoReason wcr);
+static void kitty_weak_split_hint(struct ssh2_transport_state *s,
+                                  const char *name);
 
 static const char *const kexlist_descr[NKEXLIST] = {
     "key exchange algorithm",
@@ -593,6 +595,19 @@ static void ssh2_write_kexinit_lists(
             preferred_kex[n_preferred_kex++] =
                 &ssh_rsa_kex;
             break;
+          /* KiTTY: the SHA-1 variants split out of the three entries above */
+          case KEX_DHGEX_SHA1:
+            preferred_kex[n_preferred_kex++] =
+                &ssh_diffiehellman_gex_sha1only;
+            break;
+          case KEX_DHGROUP14_SHA1:
+            preferred_kex[n_preferred_kex++] =
+                &ssh_diffiehellman_group14_sha1only;
+            break;
+          case KEX_RSA1024_SHA1:
+            preferred_kex[n_preferred_kex++] =
+                &ssh_rsa1024_kex;
+            break;
           case KEX_ECDH:
             preferred_kex[n_preferred_kex++] =
                 &ssh_ecdh_kex;
@@ -651,6 +666,9 @@ static void ssh2_write_kexinit_lists(
             break;
           case CIPHER_AES:
             preferred_ciphers[n_preferred_ciphers++] = &ssh2_aes;
+            break;
+          case CIPHER_AESCBC:   /* KiTTY: split out of CIPHER_AES */
+            preferred_ciphers[n_preferred_ciphers++] = &ssh2_aes_cbc;
             break;
           case CIPHER_ARCFOUR:
             preferred_ciphers[n_preferred_ciphers++] = &ssh2_arcfour;
@@ -1686,6 +1704,7 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
         if (betteralgs) {
             /* Use the special warning prompt that lets us provide
              * a list of better algorithms */
+            kitty_weak_split_hint(s, s->hostkey_alg->ssh_id);
             sgrowarray(betteralgs, bettersize, nbetter);
             betteralgs[nbetter] = NULL;
             s->spr = confirm_weak_cached_hostkey(
@@ -2687,9 +2706,59 @@ static SeatPromptResult ssh2_transport_confirm_weak_crypto_primitive(
         return SPR_OK;
     add234(s->weak_algorithms_consented_to, (void *)alg);
 
+    if (wcr == WCR_BELOW_THRESHOLD)
+        kitty_weak_split_hint(s, name);
+
     return confirm_weak_crypto_primitive(
         ppl_get_iseat(&s->ppl), type, name, ssh2_transport_dialog_callback,
         s, wcr);
+}
+
+/*
+ * KiTTY: 0.85.1.24 split the SHA-1 and CBC algorithms out of five list
+ * entries and put the new entries below the warning line, in saved sessions
+ * too. A server that offers only such an algorithm connected silently
+ * before and prompts now. One line shows the entry that moves it back above
+ * the line: in the Event Log (notable, kitty_evclass.c) and, in klink, kscp
+ * and ksftp, on standard error before the prompt or the -batch refusal.
+ */
+bool ssh_weak_split_hint_to_stderr = true;
+
+static void kitty_weak_split_hint(struct ssh2_transport_state *s,
+                                  const char *name)
+{
+    static const struct {
+        const char *wire, *entry, *panel;
+    } splits[] = {
+        { "diffie-hellman-group-exchange-sha1",
+          "Diffie-Hellman group exchange (SHA-1)", "Kex" },
+        { "diffie-hellman-group14-sha1",
+          "Diffie-Hellman group 14 (2048-bit, SHA-1)", "Kex" },
+        { "rsa1024-sha1",
+          "RSA-based key exchange (1024-bit, SHA-1)", "Kex" },
+        { "ssh-rsa", "RSA (SHA-1, ssh-rsa)", "Host keys" },
+        { "ssh-rsa-cert-v01@openssh.com", "RSA (SHA-1, ssh-rsa)", "Host keys" },
+        { "aes256-cbc", "AES-CBC (SSH-2 only)", "Cipher" },
+        { "rijndael-cbc@lysator.liu.se", "AES-CBC (SSH-2 only)", "Cipher" },
+        { "aes192-cbc", "AES-CBC (SSH-2 only)", "Cipher" },
+        { "aes128-cbc", "AES-CBC (SSH-2 only)", "Cipher" },
+    };
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent, ppl_printf */
+    if (!name)
+        return;
+    for (size_t i = 0; i < lenof(splits); i++) {
+        if (strcmp(name, splits[i].wire))
+            continue;
+        char *line = dupprintf(
+            "'%s' is below the warning line since KiTTY++ 0.85.1.24: "
+            "entry \"%s\" on the %s panel",
+            name, splits[i].entry, splits[i].panel);
+        ppl_logevent("%s", line);
+        if (ssh_weak_split_hint_to_stderr)
+            ppl_printf("%s\r\n", line);
+        sfree(line);
+        return;
+    }
 }
 
 static size_t ssh2_transport_queued_data_size(PacketProtocolLayer *ppl)

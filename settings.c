@@ -26,8 +26,13 @@ static const struct keyvalwhere ciphernames[] = {
     { "aes",        CIPHER_AES,             -1, -1 },
     { "chacha20",   CIPHER_CHACHA20,        CIPHER_AES, +1 },
     { "aesgcm",     CIPHER_AESGCM,          CIPHER_CHACHA20, +1 },
-    { "3des",       CIPHER_3DES,            -1, -1 },
     { "WARN",       CIPHER_WARN,            -1, -1 },
+    /* KiTTY: AES-CBC split out of "aes" (which is CTR only now). Anchored
+     * directly below WARN, so a saved list gains it there as well. 3DES
+     * moved below WARN: that reaches new lists only, a saved list keeps
+     * its 3des where it is. */
+    { "aes-cbc",    CIPHER_AESCBC,          CIPHER_WARN, +1 },
+    { "3des",       CIPHER_3DES,            -1, -1 },
     { "des",        CIPHER_DES,             -1, -1 },
     { "blowfish",   CIPHER_BLOWFISH,        -1, -1 },
     { "arcfour",    CIPHER_ARCFOUR,         -1, -1 },
@@ -37,13 +42,16 @@ static const struct keyvalwhere ciphernames[] = {
  * compatibility warts in load_open_settings(), and should be kept
  * in sync with those. */
 static const struct keyvalwhere kexnames[] = {
-    { "ntru-curve25519",    KEX_NTRU_HYBRID, -1, +1 },
-    { "mlkem-curve25519",   KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, +1 },
-    { "mlkem-nist",         KEX_MLKEM_NIST_HYBRID, KEX_MLKEM_25519_HYBRID, +1 },
+    /* KiTTY: ML-KEM / Curve25519 first, as OpenSSH 10 has it. A saved list
+     * keeps its own order: this reaches new lists only. */
+    { "mlkem-curve25519",   KEX_MLKEM_25519_HYBRID, -1, +1 },
+    { "ntru-curve25519",    KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID, +1 },
+    { "mlkem-nist",         KEX_MLKEM_NIST_HYBRID, KEX_NTRU_HYBRID, +1 },
     { "ecdh",               KEX_ECDH,       -1, +1 },
-    /* This name is misleading: it covers both SHA-256 and SHA-1 variants */
+    /* KiTTY: these two words keep their upstream names but cover the
+     * SHA-256 variant only. The SHA-1 variants are the "-legacy-sha1"
+     * words below the line. */
     { "dh-gex-sha1",        KEX_DHGEX,      -1, -1 },
-    /* Again, this covers both SHA-256 and SHA-1, despite the name: */
     { "dh-group14-sha1",    KEX_DHGROUP14,  -1, -1 },
     /* This one really is only SHA-1, though: */
     { "dh-group1-sha1",     KEX_DHGROUP1,   KEX_WARN, +1 },
@@ -57,7 +65,14 @@ static const struct keyvalwhere kexnames[] = {
     { "dh-group16-sha512",  KEX_DHGROUP16,  KEX_DHGROUP15, -1 },
     { "dh-group17-sha512",  KEX_DHGROUP17,  KEX_DHGROUP16, +1 },
     { "dh-group18-sha512",  KEX_DHGROUP18,  KEX_DHGROUP17, +1 },
-    { "WARN",               KEX_WARN,       -1, -1 }
+    { "WARN",               KEX_WARN,       -1, -1 },
+    /* KiTTY: the SHA-1 variants split out of "dh-gex-sha1",
+     * "dh-group14-sha1" and "rsa", anchored directly below WARN in this
+     * order: a saved list gains them there as well, so a server that
+     * offers only one of them now gets the weak-crypto confirmation. */
+    { "dh-gex-legacy-sha1",     KEX_DHGEX_SHA1,     KEX_WARN, +1 },
+    { "dh-group14-legacy-sha1", KEX_DHGROUP14_SHA1, KEX_DHGEX_SHA1, +1 },
+    { "rsa1024-sha1",           KEX_RSA1024_SHA1,   KEX_DHGROUP14_SHA1, +1 },
 };
 
 static const struct keyvalwhere hknames[] = {
@@ -67,6 +82,9 @@ static const struct keyvalwhere hknames[] = {
     { "dsa",        HK_DSA,                 -1, -1 },
     { "rsa",        HK_RSA,                 -1, -1 },
     { "WARN",       HK_WARN,                -1, -1 },
+    /* KiTTY: ssh-rsa (SHA-1 signatures) split out of "rsa", anchored
+     * directly below WARN: a saved list gains it there as well. */
+    { "rsa-sha1",   HK_RSA_SHA1,            HK_WARN, +1 },
 };
 
 /*
@@ -1033,7 +1051,9 @@ void load_open_settings(settings_r *sesskey, Conf *conf)
         gprefs_from_str(raw, kexnames, KEX_MAX, conf, CONF_ssh_kexlist);
         sfree(raw);
     }
-    gprefs(sesskey, "HostKey", "ed25519,ecdsa,rsa,dsa,WARN",
+    /* KiTTY: DSA below WARN in new lists (a saved list keeps its dsa where
+     * it is). rsa-sha1 is added below WARN by its anchor in hknames */
+    gprefs(sesskey, "HostKey", "ed25519,ecdsa,rsa,WARN,dsa",
            hknames, HK_MAX, conf, CONF_ssh_hklist);
     {
         /* KiTTY: Home and End keys, classic KiTTY's values (HOMEEND_*);

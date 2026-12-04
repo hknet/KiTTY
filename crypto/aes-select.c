@@ -92,17 +92,25 @@ static const ssh_cipheralg ssh_rijndael_lysator = {
     .extra = ssh_aes256_cbc_impls,
 };
 
+/* KiTTY: the CBC modes are a list entry of their own (CIPHER_AESCBC), so
+ * they can sit below the warning line while the CTR modes stay above it.
+ * Within each list the order of key sizes is upstream's. */
 static const ssh_cipheralg *const aes_list[] = {
     &ssh_aes256_sdctr,
-    &ssh_aes256_cbc,
-    &ssh_rijndael_lysator,
     &ssh_aes192_sdctr,
-    &ssh_aes192_cbc,
     &ssh_aes128_sdctr,
-    &ssh_aes128_cbc,
 };
 
 const ssh2_ciphers ssh2_aes = { lenof(aes_list), aes_list };
+
+static const ssh_cipheralg *const aes_cbc_list[] = {
+    &ssh_aes256_cbc,
+    &ssh_rijndael_lysator,
+    &ssh_aes192_cbc,
+    &ssh_aes128_cbc,
+};
+
+const ssh2_ciphers ssh2_aes_cbc = { lenof(aes_cbc_list), aes_cbc_list };
 
 static const ssh_cipheralg *const aesgcm_list[] = {
     /* OpenSSH only defines protocol ids for 128- and 256-bit AES-GCM,

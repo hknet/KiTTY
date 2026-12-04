@@ -1179,9 +1179,18 @@ static const ssh_kex ssh_rsa_kex_sha256 = {
     .extra = &ssh_rsa_kex_extra_sha256,
 };
 
+/* KiTTY: rsa1024-sha1 is a list entry of its own (KEX_RSA1024_SHA1), so it
+ * can sit below the warning line while rsa2048-sha256 stays above it */
 static const ssh_kex *const rsa_kex_list[] = {
     &ssh_rsa_kex_sha256,
-    &ssh_rsa_kex_sha1
 };
 
 const ssh_kexes ssh_rsa_kex = { lenof(rsa_kex_list), rsa_kex_list };
+
+static const ssh_kex *const rsa1024_kex_list[] = {
+    &ssh_rsa_kex_sha1,
+};
+
+const ssh_kexes ssh_rsa1024_kex = {
+    lenof(rsa1024_kex_list), rsa1024_kex_list
+};

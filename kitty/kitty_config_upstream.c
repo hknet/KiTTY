@@ -619,7 +619,8 @@ void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
             { "3DES",                   CIPHER_3DES },
             { "Blowfish",               CIPHER_BLOWFISH },
             { "DES",                    CIPHER_DES },
-            { "AES (SSH-2 only)",       CIPHER_AES },
+            { "AES-CTR (SSH-2 only)",   CIPHER_AES },
+            { "AES-CBC (SSH-2 only)",   CIPHER_AESCBC },  /* KiTTY: split */
             { "Arcfour (SSH-2 only)",   CIPHER_ARCFOUR },
             { "-- warn below here --",  CIPHER_WARN }
         };
@@ -689,13 +690,17 @@ void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
 
         static const struct { const char *s; int k; } kexes[] = {
             { "Diffie-Hellman group 1 (1024-bit)",  KEX_DHGROUP1 },
-            { "Diffie-Hellman group 14 (2048-bit)", KEX_DHGROUP14 },
+            { "Diffie-Hellman group 14 (2048-bit, SHA-256)", KEX_DHGROUP14 },
+            /* KiTTY: the SHA-1 variants, split out */
+            { "Diffie-Hellman group 14 (2048-bit, SHA-1)", KEX_DHGROUP14_SHA1 },
             { "Diffie-Hellman group 15 (3072-bit)", KEX_DHGROUP15 },
             { "Diffie-Hellman group 16 (4096-bit)", KEX_DHGROUP16 },
             { "Diffie-Hellman group 17 (6144-bit)", KEX_DHGROUP17 },
             { "Diffie-Hellman group 18 (8192-bit)", KEX_DHGROUP18 },
-            { "Diffie-Hellman group exchange",      KEX_DHGEX },
-            { "RSA-based key exchange",             KEX_RSA },
+            { "Diffie-Hellman group exchange (SHA-256)", KEX_DHGEX },
+            { "Diffie-Hellman group exchange (SHA-1)",   KEX_DHGEX_SHA1 },
+            { "RSA-based key exchange (2048-bit)",       KEX_RSA },
+            { "RSA-based key exchange (1024-bit, SHA-1)", KEX_RSA1024_SHA1 },
             { "ECDH key exchange",                  KEX_ECDH },
             { "NTRU Prime / Curve25519 hybrid kex", KEX_NTRU_HYBRID },
             { "ML-KEM / Curve25519 hybrid kex",     KEX_MLKEM_25519_HYBRID },
@@ -743,7 +748,8 @@ void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg,
             { "Ed448",                 HK_ED448 },
             { "ECDSA",                 HK_ECDSA },
             { "DSA",                   HK_DSA },
-            { "RSA",                   HK_RSA },
+            { "RSA (SHA-256, SHA-512)", HK_RSA },
+            { "RSA (SHA-1, ssh-rsa)",  HK_RSA_SHA1 },  /* KiTTY: split */
             { "-- warn below here --", HK_WARN }
         };
 

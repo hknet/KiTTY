@@ -392,6 +392,12 @@ enum {
     KEX_NTRU_HYBRID,
     KEX_MLKEM_25519_HYBRID,
     KEX_MLKEM_NIST_HYBRID,
+    /* KiTTY: the SHA-1 variants split out of KEX_DHGEX, KEX_DHGROUP14 and
+     * KEX_RSA (which now hold the SHA-256 variants only), so a list can put
+     * them below the warning line on their own */
+    KEX_DHGEX_SHA1,
+    KEX_DHGROUP14_SHA1,
+    KEX_RSA1024_SHA1,
     KEX_MAX
 };
 
@@ -405,6 +411,7 @@ enum {
     HK_ECDSA,
     HK_ED25519,
     HK_ED448,
+    HK_RSA_SHA1,   /* KiTTY: ssh-rsa (SHA-1 signatures), split out of HK_RSA */
     HK_MAX
 };
 
@@ -415,11 +422,12 @@ enum {
     CIPHER_WARN,                       /* pseudo 'cipher' */
     CIPHER_3DES,
     CIPHER_BLOWFISH,
-    CIPHER_AES,                        /* (SSH-2 only) */
+    CIPHER_AES,                        /* (SSH-2 only) KiTTY: CTR modes only */
     CIPHER_DES,
     CIPHER_ARCFOUR,
     CIPHER_CHACHA20,
     CIPHER_AESGCM,
+    CIPHER_AESCBC,                     /* KiTTY: AES-CBC, split out of CIPHER_AES */
     CIPHER_MAX                         /* no. ciphers (inc warn) */
 };
 

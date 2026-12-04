@@ -2,6 +2,26 @@
 
 Known limitations of this release:
 
+## After the update to 0.85.1.24
+
+- **Old SSH servers can get a weak-crypto confirmation they did not get
+  before.** The SHA-1 key exchanges, `ssh-rsa` host keys and AES-CBC are
+  list entries of their own now, below the warning line, in saved sessions
+  too. Servers that offer nothing better: OpenSSH before 7.2 with only an
+  RSA host key (CentOS 6 and older), Dropbear before 2020.79 with an RSA
+  host key, network devices with `diffie-hellman-group14-sha1` or
+  `diffie-hellman-group-exchange-sha1` only, or AES-CBC only.
+  - kitty.exe shows the confirmation. Yes connects, once per connection.
+  - klink, kscp and ksftp prompt on the console. With `-batch` they end with
+    "Cannot confirm a weak crypto primitive in batch mode".
+  - The Terminal Window's Event Log (and standard error of klink, kscp and
+    ksftp) shows the entry, for example `'ssh-rsa' is below the warning line
+    since KiTTY++ 0.85.1.24: entry "RSA (SHA-1, ssh-rsa)" on the Host keys
+    panel`.
+  - Fix for one server: in its saved session, move that entry above
+    `-- warn below here --` on the named panel and save. Every other session
+    keeps its lists. Scripts use that session (`klink -batch -load <session>`).
+
 ## Functional limitations
 
 - **Workplace proxy mode lasts as long as the launcher holds it.** Logging

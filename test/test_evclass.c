@@ -27,6 +27,7 @@ int main(void)
         "SSH agent pipe busy: no answer within 5 s",
         "SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)",
         "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: \"curve25519-sha256\"",
+        "'ssh-rsa' is below the warning line since KiTTY++ 0.85.1.24: entry \"RSA (SHA-1, ssh-rsa)\" on the Host keys panel",
         "Reconnect: connection refused (Network error: Connection refused) - stopped",
         "Host key replaced (proven by the server): SHA256:abc, was SHA256:def, web01 port 22",
         "Blocked by Windows policy: the zone does not allow downloads",

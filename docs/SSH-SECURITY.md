@@ -16,7 +16,8 @@ destination rules, the agent checks and the Group Policy template.
 - [3. The strictest configuration](#3-the-strictest-configuration)
 - [4. Old servers without weaker defaults](#4-old-servers-without-weaker-defaults)
 - [5. KiTTY++ and OpenSSH 10.6](#5-kitty-and-openssh-106)
-- [6. Further reading](#6-further-reading)
+- [6. The SSH servers KiTTY++ is tested against](#6-the-ssh-servers-kitty-is-tested-against)
+- [7. Further reading](#7-further-reading)
 
 
 ## 1. The layers of an SSH connection
@@ -626,7 +627,43 @@ too: an old device that connects silently today then gets the
 weak-crypto prompt. Its `-batch` scripts stop. Section 4 applies.
 
 
-## 6. Further reading
+## 6. The SSH servers KiTTY++ is tested against
+
+Since 0.85.1.24 the test gate of a release holds an automated
+interoperability test against the servers below. The servers are built from their published source
+(signatures and checksums checked) and run on a local Linux system. kitty.exe
+runs in a Windows 11 virtual machine at 200% display scaling, klink next to
+it. The released 0.85.1.23 and older were not tested this way.
+
+| Server | Tested | What the test checks |
+|---|---|---|
+| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings |
+| OpenSSH 10.6p2, standard strict key exchange names only | since 0.85.1.24 | strict key exchange under `kex-strict-s` (draft-ietf-sshm-strict-kex) |
+| OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation |
+| OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation |
+| OpenSSH 6.6p1 (Ubuntu 14.04 era) | since 0.85.1.24 | the same as 7.4p1 |
+| OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc` |
+| Dropbear 2016.74 | since 0.85.1.24 | login with the defaults. a session whose cipher list starts with the warning line |
+
+The old servers use OpenSSL 1.0.2u, the last release of that line. For each
+server the test records which algorithms were negotiated. A server that
+could not be built or started counts as not tested, never as passed.
+
+Planned, together with the ML-DSA signatures (section 5):
+
+| Server or library | For |
+|---|---|
+| OpenSSH 10.6p2 | `ssh-mldsa44-ed25519` host keys, user keys and signatures in both directions |
+| Rebex Buru SFTP Server 2.23 (Rebex library 8.0) | `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` host keys and user keys: the only server with `ssh-mldsa87-p384` |
+| cbssh (ConnectBot's SSH library) | a second, independent check of both ML-DSA signatures as a client |
+| Windows CNG (Windows 11) | the ML-DSA part of both signatures, checked with the operating system's own implementation |
+
+OpenSSH 10.5p1 was measured once, for the ML-DSA name of OpenSSH 10.4 and
+10.5 (`ssh-mldsa44-ed25519@openssh.com`): the same wire format, only the
+name differs.
+
+
+## 7. Further reading
 
 SSH protocol (IETF):
 

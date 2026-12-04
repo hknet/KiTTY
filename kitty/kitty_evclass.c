@@ -61,6 +61,9 @@ static const char *const kitty_evclass_notable[] = {
      * post-quantum key exchange (OpenSSH's line) */
     "SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)",
     "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: *",
+    /* an algorithm split out of a list entry in 0.85.1.24 is below the line
+     * (ssh/transport2.c): why a server that connected silently now prompts */
+    "'*' is below the warning line since KiTTY++ *: entry \"*\" on the * panel",
     /* the server refused an environment variable */
     "Server refused to set environment variable * - its sshd_config needs *",
     /* the key file does not match its pinned fingerprint */

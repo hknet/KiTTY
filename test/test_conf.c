@@ -1287,11 +1287,139 @@ static void test_password_wiped(void)
     conf_free(conf);
 }
 
+/*
+ * KiTTY 0.85.1.24: the SHA-1 and CBC algorithms split out of five list
+ * entries are anchored directly below WARN (settings.c kexnames, hknames,
+ * ciphernames). A saved list keeps every entry it holds where it is and
+ * gains the new entries below WARN. A list never saved gets the new default
+ * order. Each case loads a saved string (NULL = nothing saved) and checks
+ * the whole list.
+ */
+static void check_list(const char *what, const char *key, const char *saved,
+                       int confkey, int max, const int *want, int nwant)
+{
+    Conf *conf = conf_new();
+    settings_r sr = { .n = 0 };
+    int i;
+
+    if (saved) {
+        sr.n = 1;
+        sr.si[0].key = key;
+        sr.si[0].type = SAVE_S;
+        snprintf(sr.si[0].sval, sizeof(sr.si[0].sval), "%s", saved);
+    }
+    load_open_settings(&sr, conf);
+    if (nwant != max) {
+        printf("fail test_algorithm_lists %s: %d expected entries, the list "
+               "holds %d\n", what, nwant, max);
+        nfails++;
+    } else {
+        for (i = 0; i < max; i++)
+            if (conf_get_int_int(conf, confkey, i) != want[i])
+                break;
+        if (i < max) {
+            printf("fail test_algorithm_lists %s: entry %d is %d, expected "
+                   "%d, list:", what, i, conf_get_int_int(conf, confkey, i),
+                   want[i]);
+            for (i = 0; i < max; i++)
+                printf(" %d", conf_get_int_int(conf, confkey, i));
+            printf("\n");
+            nfails++;
+        }
+    }
+    conf_free(conf);
+}
+
+static void test_algorithm_lists(void)
+{
+    /* nothing saved: the new default order */
+    static const int kex_default[] = {
+        KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_ECDH, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
+        KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
+        KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
+    };
+    /* 0.85.1.23's default as a session saved it */
+    static const int kex_saved_default[] = {
+        KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_ECDH, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
+        KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
+        KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
+    };
+    /* a reordered list with WARN near the top */
+    static const int kex_saved_reordered[] = {
+        KEX_ECDH, KEX_WARN,
+        KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1,
+        KEX_DHGROUP1, KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID,
+        KEX_MLKEM_NIST_HYBRID, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17,
+        KEX_DHGROUP16, KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA,
+    };
+    static const int hk_default[] = {
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_WARN, HK_RSA_SHA1, HK_DSA,
+    };
+    /* 0.85.1.23's default as saved: DSA stays above WARN */
+    static const int hk_saved_default[] = {
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_DSA, HK_WARN, HK_RSA_SHA1,
+    };
+    static const int hk_saved_reordered[] = {
+        HK_RSA, HK_DSA, HK_WARN, HK_RSA_SHA1, HK_ED25519, HK_ED448, HK_ECDSA,
+    };
+    static const int cipher_default[] = {
+        CIPHER_AES, CIPHER_CHACHA20, CIPHER_AESGCM, CIPHER_WARN,
+        CIPHER_AESCBC, CIPHER_3DES, CIPHER_DES, CIPHER_BLOWFISH,
+        CIPHER_ARCFOUR,
+    };
+    /* 0.85.1.23's default as saved: 3DES stays above WARN */
+    static const int cipher_saved_default[] = {
+        CIPHER_AES, CIPHER_CHACHA20, CIPHER_AESGCM, CIPHER_3DES, CIPHER_WARN,
+        CIPHER_AESCBC, CIPHER_DES, CIPHER_BLOWFISH, CIPHER_ARCFOUR,
+    };
+    static const int cipher_saved_reordered[] = {
+        CIPHER_CHACHA20, CIPHER_WARN, CIPHER_AESCBC, CIPHER_AES,
+        CIPHER_AESGCM, CIPHER_3DES, CIPHER_DES, CIPHER_BLOWFISH,
+        CIPHER_ARCFOUR,
+    };
+
+    check_list("KEX default", "KEX", NULL, CONF_ssh_kexlist, KEX_MAX,
+               kex_default, lenof(kex_default));
+    check_list("KEX saved 0.85.1.23 default", "KEX",
+               "ntru-curve25519,mlkem-curve25519,mlkem-nist,ecdh,dh-gex-sha1,"
+               "dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+               "dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-group1-sha1",
+               CONF_ssh_kexlist, KEX_MAX,
+               kex_saved_default, lenof(kex_saved_default));
+    check_list("KEX saved reordered", "KEX",
+               "ecdh,WARN,dh-group1-sha1,ntru-curve25519,mlkem-curve25519,"
+               "mlkem-nist,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,"
+               "dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa",
+               CONF_ssh_kexlist, KEX_MAX,
+               kex_saved_reordered, lenof(kex_saved_reordered));
+    check_list("HostKey default", "HostKey", NULL, CONF_ssh_hklist, HK_MAX,
+               hk_default, lenof(hk_default));
+    check_list("HostKey saved 0.85.1.23 default", "HostKey",
+               "ed448,ed25519,ecdsa,rsa,dsa,WARN", CONF_ssh_hklist, HK_MAX,
+               hk_saved_default, lenof(hk_saved_default));
+    check_list("HostKey saved reordered", "HostKey",
+               "rsa,dsa,WARN,ed25519,ed448,ecdsa", CONF_ssh_hklist, HK_MAX,
+               hk_saved_reordered, lenof(hk_saved_reordered));
+    check_list("Cipher default", "Cipher", NULL, CONF_ssh_cipherlist,
+               CIPHER_MAX, cipher_default, lenof(cipher_default));
+    check_list("Cipher saved 0.85.1.23 default", "Cipher",
+               "aes,chacha20,aesgcm,3des,WARN,des,blowfish,arcfour",
+               CONF_ssh_cipherlist, CIPHER_MAX,
+               cipher_saved_default, lenof(cipher_saved_default));
+    check_list("Cipher saved reordered", "Cipher",
+               "chacha20,WARN,aes,aesgcm,3des,des,blowfish,arcfour",
+               CONF_ssh_cipherlist, CIPHER_MAX,
+               cipher_saved_reordered, lenof(cipher_saved_reordered));
+}
+
 int main(void)
 {
     test_conf_key_info();
     test_simple();
     test_long_int_lists();
     test_password_wiped();
+    test_algorithm_lists();
     return nfails != 0;
 }
