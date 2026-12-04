@@ -38,6 +38,16 @@ static const struct keyvalwhere ciphernames[] = {
     { "arcfour",    CIPHER_ARCFOUR,         -1, -1 },
 };
 
+/* KiTTY: the MAC list (session key "MAC"), default order as here */
+static const struct keyvalwhere macnames[] = {
+    { "hmac-sha2-256", MAC_HMAC_SHA256,     -1, -1 },
+    { "hmac-sha2-512", MAC_HMAC_SHA512,     -1, -1 },
+    { "hmac-sha1",     MAC_HMAC_SHA1,       -1, -1 },
+    { "WARN",          MAC_WARN,            -1, -1 },
+    { "hmac-sha1-96",  MAC_HMAC_SHA1_96,    -1, -1 },
+    { "hmac-md5",      MAC_HMAC_MD5,        -1, -1 },
+};
+
 /* The default order here is sometimes overridden by the backward-
  * compatibility warts in load_open_settings(), and should be kept
  * in sync with those. */
@@ -685,6 +695,7 @@ void save_open_settings(settings_w *sesskey, Conf *conf)
     write_setting_b(sesskey, "GssapiFwd", conf_get_bool(conf, CONF_gssapifwd));
 #endif
     wprefs(sesskey, "Cipher", ciphernames, CIPHER_MAX, conf, CONF_ssh_cipherlist);
+    wprefs(sesskey, "MAC", macnames, MAC_MAX, conf, CONF_ssh_maclist);
     wprefs(sesskey, "KEX", kexnames, KEX_MAX, conf, CONF_ssh_kexlist);
     wprefs(sesskey, "HostKey", hknames, HK_MAX, conf, CONF_ssh_hklist);
 #ifndef NO_GSSAPI
@@ -1004,6 +1015,8 @@ void load_open_settings(settings_r *sesskey, Conf *conf)
 #endif
     gprefs(sesskey, "Cipher", "\0",
            ciphernames, CIPHER_MAX, conf, CONF_ssh_cipherlist);
+    gprefs(sesskey, "MAC", "\0",
+           macnames, MAC_MAX, conf, CONF_ssh_maclist);
     {
         /* Backward-compatibility: before 0.58 (when the "KEX"
          * preference was first added), we had an option to

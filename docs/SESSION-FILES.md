@@ -13,6 +13,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 
 | Change | Key | Was | Now |
 |---|---|---|---|
+| added | `MAC` | - | list |
 | default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed25519,ecdsa,rsa,WARN,dsa` |
 
 ## Keys
@@ -197,6 +198,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `LogTimeRotation` | number | `0` | Session/Logging | A new log file when the log file name changes, at most every this many seconds (the name needs a date or time code); `0` = off. |
 | `LogTimestamp` | text | *(empty)* | Session/Logging | Written at the start of every logged line. |
 | `LogType` | `0` None; `1` Printable output; `2` All session output; `3` packets; `4` sshraw | `0` | Session/Logging | What the session log records: nothing, printable output, all output, SSH packets, or raw SSH data. |
+| `MAC` | comma-separated, in order of preference, from the words: `hmac-sha2-256`, `hmac-sha2-512`, `hmac-sha1`, `WARN`, `hmac-sha1-96`, `hmac-md5`; `WARN` marks the warning threshold | - | Connection/SSH/Cipher | SSH MAC algorithms in order of preference. Those after `WARN` raise a warning before use. |
 | `Maximize` | number | `0` | Window/Behaviour | `1` opens the window maximised. |
 | `MouseAutocopy` | `0` / `1` | `1` | Window/Copy & Paste | The checkbox "Auto-copy selected text to system clipboard" controls whether or not selecting text in the KiTTY++ terminal window automatically has the side effect of copying it to the system clipboard, without requiring a separate user interface action. |
 | `MouseIsXterm` | `0` Compromise (Middle extends, Right pastes); `1` xterm (Right extends, Middle pastes); `2` Windows (Middle extends, Right brings up menu) | `0` | Window/Selection | KiTTY++'s copy and paste mechanism is by default modelled on the Unix `xterm` application. |

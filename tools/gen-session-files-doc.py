@@ -459,6 +459,7 @@ SAVE_CUSTOM = {
                       ('PingIntervalSecs', 'int',
                        'number, seconds; added to `PingInterval`')],
     'ssh_cipherlist': [('Cipher', 'list', '@ciphernames@')],
+    'ssh_maclist': [('MAC', 'list', '@macnames@')],
     'ssh_kexlist': [('KEX', 'list', '@kexnames@')],
     'ssh_hklist': [('HostKey', 'list', '@hknames@')],
     'ssh_gsslist': [('GSSLibs', 'list', '@gsslibkeywords@')],

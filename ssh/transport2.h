@@ -37,6 +37,7 @@ struct kexinit_algorithm {
         struct {
             const ssh2_macalg *mac;
             bool etm;
+            bool warn;   /* KiTTY: below the MAC list's warning line */
         } mac;
         struct {
             const ssh_compression_alg *comp;
@@ -117,6 +118,7 @@ typedef struct transport_direction {
     const ssh_cipheralg *cipher;
     const ssh2_macalg *mac;
     bool etm_mode;
+    bool mac_warn;   /* KiTTY: the MAC is below the list's warning line */
     const ssh_compression_alg *comp;
     bool comp_delayed;
     int mkkey_adjust;

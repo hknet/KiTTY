@@ -3500,6 +3500,19 @@ these servers if you enable the \q{Enable legacy use of single-DES in
 SSH-2} option; by default this is disabled and KiTTY++ will stick to
 recommended ciphers.
 
+\S{config-ssh-mac} The MAC list
+
+\q{MAC selection policy:}, under the cipher list, works the same way for
+the \i{MAC} (message authentication code) algorithms: HMAC-SHA2-256,
+HMAC-SHA2-512, HMAC-SHA1, HMAC-SHA1-96 and HMAC-MD5. The default puts
+HMAC-SHA1-96 and HMAC-MD5 below the warning line. Each entry also
+offers its \c{-etm@openssh.com} (encrypt-then-MAC) form. KiTTY++ offers
+those forms first, as OpenSSH does. A MAC is used only with AES-CTR,
+AES-CBC and the other ciphers without their own authentication:
+AES-GCM and ChaCha20-Poly1305 ignore the list: no MAC confirmation
+appears with them. A server with the old HMAC key bug (\k{config-ssh-bug-hmac2})
+gets a fixed list instead.
+
 \H{config-ssh-auth} The Auth panel
 
 The Auth panel allows you to configure \i{authentication} options for

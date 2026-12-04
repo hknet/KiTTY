@@ -2142,6 +2142,12 @@ void editbutton(struct ctlpos *cp, const char *stext, int slines, int sid,
  * (eg. for cipher selection).
  * XXX: this is a rough hack and could be improved.
  */
+/* KiTTY: true while the second preference list of one control set is
+ * laid out (the MAC list under the cipher list): its Up and Down buttons
+ * carry no shortcut letter, the first list's already hold 'u' and 'd' and
+ * a duplicate shortcut fails an assertion (winctrl_add_shortcuts). */
+static bool prefslist_noaccel = false;
+
 void prefslist(struct prefslist *hdl, struct ctlpos *cp, int lines,
                const char *stext, int sid, int listid, int upbid, int dnbid)
 {
@@ -2206,7 +2212,7 @@ void prefslist(struct prefslist *hdl, struct ctlpos *cp, int lines,
             doctl(cp, r, "BUTTON",
                   BS_NOTIFY | WS_CHILD | WS_VISIBLE |
                   WS_TABSTOP | BS_PUSHBUTTON,
-                  0, "&Up", upbid);
+                  0, prefslist_noaccel ? "Up" : "&Up", upbid);
 
             r.left = left; r.right = wid;
             r.top = cp->ypos + buttonpos + PUSHBTNHEIGHT + GAPBETWEEN;
@@ -2214,7 +2220,7 @@ void prefslist(struct prefslist *hdl, struct ctlpos *cp, int lines,
             doctl(cp, r, "BUTTON",
                   BS_NOTIFY | WS_CHILD | WS_VISIBLE |
                   WS_TABSTOP | BS_PUSHBUTTON,
-                  0, "&Down", dnbid);
+                  0, prefslist_noaccel ? "Down" : "&Down", dnbid);
 
             break;
 
@@ -2688,6 +2694,8 @@ void winctrl_layout(struct dlgparam *dp, struct winctrls *wc,
     /* KiTTY: where each control of this set started (its ypos), so that an
      * overlay (same_place_as, dialog.h) can start at the same place */
     int *kitty_top = snewn(s->ncontrols + 1, int);
+    /* KiTTY: a preference list of this set already took 'u' and 'd' */
+    bool kitty_prefslist_accels = false;
 
     base_id = *id;
 
@@ -2977,10 +2985,15 @@ void winctrl_layout(struct dlgparam *dp, struct winctrls *wc,
             if (ctrl->listbox.draglist) {
                 data = snew(struct prefslist);
                 num_ids = 4;
+                prefslist_noaccel = kitty_prefslist_accels;
                 prefslist(data, &pos, ctrl->listbox.height, escaped,
                           base_id, base_id+1, base_id+2, base_id+3);
-                shortcuts[nshortcuts++] = 'u';   /* Up */
-                shortcuts[nshortcuts++] = 'd';   /* Down */
+                prefslist_noaccel = false;
+                if (!kitty_prefslist_accels) {
+                    shortcuts[nshortcuts++] = 'u';   /* Up */
+                    shortcuts[nshortcuts++] = 'd';   /* Down */
+                    kitty_prefslist_accels = true;
+                }
             } else if (ctrl->listbox.height == 0) {
                 /* Drop-down list. */
                 if (ctrl->listbox.percentwidth == 100) {

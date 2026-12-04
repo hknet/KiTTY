@@ -113,9 +113,8 @@ same connection.
 line is still offered and still used when the server supports nothing
 better, after the confirmation. **Algorithms below the warning line:**
 **Refuse** (Application > Security, `[KiTTY] weakcrypto=refuse`, also a
-Group Policy) ends such a connection instead of prompting. Several entries also bundle a strong and a weak wire algorithm that
-cannot be separated (see the tables). The GSSAPI key exchange methods and
-the MACs are outside every list (below).
+Group Policy) ends such a connection instead of prompting. The GSSAPI key
+exchange methods are outside every list (below).
 
 ### Kex panel: key exchange
 
@@ -311,23 +310,26 @@ Blowfish, Arcfour.
 - The cipher does not decide the security of the session keys: the key
   exchange does.
 
-### MACs (no panel)
+### MAC list
 
-The MAC list is fixed. KiTTY++ offers, in this order: `hmac-sha2-256`,
-`hmac-sha2-512`, `hmac-sha1`, `hmac-sha1-96`, `hmac-md5`, then the same
-five as `-etm@openssh.com`. A server that the version string identifies
-as one with the old HMAC key bug gets `hmac-sha1`, `hmac-sha1-96` and
-`hmac-md5` in their buggy form (the manual, Bugs panel, "Miscomputes SSH-2
-HMAC keys").
+Connection > SSH > Cipher, **MAC selection policy:**, session key `MAC`
+(since 0.85.1.24). The default order: HMAC-SHA2-256, HMAC-SHA2-512,
+HMAC-SHA1, then the line, then HMAC-SHA1-96, HMAC-MD5. KiTTY++ offers
+the `-etm@openssh.com` forms of the entries above the line first, then
+their plain forms, then the same for the entries below the line, as
+OpenSSH orders them. A server that the version string identifies as one
+with the old HMAC key bug gets upstream's fixed list instead:
+`hmac-sha1`, `hmac-sha1-96` and `hmac-md5` in their buggy form (the
+manual, Bugs panel, "Miscomputes SSH-2 HMAC keys").
 
 **Does:** a MAC protects the packets of AES-CTR, AES-CBC and the other
 non-AEAD ciphers against changes. AES-GCM and ChaCha20-Poly1305 bring their
 own authentication: the MAC list does not apply to them.
 
-**Does not:** the MAC list has no warning line. `hmac-md5` and
-`hmac-sha1-96` are offered and used without a warning when the server
-supports nothing better. `umac-64` and `umac-128` are not offered. A
-configurable MAC list with a warning line is planned, not shipped.
+**Does not:** a MAC below the line is still used after the
+confirmation when the server supports nothing better. With AES-GCM or
+ChaCha20-Poly1305 the MAC list plays no part, so no MAC confirmation
+appears. `umac-64` and `umac-128` are not offered.
 
 ### Auth panel and Credentials
 
@@ -520,12 +522,9 @@ For the whole installation:
   ChaCha20 gets the Terrapin confirmation. With `-batch` the connection
   ends. AES-GCM first avoids that prompt with such servers, or a session
   for the one server with ChaCha20 below the line.
-- **Group exchange and group 14 below the line:** their SHA-256 variants
-  prompt too, since one entry holds both variants.
-- **What the lists cannot exclude:** `ssh-rsa` with SHA-1 inside the RSA
-  host key entry, the CBC modes inside the AES entry, the MACs
-  `hmac-sha1-96` and `hmac-md5`. A server that offers only those still
-  connects without a warning.
+- **The SHA-1, CBC and short or MD5 MAC entries below the line:** since
+  0.85.1.24 they are entries of their own, below the line by default. A
+  server that offers nothing better gets the confirmation.
 - **Trivial authentication:** servers that let users in without
   authentication break.
 
@@ -618,7 +617,7 @@ marks work that is not in a release.
 | `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | not supported | planned |
 | `ssh-mldsa87-p384` | not supported | not supported | planned |
 | Ciphers | ChaCha20, AES-GCM, AES-CTR only | also AES-CBC and 3DES above the line | 3DES and CBC below the line is planned |
-| MACs | UMAC and `-etm` first, no MD5, no `-96` | fixed list, `-etm` last, MD5 and `-96` included, no UMAC | a configurable list is planned |
+| MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a warning line, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
 | `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
 | `session-bind@openssh.com`, destination rules | ssh-agent | kageant | matches |

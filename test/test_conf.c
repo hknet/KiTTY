@@ -1380,6 +1380,21 @@ static void test_algorithm_lists(void)
         CIPHER_ARCFOUR,
     };
 
+    /* KiTTY: the MAC list (session key MAC, new in 0.85.1.24): nothing
+     * saved gives the default, a saved list keeps its order */
+    static const int mac_default[] = {
+        MAC_HMAC_SHA256, MAC_HMAC_SHA512, MAC_HMAC_SHA1, MAC_WARN,
+        MAC_HMAC_SHA1_96, MAC_HMAC_MD5,
+    };
+    static const int mac_saved[] = {
+        MAC_HMAC_SHA512, MAC_WARN, MAC_HMAC_SHA256, MAC_HMAC_SHA1,
+        MAC_HMAC_SHA1_96, MAC_HMAC_MD5,
+    };
+    check_list("MAC default", "MAC", NULL, CONF_ssh_maclist, MAC_MAX,
+               mac_default, lenof(mac_default));
+    check_list("MAC saved", "MAC",
+               "hmac-sha2-512,WARN,hmac-sha2-256,hmac-sha1,hmac-sha1-96,hmac-md5",
+               CONF_ssh_maclist, MAC_MAX, mac_saved, lenof(mac_saved));
     check_list("KEX default", "KEX", NULL, CONF_ssh_kexlist, KEX_MAX,
                kex_default, lenof(kex_default));
     check_list("KEX saved 0.85.1.23 default", "KEX",

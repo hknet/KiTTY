@@ -20,10 +20,8 @@ const struct ssh_signkey_with_user_pref_id ssh2_hostkey_algs[] = {
     HOSTKEY_ALGORITHMS(ARRAYENT_HOSTKEY_ALGORITHM)
 };
 
-const static ssh2_macalg *const macs[] = {
-    &ssh_hmac_sha256, &ssh_hmac_sha512,
-    &ssh_hmac_sha1, &ssh_hmac_sha1_96, &ssh_hmac_md5
-};
+/* KiTTY: the MAC list comes from the session (CONF_ssh_maclist, see
+ * ssh2_write_kexinit_lists). buggymacs stays upstream's fixed list. */
 const static ssh2_macalg *const buggymacs[] = {
     &ssh_hmac_sha1_buggy, &ssh_hmac_sha1_96_buggy, &ssh_hmac_md5
 };
@@ -930,35 +928,83 @@ static void ssh2_write_kexinit_lists(
     }
 
     /*
-     * Be prepared to work around the buggy MAC problem.
+     * Be prepared to work around the buggy MAC problem. A server with the
+     * HMAC key bug keeps upstream's fixed list (no warning line).
      */
     if (remote_bugs & BUG_SSH2_HMAC) {
         maclist = buggymacs;
         nmacs = lenof(buggymacs);
-    } else {
-        maclist = macs;
-        nmacs = lenof(macs);
-    }
 
-    /* List MAC algorithms (client->server then server->client). */
-    for (j = KEXLIST_CSMAC; j <= KEXLIST_SCMAC; j++) {
+        /* List MAC algorithms (client->server then server->client). */
+        for (j = KEXLIST_CSMAC; j <= KEXLIST_SCMAC; j++) {
 #ifdef FUZZING
-        alg = ssh2_kexinit_addalg(kexlists[j], "none");
-        alg->u.mac.mac = NULL;
-        alg->u.mac.etm = false;
-#endif /* FUZZING */
-        for (i = 0; i < nmacs; i++) {
-            alg = ssh2_kexinit_addalg(&kexlists[j], maclist[i]->name);
-            alg->u.mac.mac = maclist[i];
+            alg = ssh2_kexinit_addalg(kexlists[j], "none");
+            alg->u.mac.mac = NULL;
             alg->u.mac.etm = false;
-        }
-        for (i = 0; i < nmacs; i++) {
-            /* For each MAC, there may also be an ETM version,
-             * which we list second. */
-            if (maclist[i]->etm_name) {
-                alg = ssh2_kexinit_addalg(&kexlists[j], maclist[i]->etm_name);
+            alg->u.mac.warn = false;
+#endif /* FUZZING */
+            for (i = 0; i < nmacs; i++) {
+                alg = ssh2_kexinit_addalg(&kexlists[j], maclist[i]->name);
                 alg->u.mac.mac = maclist[i];
-                alg->u.mac.etm = true;
+                alg->u.mac.etm = false;
+                alg->u.mac.warn = false;
+            }
+            for (i = 0; i < nmacs; i++) {
+                /* For each MAC, there may also be an ETM version,
+                 * which we list second. */
+                if (maclist[i]->etm_name) {
+                    alg = ssh2_kexinit_addalg(&kexlists[j],
+                                              maclist[i]->etm_name);
+                    alg->u.mac.mac = maclist[i];
+                    alg->u.mac.etm = true;
+                    alg->u.mac.warn = false;
+                }
+            }
+        }
+    } else {
+        /*
+         * KiTTY: the session's MAC list (CONF_ssh_maclist) with its warning
+         * line. Offer order, as OpenSSH has it: the encrypt-then-MAC forms
+         * of the entries above the line, then their plain forms, then the
+         * same two groups of the entries below the line, marked to warn.
+         */
+        const ssh2_macalg *prefmacs[MAC_MAX];
+        int nprefmacs = 0, nabove = -1;
+        for (i = 0; i < MAC_MAX; i++) {
+            switch (conf_get_int_int(conf, CONF_ssh_maclist, i)) {
+              case MAC_HMAC_SHA256: prefmacs[nprefmacs++] = &ssh_hmac_sha256; break;
+              case MAC_HMAC_SHA512: prefmacs[nprefmacs++] = &ssh_hmac_sha512; break;
+              case MAC_HMAC_SHA1:   prefmacs[nprefmacs++] = &ssh_hmac_sha1; break;
+              case MAC_HMAC_SHA1_96: prefmacs[nprefmacs++] = &ssh_hmac_sha1_96; break;
+              case MAC_HMAC_MD5:    prefmacs[nprefmacs++] = &ssh_hmac_md5; break;
+              case MAC_WARN:        if (nabove < 0) nabove = nprefmacs; break;
+            }
+        }
+        if (nabove < 0)
+            nabove = nprefmacs;
+
+        for (j = KEXLIST_CSMAC; j <= KEXLIST_SCMAC; j++) {
+#ifdef FUZZING
+            alg = ssh2_kexinit_addalg(kexlists[j], "none");
+            alg->u.mac.mac = NULL;
+            alg->u.mac.etm = false;
+            alg->u.mac.warn = false;
+#endif /* FUZZING */
+            for (int below = 0; below <= 1; below++) {
+                int from = below ? nabove : 0;
+                int to = below ? nprefmacs : nabove;
+                for (int etm = 1; etm >= 0; etm--) {
+                    for (i = from; i < to; i++) {
+                        const char *name = etm ? prefmacs[i]->etm_name
+                                               : prefmacs[i]->name;
+                        if (!name)
+                            continue;
+                        alg = ssh2_kexinit_addalg(&kexlists[j], name);
+                        alg->u.mac.mac = prefmacs[i];
+                        alg->u.mac.etm = etm;
+                        alg->u.mac.warn = below;
+                    }
+                }
             }
         }
     }
@@ -1237,11 +1283,13 @@ static ScanKexinitsResult ssh2_scan_kexinits(
           case KEXLIST_CSMAC:
             cs->mac = alg->u.mac.mac;
             cs->etm_mode = alg->u.mac.etm;
+            cs->mac_warn = alg->u.mac.warn;
             break;
 
           case KEXLIST_SCMAC:
             sc->mac = alg->u.mac.mac;
             sc->etm_mode = alg->u.mac.etm;
+            sc->mac_warn = alg->u.mac.warn;
             break;
 
           case KEXLIST_CSCOMP:
@@ -1755,6 +1803,40 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
         crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
         if (spr_is_abort(s->spr)) {
             ssh_spr_close(s->ppl.ssh, s->spr, "cipher warning");
+            return;
+        }
+    }
+
+    /*
+     * KiTTY: a MAC below the MAC list's warning line, in a direction whose
+     * cipher uses it (AES-GCM and ChaCha20-Poly1305 bring their own MAC and
+     * ignore the negotiated one). The same confirmation as for a cipher,
+     * once per MAC and connection.
+     */
+    if (s->cstrans->mac_warn && s->cstrans->mac &&
+        !s->cstrans->cipher->required_mac) {
+        s->spr = ssh2_transport_confirm_weak_crypto_primitive(
+            s, "client-to-server MAC",
+            s->cstrans->etm_mode ? s->cstrans->mac->etm_name
+                                 : s->cstrans->mac->name,
+            s->cstrans->mac, WCR_BELOW_THRESHOLD);
+        crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+        if (spr_is_abort(s->spr)) {
+            ssh_spr_close(s->ppl.ssh, s->spr, "MAC warning");
+            return;
+        }
+    }
+
+    if (s->sctrans->mac_warn && s->sctrans->mac &&
+        !s->sctrans->cipher->required_mac) {
+        s->spr = ssh2_transport_confirm_weak_crypto_primitive(
+            s, "server-to-client MAC",
+            s->sctrans->etm_mode ? s->sctrans->mac->etm_name
+                                 : s->sctrans->mac->name,
+            s->sctrans->mac, WCR_BELOW_THRESHOLD);
+        crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+        if (spr_is_abort(s->spr)) {
+            ssh_spr_close(s->ppl.ssh, s->spr, "MAC warning");
             return;
         }
     }
@@ -2652,6 +2734,13 @@ static void ssh2_transport_reconfigure(PacketProtocolLayer *ppl, Conf *conf)
             rekey_reason = "cipher settings changed";
             rekey_mandatory = true;
         }
+    /* KiTTY: the MAC list, as the cipher list */
+    for (i = 0; i < MAC_MAX; i++)
+        if (conf_get_int_int(s->conf, CONF_ssh_maclist, i) !=
+            conf_get_int_int(conf, CONF_ssh_maclist, i)) {
+            rekey_reason = "MAC settings changed";
+            rekey_mandatory = true;
+        }
     if (conf_get_bool(s->conf, CONF_ssh2_des_cbc) !=
         conf_get_bool(conf, CONF_ssh2_des_cbc)) {
         rekey_reason = "cipher settings changed";
@@ -2876,6 +2965,11 @@ static const char *terrapin_vulnerable(
  * can only come up if the server has been configured to _only_ permit
  * the ETM modes of those MACs, which means there's nothing we can do
  * anyway.
+ *
+ * (KiTTY: the MAC list offers the ETM forms first, as OpenSSH does. A CBC
+ * cipher sits below the cipher list's warning line, so the CBC case needs
+ * a CBC cipher accepted at its own confirmation first. Demoting ChaCha20
+ * stays the one change tried here.)
  */
 static bool try_to_avoid_terrapin(const struct ssh2_transport_state *s)
 {

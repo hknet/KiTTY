@@ -395,6 +395,12 @@ CONF_OPTION(ssh_cipherlist,
     VALUE_TYPE(INT),  /* CIPHER_* enum values */
     LOAD_CUSTOM, SAVE_CUSTOM, /* necessary for preference lists */
 )
+/* KiTTY: the MAC preference list (session key "MAC") */
+CONF_OPTION(ssh_maclist,
+    SUBKEY_TYPE(INT), /* indices in preference order: 0,...,MAC_MAX-1 */
+    VALUE_TYPE(INT),  /* MAC_* enum values */
+    LOAD_CUSTOM, SAVE_CUSTOM, /* necessary for preference lists */
+)
 CONF_OPTION(keyfile,
     VALUE_TYPE(FILENAME),
     SAVE_KEYWORD("PublicKeyFile"),

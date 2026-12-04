@@ -111,6 +111,7 @@ LogKeepDays	Deletes this session's log files older than this many days; `0` = of
 LogKeepMB	Deletes this session's oldest log files while their total is over this many MB; `0` = off.
 LogTimeRotation	A new log file when the log file name changes, at most every this many seconds (the name needs a date or time code); `0` = off.
 LogType	What the session log records: nothing, printable output, all output, SSH packets, or raw SSH data.
+MAC	SSH MAC algorithms in order of preference. Those after `WARN` raise a warning before use.
 Maximize	`1` opens the window maximised.
 MouseOverride	`1` lets Shift with the mouse select text while the host has mouse reporting on.
 MousePaste	Clipboard of a mouse paste: `explicit` the Windows clipboard, `implicit` the terminal's own selection, `none` and `custom:` no paste on Windows.

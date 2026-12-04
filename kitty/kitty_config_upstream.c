@@ -653,6 +653,47 @@ void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
     }
 }
 
+/* KiTTY: the MAC list (CONF_ssh_maclist), built like the cipher list */
+void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event)
+{
+    Conf *conf = (Conf *)data;
+    if (event == EVENT_REFRESH) {
+        int i;
+
+        static const struct { const char *s; int c; } macs[] = {
+            { "HMAC-SHA2-256",          MAC_HMAC_SHA256 },
+            { "HMAC-SHA2-512",          MAC_HMAC_SHA512 },
+            { "HMAC-SHA1",              MAC_HMAC_SHA1 },
+            { "HMAC-SHA1-96",           MAC_HMAC_SHA1_96 },
+            { "HMAC-MD5",               MAC_HMAC_MD5 },
+            { "-- warn below here --",  MAC_WARN }
+        };
+
+        dlg_update_start(ctrl, dlg);
+        dlg_listbox_clear(ctrl, dlg);
+        for (i = 0; i < MAC_MAX; i++) {
+            int c = conf_get_int_int(conf, CONF_ssh_maclist, i);
+            const char *cstr = NULL;
+            for (size_t j = 0; j < lenof(macs); j++) {
+                if (macs[j].c == c) {
+                    cstr = macs[j].s;
+                    break;
+                }
+            }
+            dlg_listbox_addwithid(ctrl, dlg, cstr, c);
+        }
+        dlg_update_done(ctrl, dlg);
+
+    } else if (event == EVENT_VALCHANGE) {
+        int i;
+
+        /* Update array to match the list box. */
+        for (i = 0; i < MAC_MAX; i++)
+            conf_set_int_int(conf, CONF_ssh_maclist, i,
+                             dlg_listbox_getid(ctrl, dlg, i));
+    }
+}
+
 #ifndef NO_GSSAPI
 void gsslist_handler(dlgcontrol *ctrl, dlgparam *dlg,
                             void *data, int event)

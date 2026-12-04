@@ -852,6 +852,8 @@
 #define KT_CIPHER_ENCRYPTION_OPTIONS                 "Encryption options"
 #define KT_CIPHER_ENCRYPTION_CIPHER_SELECTION_POLICY "Encryption cipher selection policy:"
 #define KT_CIPHER_ENABLE_LEGACY_USE_OF_SINGLE        "Enable legacy use of single-DES in SSH-2"
+/* KiTTY: the MAC list (CONF_ssh_maclist) under the cipher list */
+#define KT_CIPHER_MAC_SELECTION_POLICY               "MAC selection policy:"
 
 /* Connection/SSH/Auth */
 #define KT_AUTH_OPTIONS_CONTROLLING_SSH_AUTHENTICATION "Options controlling SSH authentication"

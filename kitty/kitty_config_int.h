@@ -132,6 +132,7 @@ void config_protocols_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int e
 void loggingbuttons_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void numeric_keypad_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
+void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);      /* kitty_config_upstream.c */
 void gsslist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */

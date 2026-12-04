@@ -76,6 +76,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   move above the line in that server's session. New sessions also put
   ML-KEM / Curve25519 first (as OpenSSH does) with DSA and 3DES below the
   line. See KNOWN-ISSUES.md, "After the update to 0.85.1.24".
+- **MAC list** (Connection > SSH > Cipher, "MAC selection policy:",
+  session key `MAC`): the MAC algorithms in order of preference with a
+  warning line, HMAC-SHA1-96 and HMAC-MD5 below it by default. The
+  `-etm@openssh.com` forms are offered first, as OpenSSH does. Before,
+  the list was fixed, MD5 included, with the `-etm` forms last.
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99

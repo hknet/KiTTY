@@ -10,7 +10,9 @@ Known limitations of this release:
   too. Servers that offer nothing better: OpenSSH before 7.2 with only an
   RSA host key (CentOS 6 and older), Dropbear before 2020.79 with an RSA
   host key, network devices with `diffie-hellman-group14-sha1` or
-  `diffie-hellman-group-exchange-sha1` only, or AES-CBC only.
+  `diffie-hellman-group-exchange-sha1` only, or AES-CBC only. The same
+  holds for servers with only `hmac-md5` or `hmac-sha1-96` among their
+  MACs (the new MAC list on the Cipher panel).
   - kitty.exe shows the confirmation. Yes connects, once per connection.
   - klink, kscp and ksftp prompt on the console. With `-batch` they end with
     "Cannot confirm a weak crypto primitive in batch mode".

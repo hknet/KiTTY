@@ -8791,6 +8791,13 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
                           HELPCTX(ssh_ciphers),
                           conf_checkbox_handler,
                           I(CONF_ssh2_des_cbc));
+
+            /* KiTTY: the MAC list, under the cipher list. AES-GCM and
+             * ChaCha20-Poly1305 carry their own MAC and ignore it. */
+            c = ctrl_draglist(s, KT_CIPHER_MAC_SELECTION_POLICY, NO_SHORTCUT,
+                              HELPCTX(ssh_ciphers),
+                              maclist_handler, P(NULL));
+            c->listbox.height = MAC_MAX;     /* every MAC and the line */
         }
 
         if (!midsession) {

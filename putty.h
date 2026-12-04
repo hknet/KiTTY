@@ -431,6 +431,22 @@ enum {
     CIPHER_MAX                         /* no. ciphers (inc warn) */
 };
 
+enum {
+    /*
+     * KiTTY: SSH-2 MAC algorithms, a preference list with a warning line
+     * like the cipher list. Each entry offers its -etm@openssh.com form
+     * too (ssh/transport2.c). Not used with AES-GCM or ChaCha20-Poly1305,
+     * which bring their own MAC.
+     */
+    MAC_WARN,                          /* pseudo 'MAC' */
+    MAC_HMAC_SHA256,
+    MAC_HMAC_SHA512,
+    MAC_HMAC_SHA1,
+    MAC_HMAC_SHA1_96,
+    MAC_HMAC_MD5,
+    MAC_MAX
+};
+
 enum TriState {
     /*
      * Several different bits of the PuTTY configuration seem to be
