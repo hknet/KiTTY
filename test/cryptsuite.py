@@ -4744,6 +4744,185 @@ class standard_test_vectors(MyTestBase):
                              unhex(inp.get('context', '')),
                              unhex(inp['signature']), out['testPassed'])
 
+    def testMLDSAComposite(self):
+        # KiTTY: the composite SSH signatures ssh-mldsa44-ed25519 and
+        # ssh-mldsa87-p384 (crypto/mldsa-composite.c,
+        # draft-ietf-sshm-composite-sigs-01). test/mldsa-composite-vectors.json
+        # holds the draft's example keys (its appendix: seed, public key,
+        # private key in the agent format) and the composite signatures of
+        # draft-ietf-lamps-pq-composite-sigs-19, appendix E (empty context,
+        # the case SSH uses).
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'mldsa-composite-vectors.json')
+        with open(path) as fh:
+            vec = json.load(fh)
+        algs = {'ssh-mldsa44-ed25519': 'mldsa44_ed25519',
+                'ssh-mldsa87-p384': 'mldsa87_p384'}
+
+        def strings(b):
+            out = []
+            while b:
+                n = struct.unpack('>I', b[:4])[0]
+                out.append(b[4:4 + n])
+                b = b[4 + n:]
+            return out
+
+        # The seeds are those the appendix derives
+        self.assertEqual(
+            unhex(vec['appendix']['ssh-mldsa44-ed25519']['seed']),
+            hashlib.sha512(b'Astride of a grave and a difficult birth')
+            .digest())
+        self.assertEqual(
+            unhex(vec['appendix']['ssh-mldsa87-p384']['seed']),
+            hashlib.shake_256(b'We have time to grow old. The air is full '
+                              b'of our cries').digest(80))
+
+        keys = {}
+        for name, alg in algs.items():
+            with self.subTest(appendix=name):
+                ex = vec['appendix'][name]
+                pub = unhex(ex['public'])
+                priv = unhex(ex['private'])
+                # the private key in the agent format: string type,
+                # string composite_public_key, string composite_private_key.
+                # Loading it derives both halves from the seeds and
+                # refuses a mismatch with the public key, so this is the
+                # known-answer test of key derivation.
+                t, cpk, cpriv = strings(priv)
+                self.assertEqual(t, name.encode())
+                key = ssh_key_new_priv_openssh(alg, ssh_string(cpk) +
+                                               ssh_string(cpriv))
+                self.assertIsNotNone(key)
+                self.assertEqualBin(ssh_key_public_blob(key), pub)
+                self.assertEqualBin(ssh_key_openssh_blob(key),
+                                    ssh_string(cpk) + ssh_string(cpriv))
+                # composite_private_key starts with the ML-DSA seed
+                self.assertEqualBin(cpriv[:32], unhex(ex['seed'])[:32])
+                # the public key alone
+                pubkey = ssh_key_new_pub(alg, pub)
+                self.assertIsNotNone(pubkey)
+                # a private key whose ML-DSA seed is changed is refused
+                bad = bytes([cpriv[0] ^ 1]) + cpriv[1:]
+                self.assertIsNone(ssh_key_new_priv_openssh(
+                    alg, ssh_string(cpk) + ssh_string(bad)))
+                # trailing bytes in the public key are refused
+                self.assertIsNone(ssh_key_new_pub(
+                    alg, ssh_string(name.encode()) + ssh_string(cpk + b'\0')))
+                keys[name] = (key, pubkey)
+
+        # Sign and verify, then change each half on its own
+        # hedged ML-DSA signing draws 32 random bytes per signature
+        prng = contextlib.ExitStack()
+        prng.enter_context(random_prng('mldsa composite test'))
+        self.addCleanup(prng.close)
+        msg = b'KiTTY++ composite signature test'
+        for name, alg in algs.items():
+            key, pubkey = keys[name]
+            mlen = 2420 if alg == 'mldsa44_ed25519' else 4627
+            with self.subTest(roundtrip=name):
+                sig = ssh_key_sign(key, msg, 0)
+                t, csig = strings(sig)
+                self.assertEqual(t, name.encode())
+                self.assertTrue(ssh_key_verify(pubkey, sig, msg))
+                self.assertFalse(ssh_key_verify(pubkey, sig, msg + b'!'))
+                for pos in (0, mlen - 1, mlen + 5, len(csig) - 1):
+                    with self.subTest(changed_byte=pos):
+                        c2 = bytearray(csig)
+                        c2[pos] ^= 0x01
+                        self.assertFalse(ssh_key_verify(
+                            pubkey, ssh_string(t) + ssh_string(bytes(c2)),
+                            msg))
+                # a hedged second signature differs, its halves mixed with
+                # the first one's still verify only as a whole
+                sig2 = ssh_key_sign(key, msg, 0)
+                _, csig2 = strings(sig2)
+                self.assertNotEqual(csig, csig2)
+                self.assertTrue(ssh_key_verify(pubkey, sig2, msg))
+                mixed = csig[:mlen] + csig2[mlen:]
+                # ML-DSA half of one, classical half of the other: both
+                # halves are valid signatures of the same M', so the mix is
+                # valid too (the scheme is not strongly unforgeable, draft
+                # section 7). A half from another message is not:
+                sig3 = ssh_key_sign(key, msg + b'?', 0)
+                _, csig3 = strings(sig3)
+                self.assertTrue(ssh_key_verify(
+                    pubkey, ssh_string(t) + ssh_string(mixed), msg))
+                self.assertFalse(ssh_key_verify(
+                    pubkey, ssh_string(t) + ssh_string(csig[:mlen] +
+                                                       csig3[mlen:]), msg))
+                self.assertFalse(ssh_key_verify(
+                    pubkey, ssh_string(t) + ssh_string(csig3[:mlen] +
+                                                       csig[mlen:]), msg))
+                # wrong lengths, a trailing byte, another name
+                self.assertFalse(ssh_key_verify(
+                    pubkey, ssh_string(t) + ssh_string(csig[:-1]), msg))
+                self.assertFalse(ssh_key_verify(
+                    pubkey, ssh_string(t) + ssh_string(csig + b'\0'), msg))
+                self.assertFalse(ssh_key_verify(
+                    pubkey, sig + b'\0', msg))
+                self.assertFalse(ssh_key_verify(
+                    pubkey, ssh_string(b'ssh-ed25519') + ssh_string(csig),
+                    msg))
+
+        # The @openssh.com name of OpenSSH 10.4/10.5: same key, same format
+        with self.subTest(openssh_name=True):
+            ex = vec['appendix']['ssh-mldsa44-ed25519']
+            _, cpk, cpriv = strings(unhex(ex['private']))
+            oname = b'ssh-mldsa44-ed25519@openssh.com'
+            k = ssh_key_new_priv_openssh('mldsa44_ed25519_openssh',
+                                         ssh_string(cpk) + ssh_string(cpriv))
+            self.assertIsNotNone(k)
+            self.assertEqualBin(ssh_key_public_blob(k),
+                                ssh_string(oname) + ssh_string(cpk))
+            sig = ssh_key_sign(k, msg, 0)
+            self.assertEqual(strings(sig)[0], oname)
+            pk = ssh_key_new_pub('mldsa44_ed25519_openssh',
+                                 ssh_string(oname) + ssh_string(cpk))
+            self.assertTrue(ssh_key_verify(pk, sig, msg))
+            # the same signature bytes under the standard name verify with
+            # the standard key
+            std = ssh_key_new_pub('mldsa44_ed25519',
+                                  ssh_string(b'ssh-mldsa44-ed25519') +
+                                  ssh_string(cpk))
+            self.assertTrue(ssh_key_verify(
+                std, ssh_string(b'ssh-mldsa44-ed25519') +
+                ssh_string(strings(sig)[1]), msg))
+
+        # Signatures made by another implementation (the LAMPS reference
+        # code): pk and s raw. For P-384 the LAMPS form carries Q bare and
+        # the ECDSA signature in DER. SSH takes string Q and mpint r, s.
+        def der_to_mpints(der):
+            assert der[0] == 0x30
+            pos = 2 if der[1] < 0x80 else 2 + (der[1] & 0x7F)
+            out = b''
+            for _ in range(2):
+                assert der[pos] == 0x02
+                n = der[pos + 1]
+                v = int.from_bytes(der[pos + 2:pos + 2 + n], 'big')
+                out += ssh2_mpint(v)
+                pos += 2 + n
+            assert pos == len(der)
+            return out
+
+        m = unhex(vec['lamps']['m'])
+        for t in vec['lamps']['tests']:
+            with self.subTest(lamps=t['tcId']):
+                pk = unhex(t['pk'])
+                s = unhex(t['s'])
+                if t['tcId'] == 'id-MLDSA44-Ed25519-SHA512':
+                    name, alg = b'ssh-mldsa44-ed25519', 'mldsa44_ed25519'
+                    cpk, csig = pk, s
+                else:
+                    name, alg = b'ssh-mldsa87-p384', 'mldsa87_p384'
+                    cpk = pk[:2592] + ssh_string(pk[2592:])
+                    csig = s[:4627] + der_to_mpints(s[4627:])
+                key = ssh_key_new_pub(alg, ssh_string(name) + ssh_string(cpk))
+                self.assertIsNotNone(key)
+                self.assertTrue(ssh_key_verify(
+                    key, ssh_string(name) + ssh_string(csig), m))
+                self.assertFalse(ssh_key_verify(
+                    key, ssh_string(name) + ssh_string(csig), m + b'x'))
+
     def testMLKEM(self):
         # As of 2024-12-04, a set of ML-KEM test vectors live in a git
         # repository at https://github.com/usnistgov/ACVP-Server

@@ -679,6 +679,9 @@ struct eddsa_key {
 
 WeierstrassPoint *ecdsa_public(mp_int *private_key, const ssh_keyalg *alg);
 EdwardsPoint *eddsa_public(mp_int *private_key, const ssh_keyalg *alg);
+/* KiTTY: for the composite ML-DSA keys (crypto/mldsa-composite.c) */
+ssh_key *eddsa_key_from_seed(const ssh_keyalg *alg, ptrlen seed);
+ssh_key *ecdsa_key_from_private(const ssh_keyalg *alg, mp_int *d);
 
 typedef enum KeyComponentType {
     KCT_TEXT, KCT_BINARY, KCT_MPINT
@@ -1455,6 +1458,10 @@ extern const ssh_keyalg ssh_ecdsa_ed448;
 extern const ssh_keyalg ssh_ecdsa_nistp256;
 extern const ssh_keyalg ssh_ecdsa_nistp384;
 extern const ssh_keyalg ssh_ecdsa_nistp521;
+/* KiTTY: composite ML-DSA signatures (crypto/mldsa-composite.c) */
+extern const ssh_keyalg ssh_mldsa44_ed25519;
+extern const ssh_keyalg ssh_mldsa87_p384;
+extern const ssh_keyalg ssh_mldsa44_ed25519_openssh;
 extern const ssh_keyalg opensshcert_ssh_dsa;
 extern const ssh_keyalg opensshcert_ssh_rsa;
 extern const ssh_keyalg opensshcert_ssh_rsa_sha256;

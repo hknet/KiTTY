@@ -101,8 +101,37 @@ The vectors come from
 `gen-val/json-files/ML-DSA-{keyGen,sigGen,sigVer}-FIPS204`. The `commit`
 field of `test/mldsa-acvp-subset.json` holds the revision.
 
+## The composite SSH signatures
+
+`crypto/mldsa-composite.c` builds the two SSH key types of
+draft-ietf-sshm-composite-sigs-01 on top of ML-DSA:
+
+| Key type | ML-DSA half | Classical half | Label (ML-DSA context) |
+|---|---|---|---|
+| `ssh-mldsa44-ed25519` | ML-DSA-44 | Ed25519 (RFC 8032) | `COMPSIG-MLDSA44-Ed25519-SHA512` |
+| `ssh-mldsa87-p384` | ML-DSA-87 | ECDSA P-384 with SHA-384 | `COMPSIG-MLDSA87-ECDSA-P384-SHA512` |
+| `ssh-mldsa44-ed25519@openssh.com` | as `ssh-mldsa44-ed25519` | | the name of OpenSSH 10.4 and 10.5 |
+
+Both halves sign M' = `CompositeAlgorithmSignatures2025` || Label ||
+0x00 || SHA-512(M). The byte 0x00 is the length of the composite context,
+which SSH leaves empty. ML-DSA gets the Label as its own context string.
+A signature verifies only if both halves verify. The classical halves are
+PuTTY's own Ed25519 and ECDSA code. Loading a private key derives both
+halves from their seeds again and refuses the key if the result differs
+from the stored public key.
+
+The SHA-384 of the ECDSA half comes from
+draft-ietf-lamps-pq-composite-sigs-19, section 7 ("ecdsa-with-SHA384"),
+which the SSH draft cites.
+
+| Test | What it proves |
+|---|---|
+| `test/cryptsuite.py`, `testMLDSAComposite` (gate row `cryptsuite`) | the draft's example keys (its appendix): loading the private key from the seeds gives the draft's public key, byte for byte. The composite signatures of draft-ietf-lamps-pq-composite-sigs-19, appendix E (another implementation) verify. A changed byte in either half, a half taken from another message, a wrong length, a trailing byte and another key type name fail. The `@openssh.com` name signs and verifies with the same key |
+| Cross-check with OpenSSH 10.6p2 (KiTTY++'s release tests) | a key made by `ssh-keygen -t mldsa44-ed25519` loads and gives the same public key. A signature of `ssh-keygen -Y sign` verifies. KiTTY++'s signature passes `ssh-keygen -Y verify`. Both refuse a changed message. ssh-mldsa87-p384 has no OpenSSH counterpart |
+
 ## References
 
 - [FIPS 204: Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final)
 - [draft-ietf-sshm-composite-sigs: Post-Quantum Composite Signatures in SSH](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/)
 - [NIST ACVP-Server test vectors](https://github.com/usnistgov/ACVP-Server)
+- [draft-ietf-lamps-pq-composite-sigs: Composite ML-DSA for use in X.509 Public Key Infrastructure](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/)

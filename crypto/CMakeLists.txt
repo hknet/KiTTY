@@ -25,6 +25,7 @@ add_sources_from_current_dir(crypto
   mac_simple.c
   md5.c
   mldsa.c
+  mldsa-composite.c
   mlkem.c
   mpint.c
   ntru.c

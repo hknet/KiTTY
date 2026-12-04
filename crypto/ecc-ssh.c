@@ -388,6 +388,47 @@ EdwardsPoint *eddsa_public(mp_int *private_key, const ssh_keyalg *alg)
     return toret;
 }
 
+/*
+ * KiTTY: an EdDSA key from its seed and an ECDSA key from its private
+ * integer d, for the composite ML-DSA keys (crypto/mldsa-composite.c),
+ * whose private key holds exactly these. The public point is derived
+ * as eddsa_generate() and ecdsa_generate() derive it. Returns NULL for
+ * a seed of the wrong length or d outside [1, n-1].
+ */
+ssh_key *eddsa_key_from_seed(const ssh_keyalg *alg, ptrlen seed)
+{
+    const struct ecsign_extra *extra =
+        (const struct ecsign_extra *)alg->extra;
+    struct ec_curve *curve = extra->curve();
+    assert(curve->type == EC_EDWARDS);
+    if (seed.len != curve->fieldBytes)
+        return NULL;
+
+    struct eddsa_key *ek = snew(struct eddsa_key);
+    ek->sshk.vt = alg;
+    ek->curve = curve;
+    ek->privateKey = mp_from_bytes_le(seed);
+    ek->publicKey = eddsa_public(ek->privateKey, alg);
+    return &ek->sshk;
+}
+
+ssh_key *ecdsa_key_from_private(const ssh_keyalg *alg, mp_int *d)
+{
+    const struct ecsign_extra *extra =
+        (const struct ecsign_extra *)alg->extra;
+    struct ec_curve *curve = extra->curve();
+    assert(curve->type == EC_WEIERSTRASS);
+    if (mp_eq_integer(d, 0) || mp_cmp_hs(d, curve->w.G_order))
+        return NULL;
+
+    struct ecdsa_key *ek = snew(struct ecdsa_key);
+    ek->sshk.vt = alg;
+    ek->curve = curve;
+    ek->privateKey = mp_copy(d);
+    ek->publicKey = ecdsa_public(ek->privateKey, alg);
+    return &ek->sshk;
+}
+
 /* ----------------------------------------------------------------------
  * Marshalling and unmarshalling functions
  */
