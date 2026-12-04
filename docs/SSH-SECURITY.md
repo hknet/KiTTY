@@ -430,6 +430,8 @@ User key types:
 | RSA | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` | see below |
 | DSA | `ssh-dss` | SHA-1 signature: do not use |
 | FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com` | through kageant, Windows 10 1903 or later |
+| ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519` | post-quantum and classical signature together (OpenSSH 10.6). Since 0.85.1.24: import from OpenSSH, login. See [MLDSA.md](MLDSA.md) |
+| ML-DSA-87 + ECDSA P-384 | `ssh-mldsa87-p384` | the same with ML-DSA-87. OpenSSH has no such key |
 
 An RSA key signs with `rsa-sha2-512`, else `rsa-sha2-256`, when the
 server lists it in `server-sig-algs` (RFC 8308). A server that sends no

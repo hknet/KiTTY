@@ -44,6 +44,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   lists, or that is open to the Terrapin attack, instead of the
   confirmation. For the terminal, klink, kscp and ksftp. `prompt` (the
   default) keeps the confirmation.
+- **ML-DSA user keys (post-quantum signatures)**: the composite key types
+  `ssh-mldsa44-ed25519` (OpenSSH 10.6) and `ssh-mldsa87-p384`. kittygen
+  imports such a key from OpenSSH's format and exports it again. The
+  terminal, klink, kscp and ksftp log in with it. A .ppk file of such a
+  key starts with `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-v1@kapper.net`:
+  PuTTY has no format for these keys yet, so it refuses the file instead
+  of misreading it. The ML-DSA code is KiTTY++'s own, tested against
+  NIST's test vectors and OpenSSH: [docs/MLDSA.md](docs/MLDSA.md).
 
 ### Changed
 

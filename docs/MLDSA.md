@@ -129,6 +129,19 @@ which the SSH draft cites.
 | `test/cryptsuite.py`, `testMLDSAComposite` (gate row `cryptsuite`) | the draft's example keys (its appendix): loading the private key from the seeds gives the draft's public key, byte for byte. The composite signatures of draft-ietf-lamps-pq-composite-sigs-19, appendix E (another implementation) verify. A changed byte in either half, a half taken from another message, a wrong length, a trailing byte and another key type name fail. The `@openssh.com` name signs and verifies with the same key |
 | Cross-check with OpenSSH 10.6p2 (KiTTY++'s release tests) | a key made by `ssh-keygen -t mldsa44-ed25519` loads and gives the same public key. A signature of `ssh-keygen -Y sign` verifies. KiTTY++'s signature passes `ssh-keygen -Y verify`. Both refuse a changed message. ssh-mldsa87-p384 has no OpenSSH counterpart |
 
+## Key files
+
+| Format | Layout |
+|---|---|
+| OpenSSH private key and public line | as OpenSSH 10.6 writes them: the key type `ssh-mldsa44-ed25519`, composite public key and composite private key (draft section 4.1.4). kittygen reads and writes this format |
+| .ppk (version 3, Argon2id and MAC unchanged) | first line `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-v1@kapper.net` (or `ssh-mldsa87-p384-v1@kapper.net`). The public lines hold the standard public key blob. The private lines hold `string composite_private_key`. The MAC covers the key type line |
+
+PuTTY has not defined a .ppk layout for these keys. The `-v1@kapper.net`
+name states whose layout the file has and its version. PuTTY, also once
+it defines its own layout under the plain name, refuses such a file at
+its first line. KiTTY++ refuses the plain name in a .ppk file until that
+layout exists. The OpenSSH format is the interoperable export.
+
 ## References
 
 - [FIPS 204: Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final)

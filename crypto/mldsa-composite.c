@@ -240,7 +240,10 @@ static ssh_key *composite_new_priv(const ssh_keyalg *alg, ptrlen pub,
     BinarySource src[1];
     BinarySource_BARE_INIT_PL(src, priv);
     ptrlen cpriv = get_string(src);
-    if (get_err(src) || get_avail(src) || !composite_load_private(ck, cpriv)) {
+    /* bytes after the string are allowed: an encrypted .ppk pads the
+     * private blob to the cipher block size (the other key types ignore
+     * them too). composite_private_key itself is parsed exactly. */
+    if (get_err(src) || !composite_load_private(ck, cpriv)) {
         composite_freekey(k);
         return NULL;
     }

@@ -4923,6 +4923,67 @@ class standard_test_vectors(MyTestBase):
                 self.assertFalse(ssh_key_verify(
                     key, ssh_string(name) + ssh_string(csig), m + b'x'))
 
+    def testMLDSACompositePPK(self):
+        # KiTTY: .ppk files of the composite ML-DSA keys (sshpubk.c,
+        # kitty_ppk_names). The key type line carries KiTTY++'s own name
+        # with a version. The public blob inside keeps the standard name.
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'mldsa-composite-vectors.json')
+        with open(path) as fh:
+            vec = json.load(fh)
+        cases = [('ssh-mldsa44-ed25519', 'mldsa44_ed25519',
+                  b'ssh-mldsa44-ed25519-v1@kapper.net'),
+                 ('ssh-mldsa87-p384', 'mldsa87_p384',
+                  b'ssh-mldsa87-p384-v1@kapper.net')]
+
+        def strings(b):
+            out = []
+            while b:
+                n = struct.unpack('>I', b[:4])[0]
+                out.append(b[4:4 + n])
+                b = b[4 + n:]
+            return out
+
+        prng = contextlib.ExitStack()
+        prng.enter_context(random_prng('mldsa ppk test'))
+        self.addCleanup(prng.close)
+
+        for name, alg, ppkname in cases:
+            ex = vec['appendix'][name]
+            _, cpk, cpriv = strings(unhex(ex['private']))
+            key = ssh_key_new_priv_openssh(alg, ssh_string(cpk) +
+                                           ssh_string(cpriv))
+            pub = ssh_key_public_blob(key)
+            for fmt in (3, 2):
+                for pp in (None, 'correct horse'):
+                    with self.subTest(key=name, fmt=fmt, passphrase=pp):
+                        ppk = ppk_save_sb(key, 'qa', pp, fmt, 'id',
+                                          8192, 1, 1)
+                        first = ppk.split(b'\n')[0]
+                        self.assertEqual(
+                            first, b'PuTTY-User-Key-File-%d: ' % fmt +
+                            ppkname)
+                        k2, c, e = ppk_load_s(ppk, pp)
+                        self.assertEqual((c, e), (b'qa', None))
+                        self.assertEqualBin(ssh_key_public_blob(k2), pub)
+                        self.assertEqualBin(ssh_key_private_blob(k2),
+                                            ssh_key_private_blob(key))
+                        # the public part: the standard name
+                        ok, a, blob, c, e = ppk_loadpub_s(ppk)
+                        self.assertTrue(ok)
+                        self.assertEqual(a, name.encode())
+                        self.assertEqualBin(blob, pub)
+                        # the plain name in the key type line is refused,
+                        # so is any other name
+                        for other in (name.encode(), b'ssh-ed25519'):
+                            bad = ppk.replace(ppkname, other, 1)
+                            k3, c, e = ppk_load_s(bad, pp)
+                            self.assertIsNone(k3)
+                        # a wrong passphrase
+                        if pp is not None:
+                            k3, c, e = ppk_load_s(ppk, 'wrong')
+                            self.assertIsNone(k3)
+
     def testMLKEM(self):
         # As of 2024-12-04, a set of ML-KEM test vectors live in a git
         # repository at https://github.com/usnistgov/ACVP-Server

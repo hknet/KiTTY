@@ -570,8 +570,49 @@ const ssh_keyalg *const all_keyalgs[] = {
     &opensshcert_ssh_ecdsa_nistp256,
     &opensshcert_ssh_ecdsa_nistp384,
     &opensshcert_ssh_ecdsa_nistp521,
+    &ssh_mldsa44_ed25519,     /* KiTTY: composite ML-DSA keys */
+    &ssh_mldsa87_p384,
 };
 const size_t n_keyalgs = lenof(all_keyalgs);
+
+/*
+ * KiTTY: the key type line of a .ppk file. The composite ML-DSA keys
+ * are written as "PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-v1@kapper.net"
+ * (and ssh-mldsa87-p384-v1@kapper.net): PuTTY has not defined a .ppk
+ * layout for them, so the line states whose layout this is and its
+ * version. A reader that does not know the name (PuTTY, also once it
+ * defines its own layout under the plain name) refuses the file at its
+ * first line instead of misreading the private part. The MAC of a
+ * version 2 or 3 file covers this name. The public blob inside the file
+ * carries the standard name, so the exported public key is standard.
+ * The plain names are refused in a .ppk file until PuTTY defines them.
+ */
+static const struct {
+    const ssh_keyalg *alg;
+    const char *ppk_name;
+} kitty_ppk_names[] = {
+    { &ssh_mldsa44_ed25519, "ssh-mldsa44-ed25519-v1@kapper.net" },
+    { &ssh_mldsa87_p384, "ssh-mldsa87-p384-v1@kapper.net" },
+};
+
+static const char *ppk_key_type_name(const ssh_keyalg *alg)
+{
+    for (size_t i = 0; i < lenof(kitty_ppk_names); i++)
+        if (kitty_ppk_names[i].alg == alg)
+            return kitty_ppk_names[i].ppk_name;
+    return alg->ssh_id;
+}
+
+static const ssh_keyalg *ppk_find_key_type(const char *name)
+{
+    for (size_t i = 0; i < lenof(kitty_ppk_names); i++) {
+        if (!strcmp(name, kitty_ppk_names[i].ppk_name))
+            return kitty_ppk_names[i].alg;
+        if (!strcmp(name, kitty_ppk_names[i].alg->ssh_id))
+            return NULL;
+    }
+    return find_pubkey_alg(name);
+}
 
 const ssh_keyalg *find_pubkey_alg_len(ptrlen name)
 {
@@ -772,7 +813,7 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
     if ((b = read_body(src)) == NULL)
         goto error;
     /* Select key algorithm structure. */
-    alg = find_pubkey_alg(b);
+    alg = ppk_find_key_type(b);
     if (!alg) {
         sfree(b);
         goto error;
@@ -957,7 +998,7 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
             free_macdata = false;
         } else {
             macdata = strbuf_new_nm();
-            put_stringz(macdata, alg->ssh_id);
+            put_stringz(macdata, ppk_key_type_name(alg));
             put_stringz(macdata, encryption);
             put_stringz(macdata, comment);
             put_string(macdata, public_blob->s,
@@ -1299,7 +1340,7 @@ bool ppk_loadpub_s(BinarySource *src, char **algorithm, BinarySink *bs,
     if ((b = read_body(src)) == NULL)
         goto error;
     /* Select key algorithm structure. */
-    alg = find_pubkey_alg(b);
+    alg = ppk_find_key_type(b);
     sfree(b);
     if (!alg) {
         goto error;
@@ -1598,7 +1639,7 @@ strbuf *ppk_save_sb(ssh2_userkey *key, const char *passphrase,
         strbuf *macdata;
 
         macdata = strbuf_new_nm();
-        put_stringz(macdata, ssh_key_ssh_id(key->key));
+        put_stringz(macdata, ppk_key_type_name(ssh_key_alg(key->key)));
         put_stringz(macdata, cipherstr);
         put_stringz(macdata, key->comment);
         put_string(macdata, pub_blob->s, pub_blob->len);
@@ -1616,7 +1657,7 @@ strbuf *ppk_save_sb(ssh2_userkey *key, const char *passphrase,
 
     strbuf *out = strbuf_new_nm();
     put_fmt(out, "PuTTY-User-Key-File-%u: %s\n",
-            params.fmt_version, ssh_key_ssh_id(key->key));
+            params.fmt_version, ppk_key_type_name(ssh_key_alg(key->key)));
     put_fmt(out, "Encryption: %s\n", cipherstr);
     put_fmt(out, "Comment: %s\n", key->comment);
     put_fmt(out, "Public-Lines: %d\n", base64_lines(pub_blob->len));
