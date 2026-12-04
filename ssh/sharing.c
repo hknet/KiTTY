@@ -1600,7 +1600,13 @@ static void share_got_pkt_from_downstream(struct ssh_sharing_connstate *cs,
              * subsequent CHANNEL_OPENs still can't be associated with
              * a parent session channel.)
              */
-            if (ptrlen_eq_string(request_name, "auth-agent-req@openssh.com") &&
+            /* KiTTY: the RFC 9987 name "agent-req" too. The upstream
+             * accepts the server's "agent-connect" channels, so a
+             * downstream must not enable forwarding under that name
+             * when this connection does not permit it. */
+            if ((ptrlen_eq_string(request_name,
+                                  "auth-agent-req@openssh.com") ||
+                 ptrlen_eq_string(request_name, "agent-req")) &&
                 !ssh_agent_forwarding_permitted(cs->parent->cl)) {
 
                 chan = share_find_channel_by_server(cs, server_id);

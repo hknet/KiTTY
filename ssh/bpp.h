@@ -40,6 +40,10 @@ struct BinaryPacketProtocol {
      * potentially be interested in. */
     int remote_bugs;
     bool ext_info_rsa_sha256_ok, ext_info_rsa_sha512_ok;
+    /* KiTTY: the server's EXT_INFO holds "agent-forward" version "0"
+     * (RFC 9987, section 7.1): agent forwarding uses the standard
+     * names agent-req / agent-connect. */
+    bool ext_info_agent_forward;
 
     /* Set this if remote connection closure should not generate an
      * error message (either because it's not to be treated as an

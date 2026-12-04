@@ -499,9 +499,12 @@ the host key fingerprint is the verified part. The manual, kageant chapter,
 forwarding**). kageant knows a forwarded request by the binding marked for
 forwarding. **Block changes through agent forwarding (add, remove, lock)**
 (`[Agent] blockforwardedchanges=yes`, the default) refuses changes from a
-forwarded connection. Forwarding uses OpenSSH's names
-(`auth-agent-req@openssh.com`, `auth-agent@openssh.com`). The manual,
-kageant chapter, "Using agent forwarding" and "Security considerations".
+forwarded connection. A server that announces `agent-forward` in its
+EXT_INFO gets the request under the RFC 9987 name `agent-req`. Other
+servers get OpenSSH's older name `auth-agent-req@openssh.com`. Agent
+channels are accepted as `agent-connect` and `auth-agent@openssh.com`,
+both only while forwarding is on for the session. The manual, kageant
+chapter, "Using agent forwarding" and "Security considerations".
 
 **kageant forwarding to other agents** is a different feature: kageant
 passes requests for keys it does not hold to other agents on the same PC.
@@ -687,7 +690,7 @@ marks work that is not in a release.
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
 | `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
 | `session-bind@openssh.com`, destination rules | ssh-agent | kageant | matches |
-| Agent forwarding names | RFC 9987 `agent-req` / `agent-connect` | `@openssh.com` names | RFC 9987 names planned |
+| Agent forwarding names | RFC 9987 `agent-req` / `agent-connect` when the server announces `agent-forward` | the same | matches |
 | FIDO keys | `sk-` user keys and host keys, resident keys | user keys through kageant only, no `sk-` host keys, no resident keys on Windows | differs |
 
 A changed default order reaches new sessions only: ML-KEM first, DSA

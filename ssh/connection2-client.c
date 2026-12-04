@@ -161,7 +161,13 @@ ChanopenResult ssh2_connection_parse_channel_open(
 
         return chan_open_forwarded_tcpip(
             s, sc, fwdaddr, fwdport, peeraddr, peerport);
-    } else if (ptrlen_eq_string(type, "auth-agent@openssh.com")) {
+    } else if (ptrlen_eq_string(type, "auth-agent@openssh.com") ||
+               ptrlen_eq_string(type, "agent-connect")) {
+        /* KiTTY: "agent-connect" is the RFC 9987 name (section 7.3).
+         * Both names lead to the same check: without agent forwarding
+         * enabled for this connection the channel is refused, as the
+         * RFC requires of a client (MUST refuse unauthorised agent
+         * connection requests). */
         return chan_open_auth_agent(s, sc);
     } else {
         CHANOPEN_RETURN_FAILURE(
@@ -496,9 +502,14 @@ void ssh2channel_request_agent_forwarding(SshChannel *sc, bool want_reply)
     struct ssh2_channel *c = container_of(sc, struct ssh2_channel, sc);
     struct ssh2_connection_state *s = c->connlayer;
 
+    /* KiTTY: RFC 9987, section 7.2: the standard name "agent-req" only
+     * when the server announced "agent-forward" in its EXT_INFO
+     * (transport2.c), else OpenSSH's older name. OpenSSH 10.6's client
+     * does the same. */
+    const char *req = s->ppl.bpp->ext_info_agent_forward ?
+        "agent-req" : "auth-agent-req@openssh.com";
     PktOut *pktout = ssh2_chanreq_init(
-        c, "auth-agent-req@openssh.com",
-        want_reply ? ssh2_channel_response : NULL, NULL);
+        c, req, want_reply ? ssh2_channel_response : NULL, NULL);
     pq_push(s->ppl.out_pq, pktout);
 }
 

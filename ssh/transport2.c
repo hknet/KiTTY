@@ -446,6 +446,18 @@ bool ssh2_common_filter_queue(PacketProtocolLayer *ppl)
                         if (ptrlen_eq_string(algname, "rsa-sha2-512"))
                             ppl->bpp->ext_info_rsa_sha512_ok = true;
                     }
+                } else if (ptrlen_eq_string(extname, "agent-forward") &&
+                           ptrlen_eq_string(extvalue, "0")) {
+                    /*
+                     * KiTTY: RFC 9987, section 7.1. The server
+                     * supports agent forwarding under the standard
+                     * names. Section 7.2: "agent-req" SHOULD only be
+                     * used after this advertisement, so without it the
+                     * request keeps the name auth-agent-req@openssh.com
+                     * (connection2-client.c). Another version string
+                     * is ignored, as OpenSSH 10.6 does.
+                     */
+                    ppl->bpp->ext_info_agent_forward = true;
                 }
             }
             pq_pop(ppl->in_pq);

@@ -81,6 +81,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   warning line, HMAC-SHA1-96 and HMAC-MD5 below it by default. The
   `-etm@openssh.com` forms are offered first, as OpenSSH does. Before,
   the list was fixed, MD5 included, with the `-etm` forms last.
+- **Agent forwarding names of RFC 9987**: a server that announces
+  `agent-forward` in its EXT_INFO (OpenSSH 10.6) gets the request as
+  `agent-req` and may open the agent channels as `agent-connect`. Other
+  servers get OpenSSH's older names as before. For the terminal, klink,
+  kscp and ksftp.
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99
