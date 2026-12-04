@@ -203,6 +203,9 @@ target_sources(settings PRIVATE ${CMAKE_SOURCE_DIR}/kitty/kitty_sessionpath.c)
 # drop), read by every list. Listed beside kitty_sessionpath.c everywhere.
 target_sources(settings PRIVATE ${CMAKE_SOURCE_DIR}/kitty/kitty_sessorder.c)
 target_sources(settings PRIVATE ${CMAKE_SOURCE_DIR}/kitty/kitty_secretstore.c)
+# KiTTY: the stored forms of a master-password value (MPW1/MPW2), parsed and
+# composed in one place. Listed beside kitty_secretstore.c everywhere.
+target_sources(settings PRIVATE ${CMAKE_SOURCE_DIR}/kitty/kitty_mpw_value.c)
 # KiTTY: is a secret file readable by anyone but its user (-masterpwfile, cmdline.c)
 target_sources(settings PRIVATE ${CMAKE_SOURCE_DIR}/kitty/kitty_fileperm.c)
 # KiTTY: the kitty.ini resolver - storage.c and kitty_storage.c check through it whether
@@ -451,6 +454,7 @@ add_executable(puttygen
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessionpath.c   # session names as paths (enumeration)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessorder.c     # the manual order (beside kitty_sessionpath.c)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_secretstore.c   # its at-rest credential crypto
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_mpw_value.c     # the stored MPW1/MPW2 forms
   help.c
   ${CMAKE_SOURCE_DIR}/sshpubk.c
   ${CMAKE_SOURCE_DIR}/sshrand.c
@@ -492,6 +496,7 @@ add_executable(kittygen-cli
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessionpath.c   # session names as paths (enumeration)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessorder.c     # the manual order (beside kitty_sessionpath.c)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_secretstore.c   # its at-rest credential crypto
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_mpw_value.c     # the stored MPW1/MPW2 forms
   ${CMAKE_SOURCE_DIR}/kitty/kitty_inifile.c  # kitty.ini resolver: readonly=yes for the store
   ${CMAKE_SOURCE_DIR}/kitty/kitty_globalsettings.c   # KiTTY: the one reader and writer of the global settings
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winevent_cfg.c   # KiTTY: [KiTTY] kittygeneventlog
@@ -542,6 +547,7 @@ add_executable(test_storage_roundtrip
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessionpath.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_sessorder.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_secretstore.c
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_mpw_value.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_mpw.c
   # the .ktx reader, so the old-export test drives the real parser rather than a
   # copy of it (design doc 8.17), plus the two files it needs: the legacy string

@@ -24,6 +24,7 @@
 #include "storage.h"
 #include "kitty_defs.h"   /* KITTY_DEFAULT_SESSION (dependency-free) */
 #include "kitty_b64.h"    /* ksec_b64_encode/decode (at-rest secret codec) */
+#include "kitty_mpw_value.h"   /* MPW1/MPW2: the stored forms, parsed in one place */
 #include "kitty_storage.h"
 #include "kitty_oldwin_reg.h"   /* XP: RegDeleteTree/RegGetValue via oldwin */
 #include "kitty_globalsettings.h"   /* the hive through the settings module */
@@ -115,14 +116,13 @@ int kitty_portable_password_dpapi(void)
  * policy their saves are refused (kept and reported), never DPAPI instead.
  * The unlock state, per-store salt and verifier (registry) live here. */
 #define KSEC_MPW_KEYLEN  64    /* must match KITTY_MPW_DERIVED_LEN */
-#define KSEC_MPW_SALTLEN 16    /* must match KITTY_MPW_SALT_LEN */
-#define KSEC_MPW_MARK    "MPW1:"
+#define KSEC_MPW_SALTLEN KMPW_SALT_LEN    /* must match KITTY_MPW_SALT_LEN */
 /* MPW2 = the same AES-256-CBC+HMAC envelope with the Argon2id salt embedded:
  * "MPW2:<b64 salt>.<MPW1 payload>". Self-contained, so a value can be
  * unlocked on another machine from the master password alone - required for
  * exported .ktx files, which carry no Security\ salt store. MPW1 (store-salt
- * only) stays read-compatible; all new writes are MPW2. */
-#define KSEC_MPW2_MARK   "MPW2:"
+ * only) stays read-compatible; all new writes are MPW2. Both forms are
+ * parsed and composed by kitty_mpw_value.c alone. */
 #define KSEC_MPW_VERIFY  "KiTTY-MPW-verify"
 /* For a store minted elsewhere (a portable copy): the token its verifier
  * must decrypt to. */
@@ -309,38 +309,8 @@ void kitty_set_defer_mpw_prompt(int on) { g_mpw_defer = on; }
  */
 char *kitty_mpw2_unprotect_with_passphrase(const char *stored, const char *passphrase)
 {
-    const char *p, *dot;
-    char *sb, *m1 = NULL, *pt = NULL, *res = NULL;
-    unsigned char *salt = NULL;
-    unsigned char key[KSEC_MPW_KEYLEN];
-    int sn = 0;
-
-    if (!stored || !passphrase || !*passphrase || !g_mpw_derive || !g_mpw_unprotect)
-        return NULL;
-    if (strncmp(stored, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK)) != 0)
-        return NULL;
-    p = stored + strlen(KSEC_MPW2_MARK);
-    dot = strchr(p, '.');
-    if (!dot || dot == p)
-        return NULL;
-    sb = malloc((size_t)(dot - p) + 1);
-    if (!sb) return NULL;
-    memcpy(sb, p, dot - p); sb[dot - p] = '\0';
-    salt = ksec_b64_decode(sb, &sn);
-    free(sb);
-    if (!salt || sn != KSEC_MPW_SALTLEN) { free(salt); return NULL; }
-    m1 = malloc(strlen(KSEC_MPW_MARK) + strlen(dot + 1) + 1);
-    if (m1) {
-        sprintf(m1, "%s%s", KSEC_MPW_MARK, dot + 1);
-        g_mpw_derive(passphrase, salt, KSEC_MPW_SALTLEN, key);
-        if (g_mpw_unprotect(m1, key, &pt) == 1 && pt)
-            res = ksec_dup(pt);
-        if (pt) { smemclr(pt, strlen(pt)); sfree(pt); }
-        smemclr(key, sizeof(key));
-        free(m1);
-    }
-    free(salt);
-    return res;
+    char *res = NULL;
+    return ksec_unwrap_with_passphrase(stored, passphrase, &res) ? res : NULL;
 }
 static unsigned char g_mpw_salt[KSEC_MPW_SALTLEN]; /* store salt, cached at unlock */
 static int   g_mpw_salt_valid = 0;
@@ -791,16 +761,7 @@ static int mpw_unprotect_with_salt(const char *m1blob,
  * and the salt it was derived with. malloc'd, or NULL. */
 static char *mpw2_compose(const char *m1blob, const unsigned char salt[KSEC_MPW_SALTLEN])
 {
-    char *sb = ksec_b64_encode(salt, KSEC_MPW_SALTLEN);
-    char *res = NULL;
-    if (sb) {
-        const char *payload = m1blob + strlen(KSEC_MPW_MARK);
-        size_t n = strlen(KSEC_MPW2_MARK) + strlen(sb) + 1 + strlen(payload) + 1;
-        res = malloc(n);
-        if (res) snprintf(res, n, "%s%s.%s", KSEC_MPW2_MARK, sb, payload);
-        free(sb);
-    }
-    return res;
+    return kmpw_value_compose2(m1blob, salt);
 }
 
 /* Wrap `plaintext` under an EXPLICIT passphrase, as a self-contained MPW2 value
@@ -838,40 +799,24 @@ char *ksec_wrap_with_passphrase(const char *plaintext, const char *passphrase)
 int ksec_unwrap_with_passphrase(const char *stored, const char *passphrase,
                                 char **out)
 {
+    kmpw_value v;
+    int ok = 0;
     if (out) *out = NULL;
     if (!stored || !out || !passphrase || !passphrase[0]) return 0;
     if (!g_mpw_derive || !g_mpw_unprotect) return 0;
-    if (strncmp(stored, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK)) != 0) return 0;
-
-    const char *p = stored + strlen(KSEC_MPW2_MARK);
-    const char *dot = strchr(p, '.');
-    if (!dot || dot <= p) return 0;
-
-    char *sb = malloc((size_t)(dot - p) + 1);
-    if (!sb) return 0;
-    memcpy(sb, p, dot - p); sb[dot - p] = '\0';
-    int sn = 0;
-    unsigned char *salt = ksec_b64_decode(sb, &sn);
-    free(sb);
-    if (!salt || sn != KSEC_MPW_SALTLEN) { if (salt) free(salt); return 0; }
-
-    size_t mn = strlen(KSEC_MPW_MARK) + strlen(dot + 1) + 1;
-    char *m1 = malloc(mn);
-    int ok = 0;
-    if (m1) {
+    if (kmpw_value_parse(stored, &v) != 1) return 0;
+    if (v.kind == KMPW_V2) {
         unsigned char key[KSEC_MPW_KEYLEN];
         char *pt = NULL;
-        snprintf(m1, mn, "%s%s", KSEC_MPW_MARK, dot + 1);
-        g_mpw_derive(passphrase, salt, KSEC_MPW_SALTLEN, key);
-        if (g_mpw_unprotect(m1, key, &pt) == 1 && pt) {   /* HMAC authenticates it */
+        g_mpw_derive(passphrase, v.salt, KSEC_MPW_SALTLEN, key);
+        if (g_mpw_unprotect(v.m1, key, &pt) == 1 && pt) {   /* HMAC authenticates it */
             *out = ksec_dup(pt);
             ok = (*out != NULL);
         }
         if (pt) { smemclr(pt, strlen(pt)); sfree(pt); }
         smemclr(key, sizeof(key));
-        free(m1);
     }
-    free(salt);
+    kmpw_value_free(&v);
     return ok;
 }
 
@@ -1321,42 +1266,25 @@ int ksec_unprotect(const char *stored, char **out)
         *out = ksec_dup(stored + strlen(KITTY_SECRET_PLAIN_MARK));
         return 1;
     }
-    if (!strncmp(stored, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK))) {
-        /* Self-contained: split "<b64 salt>.<payload>", derive with the
-         * embedded salt (works for values from ANY store, e.g. imported .ktx). */
-        const char *p = stored + strlen(KSEC_MPW2_MARK);
-        const char *dot = strchr(p, '.');
-        if (dot && dot > p) {
-            char *sb = malloc((size_t)(dot - p) + 1);
-            unsigned char *salt = NULL;
-            int sn = 0;
-            if (sb) {
-                memcpy(sb, p, dot - p); sb[dot - p] = '\0';
-                salt = ksec_b64_decode(sb, &sn);
-                free(sb);
+    if (kmpw_value_kind(stored) == KMPW_V2) {
+        /* Self-contained: derive with the embedded salt (works for values
+         * from ANY store, e.g. imported .ktx). */
+        kmpw_value v;
+        if (kmpw_value_parse(stored, &v) == 1) {
+            char *pt = NULL;
+            int rv = mpw_unprotect_with_salt(v.m1, v.salt, &pt); /* snew'd */
+            kmpw_value_free(&v);
+            if (rv == 1 && pt) {
+                char *res = ksec_dup(pt);
+                smemclr(pt, strlen(pt)); sfree(pt);
+                *out = res;
+                return 1;
             }
-            if (salt && sn == KSEC_MPW_SALTLEN) {
-                size_t mn = strlen(KSEC_MPW_MARK) + strlen(dot + 1) + 1;
-                char *m1 = malloc(mn);
-                if (m1) {
-                    snprintf(m1, mn, "%s%s", KSEC_MPW_MARK, dot + 1);
-                    char *pt = NULL;
-                    int rv = mpw_unprotect_with_salt(m1, salt, &pt); /* snew'd */
-                    free(m1);
-                    if (rv == 1 && pt) {
-                        char *res = ksec_dup(pt);
-                        smemclr(pt, strlen(pt)); sfree(pt);
-                        free(salt);
-                        *out = res; return 1;
-                    }
-                    if (pt) sfree(pt);
-                }
-            }
-            if (salt) free(salt);
+            if (pt) sfree(pt);
         }
         *out = ksec_dup(""); return -1;   /* locked/wrong/malformed -> never-wipe */
     }
-    if (!strncmp(stored, KSEC_MPW_MARK, strlen(KSEC_MPW_MARK))) {
+    if (kmpw_value_kind(stored) == KMPW_V1) {
         unsigned char k[KSEC_MPW_KEYLEN];
         if (mpw_ensure_unlocked(0) && mpw_key_get(k)) {
             char *pt = NULL; int rv = g_mpw_unprotect(stored, k, &pt); /* snew'd */
@@ -1407,10 +1335,7 @@ int ksec_stored_keeps(const char *stored, const char *plaintext, int portable)
     if (portable && g_portable_pw_mode == KITTY_PORTABLE_PW_LEGACY)
         return 0;
     if (portable && g_portable_pw_mode == KITTY_PORTABLE_PW_MASTER) {
-        const char *p, *dot;
-        unsigned char *salt = NULL;
-        char *sb, *m1;
-        int sn = 0;
+        kmpw_value v;
         /* Unlocked here, by the same step the wrap below would take: the
          * first save of a process found the store still locked (nothing
          * had needed the key yet), declined, and the wrap that followed
@@ -1418,32 +1343,21 @@ int ksec_stored_keeps(const char *stored, const char *plaintext, int portable)
          * the line, and with -masterpwfile every save did. No extra
          * prompt: the wrap prompts anyway, this only comes first; a
          * cancel leaves the store locked and the caller keeps the line. */
-        if (strncmp(stored, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK)) != 0 ||
+        if (kmpw_value_kind(stored) != KMPW_V2 ||
             !mpw_ensure_unlocked(0) || !g_mpw_salt_valid || !g_mpw_unprotect)
             return 0;
-        p = stored + strlen(KSEC_MPW2_MARK);
-        dot = strchr(p, '.');
-        if (!dot || dot == p)
+        if (kmpw_value_parse(stored, &v) != 1)
             return 0;
-        sb = malloc((size_t)(dot - p) + 1);
-        if (!sb) return 0;
-        memcpy(sb, p, dot - p); sb[dot - p] = '\0';
-        salt = ksec_b64_decode(sb, &sn);
-        free(sb);
-        if (salt && sn == KSEC_MPW_SALTLEN &&
-            !memcmp(salt, g_mpw_salt, KSEC_MPW_SALTLEN)) {
-            m1 = malloc(strlen(KSEC_MPW_MARK) + strlen(dot + 1) + 1);
+        if (!memcmp(v.salt, g_mpw_salt, KSEC_MPW_SALTLEN)) {
             unsigned char k[KSEC_MPW_KEYLEN];
-            if (m1 && mpw_key_get(k)) {
-                sprintf(m1, "%s%s", KSEC_MPW_MARK, dot + 1);
-                if (g_mpw_unprotect(m1, k, &pt) == 1 && pt)
+            if (mpw_key_get(k)) {
+                if (g_mpw_unprotect(v.m1, k, &pt) == 1 && pt)
                     same = !strcmp(pt, plaintext);
                 smemclr(k, sizeof(k));
                 if (pt) { smemclr(pt, strlen(pt)); sfree(pt); }
             }
-            free(m1);
         }
-        free(salt);
+        kmpw_value_free(&v);
         return same;
     }
     if (strncmp(stored, KITTY_SECRET_DPAPI_MARK,
@@ -1646,8 +1560,7 @@ char *kitty_pwhandle_take(const char *value)
  */
 static int ksec_value_is_mpw(const char *v)
 {
-    return v && (!strncmp(v, KSEC_MPW_MARK,  strlen(KSEC_MPW_MARK)) ||
-                 !strncmp(v, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK)));
+    return kmpw_value_kind(v) != KMPW_NONE;
 }
 /* For the folder import: is this stored value under a master password?
  * 2 = MPW2 (self-contained: the salt is embedded, so THAT store's master
@@ -1655,10 +1568,7 @@ static int ksec_value_is_mpw(const char *v)
  * decodable from a foreign folder), 0 = no. */
 int kitty_secret_is_mpw(const char *stored)
 {
-    if (!stored) return 0;
-    if (!strncmp(stored, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK))) return 2;
-    if (!strncmp(stored, KSEC_MPW_MARK, strlen(KSEC_MPW_MARK))) return 1;
-    return 0;
+    return kmpw_value_kind(stored);    /* KMPW_V2 = 2, KMPW_V1 = 1 */
 }
 
 /* Registry: every session (and named proxy) is a subkey holding at most two
@@ -2214,8 +2124,7 @@ int ksec_stored_is_legacy(const char *stored)
     return stored && stored[0] &&
         strncmp(stored, KITTY_SECRET_DPAPI_MARK,
                 strlen(KITTY_SECRET_DPAPI_MARK)) != 0 &&
-        strncmp(stored, KSEC_MPW_MARK, strlen(KSEC_MPW_MARK)) != 0 &&
-        strncmp(stored, KSEC_MPW2_MARK, strlen(KSEC_MPW2_MARK)) != 0;
+        kmpw_value_kind(stored) == KMPW_NONE;
 }
 /* ---- legacy (<=0.76 old-KiTTY) password decrypt. Applied where a value is
  * old-KiTTY-written: the old 9bis hive (read_setting_s), cyd01-syntax

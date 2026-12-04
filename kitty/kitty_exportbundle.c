@@ -24,6 +24,7 @@
 #include "kitty_winutil.h"
 #include "kitty_storage.h"
 #include "kitty_secretstore.h"
+#include "kitty_mpw_value.h"   /* KMPW_MARK2: the bundle scan's marker */
 #include "kitty_gui.h"
 #include "kitty_image.h"
 #include "kitty_tools.h"
@@ -553,7 +554,7 @@ static void bundle_scan_text(const char *txt, char **mpw2Out, char **dpapiOut)
     /* Both spellings: the .ktx and proxy writers munge (':' -> "%3A"), but a
      * hand-written or externally generated file may not have. */
     static const char *const marks[] = {
-        "MPW2%3A", "MPW2:", "DPAPI1%3A", "DPAPI1:"
+        KMPW_MARK2_MUNGED, KMPW_MARK2, "DPAPI1%3A", "DPAPI1:"
     };
     unsigned i;
     for (i = 0; i < lenof(marks); i++) {

@@ -348,6 +348,13 @@ add_executable(test_mldsa
   test/test_mldsa.c)
 target_link_libraries(test_mldsa crypto utils ${platform_libraries})
 
+# KiTTY: the stored forms of a master-password value (kitty_mpw_value.c).
+add_executable(test_mpw_value
+  test/test_mpw_value.c
+  kitty/kitty_mpw_value.c
+  kitty/kitty_b64.c)
+target_link_libraries(test_mpw_value utils ${platform_libraries})
+
 add_executable(test_agentbind
   test/test_agentbind.c
   kitty/kitty_agentbind.c)
@@ -600,7 +607,7 @@ foreach(t
     test_resizekeep
     test_osc7 test_transfer_parse test_conf test_sessionlist test_osc52
     test_sessionpath test_sessmenu test_menuslots test_sessorder
-    test_textrun test_mpw_params test_hello_container
+    test_textrun test_mpw_params test_mpw_value test_hello_container
     test_far2l test_oscnotify test_progstatus test_modkeys test_kittykeys
     test_termenv test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa

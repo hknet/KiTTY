@@ -22,8 +22,9 @@
 #include "putty.h"
 #include "ssh.h"
 #include "kitty_mpw.h"
+#include "kitty_mpw_value.h"   /* KMPW_MARK1 */
 
-#define MPW_MARK        "MPW1:"
+#define MPW_MARK        KMPW_MARK1
 #define MPW_IV_LEN      16
 #define MPW_MAC_LEN     32      /* ssh_hmac_sha256 output */
 #define MPW_AESKEY_LEN  32      /* AES-256 */
