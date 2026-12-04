@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import os
 import sys
 import unittest
 import struct
@@ -4633,6 +4634,115 @@ class standard_test_vectors(MyTestBase):
                        '8cb08e48590dbb3da7b08b1056828838'
                        'c5f61e6393ba7a0abcc9f662'),
                  unhex('76fc6ece0f4e1768cddf8853bb2d551b'))
+
+    def testMLDSA(self):
+        # KiTTY: ML-DSA (FIPS 204, crypto/mldsa.c) against NIST's ACVP
+        # vectors, https://github.com/usnistgov/ACVP-Server,
+        # gen-val/json-files/ML-DSA-{keyGen,sigGen,sigVer}-FIPS204.
+        #
+        # test/mldsa-acvp-subset.json holds a subset made from those
+        # files by a script (its "commit" field holds the ACVP-Server
+        # commit): every keyGen test, two sigGen tests per group, one
+        # sigVer test per parameter set and reason. Pure ML-DSA only
+        # (no HashML-DSA, no external mu: SSH uses neither).
+        #
+        # The full sets run when MLDSA_ACVP_DIR is a directory with
+        # the files keyGen.json, keyGen.prompt.json, sigGen.json,
+        # sigGen.prompt.json, sigVer.json and sigVer.prompt.json
+        # (internalProjection.json and prompt.json of each).
+        def params_of(name):
+            # "ML-DSA-44" -> "mldsa44"
+            return name.lower().replace('-', '')
+
+        def keygen_check(params, seed, pk_check, sk_check):
+            pk, sk = mldsa_keygen_internal(params, seed)
+            pk_check(pk)
+            sk_check(sk)
+
+        def siggen_check(params, interface, sk, msg, ctx, rnd, sig_check):
+            if interface == 'internal':
+                ok, sig = mldsa_sign_internal(params, sk, msg, rnd)
+            else:
+                ok, sig = mldsa_sign_rnd(params, sk, msg, ctx, rnd)
+            self.assertTrue(ok)
+            sig_check(sig)
+
+        def sigver_check(params, interface, pk, msg, ctx, sig, expected):
+            if interface == 'internal':
+                got = mldsa_verify_internal(params, pk, msg, sig)
+            else:
+                got = mldsa_verify(params, pk, msg, ctx, sig)
+            self.assertEqual(got, expected)
+
+        def sha_is(hexdigest):
+            return lambda data: self.assertEqual(
+                hashlib.sha256(data).hexdigest(), hexdigest)
+
+        def equal_to(expected):
+            return lambda data: self.assertEqualBin(data, expected)
+
+        # The subset shipped with the source
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'mldsa-acvp-subset.json')
+        with open(path) as fh:
+            sub = json.load(fh)
+        for t in sub['keyGen']:
+            with self.subTest(kind='keyGen', tcId=t['tcId']):
+                keygen_check(params_of(t['parameterSet']), unhex(t['seed']),
+                             sha_is(t['pk_sha256']), sha_is(t['sk_sha256']))
+        for t in sub['sigGen']:
+            with self.subTest(kind='sigGen', tcId=t['tcId']):
+                siggen_check(params_of(t['parameterSet']), t['interface'],
+                             unhex(t['sk']), unhex(t['message']),
+                             unhex(t['context']), unhex(t['rnd']),
+                             sha_is(t['signature_sha256']))
+        for t in sub['sigVer']:
+            with self.subTest(kind='sigVer', tcId=t['tcId'],
+                              reason=t['reason']):
+                sigver_check(params_of(t['parameterSet']), t['interface'],
+                             unhex(t['pk']), unhex(t['message']),
+                             unhex(t['context']), unhex(t['signature']),
+                             t['testPassed'])
+
+        # The full NIST sets, when present
+        acvp = os.environ.get('MLDSA_ACVP_DIR')
+        if not acvp:
+            return
+
+        def load(name):
+            with open(os.path.join(acvp, name + '.prompt.json')) as fh:
+                prompt = json.load(fh)
+            with open(os.path.join(acvp, name + '.json')) as fh:
+                result = json.load(fh)
+            groups = {g['tgId']: g for g in prompt['testGroups']}
+            for g in result['testGroups']:
+                meta = groups[g['tgId']]
+                if meta.get('preHash') == 'preHash' or meta.get('externalMu'):
+                    continue
+                inputs = {t['tcId']: t for t in meta['tests']}
+                for t in g['tests']:
+                    yield meta, inputs[t['tcId']], t
+
+        for meta, inp, out in load('keyGen'):
+            with self.subTest(kind='full keyGen', tcId=out['tcId']):
+                keygen_check(params_of(meta['parameterSet']),
+                             unhex(inp['seed']), equal_to(unhex(out['pk'])),
+                             equal_to(unhex(out['sk'])))
+        for meta, inp, out in load('sigGen'):
+            with self.subTest(kind='full sigGen', tcId=out['tcId']):
+                siggen_check(params_of(meta['parameterSet']),
+                             meta['signatureInterface'], unhex(inp['sk']),
+                             unhex(inp['message']),
+                             unhex(inp.get('context', '')),
+                             unhex(inp.get('rnd', '00' * 32)),
+                             equal_to(unhex(out['signature'])))
+        for meta, inp, out in load('sigVer'):
+            with self.subTest(kind='full sigVer', tcId=out['tcId']):
+                sigver_check(params_of(meta['parameterSet']),
+                             meta['signatureInterface'], unhex(inp['pk']),
+                             unhex(inp['message']),
+                             unhex(inp.get('context', '')),
+                             unhex(inp['signature']), out['testPassed'])
 
     def testMLKEM(self):
         # As of 2024-12-04, a set of ML-KEM test vectors live in a git

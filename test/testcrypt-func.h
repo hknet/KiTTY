@@ -409,6 +409,29 @@ FUNC_WRAPPED(int16_list, ntru_decrypt, ARG(int16_list, ciphertext),
              ARG(val_ntrukeypair, keypair))
 
 /*
+ * ML-DSA (KiTTY: crypto/mldsa.c, FIPS 204).
+ */
+FUNC_WRAPPED(void, mldsa_keygen_internal,
+             ARG(out_val_string_binarysink, pk),
+             ARG(out_val_string_binarysink, sk),
+             ARG(mldsa_params, params), ARG(val_string_ptrlen, xi))
+FUNC_WRAPPED(boolean, mldsa_sign_internal,
+             ARG(out_val_string_binarysink, sig),
+             ARG(mldsa_params, params), ARG(val_string_ptrlen, sk),
+             ARG(val_string_ptrlen, mprime), ARG(val_string_ptrlen, rnd))
+FUNC_WRAPPED(boolean, mldsa_sign_rnd,
+             ARG(out_val_string_binarysink, sig),
+             ARG(mldsa_params, params), ARG(val_string_ptrlen, sk),
+             ARG(val_string_ptrlen, msg), ARG(val_string_ptrlen, ctx),
+             ARG(val_string_ptrlen, rnd))
+FUNC(boolean, mldsa_verify_internal, ARG(mldsa_params, params),
+     ARG(val_string_ptrlen, pk), ARG(val_string_ptrlen, mprime),
+     ARG(val_string_ptrlen, sig))
+FUNC(boolean, mldsa_verify, ARG(mldsa_params, params),
+     ARG(val_string_ptrlen, pk), ARG(val_string_ptrlen, msg),
+     ARG(val_string_ptrlen, ctx), ARG(val_string_ptrlen, sig))
+
+/*
  * ML-KEM and its subroutines.
  */
 FUNC(void, mlkem_keygen,

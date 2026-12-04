@@ -160,6 +160,12 @@ BEGIN_ENUM_TYPE(argon2flavour)
     ENUM_VALUE("Argon2id", Argon2id)
 END_ENUM_TYPE(argon2flavour)
 
+BEGIN_ENUM_TYPE(mldsa_params)
+    ENUM_VALUE("mldsa44", &mldsa_params_44)
+    ENUM_VALUE("mldsa65", &mldsa_params_65)
+    ENUM_VALUE("mldsa87", &mldsa_params_87)
+END_ENUM_TYPE(mldsa_params)
+
 BEGIN_ENUM_TYPE(mlkem_params)
     ENUM_VALUE("mlkem512", &mlkem_params_512)
     ENUM_VALUE("mlkem768", &mlkem_params_768)

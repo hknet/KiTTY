@@ -340,6 +340,14 @@ add_executable(test_hostkeys00
 # in sshcommon for ssh/userauth2-client.c and ssh/portfwd.c): the message
 # byte for byte, the agent's answer, and skipping that answer in front
 # of a forwarded agent stream.
+# KiTTY: unit test for ML-DSA (crypto/mldsa.c, FIPS 204): the NTT table,
+# Decompose for every value mod q, one NIST keyGen answer per parameter
+# set, sign/verify round trips with changed inputs. The NIST vectors run
+# in test/cryptsuite.py (testMLDSA).
+add_executable(test_mldsa
+  test/test_mldsa.c)
+target_link_libraries(test_mldsa crypto utils ${platform_libraries})
+
 add_executable(test_agentbind
   test/test_agentbind.c
   kitty/kitty_agentbind.c)
@@ -595,7 +603,7 @@ foreach(t
     test_textrun test_mpw_params test_hello_container
     test_far2l test_oscnotify test_progstatus test_modkeys test_kittykeys
     test_termenv test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
-    test_agentbind test_agentrestrict test_certinfo test_sk
+    test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
     test_auditparse test_auditchain test_eventids test_evclass
     test_commentlinks)
   kitty_add_test(${t})

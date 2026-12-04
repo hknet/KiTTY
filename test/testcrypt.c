@@ -36,6 +36,7 @@
 #include "mpint.h"
 #include "crypto/ecc.h"
 #include "crypto/ntru.h"
+#include "crypto/mldsa.h"
 #include "crypto/mlkem.h"
 #include "proxy/cproxy.h"
 
@@ -232,6 +233,7 @@ typedef struct mr_result TD_mr_result;
 typedef Argon2Flavour TD_argon2flavour;
 typedef FingerprintType TD_fptype;
 typedef HttpDigestHash TD_httpdigesthash;
+typedef const mldsa_params *TD_mldsa_params;
 typedef const mlkem_params *TD_mlkem_params;
 
 #define BEGIN_ENUM_TYPE(name)                                           \
@@ -1041,6 +1043,29 @@ int16_list *ntru_decrypt_wrapper(int16_list *ciphertext, NTRUKeyPair *keypair)
     int16_list *out = make_int16_list(p);
     ntru_decrypt(out->integers, ciphertext->integers, keypair);
     return out;
+}
+
+void mldsa_keygen_internal_wrapper(
+    BinarySink *pk, BinarySink *sk, const mldsa_params *params, ptrlen xi)
+{
+    assert(xi.len == MLDSA_SEED_LEN && "Invalid xi length");
+    mldsa_keygen_internal(pk, sk, params, xi.ptr);
+}
+
+bool mldsa_sign_internal_wrapper(
+    BinarySink *sig, const mldsa_params *params, ptrlen sk,
+    ptrlen mprime, ptrlen rnd)
+{
+    assert(rnd.len == MLDSA_RND_LEN && "Invalid rnd length");
+    return mldsa_sign_internal(sig, params, sk, mprime, rnd.ptr);
+}
+
+bool mldsa_sign_rnd_wrapper(
+    BinarySink *sig, const mldsa_params *params, ptrlen sk,
+    ptrlen msg, ptrlen ctx, ptrlen rnd)
+{
+    assert(rnd.len == MLDSA_RND_LEN && "Invalid rnd length");
+    return mldsa_sign_rnd(sig, params, sk, msg, ctx, rnd.ptr);
 }
 
 void mlkem_keygen_internal_wrapper(

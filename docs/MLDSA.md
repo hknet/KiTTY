@@ -1,0 +1,108 @@
+# ML-DSA in KiTTY++
+
+For auditors. This page maps NIST FIPS 204 (ML-DSA, August 2024) to the
+code in `crypto/mldsa.c` and lists the tests that prove each part. KiTTY++
+needs ML-DSA as one half of the composite SSH signatures
+`ssh-mldsa44-ed25519` and `ssh-mldsa87-p384`
+([draft-ietf-sshm-composite-sigs](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/)).
+The code is KiTTY++'s own, written from the text of FIPS 204. Two
+constant-time formulas come from the
+[CRYSTALS-Dilithium reference implementation](https://github.com/pq-crystals/dilithium)
+(public domain under CC0): the rounding of `reduce32()` and the
+fixed-point division of `decompose()`. Upstream PuTTY 0.85 has no
+ML-DSA.
+
+## Scope
+
+- Parameter sets ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204, section 4,
+  table 1). SSH uses 44 and 87. 65 is built for the NIST tests.
+- Key generation from a 32-byte seed only (`ML-DSA.KeyGen_internal`). The
+  composite SSH keys store the seed as the private key (draft, section
+  4.1). The caller draws the seed from the random number generator.
+- Pure ML-DSA with a context string (`ML-DSA.Sign`, `ML-DSA.Verify`). The
+  SSH composite passes its label as the context. HashML-DSA (section 5.4)
+  and an external mu are not implemented: SSH uses neither.
+- Signing is hedged by default (FIPS 204, section 3.4): 32 random bytes
+  `rnd` per signature. The deterministic variant (`rnd` all zero) is
+  reachable for the tests only.
+
+## Map from FIPS 204 to the code
+
+| FIPS 204 | Function in `crypto/mldsa.c` |
+|---|---|
+| Algorithm 2, ML-DSA.Sign | `mldsa_sign()`, `mldsa_sign_rnd()`, `format_mprime()` |
+| Algorithm 3, ML-DSA.Verify | `mldsa_verify()`, `format_mprime()` |
+| Algorithm 6, ML-DSA.KeyGen_internal | `mldsa_keygen_internal()` |
+| Algorithm 7, ML-DSA.Sign_internal | `mldsa_sign_internal()` |
+| Algorithm 8, ML-DSA.Verify_internal | `mldsa_verify_internal()` |
+| Algorithms 9 to 13, conversions | inside `pack_bits()`, `unpack_bits()` (least significant bit first) |
+| Algorithm 14, CoeffFromThreeBytes | `rej_ntt_poly()` |
+| Algorithm 15, CoeffFromHalfByte | `rej_bounded_poly()` |
+| Algorithms 16 to 19, SimpleBitPack, BitPack, SimpleBitUnpack, BitUnpack | `pack_bits()`, `unpack_bits()`, `bitpack()`, `bitunpack()` |
+| Algorithm 20, HintBitPack | end of `mldsa_sign_internal()` |
+| Algorithm 21, HintBitUnpack | `mldsa_verify_internal()` |
+| Algorithms 22, 23, pkEncode, pkDecode | `mldsa_keygen_internal()`, `mldsa_verify_internal()` |
+| Algorithms 24, 25, skEncode, skDecode | `mldsa_keygen_internal()`, `mldsa_sign_internal()` |
+| Algorithms 26, 27, sigEncode, sigDecode | `mldsa_sign_internal()`, `mldsa_verify_internal()` |
+| Algorithm 28, w1Encode | `w1_encode_poly()` |
+| Algorithm 29, SampleInBall | `sample_in_ball()` |
+| Algorithm 30, RejNTTPoly | `rej_ntt_poly()` |
+| Algorithm 31, RejBoundedPoly | `rej_bounded_poly()` |
+| Algorithm 32, ExpandA | `expand_a()` |
+| Algorithm 33, ExpandS | `mldsa_keygen_internal()` (two loops over `rej_bounded_poly()`) |
+| Algorithm 34, ExpandMask | `expand_mask()` |
+| Algorithm 35, Power2Round | `power2round()` |
+| Algorithm 36, Decompose | `decompose()` |
+| Algorithms 37, 38, HighBits, LowBits | `highbits()`, `lowbits()` |
+| Algorithm 39, MakeHint | inside `mldsa_sign_internal()`: the hint is 1 where HighBits(r + ct0) differs from HighBits(r) |
+| Algorithm 40, UseHint | `use_hint()` |
+| Algorithms 41, 42, NTT, NTT^-1 | `ntt()`, `invntt()` |
+| Section 2.5, multiplication in the NTT domain | `pointwise_mont()` |
+| Section 3.7, H and G | SHAKE256 and SHAKE128 of `crypto/sha3.c` |
+| Appendix C, loop bounds | `MAX_SIGN_ATTEMPTS` = 814 |
+
+## Arithmetic
+
+Coefficients are `int32_t`. Products go through Montgomery reduction with
+R = 2^32 (`mont_reduce()`): the NTT table holds zeta^brv8(k) * 2^32 mod q,
+so a butterfly gives the plain product. `invntt()` ends with a
+multiplication by 2^64 / 256 mod q, which removes the 2^-32 of
+`pointwise_mont()`: a product formed in the NTT domain comes out as the
+plain product. No step divides. Each function states the input and output
+range it relies on.
+
+## Side channels
+
+| Part | Running time depends on |
+|---|---|
+| NTT, reductions, packing, norm checks, hint, Decompose | nothing secret: no branch, table index or division on secret values |
+| ExpandA | the public seed rho |
+| ExpandS | the number of rejected bytes of the secret seed rho' (as in FIPS 204 and every known implementation) |
+| SampleInBall | the challenge seed, which the signature makes public |
+| The signing loop | how many attempts a signature needs. A rejected attempt reveals nothing about the key (FIPS 204, section 3.4) |
+| Verification | public values only |
+
+Secret buffers are cleared with `smemclr()` before they are freed: the
+work area of every operation, the seeds, mu, rho'' and rnd.
+
+The table above comes from code review. No automated timing test covers
+`crypto/mldsa.c`: upstream's side-channel tester `test/testsc.c` has no
+ML-DSA case.
+
+## Tests
+
+| Test | What it proves |
+|---|---|
+| `test/cryptsuite.py`, `testMLDSA` (gate row `cryptsuite`) | the NIST ACVP vectors from `test/mldsa-acvp-subset.json`: all 75 keyGen tests, 24 sigGen tests (deterministic and hedged, internal and external interface), 15 sigVer tests (valid, changed message, changed commitment, changed z, changed hint). With `MLDSA_ACVP_DIR` set (the gate row sets it): all 345 pure ML-DSA tests of the full NIST files |
+| `test/test_mldsa.c` (gate row `unit`) | every NTT table entry against 1753^brv8(k) * 2^32 mod q. `decompose()` against the definition of FIPS 204 for all 8380417 values and both gamma2. One NIST keyGen answer per parameter set. Sign and verify round trips with a changed message, context, public key, signature byte and length, a 255-byte and a 256-byte context |
+
+The vectors come from
+[NIST's ACVP-Server](https://github.com/usnistgov/ACVP-Server),
+`gen-val/json-files/ML-DSA-{keyGen,sigGen,sigVer}-FIPS204`. The `commit`
+field of `test/mldsa-acvp-subset.json` holds the revision.
+
+## References
+
+- [FIPS 204: Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final)
+- [draft-ietf-sshm-composite-sigs: Post-Quantum Composite Signatures in SSH](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/)
+- [NIST ACVP-Server test vectors](https://github.com/usnistgov/ACVP-Server)
