@@ -2626,6 +2626,18 @@ static void ssh2_transport_reconfigure(PacketProtocolLayer *ppl, Conf *conf)
         rekey_reason = "cipher settings changed";
         rekey_mandatory = true;
     }
+    /*
+     * KiTTY++: a changed key exchange list takes effect at once, as a
+     * changed cipher list does. Upstream PuTTY waits for the next rekey
+     * (time, data or the server), so a list applied in Change Settings
+     * appeared to do nothing for up to an hour.
+     */
+    for (i = 0; i < KEX_MAX; i++)
+        if (conf_get_int_int(s->conf, CONF_ssh_kexlist, i) !=
+            conf_get_int_int(conf, CONF_ssh_kexlist, i)) {
+            rekey_reason = "key exchange settings changed";
+            rekey_mandatory = true;
+        }
 
     conf_free(s->conf);
     s->conf = conf_copy(conf);

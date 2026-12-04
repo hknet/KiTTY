@@ -55,6 +55,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   Window's Event Log only. This line and the Terrapin warning's line raise
   the badge on the terminal. The manual's Kex panel documents both warnings
   with every difference from OpenSSH.
+- **Key exchange list in Change Settings**: Apply starts a key exchange at
+  once, as for the cipher list. Before, the new list took effect at the
+  next rekey only, up to an hour later.
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99

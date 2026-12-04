@@ -2945,7 +2945,9 @@ start of the connection, with a similar overhead.
 
 These options control how often KiTTY++ will initiate a repeat key
 exchange (\q{rekey}). You can also force a key exchange at any time
-from the Special Commands menu (see \k{using-specials}).
+from the Special Commands menu (see \k{using-specials}). A changed key
+exchange list or cipher list applied in \q{Change Settings} starts a key
+exchange at once.
 
 \# FIXME: do we have any additions to the SSH-2 specs' advice on
 these values? Do we want to enforce any limits?
