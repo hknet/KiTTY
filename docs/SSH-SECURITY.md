@@ -710,12 +710,12 @@ it. The released 0.85.1.23 and older were not tested this way.
 
 | Server | Tested | What the test checks |
 |---|---|---|
-| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings |
+| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server |
 | OpenSSH 10.6p2, standard strict key exchange names only | since 0.85.1.24 | strict key exchange under `kex-strict-s` (draft-ietf-sshm-strict-kex) |
-| OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation |
-| OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation |
+| OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
+| OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation. agent forwarding under the older name `auth-agent-req@openssh.com` |
 | OpenSSH 6.6p1 (Ubuntu 14.04 era) | since 0.85.1.24 | the same as 7.4p1 |
-| OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc` |
+| OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc`. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
 | Dropbear 2016.74 | since 0.85.1.24 | login with the defaults. a session whose cipher list starts with the warning line |
 
 The old servers use OpenSSL 1.0.2u, the last release of that line. For each
