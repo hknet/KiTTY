@@ -417,6 +417,18 @@ Registry value: agentwmcopydata (REG_SZ).</string>
 Registry value: agentwmcopydata (REG_SZ).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="WeakCrypto">Algorithms below the warning line</string>
+      <string id="WeakCrypto_Help">Refuse ends a connection that would use an algorithm below the warning line of the session's lists, instead of prompting. It applies to the terminal, klink, kscp and ksftp. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line. If you do not configure this policy setting, the user's setting applies (default Prompt).
+
+Registry value: weakcrypto (REG_SZ).</string>
+      <string id="WeakCrypto_WeakCryptoPrompt">Prompt</string>
+      <string id="WeakCrypto_WeakCryptoRefuse">Refuse</string>
+      <string id="WeakCrypto_Recommended">Algorithms below the warning line</string>
+      <string id="WeakCrypto_Recommended_Help">Refuse ends a connection that would use an algorithm below the warning line of the session's lists, instead of prompting. It applies to the terminal, klink, kscp and ksftp. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line. If you do not configure this policy setting, the user's setting applies (default Prompt).
+
+Registry value: weakcrypto (REG_SZ).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="AgentLog">Enable the agent log</string>
       <string id="AgentLog_Help">If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by &quot;Agent log destination&quot;.
 
@@ -565,6 +577,12 @@ Recommended policy: applies while the user has no value of their own. The mandat
       </presentation>
       <presentation id="AgentPipeWait_Recommended">
         <decimalTextBox refId="AgentPipeWait_Value" defaultValue="5">Busy agent pipe: maximum wait (seconds)</decimalTextBox>
+      </presentation>
+      <presentation id="WeakCrypto">
+        <dropdownList refId="WeakCrypto_Value" noSort="true" defaultItem="0">Algorithms below the warning line</dropdownList>
+      </presentation>
+      <presentation id="WeakCrypto_Recommended">
+        <dropdownList refId="WeakCrypto_Value" noSort="true" defaultItem="0">Algorithms below the warning line</dropdownList>
       </presentation>
       <presentation id="AgentLogPath">
         <textBox refId="AgentLogPath_Value"><label>Agent log file path</label></textBox>

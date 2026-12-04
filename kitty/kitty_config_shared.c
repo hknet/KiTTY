@@ -875,6 +875,10 @@ static const struct kset_choice kset_launcher_dblclick_choices[] = {
 /* [KiTTY] urlsessions: what an ssh:// or telnet:// link opens */
 static const struct kset_choice kset_urlsessions_choices[] = {
     { KT_URLSESS_OPEN_DEFAULT, "no", 0 }, { KT_URLSESS_OPEN_SAVED, "yes", 1 } };
+/* Security: weakcrypto (ssh/transport2.c kitty_weakcrypto_refused) */
+static const struct kset_choice kset_weakcrypto_choices[] = {
+    { KT_SECURITY_WEAKCRYPTO_PROMPT, "prompt", 0 },
+    { KT_SECURITY_WEAKCRYPTO_REFUSE, "refuse", 1 } };
 static const struct kset_choice kset_pwprot_choices[] = {
     { KT_KSET_STORAGE_PWPROT_MASTER, "master", 0 },
     { KT_KSET_STORAGE_PWPROT_DPAPI,  "dpapi",  1 },
@@ -928,6 +932,9 @@ static const struct kset_key kset_keys[] = {
      * pipe, read at each agent request (kitty_win.c, the console tools) */
     { INIT_SECTION, KI_AGENTPIPEWAIT,  KSET_INT, false, NULL, NULL, NULL, 0, 60, 5 },
     { INIT_SECTION, KI_AGENTWMCOPYDATA, KSET_BOOL, false, NULL, NULL, NULL, 0, 0, 1 },
+    /* read at each weak-crypto prompt (kitty_win.c, the console tools) */
+    { INIT_SECTION, KI_WEAKCRYPTO,     KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 0,
+      NULL, NULL, kset_weakcrypto_choices, lenof(kset_weakcrypto_choices) },
     /* System > Session Integration: read when a link starts kitty.exe
      * (GetUrlSessionsFlag), so a change applies to the next link */
     { INIT_SECTION, KI_URLSESSIONS,    KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 0,

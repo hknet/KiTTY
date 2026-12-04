@@ -2404,6 +2404,12 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_SECURITY_AGENT_WMCOPYDATA, NO_SHORTCUT,
                   HELPCTX(kitty_verifyagent), kitty_kset_handler,
                   KSET(KI_AGENTWMCOPYDATA));
+    /* [KiTTY] weakcrypto: a drop-down (KSET_DROPLIST is defined further
+     * down), greyed when a policy sets it. The box takes 30% of the row:
+     * at 55% the label was cut (screenshot at 200%, 12-04). */
+    ctrl_droplist(s, KT_SECURITY_WEAKCRYPTO, NO_SHORTCUT, 30,
+                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
+                  KSET(KI_WEAKCRYPTO));
 
     /* What this Windows is too old to provide. On the Security panel because
      * most of what goes missing on an old system protects something - Windows

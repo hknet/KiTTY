@@ -38,6 +38,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   terminal, klink, kscp and ksftp send no window messages to a "Pageant"
   window, for logins and for agent forwarding. A program that holds only
   that window (Pageant before 0.75) then counts as no agent. On by default.
+- **Refuse algorithms below the warning line** (Application > Security,
+  `[KiTTY] weakcrypto`, also a Group Policy): `refuse` ends a connection
+  that would use an algorithm below the warning line of the session's
+  lists, or that is open to the Terrapin attack, instead of the
+  confirmation. For the terminal, klink, kscp and ksftp. `prompt` (the
+  default) keeps the confirmation.
 
 ### Changed
 

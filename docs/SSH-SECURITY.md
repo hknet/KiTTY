@@ -111,7 +111,9 @@ same connection.
 
 **Does not:** the line does not switch anything off. An algorithm below the
 line is still offered and still used when the server supports nothing
-better. Several entries also bundle a strong and a weak wire algorithm that
+better, after the confirmation. **Algorithms below the warning line:**
+**Refuse** (Application > Security, `[KiTTY] weakcrypto=refuse`, also a
+Group Policy) ends such a connection instead of prompting. Several entries also bundle a strong and a weak wire algorithm that
 cannot be separated (see the tables). The GSSAPI key exchange methods and
 the MACs are outside every list (below).
 
@@ -531,8 +533,10 @@ For the whole installation:
 
 Group Policy cannot set per-session settings: the algorithm lists, the
 post-quantum warning and the Auth settings stay in each session
-([GROUP-POLICY.md](GROUP-POLICY.md), "How policies apply"). An
-administrator provisions them instead:
+([GROUP-POLICY.md](GROUP-POLICY.md), "How policies apply"). The policy
+`weakcrypto` = `refuse` (below) still makes the warning line binding: an
+algorithm below it can no longer be accepted. An administrator provisions
+the lists themselves:
 
 - Default Settings with the lists above, before users create sessions.
 - `[KiTTY] inheritdefaultsettings=yes`: a session that leaves a setting out
@@ -550,6 +554,7 @@ Group Policy enforces the global settings
 | `restrictacl` = `yes` | process ACL |
 | `readonly` = `yes` | read-only settings store, no host key stored |
 | `agentwmcopydata` = `no` | agent pipes only |
+| `weakcrypto` = `refuse` | a connection that would use an algorithm below the warning line, or is open to the Terrapin attack, ends instead of the confirmation |
 | `agentpipewait` | busy pipe wait |
 | `pipeclients` = `trusted`, subkey `TrustedAgents` | kageant serves known programs only |
 | `ConfirmKeyUse`, `HelloConfirm`, `BlockForwardedChanges`, `AllowWmCopyData` | kageant |

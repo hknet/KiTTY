@@ -644,6 +644,14 @@
 ;    key authentication.
 ;agentwmcopydata=yes
 
+; weakcrypto: what happens when a connection would use an algorithm below
+;    the warning line of the session's Kex, Host keys or Cipher list, or
+;    is open to the Terrapin attack. prompt (the default): a confirmation.
+;    refuse: the terminal, klink, kscp and ksftp end the connection.
+;    Application -> Security, group SSH key authentication. Also a Group
+;    Policy.
+;weakcrypto=prompt
+
 ; notes: the application notification - one note this installation shows to
 ;    whoever starts KiTTY++. The first window every KiTTY++ process opens (the
 ;    terminal, the launcher, the configuration window) raises it in the small

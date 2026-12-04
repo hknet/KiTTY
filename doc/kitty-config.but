@@ -3403,6 +3403,22 @@ installation, as \c{agentwmcopydata} in \c{kitty.ini}. A Group Policy can
 set it (\q{Use window messages when no agent pipe exists (Pageant before
 0.75)}).
 
+\q{Algorithms below the warning line:}, \q{Prompt} by default. With
+\q{Refuse}, a terminal window, klink, kscp and ksftp end a connection
+that would use an algorithm below the warning line of the session's Kex,
+Host keys or Cipher list, instead of the confirmation. The same holds for
+the Terrapin confirmation (\k{config-ssh-kex-strict}). The Terminal
+Window's Event Log (and standard error of klink, kscp and ksftp) shows
+one line:
+
+\c Refused: the first host key type supported by the server is ssh-rsa,
+\c below the warning line (weakcrypto=refuse)
+
+The session's lists still decide which algorithms are above the line. It
+is stored per installation, as \c{weakcrypto} in \c{kitty.ini}
+(\c{prompt} or \c{refuse}). A Group Policy can set it (\q{Algorithms
+below the warning line}): the setting is then greyed.
+
 \q{Diagnostics}, at the bottom of the panel: \q{Extra tracing in the
 Terminal Window's Event Log} logs session lookups, the automatic
 command, key remappings and the helper command lines - it traces more

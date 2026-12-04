@@ -600,6 +600,18 @@ static void kitty_agent_pipe_busy(unsigned seconds)
 /* ssh/transport2.c (declared in ssh.h, which this file does not include) */
 extern bool ssh_pq_warning_ansi;
 extern bool ssh_weak_split_hint_to_stderr;
+extern bool (*ssh_weakcrypto_refuse_hook)(void);
+
+/* [KiTTY] weakcrypto: refuse ends a connection that would prompt for an
+ * algorithm below the warning line (ssh/transport2.c). A policy holds it
+ * through ReadParameterN. Read at each prompt, so a change applies to the
+ * next connection. */
+static bool kitty_weakcrypto_refuse(void)
+{
+    char cfg[16];
+    return ReadParameterN(KI_SECTION_KITTY, KI_WEAKCRYPTO, cfg, sizeof(cfg)) &&
+           stricmp(cfg, "refuse") == 0;
+}
 
 /* [KiTTY] agentwmcopydata: window messages when no agent pipe exists, yes
  * unless the value is no. A policy holds it through ReadParameterN. */
@@ -628,6 +640,7 @@ void kitty_install_agent_check(void)
     ssh_pq_warning_ansi = true;
     /* the split-out upgrade hint: the Event Log only, never the terminal */
     ssh_weak_split_hint_to_stderr = false;
+    ssh_weakcrypto_refuse_hook = kitty_weakcrypto_refuse;
 }
 
 /*

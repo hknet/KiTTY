@@ -86,9 +86,22 @@ static void console_wm_off(void)
     fflush(stderr);
 }
 
+/* [KiTTY] weakcrypto as kitty.exe reads it (kitty_win.c): refuse ends a
+ * connection instead of the weak-crypto prompt (ssh/transport2.c). Installed
+ * here because this is the console tools' one install point for the hooks
+ * that read kitty.exe's global settings. */
+extern bool (*ssh_weakcrypto_refuse_hook)(void);
+static bool console_weakcrypto_refuse(void)
+{
+    char v[16];
+    kitty_console_global_read(KI_WEAKCRYPTO, v, sizeof(v));
+    return stricmp(v, "refuse") == 0;
+}
+
 void kitty_agentcheck_install_console(const char *program)
 {
     console_program = program;
+    ssh_weakcrypto_refuse_hook = console_weakcrypto_refuse;
     agent_serving_check_hook = console_check;
     agent_pipe_wait_hook = console_pipe_wait;
     agent_pipe_busy_hook = console_pipe_busy;

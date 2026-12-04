@@ -1406,6 +1406,11 @@ extern bool ssh_pq_warning_ansi;
  * 0.85.1.24 (ssh/transport2.c) also goes to standard error. kitty.exe
  * clears it: there the hint is an Event Log line only. */
 extern bool ssh_weak_split_hint_to_stderr;
+/* KiTTY: [KiTTY] weakcrypto=refuse (also a Group Policy): true ends the
+ * connection where an algorithm below the warning line, or the Terrapin
+ * warning, would prompt. NULL or false: prompt as before. kitty.exe and the
+ * console tools install it (kitty_win.c, kitty_agentcheck_console.c). */
+extern bool (*ssh_weakcrypto_refuse_hook)(void);
 extern const pq_kemalg ssh_mlkem512;
 extern const pq_kemalg ssh_mlkem768;
 extern const pq_kemalg ssh_mlkem1024;

@@ -1184,6 +1184,10 @@
 /* [KiTTY] agentwmcopydata (agent-client.c agent_query, agent_exists) */
 #define KT_SECURITY_AGENT_WMCOPYDATA                 "Use window messages when no agent pipe exists (Pageant before 0.75): " \
         "logins and agent forwarding"
+/* [KiTTY] weakcrypto (ssh/transport2.c kitty_weakcrypto_refused) */
+#define KT_SECURITY_WEAKCRYPTO                       "Algorithms below the warning line:"
+#define KT_SECURITY_WEAKCRYPTO_PROMPT                "Prompt"
+#define KT_SECURITY_WEAKCRYPTO_REFUSE                "Refuse"
 #define KT_SECURITY_WINDOWS_SUPPORTED_FEATURES       "Windows: supported features"
 #define KT_SECURITY_NOTIFY_UNSUPPORTED_LIBS          "Report missing Windows features in terminal"
 #define KT_SECURITY_MISSING_CAN_LIMIT                "Missing libraries can limit:"

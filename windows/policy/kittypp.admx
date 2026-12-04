@@ -313,6 +313,16 @@
       <enabledValue><string>yes</string></enabledValue>
       <disabledValue><string>no</string></disabledValue>
     </policy>
+    <policy name="WeakCrypto" class="Both" displayName="$(string.WeakCrypto)" explainText="$(string.WeakCrypto_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.WeakCrypto)">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <enum id="WeakCrypto_Value" valueName="weakcrypto" required="true">
+          <item displayName="$(string.WeakCrypto_WeakCryptoPrompt)"><value><string>prompt</string></value></item>
+          <item displayName="$(string.WeakCrypto_WeakCryptoRefuse)"><value><string>refuse</string></value></item>
+        </enum>
+      </elements>
+    </policy>
     <policy name="AgentLog" class="Both" displayName="$(string.AgentLog)" explainText="$(string.AgentLog_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="AgentLog">
       <parentCategory ref="AgentLog" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
@@ -565,6 +575,16 @@
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
       <enabledValue><string>yes</string></enabledValue>
       <disabledValue><string>no</string></disabledValue>
+    </policy>
+    <policy name="WeakCrypto_Recommended" class="Both" displayName="$(string.WeakCrypto_Recommended)" explainText="$(string.WeakCrypto_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.WeakCrypto_Recommended)">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <enum id="WeakCrypto_Value" valueName="weakcrypto" required="true">
+          <item displayName="$(string.WeakCrypto_WeakCryptoPrompt)"><value><string>prompt</string></value></item>
+          <item displayName="$(string.WeakCrypto_WeakCryptoRefuse)"><value><string>refuse</string></value></item>
+        </enum>
+      </elements>
     </policy>
     <policy name="AgentLog_Recommended" class="Both" displayName="$(string.AgentLog_Recommended)" explainText="$(string.AgentLog_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="AgentLog">
       <parentCategory ref="AgentLog_Rec" />

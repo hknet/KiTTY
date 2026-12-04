@@ -1039,6 +1039,8 @@ When every instance of the SSH agent's pipe is taken, a terminal window, klink, 
 
 **Agent pipes only.** *"Use window messages when no agent pipe exists (Pageant before 0.75): logins and agent forwarding"* (`[KiTTY] agentwmcopydata`, on by default, also a Group Policy) switched off: the terminal, klink, kscp and ksftp use agent pipes only. A program that holds only the "Pageant" window then counts as no agent. When such a window is there, the Terminal Window's Event Log and the `-v` output of klink, kscp and ksftp show one line. kageant's forwarding to other agents is not affected.
 
+**Refuse weak algorithms.** *"Algorithms below the warning line:"* (`[KiTTY] weakcrypto`, `prompt` by default, also a Group Policy) set to *Refuse*: where a connection would use an algorithm below the warning line of the session's Kex, Host keys or Cipher list, or is open to the Terrapin attack, the terminal, klink, kscp and ksftp end it instead of prompting. The Terminal Window's Event Log and standard error of the console tools show the reason (`Refused: ... (weakcrypto=refuse)`). The lists are per session, so this setting is how an administrator keeps users from accepting weak algorithms.
+
 **How to enable:** **Application > Security**, group *SSH key authentication*, *"Busy agent pipe: wait up to, in seconds (0 = no wait)"*. Stored per installation (`[KiTTY] agentpipewait` in `kitty.ini`). The Group Policy "Busy agent pipe: maximum wait (seconds)" sets it for every user.
 
 (no screenshot)

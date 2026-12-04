@@ -54,7 +54,7 @@ RETIRED: dict[str, str] = {}
 # baseline's release, or a policy of the baseline has a later release there.
 SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
          "AgentPipeWait": "0.85.1.23", "LeavePageantWindow": "0.85.1.24",
-         "AgentWmCopyData": "0.85.1.24",
+         "AgentWmCopyData": "0.85.1.24", "WeakCrypto": "0.85.1.24",
          "ForwardTargets": "0.85.1.24", "ForwardHolders": "0.85.1.24",
          "ForwardListWait": "0.85.1.24", "ForwardSignWait": "0.85.1.24"}
 FIRST = "0.85.1.22"
@@ -263,6 +263,11 @@ add("AgentWmCopyData", "agentwmcopydata", "KiTTYpp", "boolstr", None,
     "Use window messages when no agent pipe exists (Pageant before 0.75)",
     "If you enable this policy setting, or do not configure it, the terminal, klink, kscp and ksftp send agent requests by window messages to the program holding the \"Pageant\" window when no agent pipe exists (Pageant before 0.75, KeeAgent in its window mode): for logins and for agent forwarding. If you disable this policy setting, they use agent pipes only: a program that holds only the Pageant window counts as no agent. kageant's forwarding to other agents is not affected.\n\n"
     "Registry value: agentwmcopydata (REG_SZ).", True)
+add("WeakCrypto", "weakcrypto", "KiTTYpp", "enum_str",
+    [("WeakCryptoPrompt", "prompt"), ("WeakCryptoRefuse", "refuse")],
+    "Algorithms below the warning line",
+    "Refuse ends a connection that would use an algorithm below the warning line of the session's lists, instead of prompting. It applies to the terminal, klink, kscp and ksftp. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line. If you do not configure this policy setting, the user's setting applies (default Prompt).\n\n"
+    "Registry value: weakcrypto (REG_SZ).", True)
 add("AgentLog", "AgentLog", "AgentLog", B, None,
     "Enable the agent log",
     "If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by \"Agent log destination\".\n\n"
@@ -296,6 +301,7 @@ ENUM_TEXT = {
     "AutoEncOff": "Off", "AutoEncDefault": "Keys without their own timeout", "AutoEncEnforce": "All keys",
     "WinLockKeep": "No action", "WinLockLock": "Lock the agent", "WinLockReencrypt": "Re-encrypt the keys",
     "SinkFile": "File", "SinkEventLog": "Windows Event Log", "SinkBoth": "File and Windows Event Log",
+    "WeakCryptoPrompt": "Prompt", "WeakCryptoRefuse": "Refuse",
 }
 CATS = [
     ("KiTTYpp", None, "KiTTY++"),

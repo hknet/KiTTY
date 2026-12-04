@@ -98,6 +98,12 @@ static SeatPromptResult ssh2_transport_confirm_weak_crypto_primitive(
     const void *alg, WeakCryptoReason wcr);
 static void kitty_weak_split_hint(struct ssh2_transport_state *s,
                                   const char *name);
+static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
+                                     const char *type, const char *name,
+                                     WeakCryptoReason wcr);
+/* KiTTY: the reason a connection ends under [KiTTY] weakcrypto=refuse */
+#define KITTY_WEAKCRYPTO_REFUSED \
+    "Algorithm below the warning line refused (weakcrypto=refuse)"
 
 static const char *const kexlist_descr[NKEXLIST] = {
     "key exchange algorithm",
@@ -1705,11 +1711,17 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
             /* Use the special warning prompt that lets us provide
              * a list of better algorithms */
             kitty_weak_split_hint(s, s->hostkey_alg->ssh_id);
-            sgrowarray(betteralgs, bettersize, nbetter);
-            betteralgs[nbetter] = NULL;
-            s->spr = confirm_weak_cached_hostkey(
-                ppl_get_iseat(&s->ppl), s->hostkey_alg->ssh_id, betteralgs,
-                ssh2_transport_dialog_callback, s);
+            if (kitty_weakcrypto_refused(s, "host key type",
+                                         s->hostkey_alg->ssh_id,
+                                         WCR_BELOW_THRESHOLD)) {
+                s->spr = SPR_SW_ABORT(KITTY_WEAKCRYPTO_REFUSED);
+            } else {
+                sgrowarray(betteralgs, bettersize, nbetter);
+                betteralgs[nbetter] = NULL;
+                s->spr = confirm_weak_cached_hostkey(
+                    ppl_get_iseat(&s->ppl), s->hostkey_alg->ssh_id,
+                    betteralgs, ssh2_transport_dialog_callback, s);
+            }
             sfree(betteralgs);
         } else {
             /* If none exist, use the more general 'weak crypto'
@@ -2708,6 +2720,8 @@ static SeatPromptResult ssh2_transport_confirm_weak_crypto_primitive(
 
     if (wcr == WCR_BELOW_THRESHOLD)
         kitty_weak_split_hint(s, name);
+    if (kitty_weakcrypto_refused(s, type, name, wcr))
+        return SPR_SW_ABORT(KITTY_WEAKCRYPTO_REFUSED);
 
     return confirm_weak_crypto_primitive(
         ppl_get_iseat(&s->ppl), type, name, ssh2_transport_dialog_callback,
@@ -2723,6 +2737,45 @@ static SeatPromptResult ssh2_transport_confirm_weak_crypto_primitive(
  * and ksftp, on standard error before the prompt or the -batch refusal.
  */
 bool ssh_weak_split_hint_to_stderr = true;
+
+/* klink, kscp and ksftp: the line straight to standard error, flushed. The
+ * seat's output queue is not used: the fatal error that follows a refusal
+ * ends the process before that queue is written out (measured: of two lines
+ * queued just before the end, the second was lost). */
+static void kitty_weak_line_to_stderr(const char *line)
+{
+    if (!ssh_weak_split_hint_to_stderr)
+        return;
+    fprintf(stderr, "%s\n", line);
+    fflush(stderr);
+}
+
+/*
+ * KiTTY: [KiTTY] weakcrypto=refuse (also a Group Policy). Where KiTTY++
+ * would prompt for an algorithm below the warning line, or for the Terrapin
+ * vulnerability, the connection ends instead. One line gives the reason: in the
+ * Event Log and, in klink, kscp and ksftp, on standard error.
+ */
+bool (*ssh_weakcrypto_refuse_hook)(void) = NULL;
+
+static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
+                                     const char *type, const char *name,
+                                     WeakCryptoReason wcr)
+{
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    if (!ssh_weakcrypto_refuse_hook || !ssh_weakcrypto_refuse_hook())
+        return false;
+    char *line = (wcr == WCR_BELOW_THRESHOLD) ?
+        dupprintf("Refused: the first %s supported by the server is %s, "
+                  "below the warning line (weakcrypto=refuse)",
+                  type, name ? name : "?") :
+        dupprintf("Refused: the %s %s is open to the Terrapin attack "
+                  "(weakcrypto=refuse)", type, name ? name : "?");
+    ppl_logevent("%s", line);
+    kitty_weak_line_to_stderr(line);
+    sfree(line);
+    return true;
+}
 
 static void kitty_weak_split_hint(struct ssh2_transport_state *s,
                                   const char *name)
@@ -2743,7 +2796,7 @@ static void kitty_weak_split_hint(struct ssh2_transport_state *s,
         { "aes192-cbc", "AES-CBC (SSH-2 only)", "Cipher" },
         { "aes128-cbc", "AES-CBC (SSH-2 only)", "Cipher" },
     };
-    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent, ppl_printf */
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
     if (!name)
         return;
     for (size_t i = 0; i < lenof(splits); i++) {
@@ -2754,8 +2807,7 @@ static void kitty_weak_split_hint(struct ssh2_transport_state *s,
             "entry \"%s\" on the %s panel",
             name, splits[i].entry, splits[i].panel);
         ppl_logevent("%s", line);
-        if (ssh_weak_split_hint_to_stderr)
-            ppl_printf("%s\r\n", line);
+        kitty_weak_line_to_stderr(line);
         sfree(line);
         return;
     }
