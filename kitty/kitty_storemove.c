@@ -895,25 +895,41 @@ static void ksm_unstage(char *stage)
     sfree(stage);
 }
 
-/* Salt + verifier for the copy, so that it unlocks with the password its
- * sessions were wrapped with - and prompts for it only from then on. */
-static int ksm_mint_master_state(const char *dir, const char *pass)
+/* KDF + verifier for the copy, so that it unlocks with the password its
+ * sessions were wrapped with - and prompts for it only from then on. The
+ * KDF is the one the export wrote the copy's passwords with (bkdf), so they
+ * open with the store key. A copy without passwords gets a new one. The
+ * verifier is self-contained (it holds the KDF). MasterPwSalt holds the
+ * tag again. */
+static int ksm_mint_master_state(const char *dir, const char *pass,
+                                 const kmpw_kdf *bkdf,
+                                 const unsigned char *bkey)
 {
-    unsigned char salt[KITTY_MPW_SALT_LEN], key[KITTY_MPW_DERIVED_LEN];
+    unsigned char key[KITTY_MPW_DERIVED_LEN];
+    kmpw_kdf kdf;
     char *sec = dupprintf("%s\\Security", dir);
-    char *sb, *vb;
+    char *sb, *vb = NULL, *m1;
     int ok = 0;
     kitty_store_acl_mkdir(sec);
-    kitty_mpw_random_salt(salt, sizeof(salt));
-    kitty_mpw_derive(pass, salt, sizeof(salt), key);
-    sb = ksec_b64_encode(salt, sizeof(salt));
-    vb = kitty_mpw_protect(kitty_mpw_verify_token(), key);
+    if (bkdf) {
+        kdf = *bkdf;
+        memcpy(key, bkey, sizeof(key));
+    } else
+        kitty_mpw_new_kdf(pass, &kdf, key);
+    sb = kmpw_kdf_to_b64(&kdf);
+    m1 = kitty_mpw_protect(kitty_mpw_verify_token(), key);
+    if (m1) {
+        vb = kmpw_value_compose2(m1, &kdf);
+        smemclr(m1, strlen(m1));
+        sfree(m1);
+    }
     if (sb && vb)
-        ok = ksm_write_text(sec, "MasterPwSalt", sb) &&
-             ksm_write_text(sec, "MasterPwVerifier", vb);
+        ok = ksm_write_text(sec, "MasterPwVerifier", vb) &&
+             ksm_write_text(sec, "MasterPwSalt", sb);
     if (sb) free(sb);
-    if (vb) sfree(vb);
+    if (vb) free(vb);
     smemclr(key, sizeof(key));
+    smemclr(&kdf, sizeof(kdf));
     sfree(sec);
     return ok;
 }
@@ -926,6 +942,10 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
     char *sessdir = dupprintf("%s\\Sessions", dir);
     char *ini = dupprintf("%s\\" KSM_INI, dir);
     char *skips = NULL;
+    /* the KDF and key the copy's passwords were wrapped with */
+    kmpw_kdf bkdf;
+    unsigned char bkey[KITTY_MPW_DERIVED_LEN];
+    int have_bkey = 0;
     /* the summary grows as it needs: it holds the folder and the lists of
      * what was left out, and a fixed 2048 bytes cut it */
     strbuf *msg = strbuf_new();
@@ -963,6 +983,7 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
      * and the summary lists it */
     r->fail += kitty_bundle_wrap_failed();
     skips = kitty_bundle_wrap_report();
+    have_bkey = !dpapi && ksec_bundle_wrap_key(&bkdf, bkey);
     kitty_clear_bundle_context();
     ksm_bundle_to_store_layout(dir, &r->fail);
     /* the manual order of every folder, as .kittyorder files of the copy */
@@ -1014,7 +1035,11 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
     }
 
     /* the copy's own master-password state */
-    if (!dpapi && !ksm_mint_master_state(dir, pw)) r->fail++;
+    if (!dpapi && !ksm_mint_master_state(dir, pw, have_bkey ? &bkdf : NULL,
+                                         bkey))
+        r->fail++;
+    smemclr(bkey, sizeof(bkey));
+    smemclr(&bkdf, sizeof(bkdf));
 
     /* kitty.ini: every global, then the layout of the copy */
     kitty_store_acl_new_file(ini);   /* a new kitty.ini: the store's rights */

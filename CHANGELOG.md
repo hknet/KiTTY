@@ -113,6 +113,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   Windows Hello keep 8 MiB and about 100 ms: their passphrase is a random
   secret. On a slow machine, lower the values in kittygen under
   **Key > Parameters for saving key files...**.
+- **Master password**: its key comes from Argon2id at 64 MiB of memory and
+  about 500 ms, instead of 8 MiB and 13 passes. Every value stores its
+  cost (`MPW2:` with a 25-byte tag). A portable store set up before moves
+  at the first unlock with the master password: its passwords are written
+  again at the new cost. KiTTY++ 0.85.1.23 and older then report a wrong
+  master password for that store and change nothing in it. `.ktx` exports
+  made before keep the old cost: export again to raise it.
 
 ### Fixed
 

@@ -37,6 +37,16 @@
 void  kitty_mpw_derive(const char *passphrase,
                        const unsigned char *salt, int saltlen,
                        unsigned char derived[KITTY_MPW_DERIVED_LEN]);
+/* The derivation a KDF tag names; 1 derived, 0 refused (out of bounds). */
+#include "kitty_mpw_value.h"
+int   kitty_mpw_derive_kdf(const char *passphrase, const kmpw_kdf *k,
+                           unsigned char derived[KITTY_MPW_DERIVED_LEN]);
+/* A new KDF (64 MiB, passes measured to about 500 ms) and its key. */
+void  kitty_mpw_new_kdf(const char *passphrase, kmpw_kdf *k,
+                        unsigned char derived[KITTY_MPW_DERIVED_LEN]);
+#ifdef KITTY_SELFTEST_HOOKS
+void  kitty_mpw_selftest_new_cost(unsigned mem, unsigned ms);
+#endif
 /* CSPRNG bytes (for the per-store master salt). */
 void  kitty_mpw_random_salt(unsigned char *salt, int len);
 /* plaintext -> malloc'd "MPW1:<base64>" (sfree). Empty plaintext still encrypts. */

@@ -213,9 +213,13 @@ removed: \c{SaveWindowPos}, \c{OSC52WarnBeforeClipboardSync},
 \c{Password} and \c{ProxyPassword} start with a marker, in a file
 escaped as \c{MPW2%3A}, \c{DPAPI1%3A}; both spellings are read.
 
-\b \c{MPW2:<salt>.<payload>}: master password, self-contained (base64
-Argon2id salt, a dot, AES-256-CBC with HMAC). Opens on any PC with the
-master password alone.
+\b \c{MPW2:<tag>.<payload>}: master password, self-contained (base64
+Argon2id tag, a dot, AES-256-CBC with HMAC). Opens on any PC with the
+master password alone. Since 0.85.1.24 the tag holds the cost and the
+salt (25 bytes): 64 MiB of memory, the passes measured to about 500 ms
+when the master password was set up. Before, the tag was the salt alone
+(16 bytes) at 8 MiB and 13 passes. KiTTY++ 0.85.1.23 and older read a
+value with a 25-byte tag as locked and keep it.
 
 \b \c{MPW1:<payload>}: master password, salt in the store's
 \c{Security\\MasterPwSalt}. Read, no longer written.
@@ -242,10 +246,20 @@ Windows cannot encrypt it (DPAPI) - each reported.
 
 \H{folderstore-security} Security
 
-Written once, when a master password is first set up:
-\c{Security\\MasterPwSalt} (base64 Argon2id salt) and
-\c{Security\\MasterPwVerifier} (a fixed text in \c{MPW1:} form). Neither
-holds a password or the key.
+Written when a master password is first set up, then once more when
+the store moves to the current cost: \c{Security\\MasterPwSalt} (base64
+Argon2id tag) and \c{Security\\MasterPwVerifier} (a fixed text in
+\c{MPW2:} form, with the tag in it). Neither holds a password or the
+key.
+
+\b A store set up before 0.85.1.24 (an \c{MPW1:} verifier, 8 MiB and 13
+passes) moves to the current cost at the first unlock with the master
+password: every value under its old salt is written again under a new
+tag, then \c{MasterPwVerifier} is replaced. A value that cannot be
+written stops the move: the next unlock tries again. KiTTY++
+0.85.1.23 and older report a wrong master password for a moved store and
+change nothing in it. \c{.ktx} exports made before keep the old cost:
+export again to raise it.
 
 \b With \c{MasterPwVerifier} present and the policy \c{master}, the
 configuration window and the launcher prompt for the master password at

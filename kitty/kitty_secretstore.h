@@ -14,6 +14,7 @@
 #define KITTY_SECRETSTORE_H
 #include "putty.h"
 #include "kitty_storage.h"   /* KITTY_SECRET_*_MARK, KSEC_HIVE_* */
+#include "kitty_mpw_value.h"   /* kmpw_kdf: the registered derivation takes it */
 
 const char *kitty_mpw_verify_token(void); /* master-password verifier plaintext */
 /* Import from another store: open one MPW2 value with a given passphrase.
@@ -102,6 +103,10 @@ char *kitty_secret_wrap_export(const char *plaintext, int what, const char *wher
 /* Wrap/unwrap under an explicit passphrase as a self-contained MPW2 value
  * (fresh salt per wrap, embedded), touching no store state. */
 char *ksec_wrap_with_passphrase(const char *plaintext, const char *passphrase);
+/* The KDF and key the running export wrote with (1), or 0 when it wrote no
+ * password. Read before kitty_clear_bundle_context: a portable copy takes
+ * them as its store's, so its values open with the store key. */
+int ksec_bundle_wrap_key(kmpw_kdf *k, unsigned char key[64]);
 int   ksec_unwrap_with_passphrase(const char *stored, const char *passphrase,
                                   char **out);
 
@@ -132,7 +137,7 @@ void kitty_mpw_consume_cmdline_switch(char *cl);   /* -launcher / -manage: "-mpw
 HANDLE kitty_mpw_export_inherit_blob(const char *prefix, char *tok, size_t toklen);
 char *kitty_mpw_import_inherit_blob(char *p);
 int kitty_mpw_startup_unlock(void);
-void kitty_register_mpw_crypto( void (*derive)(const char *, const unsigned char *, int, unsigned char *), char *(*protect)(const char *, const unsigned char *), int (*unprotect)(const char *, const unsigned char *, char **), void (*randsalt)(unsigned char *, int));
+void kitty_register_mpw_crypto( int (*derive)(const char *, const kmpw_kdf *, unsigned char *), char *(*protect)(const char *, const unsigned char *), int (*unprotect)(const char *, const unsigned char *, char **), void (*newkdf)(const char *, kmpw_kdf *, unsigned char *));
 int kitty_secret_is_marked(const char *stored);
 int kitty_secret_unwrap(const char *stored, char **out);
 char *kitty_secret_wrap_current_backend(const char *plaintext);

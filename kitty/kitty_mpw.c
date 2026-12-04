@@ -48,6 +48,84 @@ void kitty_mpw_derive(const char *passphrase,
     strbuf_free(sb);
 }
 
+/* The derivation a KDF tag names (kitty_mpw_value.h). A tag from a file is
+ * bounded when it is parsed. The bounds are checked here again, together
+ * with argon2_params_bad, before Argon2 runs. 1 derived, 0 refused (the
+ * output is cleared). */
+int kitty_mpw_derive_kdf(const char *passphrase, const kmpw_kdf *k,
+                         unsigned char derived[KITTY_MPW_DERIVED_LEN])
+{
+    strbuf *sb;
+    char *bad;
+    ptrlen empty = PTRLEN_LITERAL("");
+
+    memset(derived, 0, KITTY_MPW_DERIVED_LEN);
+    if (!passphrase || !k)
+        return 0;
+    if (k->v3 && (k->mem < KMPW_V3_MEM_MIN || k->mem > KMPW_V3_MEM_MAX ||
+                  k->passes < KMPW_V3_PASSES_MIN ||
+                  k->passes > KMPW_V3_PASSES_MAX))
+        return 0;
+    bad = argon2_params_bad(k->mem, k->passes, MPW_ARGON_PARALLEL,
+                            KITTY_MPW_DERIVED_LEN, strlen(passphrase),
+                            KMPW_SALT_LEN, 0, 0);
+    if (bad) {
+        sfree(bad);
+        return 0;
+    }
+    sb = strbuf_new_nm();
+    argon2(Argon2id, k->mem, k->passes, MPW_ARGON_PARALLEL,
+           KITTY_MPW_DERIVED_LEN,
+           make_ptrlen(passphrase, strlen(passphrase)),
+           make_ptrlen(k->salt, KMPW_SALT_LEN), empty, empty, sb);
+    memcpy(derived, sb->u, KITTY_MPW_DERIVED_LEN);
+    strbuf_free(sb);
+    return 1;
+}
+
+/* The cost of a new tag. Tests lower it (KITTY_SELFTEST_HOOKS): a store
+ * test derives dozens of keys. */
+static unsigned g_new_mem = KMPW_NEW_MEM, g_new_ms = KMPW_NEW_MS;
+#ifdef KITTY_SELFTEST_HOOKS
+void kitty_mpw_selftest_new_cost(unsigned mem, unsigned ms)
+{
+    g_new_mem = mem;
+    g_new_ms = ms;
+}
+#endif
+
+/* A new KDF (fresh salt, 64 MiB, the passes measured on this machine to
+ * about 500 ms, at least KMPW_NEW_PASSES_MIN) and the key it derives from
+ * passphrase. Runs once per store setup or export, never per value. */
+void kitty_mpw_new_kdf(const char *passphrase, kmpw_kdf *k,
+                       unsigned char derived[KITTY_MPW_DERIVED_LEN])
+{
+    strbuf *sb = strbuf_new_nm();
+    ptrlen empty = PTRLEN_LITERAL("");
+    uint32_t passes = 0;
+
+    memset(k, 0, sizeof(*k));
+    k->v3 = 1;
+    k->mem = g_new_mem;
+    kitty_mpw_random_salt(k->salt, KMPW_SALT_LEN);
+    argon2_choose_passes(Argon2id, k->mem, g_new_ms, &passes,
+                         MPW_ARGON_PARALLEL, KITTY_MPW_DERIVED_LEN,
+                         make_ptrlen(passphrase, strlen(passphrase)),
+                         make_ptrlen(k->salt, KMPW_SALT_LEN), empty, empty,
+                         sb);
+    if (passes >= KMPW_NEW_PASSES_MIN && passes <= KMPW_V3_PASSES_MAX) {
+        k->passes = passes;
+        memcpy(derived, sb->u, KITTY_MPW_DERIVED_LEN);
+    } else {
+        /* a slow machine stops below the minimum, a very fast one above
+         * what a reader accepts: derive again at the bound */
+        k->passes = passes < KMPW_NEW_PASSES_MIN ? KMPW_NEW_PASSES_MIN
+                                                 : KMPW_V3_PASSES_MAX;
+        kitty_mpw_derive_kdf(passphrase, k, derived);
+    }
+    strbuf_free(sb);
+}
+
 /* random_read() asserts random_active > 0. The GUI only references the global
  * PRNG when a connection starts, but MPW salt/IV generation happens earlier, at
  * config-box Save time (creating a master password), so the PRNG may be idle
@@ -149,12 +227,12 @@ int kitty_mpw_unprotect(const char *stored,
  * tool that LINKS this file gets master-password support without touching its
  * main(); tools that don't link it leave MPW unavailable (-> DPAPI fallback). */
 extern void kitty_register_mpw_crypto(
-    void (*)(const char *, const unsigned char *, int, unsigned char *),
+    int  (*)(const char *, const kmpw_kdf *, unsigned char *),
     char *(*)(const char *, const unsigned char *),
     int  (*)(const char *, const unsigned char *, char **),
-    void (*)(unsigned char *, int));
+    void (*)(const char *, kmpw_kdf *, unsigned char *));
 static void __attribute__((constructor)) kitty_mpw_autoreg(void)
 {
-    kitty_register_mpw_crypto(kitty_mpw_derive, kitty_mpw_protect,
-                              kitty_mpw_unprotect, kitty_mpw_random_salt);
+    kitty_register_mpw_crypto(kitty_mpw_derive_kdf, kitty_mpw_protect,
+                              kitty_mpw_unprotect, kitty_mpw_new_kdf);
 }

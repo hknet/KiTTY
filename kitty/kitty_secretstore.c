@@ -127,18 +127,20 @@ int kitty_portable_password_dpapi(void)
 /* For a store minted elsewhere (a portable copy): the token its verifier
  * must decrypt to. */
 const char *kitty_mpw_verify_token(void) { return KSEC_MPW_VERIFY; }
-static void (*g_mpw_derive)(const char *, const unsigned char *, int, unsigned char *) = NULL;
+/* derive: the key of a KDF tag (0 = refused, out of bounds). newkdf: a
+ * new tag at the current cost and its key (kitty_mpw.c). */
+static int  (*g_mpw_derive)(const char *, const kmpw_kdf *, unsigned char *) = NULL;
 static char *(*g_mpw_protect)(const char *, const unsigned char *) = NULL;
 static int  (*g_mpw_unprotect)(const char *, const unsigned char *, char **) = NULL;
-static void (*g_mpw_randsalt)(unsigned char *, int) = NULL;
+static void (*g_mpw_newkdf)(const char *, kmpw_kdf *, unsigned char *) = NULL;
 void kitty_register_mpw_crypto(
-    void (*derive)(const char *, const unsigned char *, int, unsigned char *),
+    int  (*derive)(const char *, const kmpw_kdf *, unsigned char *),
     char *(*protect)(const char *, const unsigned char *),
     int  (*unprotect)(const char *, const unsigned char *, char **),
-    void (*randsalt)(unsigned char *, int))
+    void (*newkdf)(const char *, kmpw_kdf *, unsigned char *))
 {
     g_mpw_derive = derive; g_mpw_protect = protect;
-    g_mpw_unprotect = unprotect; g_mpw_randsalt = randsalt;
+    g_mpw_unprotect = unprotect; g_mpw_newkdf = newkdf;
 }
 
 /* ---- the master key and the supplied passphrase at rest -------------------
@@ -312,12 +314,12 @@ char *kitty_mpw2_unprotect_with_passphrase(const char *stored, const char *passp
     char *res = NULL;
     return ksec_unwrap_with_passphrase(stored, passphrase, &res) ? res : NULL;
 }
-static unsigned char g_mpw_salt[KSEC_MPW_SALTLEN]; /* store salt, cached at unlock */
-static int   g_mpw_salt_valid = 0;
+static kmpw_kdf g_mpw_kdf;             /* the store's KDF, cached at unlock */
+static int   g_mpw_salt_valid = 0;     /* g_mpw_kdf holds it */
 /* one-slot cache for a FOREIGN salt (imported MPW2 from another store), so a
  * bulk import derives/prompts once, not per session */
 static ksec_keyslot  g_mpw_fkey;
-static unsigned char g_mpw_fsalt[KSEC_MPW_SALTLEN];
+static kmpw_kdf g_mpw_fkdf;
 static int   g_mpw_f_valid = 0;
 static int mpw_fkey_get(unsigned char *out)
 {
@@ -376,8 +378,24 @@ void kitty_set_bundle_import(int on) { g_bundle_import = (on != 0); }
 static int   g_bundle_store_form = 0;
 void kitty_set_bundle_store_form(int on) { g_bundle_store_form = (on != 0); }
 int kitty_bundle_store_form(void) { return g_bundle_store_form; }
+/* One KDF and key per bundle passphrase: an export derives once, not once
+ * per password (the cost is about half a second). wrap: the KDF this
+ * export writes with. open: the last KDF an import opened with. Both are
+ * dropped with the passphrase. */
+static ksec_keyslot g_bundle_wkey, g_bundle_okey;
+static kmpw_kdf g_bundle_wkdf, g_bundle_okdf;
+static int g_bundle_w_valid = 0, g_bundle_o_valid = 0;
+static void ksec_bundle_keys_clear(void)
+{
+    mpw_slot_clear(&g_bundle_wkey);
+    mpw_slot_clear(&g_bundle_okey);
+    memset(&g_bundle_wkdf, 0, sizeof(g_bundle_wkdf));
+    memset(&g_bundle_okdf, 0, sizeof(g_bundle_okdf));
+    g_bundle_w_valid = g_bundle_o_valid = 0;
+}
 void kitty_set_bundle_passphrase(const char *pass)
 {
+    ksec_bundle_keys_clear();
     if (g_bundle_pass) {
         smemclr(g_bundle_pass, strlen(g_bundle_pass));
         free(g_bundle_pass);
@@ -515,18 +533,57 @@ static int mpw_state_set(const char *name, const char *val)
  * stored before (KT_MPW_STORE_FAILED_FMT). */
 static void (*g_mpw_store_failed)(const char *reason) = NULL;
 void kitty_set_master_pw_store_failed(void (*fn)(const char *reason)) { g_mpw_store_failed = fn; }
-static int mpw_load_salt(unsigned char salt[KSEC_MPW_SALTLEN])
+/* The store's KDF. A self-contained verifier (MPW2 form, written since
+ * 0.85.1.24) holds it. An older store has the salt alone in MasterPwSalt.
+ * 1 found. */
+static int mpw_load_kdf(kmpw_kdf *k, const char *ver)
 {
-    char *b = mpw_state_get("MasterPwSalt");
+    kmpw_value v;
+    char *b;
+    int ok;
+    if (ver && kmpw_value_parse(ver, &v) == 1 && v.kind == KMPW_V2) {
+        *k = v.kdf;
+        kmpw_value_free(&v);
+        return 1;
+    }
+    b = mpw_state_get("MasterPwSalt");
     if (!b) return 0;
-    int n = 0; unsigned char *d = ksec_b64_decode(b, &n);
+    ok = kmpw_kdf_from_b64(b, k);
     free(b);
-    if (!d || n != KSEC_MPW_SALTLEN) { if (d) free(d); return 0; }
-    memcpy(salt, d, KSEC_MPW_SALTLEN); free(d); return 1;
+    return ok;
 }
 
-/* Derive (and cache) the master key. creating=1 (a save) may generate the salt +
- * verifier; creating=0 (a load) requires an existing store. Returns 1 if unlocked. */
+/* The verifier opens with key to the token: MPW1 (an older store) or the
+ * self-contained MPW2 form. A form this build cannot read fails. */
+static int mpw_verifier_opens(const char *ver, const unsigned char *key)
+{
+    kmpw_value v;
+    char *vpt = NULL;
+    int good = 0;
+    if (!ver || !g_mpw_unprotect || kmpw_value_parse(ver, &v) != 1)
+        return 0;
+    good = (g_mpw_unprotect(v.m1, key, &vpt) == 1 && vpt &&
+            !strcmp(vpt, KSEC_MPW_VERIFY));
+    if (vpt) { smemclr(vpt, strlen(vpt)); sfree(vpt); }
+    kmpw_value_free(&v);
+    return good;
+}
+
+/* A verifier for KDF k and its key, self-contained (malloc'd, or NULL). */
+static char *mpw_make_verifier(const kmpw_kdf *k, const unsigned char *key)
+{
+    char *m1 = g_mpw_protect ? g_mpw_protect(KSEC_MPW_VERIFY, key) : NULL;
+    char *res = m1 ? kmpw_value_compose2(m1, k) : NULL;
+    if (m1) { smemclr(m1, strlen(m1)); sfree(m1); }
+    return res;
+}
+
+static void mpw_migrate_store(const char *pass);
+
+/* Derive (and cache) the master key. creating=1 (a save) may generate the KDF +
+ * verifier. creating=0 (a load) requires an existing store. Returns 1 if unlocked.
+ * A store at the cost of 0.85.1.23 and before is moved to the current cost
+ * right after an unlock with the passphrase (mpw_migrate_store). */
 static int mpw_ensure_unlocked(int creating)
 {
     g_mpw_setup_failed_reported = 0;             /* a new save reports for itself */
@@ -536,52 +593,49 @@ static int mpw_ensure_unlocked(int creating)
      * supplied non-interactively. Leaves the value locked; the next explicit
      * load/show/connect runs with defer cleared and prompts then. */
     if (g_mpw_defer && !g_mpw_passphrase) return 0;
-    if (!g_mpw_derive || !g_mpw_protect || !g_mpw_unprotect || !g_mpw_randsalt) {
-        kitty_pwdebug("mpw unlock: crypto not linked (d=%d p=%d u=%d r=%d)",
+    if (!g_mpw_derive || !g_mpw_protect || !g_mpw_unprotect || !g_mpw_newkdf) {
+        kitty_pwdebug("mpw unlock: crypto not linked (d=%d p=%d u=%d n=%d)",
                       g_mpw_derive != NULL, g_mpw_protect != NULL,
-                      g_mpw_unprotect != NULL, g_mpw_randsalt != NULL);
+                      g_mpw_unprotect != NULL, g_mpw_newkdf != NULL);
         return 0;                                /* MPW crypto not linked in this tool */
     }
 
-    unsigned char salt[KSEC_MPW_SALTLEN];
+    kmpw_kdf kdf;
     unsigned char key[KSEC_MPW_KEYLEN];
-    int have_salt = mpw_load_salt(salt);
     char *ver = mpw_state_get("MasterPwVerifier");    /* malloc'd (ksec_dup) or NULL */
-    int first_time = (!have_salt || !ver);
+    int have_kdf = mpw_load_kdf(&kdf, ver);
+    int first_time = (!have_kdf || !ver);
+    char *okpass = NULL;
 
     /* A load (creating==0) needs an existing store; nothing to unlock otherwise. */
     if (!creating && first_time) { if (ver) free(ver); return 0; }
-    /* readonly=yes: no master password is set up (its salt and verifier
+    /* readonly=yes: no master password is set up (its KDF and verifier
      * would have to be stored) - locked, without a prompt */
     if (first_time && kitty_store_readonly()) { if (ver) free(ver); return 0; }
 
     /* ONE prompt per process: if a preceding decrypt already derived the
-     * key for THIS store's salt (foreign-salt cache), and it validates against
+     * key for THIS store's KDF (foreign-key cache), and it validates against
      * the stored verifier, promote it to the unlocked key instead of prompting
      * again. This is what makes open-proxy -> save -> connect (all MPW2 in the
-     * same store) prompt only on the first step. Salt-matched + verifier-checked,
-     * so a genuinely foreign (imported, different-password) key can't slip in. */
-    if (ver && have_salt && g_mpw_f_valid &&
-        !memcmp(g_mpw_fsalt, salt, KSEC_MPW_SALTLEN) && mpw_fkey_get(key)) {
-        char *vpt = NULL; int rv = g_mpw_unprotect(ver, key, &vpt);
-        int good = (rv == 1 && vpt && !strcmp(vpt, KSEC_MPW_VERIFY));
-        if (vpt) { smemclr(vpt, strlen(vpt)); sfree(vpt); }
-        if (good) {
+     * same store) prompt only on the first step. KDF-matched + verifier-checked,
+     * so a genuinely foreign (imported, different-password) key can't slip in.
+     * No passphrase here: an older store moves to the current cost at the
+     * next unlock that prompts. */
+    if (ver && have_kdf && g_mpw_f_valid &&
+        kmpw_kdf_equal(&g_mpw_fkdf, &kdf) && mpw_fkey_get(key)) {
+        if (mpw_verifier_opens(ver, key)) {
             mpw_slot_put(&g_mpw_key, key);
             smemclr(key, sizeof(key));
-            memcpy(g_mpw_salt, salt, KSEC_MPW_SALTLEN);
+            g_mpw_kdf = kdf;
             g_mpw_salt_valid = 1; g_mpw_unlocked = 1;
             free(ver); return 1;
         }
         smemclr(key, sizeof(key));
     }
 
-    if (!have_salt)                              /* first-time setup: mint a salt */
-        g_mpw_randsalt(salt, KSEC_MPW_SALTLEN);
-    /* NOTE: the minted salt is NOT persisted here. It is written together
-     * with the verifier below, only once the user has actually set a master
-     * password - cancelling the setup prompt must leave no state behind
-     * (no Security\ dir in a portable tree the user said no to). */
+    /* NOTE: a first-time KDF is NOT persisted before the user has set a
+     * master password - cancelling the setup prompt must leave no state
+     * behind (no Security\ dir in a portable tree whose setup was cancelled). */
 
     /* A non-interactive passphrase (-masterpwfile/API) gets a single try; an
      * interactive prompt gets a few, re-prompting on a wrong master password. */
@@ -600,37 +654,44 @@ static int mpw_ensure_unlocked(int creating)
             }
             break;
         }
-        g_mpw_derive(pass, salt, KSEC_MPW_SALTLEN, key);
-        smemclr(pass, strlen(pass)); free(pass);
 
-        if (ver) {                               /* verify against the stored token */
-            char *vpt = NULL; int rv = g_mpw_unprotect(ver, key, &vpt);
-            ok = (rv == 1 && vpt && !strcmp(vpt, KSEC_MPW_VERIFY));
-            if (vpt) { smemclr(vpt, strlen(vpt)); sfree(vpt); } /* snew'd by kitty_mpw */
+        if (!first_time) {                       /* verify against the stored token */
+            ok = g_mpw_derive(pass, &kdf, key) && mpw_verifier_opens(ver, key);
             if (!ok) { smemclr(key, sizeof(key)); wrong++; } /* wrong: re-prompt */
-        } else {                                 /* first time: persist salt + verifier */
-            /* The master password exists only once BOTH are stored. It used
-             * to count as set either way, so a failed write left a store
-             * whose next start prompted for a NEW master password - with the
-             * values saved now needing the old one - and nothing reported it. */
-            int stored = 1;
+        } else {                                 /* first time: persist the verifier */
+            /* The master password exists once its verifier is stored: the
+             * verifier is self-contained and holds the KDF. A salt without
+             * a verifier (the half of an older build's setup) is kept, so a
+             * value wrapped under it still opens. A failed write used to
+             * count as set either way, so the next start prompted for a NEW
+             * master password - with the values saved now needing the old
+             * one - and nothing reported it. */
+            int stored;
             DWORD err = 0;
-            if (!have_salt) {
-                char *sb = ksec_b64_encode(salt, KSEC_MPW_SALTLEN);
-                stored = sb && mpw_state_set("MasterPwSalt", sb);
-                if (!stored) err = sb ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
-                if (sb) free(sb);
-                if (stored) have_salt = 1;
+            if (have_kdf)
+                stored = g_mpw_derive(pass, &kdf, key);
+            else {
+                g_mpw_newkdf(pass, &kdf, key);
+                stored = 1;
             }
             if (stored) {
-                char *vb = g_mpw_protect(KSEC_MPW_VERIFY, key); /* snew'd by kitty_mpw */
+                char *vb = mpw_make_verifier(&kdf, key);
                 stored = vb && mpw_state_set("MasterPwVerifier", vb);
                 if (!stored) err = vb ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
-                if (vb) sfree(vb);
+                if (vb) free(vb);
+            }
+            if (stored && !have_kdf) {
+                /* the tag again, for a reader of the folder: the verifier
+                 * holds it already, so a failure here changes nothing */
+                char *sb = kmpw_kdf_to_b64(&kdf);
+                if (!sb || !mpw_state_set("MasterPwSalt", sb))
+                    kitty_pwdebug("mpw setup: MasterPwSalt not written");
+                if (sb) free(sb);
             }
             if (!stored) {
-                kitty_pwdebug("mpw setup: salt/verifier not stored (error %lu)", (unsigned long)err);
+                kitty_pwdebug("mpw setup: verifier not stored (error %lu)", (unsigned long)err);
                 smemclr(key, sizeof(key));
+                smemclr(pass, strlen(pass)); free(pass);
                 mpw_decline();                   /* no further setup prompts this run */
                 g_mpw_setup_declined = 1;        /* no master password exists */
                 if (g_mpw_store_failed) {
@@ -641,16 +702,24 @@ static int mpw_ensure_unlocked(int creating)
             }
             ok = 1;
         }
+        if (ok)
+            okpass = pass;                       /* for the move to the current cost */
+        else {
+            smemclr(pass, strlen(pass)); free(pass);
+        }
     }
 
     if (ver) free(ver);
     if (ok) {
         mpw_slot_put(&g_mpw_key, key);
         smemclr(key, sizeof(key));
-        memcpy(g_mpw_salt, salt, KSEC_MPW_SALTLEN);
+        g_mpw_kdf = kdf;
         g_mpw_salt_valid = 1;
         g_mpw_unlocked = 1;
         g_mpw_setup_declined = 0;
+        if (!kdf.v3)
+            mpw_migrate_store(okpass);
+        if (okpass) { smemclr(okpass, strlen(okpass)); free(okpass); }
         return 1;
     }
     kitty_pwdebug("mpw unlock FAILED: first_time=%d supplied=%d prompt=%d declined=%d",
@@ -668,15 +737,14 @@ static int mpw_ensure_unlocked(int creating)
     return 0;
 }
 
-/* Unprotect an "MPW1:..." payload whose Argon2id salt is KNOWN (embedded in an
- * MPW2 value). The derived key is salt-specific, so this works for values from
+/* Unprotect an "MPW1:..." payload whose KDF is KNOWN (named by an MPW2
+ * value). The derived key is KDF-specific, so this works for values from
  * ANY store - the unlocked store key and one foreign key are cached; otherwise
  * the passphrase (from -masterpwfile/API, else a bounded prompt) is derived
- * against the given salt and validated by the envelope's own HMAC.
+ * with the given KDF and validated by the envelope's own HMAC.
  * Returns 1 + snew'd plaintext in *outp, else 0. */
-static int mpw_unprotect_with_salt(const char *m1blob,
-                                   const unsigned char salt[KSEC_MPW_SALTLEN],
-                                   char **outp)
+static int mpw_unprotect_with_kdf(const char *m1blob, const kmpw_kdf *kdf,
+                                  char **outp)
 {
     *outp = NULL;
     if (!g_mpw_derive || !g_mpw_unprotect) return 0;
@@ -684,17 +752,25 @@ static int mpw_unprotect_with_salt(const char *m1blob,
      * the right key, and it must be tried BEFORE anything that could prompt for
      * the master password - importing must never raise a master-password
      * dialog. The envelope's HMAC authenticates the attempt, so a wrong guess
-     * simply fails through to the normal route. */
+     * simply fails through to the normal route. The key of the bundle's KDF
+     * is kept: a bundle's values share one. */
     if (g_bundle_pass) {
         unsigned char bkey[KSEC_MPW_KEYLEN];
-        g_mpw_derive(g_bundle_pass, salt, KSEC_MPW_SALTLEN, bkey);
-        int bok = (g_mpw_unprotect(m1blob, bkey, outp) == 1 && *outp);
+        int have = 0, bok;
+        if (g_bundle_o_valid && kmpw_kdf_equal(&g_bundle_okdf, kdf))
+            have = mpw_slot_get(&g_bundle_okey, bkey);
+        if (!have && g_mpw_derive(g_bundle_pass, kdf, bkey)) {
+            have = 1;
+            mpw_slot_put(&g_bundle_okey, bkey);
+            g_bundle_okdf = *kdf;
+            g_bundle_o_valid = 1;
+        }
+        bok = have && (g_mpw_unprotect(m1blob, bkey, outp) == 1 && *outp);
         smemclr(bkey, sizeof(bkey));
         if (bok) return 1;
         if (*outp) { sfree(*outp); *outp = NULL; }
     }
-    if (g_mpw_unlocked && g_mpw_salt_valid &&
-        !memcmp(salt, g_mpw_salt, KSEC_MPW_SALTLEN)) {
+    if (g_mpw_unlocked && g_mpw_salt_valid && kmpw_kdf_equal(kdf, &g_mpw_kdf)) {
         unsigned char k[KSEC_MPW_KEYLEN];
         if (mpw_key_get(k)) {
             int got = (g_mpw_unprotect(m1blob, k, outp) == 1 && *outp);
@@ -703,7 +779,7 @@ static int mpw_unprotect_with_salt(const char *m1blob,
         }
         if (*outp) { sfree(*outp); *outp = NULL; }
     }
-    if (g_mpw_f_valid && !memcmp(salt, g_mpw_fsalt, KSEC_MPW_SALTLEN)) {
+    if (g_mpw_f_valid && kmpw_kdf_equal(kdf, &g_mpw_fkdf)) {
         unsigned char k[KSEC_MPW_KEYLEN];
         if (mpw_fkey_get(k)) {
             int got = (g_mpw_unprotect(m1blob, k, outp) == 1 && *outp);
@@ -734,11 +810,11 @@ static int mpw_unprotect_with_salt(const char *m1blob,
             return 0;
         }
         unsigned char key[KSEC_MPW_KEYLEN];
-        g_mpw_derive(pass, salt, KSEC_MPW_SALTLEN, key);
+        int derived = g_mpw_derive(pass, kdf, key);
         smemclr(pass, strlen(pass)); free(pass);
-        if (g_mpw_unprotect(m1blob, key, outp) == 1 && *outp) {
+        if (derived && g_mpw_unprotect(m1blob, key, outp) == 1 && *outp) {
             mpw_slot_put(&g_mpw_fkey, key);
-            memcpy(g_mpw_fsalt, salt, KSEC_MPW_SALTLEN);
+            g_mpw_fkdf = *kdf;
             g_mpw_f_valid = 1;
             smemclr(key, sizeof(key));
             return 1;
@@ -759,14 +835,15 @@ static int mpw_unprotect_with_salt(const char *m1blob,
 
 /* Compose a self-contained "MPW2:<b64 salt>.<payload>" from an "MPW1:..." blob
  * and the salt it was derived with. malloc'd, or NULL. */
-static char *mpw2_compose(const char *m1blob, const unsigned char salt[KSEC_MPW_SALTLEN])
+static char *mpw2_compose(const char *m1blob, const kmpw_kdf *k)
 {
-    return kmpw_value_compose2(m1blob, salt);
+    return kmpw_value_compose2(m1blob, k);
 }
 
 /* Wrap `plaintext` under an EXPLICIT passphrase, as a self-contained MPW2 value
- * (fresh salt minted per call and embedded in the result), so it unlocks
- * anywhere from that passphrase alone. This is what an export bundle needs.
+ * (a new KDF tag embedded in the result, one per export bundle, kept while
+ * its passphrase is set), so it unlocks anywhere from that passphrase alone.
+ * This is what an export bundle needs.
  *
  * Persists NOTHING: no MasterPwSalt, no MasterPwVerifier, no writes to the
  * g_mpw_* store state and no touching of the key caches. That is the entire
@@ -776,21 +853,44 @@ static char *mpw2_compose(const char *m1blob, const unsigned char salt[KSEC_MPW_
  * the wrap fails. */
 char *ksec_wrap_with_passphrase(const char *plaintext, const char *passphrase)
 {
-    unsigned char salt[KSEC_MPW_SALTLEN], key[KSEC_MPW_KEYLEN];
+    kmpw_kdf kdf;
+    unsigned char key[KSEC_MPW_KEYLEN];
     char *m1, *res = NULL;
+    int have = 0;
     if (!plaintext || !passphrase || !passphrase[0]) return NULL;
-    if (!g_mpw_derive || !g_mpw_protect || !g_mpw_randsalt) return NULL;
-    g_mpw_randsalt(salt, KSEC_MPW_SALTLEN);
-    g_mpw_derive(passphrase, salt, KSEC_MPW_SALTLEN, key);
+    if (!g_mpw_newkdf || !g_mpw_protect) return NULL;
+    /* An export's passwords share one KDF and key (the bundle's own
+     * passphrase): one derivation per export, not one per password. */
+    if (g_bundle_pass && !strcmp(passphrase, g_bundle_pass) &&
+        g_bundle_w_valid && mpw_slot_get(&g_bundle_wkey, key)) {
+        kdf = g_bundle_wkdf;
+        have = 1;
+    }
+    if (!have) {
+        g_mpw_newkdf(passphrase, &kdf, key);
+        if (g_bundle_pass && !strcmp(passphrase, g_bundle_pass)) {
+            mpw_slot_put(&g_bundle_wkey, key);
+            g_bundle_wkdf = kdf;
+            g_bundle_w_valid = 1;
+        }
+    }
     m1 = g_mpw_protect(plaintext, key);          /* "MPW1:..." (snew'd) */
     if (m1) {
-        res = mpw2_compose(m1, salt);
+        res = mpw2_compose(m1, &kdf);
         smemclr(m1, strlen(m1));
         sfree(m1);
     }
     smemclr(key, sizeof(key));
-    smemclr(salt, sizeof(salt));
+    smemclr(&kdf, sizeof(kdf));
     return res;
+}
+
+int ksec_bundle_wrap_key(kmpw_kdf *k, unsigned char key[KSEC_MPW_KEYLEN])
+{
+    if (!g_bundle_w_valid || !mpw_slot_get(&g_bundle_wkey, key))
+        return 0;
+    *k = g_bundle_wkdf;
+    return 1;
 }
 
 /* Unwrap a self-contained MPW2 value with an EXPLICIT passphrase. Touches no
@@ -808,8 +908,8 @@ int ksec_unwrap_with_passphrase(const char *stored, const char *passphrase,
     if (v.kind == KMPW_V2) {
         unsigned char key[KSEC_MPW_KEYLEN];
         char *pt = NULL;
-        g_mpw_derive(passphrase, v.salt, KSEC_MPW_SALTLEN, key);
-        if (g_mpw_unprotect(v.m1, key, &pt) == 1 && pt) {   /* HMAC authenticates it */
+        if (g_mpw_derive(passphrase, &v.kdf, key) &&
+            g_mpw_unprotect(v.m1, key, &pt) == 1 && pt) {   /* HMAC authenticates it */
             *out = ksec_dup(pt);
             ok = (*out != NULL);
         }
@@ -894,11 +994,13 @@ static void ksec_refuse_dpapi(void)
 #endif
 #define KMPW_INHERIT_MAGIC 0x57504D4Bu   /* 'KMPW' */
 
+/* version 2: the KDF in place of the 16-byte salt (0.85.1.24). A version 1
+ * blob of an older parent is not taken and the child prompts. */
 struct kmpw_inherit_blob {
     unsigned magic ;
     unsigned version ;
     unsigned wrapped ;                       /* 1 = key is CryptProtectMemory'd */
-    unsigned char salt[KSEC_MPW_SALTLEN] ;
+    kmpw_kdf kdf ;
     unsigned char key[KSEC_MPW_KEYLEN] ;     /* KEYLEN is a multiple of the 16-byte block */
 } ;
 
@@ -915,24 +1017,20 @@ static void kmpw_consume(HANDLE fm, unsigned sz) {
     struct kmpw_inherit_blob *b = (struct kmpw_inherit_blob*)MapViewOfFile(fm, FILE_MAP_READ, 0, 0, sz) ;
     if (b) {
         struct kmpw_inherit_blob loc ; memcpy(&loc, b, sizeof(loc)) ; UnmapViewOfFile(b) ;
-        int ok = (loc.magic==KMPW_INHERIT_MAGIC && loc.version==1) ;
+        int ok = (loc.magic==KMPW_INHERIT_MAGIC && loc.version==2) ;
         if (ok && loc.wrapped) ok = kmpw_mem("CryptUnprotectMemory", loc.key, KSEC_MPW_KEYLEN) ;
         if (ok) {
-            unsigned char salt[KSEC_MPW_SALTLEN] ;
+            kmpw_kdf kdf ;
             char *ver = mpw_state_get("MasterPwVerifier") ;
             int trust = 1 ;
-            if (mpw_load_salt(salt) && ver && g_mpw_unprotect) {   /* store readable -> verify */
-                trust = 0 ;
-                if (!memcmp(salt, loc.salt, KSEC_MPW_SALTLEN)) {
-                    char *vpt=NULL ;
-                    if (g_mpw_unprotect(ver, loc.key, &vpt)==1 && vpt && !strcmp(vpt,KSEC_MPW_VERIFY)) trust = 1 ;
-                    if (vpt) { smemclr(vpt,strlen(vpt)) ; sfree(vpt) ; }
-                }
+            if (ver && mpw_load_kdf(&kdf, ver) && g_mpw_unprotect) {   /* store readable -> verify */
+                trust = kmpw_kdf_equal(&kdf, &loc.kdf) &&
+                        mpw_verifier_opens(ver, loc.key) ;
             }
             if (ver) free(ver) ;
             if (trust) {
                 mpw_slot_put(&g_mpw_key, loc.key) ;   /* wrapped for this process */
-                memcpy(g_mpw_salt, loc.salt, KSEC_MPW_SALTLEN) ;
+                g_mpw_kdf = loc.kdf ;
                 g_mpw_salt_valid = 1 ; g_mpw_unlocked = 1 ;
             }
         }
@@ -953,8 +1051,8 @@ HANDLE kitty_mpw_export_inherit_blob(const char *prefix, char *tok, size_t tokle
     if (tok && toklen) tok[0] = '\0' ;
     if (!store_is_file() || !g_mpw_unlocked || !g_mpw_salt_valid) return NULL ;
     struct kmpw_inherit_blob blob ; memset(&blob, 0, sizeof(blob)) ;
-    blob.magic = KMPW_INHERIT_MAGIC ; blob.version = 1 ;
-    memcpy(blob.salt, g_mpw_salt, KSEC_MPW_SALTLEN) ;
+    blob.magic = KMPW_INHERIT_MAGIC ; blob.version = 2 ;
+    blob.kdf = g_mpw_kdf ;
     /* unwrapped from this process's protection, wrapped for the logon */
     if (!mpw_key_get(blob.key)) { smemclr(&blob,sizeof(blob)) ; return NULL ; }
     blob.wrapped = kmpw_mem("CryptProtectMemory", blob.key, KSEC_MPW_KEYLEN) ;
@@ -1099,7 +1197,7 @@ static char *ksec_protect_portable_x(const char *plaintext, int *locked)
                 /* Wrap as self-contained MPW2 (salt embedded) so the value
                  * stays unlockable away from this store's Security\/registry
                  * salt. */
-                char *res = g_mpw_salt_valid ? mpw2_compose(mb, g_mpw_salt) : NULL;
+                char *res = g_mpw_salt_valid ? mpw2_compose(mb, &g_mpw_kdf) : NULL;
                 sfree(mb);
                 if (res) return res;
                 /* MPW2 build failed (salt b64 OOM) -> do NOT persist bare
@@ -1272,7 +1370,7 @@ int ksec_unprotect(const char *stored, char **out)
         kmpw_value v;
         if (kmpw_value_parse(stored, &v) == 1) {
             char *pt = NULL;
-            int rv = mpw_unprotect_with_salt(v.m1, v.salt, &pt); /* snew'd */
+            int rv = mpw_unprotect_with_kdf(v.m1, &v.kdf, &pt); /* snew'd */
             kmpw_value_free(&v);
             if (rv == 1 && pt) {
                 char *res = ksec_dup(pt);
@@ -1348,7 +1446,7 @@ int ksec_stored_keeps(const char *stored, const char *plaintext, int portable)
             return 0;
         if (kmpw_value_parse(stored, &v) != 1)
             return 0;
-        if (!memcmp(v.salt, g_mpw_salt, KSEC_MPW_SALTLEN)) {
+        if (kmpw_kdf_equal(&v.kdf, &g_mpw_kdf)) {
             unsigned char k[KSEC_MPW_KEYLEN];
             if (mpw_key_get(k)) {
                 if (g_mpw_unprotect(v.m1, k, &pt) == 1 && pt)
@@ -1674,6 +1772,271 @@ static int ksf_dir_has_mpw(const char *dir)
     return ksf_dir_has_mpw_depth(dir, 0);
 }
 
+/* ---- the move of a store to the current cost (MPW3) ----------------------
+ * A store set up before 0.85.1.24 derives its key with 8 MiB and 13 passes
+ * and names no cost. At the first unlock with the passphrase it moves to a
+ * new KDF (64 MiB, passes measured to about 500 ms):
+ *
+ *   1. under Security\migrate.lock (one process at a time, another one
+ *      skips and the next unlock tries again)
+ *   2. every session and proxy file: a value under the old KDF (MPW1, or
+ *      MPW2 with it in the tag) is opened with the old key and written as MPW2
+ *      under the new KDF. Values of other KDFs stay as they are.
+ *   3. only when every such value was written: the new verifier, then the
+ *      new tag in MasterPwSalt. Until then the old state stays - an MPW1
+ *      value needs the old salt.
+ *
+ * Values are self-contained, so a stop between 2 and 3 leaves values the
+ * same passphrase opens. A rerun finds them done. Builds up to
+ * 0.85.1.23 read the new verifier as a wrong master password and a new
+ * value as locked. They change neither. Read-only, registry and non-master
+ * stores are not moved. */
+struct mpw_mig {
+    const kmpw_kdf *oldkdf;
+    const unsigned char *oldkey;
+    const kmpw_kdf *newkdf;
+    const unsigned char *newkey;
+    int failed;                       /* values not moved */
+    int moved;                        /* values moved */
+    /* the current file: keys to set, with their new values */
+    int n, cap;
+    char **keys, **vals;
+};
+
+/* val under the old KDF -> *out (malloc'd, the value under the new one):
+ * 1 moved, 0 not ours, -1 ours and not moved. */
+static int mpw_mig_value(struct mpw_mig *m, const char *val, char **out)
+{
+    kmpw_value v;
+    char *pt = NULL, *m1, *res = NULL;
+    int r;
+    *out = NULL;
+    r = kmpw_value_parse(val, &v);
+    if (r != 1)
+        return 0;                     /* not a master-password value, or malformed */
+    if (v.kind == KMPW_V2 && !kmpw_kdf_equal(&v.kdf, m->oldkdf)) {
+        kmpw_value_free(&v);
+        return 0;                     /* another KDF: left as it is */
+    }
+    if (g_mpw_unprotect(v.m1, m->oldkey, &pt) != 1 || !pt) {
+        int kind = v.kind;
+        if (pt) sfree(pt);
+        kmpw_value_free(&v);
+        /* MPW1 under another store's salt cannot be told apart: only an MPW2
+         * with the old KDF in its tag that does not open counts as a failure */
+        return kind == KMPW_V2 ? -1 : 0;
+    }
+    kmpw_value_free(&v);
+    m1 = g_mpw_protect(pt, m->newkey);
+    smemclr(pt, strlen(pt)); sfree(pt);
+    if (m1) {
+        res = kmpw_value_compose2(m1, m->newkdf);
+        smemclr(m1, strlen(m1)); sfree(m1);
+    }
+    if (!res)
+        return -1;
+    *out = res;
+    return 1;
+}
+
+static void mpw_mig_collect(const char *key, const char *val, void *ctx)
+{
+    struct mpw_mig *m = (struct mpw_mig *)ctx;
+    char *nv = NULL;
+    int r;
+    if (!key || !val || kmpw_value_kind(val) == KMPW_NONE)
+        return;
+    r = mpw_mig_value(m, val, &nv);
+    if (r < 0) {
+        m->failed++;
+        return;
+    }
+    if (r == 0)
+        return;
+    if (m->n == m->cap) {
+        m->cap = m->cap ? m->cap * 2 : 8;
+        m->keys = sresize(m->keys, m->cap, char *);
+        m->vals = sresize(m->vals, m->cap, char *);
+    }
+    m->keys[m->n] = dupstr(key);
+    m->vals[m->n] = nv;
+    m->n++;
+}
+
+static char *mpw_mig_read_all(const char *path, size_t *len)
+{
+    FILE *fp = fopen(path, "rb");
+    long n;
+    char *buf;
+    *len = 0;
+    if (!fp) return NULL;
+    if (fseek(fp, 0, SEEK_END) != 0 || (n = ftell(fp)) < 0 ||
+        n > 4L * 1024 * 1024) {
+        fclose(fp);
+        return NULL;
+    }
+    rewind(fp);
+    buf = snewn((size_t)n + 1, char);
+    *len = fread(buf, 1, (size_t)n, fp);
+    buf[*len] = '\0';
+    fclose(fp);
+    return buf;
+}
+
+static void mpw_mig_file(struct mpw_mig *m, const char *path, int classic)
+{
+    struct ksf_item *h;
+    char *before, *after;
+    size_t blen, alen;
+    int i, failed0 = m->failed;
+
+    if (!ksf_text_has_mpw(path))
+        return;
+    before = mpw_mig_read_all(path, &blen);
+    h = before ? ksf_load(path) : NULL;
+    if (!h) {
+        m->failed++;
+        if (before) { smemclr(before, blen); sfree(before); }
+        return;
+    }
+    m->n = 0;
+    ksf_list_foreach(h, mpw_mig_collect, m);
+    if (m->n && m->failed == failed0) {
+        for (i = 0; i < m->n; i++)
+            ksf_list_set(&h, m->keys[i], m->vals[i]);
+        /* another process saved the file meanwhile: its save stays, the
+         * next unlock moves it */
+        after = mpw_mig_read_all(path, &alen);
+        if (!after || alen != blen || memcmp(before, after, blen))
+            m->failed++;
+        else if (!(classic ? ksf_save_classic(path, h) : ksf_save(path, h)))
+            m->failed++;
+        else
+            m->moved += m->n;
+        if (after) { smemclr(after, alen); sfree(after); }
+    }
+    for (i = 0; i < m->n; i++) {
+        sfree(m->keys[i]);
+        smemclr(m->vals[i], strlen(m->vals[i]));
+        free(m->vals[i]);
+    }
+    m->n = 0;
+    ksf_list_free(h);
+    smemclr(before, blen);
+    sfree(before);
+}
+
+static void mpw_mig_dir(struct mpw_mig *m, const char *dir, int classic,
+                        int depth)
+{
+    char *pat;
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    if (!dir) return;
+    pat = dupprintf("%s\\*", dir);
+    h = FindFirstFileA(pat, &fd);
+    sfree(pat);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        char *path;
+        /* as ksf_dir_has_mpw_depth: no dot entries, no junctions */
+        if (fd.cFileName[0] == '.' ||
+            ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+             (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)))
+            continue;
+        path = dupprintf("%s\\%s", dir, fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (depth < 24)
+                mpw_mig_dir(m, path, classic, depth + 1);
+        } else
+            mpw_mig_file(m, path, classic);
+        sfree(path);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+static void mpw_migrate_store(const char *pass)
+{
+    struct mpw_mig m;
+    kmpw_kdf oldkdf, newkdf, curkdf;
+    unsigned char oldkey[KSEC_MPW_KEYLEN], newkey[KSEC_MPW_KEYLEN];
+    char *sec, *lockpath, *ver, *vb, *sb, *prox;
+    HANDLE lock;
+
+    if (!pass || !pass[0] || !store_is_file() || kitty_store_readonly() ||
+        g_portable_pw_mode != KITTY_PORTABLE_PW_MASTER ||
+        !g_mpw_salt_valid || g_mpw_kdf.v3 || !g_mpw_newkdf)
+        return;
+    sec = portable_subdir_path(KSEC_MPW_SUBDIR);
+    if (!sec) return;
+    lockpath = dupprintf("%s\\migrate.lock", sec);
+    sfree(sec);
+    lock = CreateFileA(lockpath, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    sfree(lockpath);
+    if (lock == INVALID_HANDLE_VALUE) {
+        kitty_pwdebug("mpw move: another process holds the lock, not now");
+        return;
+    }
+
+    /* Another process may have moved the store meanwhile: take its KDF. */
+    ver = mpw_state_get("MasterPwVerifier");
+    if (ver && mpw_load_kdf(&curkdf, ver) && curkdf.v3) {
+        if (g_mpw_derive(pass, &curkdf, newkey) &&
+            mpw_verifier_opens(ver, newkey)) {
+            mpw_slot_put(&g_mpw_key, newkey);
+            g_mpw_kdf = curkdf;
+            kitty_pwdebug("mpw move: done by another process, its KDF taken");
+        }
+        smemclr(newkey, sizeof(newkey));
+        free(ver);
+        CloseHandle(lock);
+        return;
+    }
+    if (ver) free(ver);
+
+    oldkdf = g_mpw_kdf;
+    if (!mpw_key_get(oldkey)) {
+        CloseHandle(lock);
+        return;
+    }
+    g_mpw_newkdf(pass, &newkdf, newkey);
+
+    memset(&m, 0, sizeof(m));
+    m.oldkdf = &oldkdf;
+    m.oldkey = oldkey;
+    m.newkdf = &newkdf;
+    m.newkey = newkey;
+    mpw_mig_dir(&m, kitty_session_dir(), 0, 0);
+    prox = portable_proxies_dir();
+    mpw_mig_dir(&m, prox, 1, 0);
+    sfree(prox);
+    sfree(m.keys);
+    sfree(m.vals);
+
+    if (m.failed) {
+        kitty_pwdebug("mpw move: %d values moved, %d not - the old state stays",
+                      m.moved, m.failed);
+    } else {
+        vb = mpw_make_verifier(&newkdf, newkey);
+        if (vb && mpw_state_set("MasterPwVerifier", vb)) {
+            sb = kmpw_kdf_to_b64(&newkdf);
+            if (!sb || !mpw_state_set("MasterPwSalt", sb))
+                kitty_pwdebug("mpw move: MasterPwSalt not written");
+            if (sb) free(sb);
+            mpw_slot_put(&g_mpw_key, newkey);
+            g_mpw_kdf = newkdf;
+            kitty_pwdebug("mpw move: %d values moved, the store is at %u KiB, %u passes",
+                          m.moved, newkdf.mem, newkdf.passes);
+        } else
+            kitty_pwdebug("mpw move: the new verifier was not written - the old state stays");
+        if (vb) free(vb);
+    }
+    smemclr(oldkey, sizeof(oldkey));
+    smemclr(newkey, sizeof(newkey));
+    CloseHandle(lock);
+}
+
 static int store_has_mpw_wrapped_secret(void)
 {
     if (store_is_file()) {
@@ -1714,33 +2077,25 @@ static int reg_base_read(const char *name, char *buf, DWORD bufsz)
  * salt_b64/ver are the archived values; returns 1 if they were adopted. */
 static int mpw_adopt_retired_state(const char *salt_b64, const char *ver)
 {
-    unsigned char salt[KSEC_MPW_SALTLEN];
+    kmpw_kdf kdf;
     unsigned char key[KSEC_MPW_KEYLEN];
-    unsigned char *d;
-    int n = 0, tries, ok = 0, attempt = 0;
+    int tries, ok = 0, attempt = 0;
 
     if (!g_mpw_derive || !g_mpw_unprotect) return 0;
-    d = ksec_b64_decode(salt_b64, &n);
-    if (!d || n != KSEC_MPW_SALTLEN) { if (d) free(d); return 0; }
-    memcpy(salt, d, KSEC_MPW_SALTLEN);
-    free(d);
+    if (!kmpw_kdf_from_b64(salt_b64, &kdf)) return 0;
 
     /* Same retry policy as a normal unlock: one shot for a supplied passphrase,
      * three for an interactive prompt. */
     tries = g_mpw_passphrase ? 1 : KSEC_MPW_TRIES;
     while (tries-- > 0 && !ok) {
-        char *vpt = NULL;
         char *pass = g_mpw_passphrase ? mpw_supplied_dup()
                    : mpw_prompt_call(0, ++attempt);
         if (!pass || !pass[0]) {                   /* cancelled, or no prompt */
             if (pass) { smemclr(pass, strlen(pass)); free(pass); }
             break;
         }
-        g_mpw_derive(pass, salt, KSEC_MPW_SALTLEN, key);
+        ok = g_mpw_derive(pass, &kdf, key) && mpw_verifier_opens(ver, key);
         smemclr(pass, strlen(pass)); free(pass);
-        ok = (g_mpw_unprotect(ver, key, &vpt) == 1 && vpt &&
-              !strcmp(vpt, KSEC_MPW_VERIFY));
-        if (vpt) { smemclr(vpt, strlen(vpt)); sfree(vpt); }
         if (!ok) smemclr(key, sizeof(key));
     }
     if (!ok) {
@@ -1755,7 +2110,7 @@ static int mpw_adopt_retired_state(const char *salt_b64, const char *ver)
     portable_write_text_file(KSEC_MPW_SUBDIR, "MasterPwVerifier", ver);
     mpw_slot_put(&g_mpw_key, key);
     smemclr(key, sizeof(key));
-    memcpy(g_mpw_salt, salt, KSEC_MPW_SALTLEN);
+    g_mpw_kdf = kdf;
     g_mpw_salt_valid = 1;
     g_mpw_unlocked = 1;                 /* prompted once, here - not again */
     kitty_pwdebug("portable MPW migrate: adopted archived master-password state");
@@ -1876,7 +2231,7 @@ static int ksec_wrap_bundle(const char *plaintext, char **out, const char **why)
     }
 #endif
     if (g_bundle_pass) {
-        if (!g_mpw_derive || !g_mpw_protect || !g_mpw_randsalt)
+        if (!g_mpw_newkdf || !g_mpw_protect)
             *why = KT_BUNDLE_WRAP_NOCRYPTO;
         else if (!test_fail)
             *out = ksec_wrap_with_passphrase(plaintext, g_bundle_pass);
