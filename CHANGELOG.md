@@ -41,6 +41,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **Strict key exchange** (the protection against the Terrapin attack): the
+  terminal, klink, kscp and ksftp also offer and recognise the standard
+  names `kex-strict-c` / `kex-strict-s` of draft-ietf-sshm-strict-kex next
+  to OpenSSH's `kex-strict-c-v00@openssh.com` /
+  `kex-strict-s-v00@openssh.com`. A server that uses only the standard names
+  now gets strict key exchange too, instead of the Terrapin warning.
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99

@@ -30,10 +30,21 @@ const static ssh2_macalg *const buggymacs[] = {
 
 const static ptrlen ext_info_c = PTRLEN_DECL_LITERAL("ext-info-c");
 const static ptrlen ext_info_s = PTRLEN_DECL_LITERAL("ext-info-s");
+/*
+ * Strict KEX (the Terrapin countermeasure), draft-ietf-sshm-strict-kex-03
+ * section 3.1: the standard names "kex-strict-c" / "kex-strict-s" and the
+ * pre-standard "-v00@openssh.com" names. Implementations SHOULD offer both
+ * forms. Strict KEX is on when both sides offer the standard form or both
+ * offer the pre-standard form, never when one side offers only the one and
+ * the other side only the other form. We always offer both forms, so any
+ * form the peer offers matches one of ours.
+ */
 const static ptrlen kex_strict_c =
     PTRLEN_DECL_LITERAL("kex-strict-c-v00@openssh.com");
 const static ptrlen kex_strict_s =
     PTRLEN_DECL_LITERAL("kex-strict-s-v00@openssh.com");
+const static ptrlen kex_strict_c_std = PTRLEN_DECL_LITERAL("kex-strict-c");
+const static ptrlen kex_strict_s_std = PTRLEN_DECL_LITERAL("kex-strict-s");
 
 /* Pointer value to store in s->weak_algorithms_consented_to to
  * indicate that the user has accepted the risk of the Terrapin
@@ -966,11 +977,14 @@ static void ssh2_write_kexinit_lists(
                 add_to_commasep_pl(list, kexlists[i].algs[j].name);
         }
         if (i == KEXLIST_KEX && first_time) {
+            /* both strict-KEX forms (see kex_strict_c above) */
             if (our_hostkeys) {        /* we're the server */
                 add_to_commasep_pl(list, ext_info_s);
+                add_to_commasep_pl(list, kex_strict_s_std);
                 add_to_commasep_pl(list, kex_strict_s);
             } else {                   /* we're the client */
                 add_to_commasep_pl(list, ext_info_c);
+                add_to_commasep_pl(list, kex_strict_c_std);
                 add_to_commasep_pl(list, kex_strict_c);
             }
         }
@@ -1227,12 +1241,19 @@ static ScanKexinitsResult ssh2_scan_kexinits(
         *can_send_ext_info = true;
 
     /*
-     * Check whether the other side advertised support for kex-strict.
+     * Check whether the other side advertised support for kex-strict,
+     * in its first KEXINIT only (draft-ietf-sshm-strict-kex-03 section
+     * 3.1: the names MUST be ignored in later ones). Either form counts:
+     * we offered both, so the peer's form always has a match on our side.
      */
-    if (first_time && kexinit_keyword_found(
-            we_are_server ? clists[KEXLIST_KEX] : slists[KEXLIST_KEX],
-            we_are_server ? kex_strict_c : kex_strict_s))
-        *strict_kex = true;
+    if (first_time) {
+        ptrlen peer = we_are_server ? clists[KEXLIST_KEX] : slists[KEXLIST_KEX];
+        if (kexinit_keyword_found(
+                peer, we_are_server ? kex_strict_c_std : kex_strict_s_std) ||
+            kexinit_keyword_found(
+                peer, we_are_server ? kex_strict_c : kex_strict_s))
+            *strict_kex = true;
+    }
 
     if (server_hostkeys) {
         /*
@@ -1338,6 +1359,10 @@ static void filter_outgoing_kexinit(struct ssh2_transport_state *s)
                     searchword = kex_strict_s;
                 else if (ptrlen_eq_ptrlen(oword, kex_strict_s))
                     searchword = kex_strict_c;
+                else if (ptrlen_eq_ptrlen(oword, kex_strict_c_std))
+                    searchword = kex_strict_s_std;
+                else if (ptrlen_eq_ptrlen(oword, kex_strict_s_std))
+                    searchword = kex_strict_c_std;
             }
 
             bool add = false;
