@@ -125,6 +125,35 @@ better, after the confirmation. **Algorithms below the warning line:**
 Group Policy) ends such a connection instead of prompting. The GSSAPI key
 exchange methods are outside every list (below).
 
+### Why these algorithms are below the line
+
+The default place of each algorithm follows the IETF documents, NIST and
+OpenSSH's own decisions. The quotes are verbatim.
+
+| Algorithm | Default place | Source |
+|---|---|---|
+| `diffie-hellman-group1-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.4: "This group1 MODP group with approximately 80 bits of security is too weak to be retained." Table 12: SHOULD NOT |
+| `diffie-hellman-group-exchange-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.4: "The diffie-hellman-group1-sha1 and diffie-hellman-group-exchange-sha1 SHOULD NOT be implemented." |
+| `diffie-hellman-group14-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.4: "MAY be implemented, but should be put at the end of the list". Section 5: "All key exchange methods using the SHA-1 hash are to be considered as deprecated." |
+| `rsa1024-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.3: "This key exchange does NOT meet security requirements. This method MUST NOT be implemented." |
+| `rsa2048-sha256` | above | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.3: "This key exchange meets 112-bit minimum security strength. This method MAY be implemented." Section 5: no forward secrecy |
+| `ssh-rsa` (SHA-1 signature) | below | [RFC 8332](https://www.rfc-editor.org/rfc/rfc8332), section 5.2: "implementations SHOULD start to disable "ssh-rsa" in their default configurations". [OpenSSH 8.8](https://www.openssh.org/txt/release-8.8): chosen-prefix SHA-1 collisions for less than USD 50K ([Leurent, Peyrin 2020](https://eprint.iacr.org/2020/014)) |
+| `ssh-dss` (DSA) | below (new sessions) | [FIPS 186-5](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf), section 4: "This standard no longer approves the DSA for digital signature generation." [OpenSSH 10.0](https://www.openssh.org/txt/release-10.0) removed DSA |
+| AES-CBC | below | [CVE-2008-5161](https://www.cve.org/CVERecord?id=CVE-2008-5161): CBC mode "makes it easier for remote attackers to recover certain plaintext data". [OpenSSH 7.6](https://www.openssh.org/txt/release-7.6): "ssh(1): do not offer CBC ciphers by default." BSI TR-02102-4 recommends AES-GCM and AES-CTR only |
+| 3DES | below (new sessions) | [NIST SP 800-131A Rev. 2](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf), section 2: "After December 31, 2023, three-key TDEA is disallowed for encryption". 64-bit block: [Sweet32](https://sweet32.info/), CVE-2016-2183. [OpenSSH 7.4](https://www.openssh.org/txt/release-7.4): "64-bit block ciphers are not safe in 2016" |
+| Blowfish | below | 64-bit block, as 3DES ([Sweet32](https://sweet32.info/)). [OpenSSH 7.6](https://www.openssh.org/txt/release-7.6) removed it |
+| Arcfour | below | [RFC 8758](https://www.rfc-editor.org/rfc/rfc8758), section 2: "Arcfour (and RC4) has known weaknesses [RFC7465] [RFC8429] and MUST NOT be used." |
+| single DES | below, off by default | 56-bit key, 64-bit block. [CVE-2016-2183](https://www.cve.org/CVERecord?id=CVE-2016-2183): "The DES and Triple DES ciphers", in SSH among other protocols |
+| HMAC-MD5 | below | [RFC 6151](https://www.rfc-editor.org/rfc/rfc6151), section 2: "new protocol designs should not employ HMAC-MD5." [OpenSSH 7.2](https://www.openssh.org/txt/release-7.2) disabled "MD5-based and truncated HMAC algorithms" by default |
+| HMAC-SHA1-96 | below | [OpenSSH 7.2](https://www.openssh.org/txt/release-7.2): "MD5-based and truncated HMAC algorithms" disabled by default |
+| HMAC-SHA1 | above | [RFC 6668](https://www.rfc-editor.org/rfc/rfc6668), section 4: a security strength of 128 bits, "which are considered acceptable key lengths." Still in OpenSSH's default MAC list. BSI TR-02102-4 no longer recommends it since 2020: the strictest configuration (section 3) puts it below the line |
+| ChaCha20-Poly1305, CBC with an `-etm` MAC | above, confirmation without strict key exchange | [CVE-2023-48795](https://www.cve.org/CVERecord?id=CVE-2023-48795) (Terrapin): "an effective attack against SSH's use of ChaCha20-Poly1305 (and CBC with Encrypt-then-MAC)." Strict key exchange stops it |
+
+BSI TR-02102-4 (version 2026-01) lists fewer algorithms than KiTTY++ keeps
+above the line: no Curve25519, no post-quantum hybrid, no ChaCha20, no
+Ed25519, no `rsa-sha2-*`. Its tables recommend, they do not mark the rest
+as weak. The line follows the documents above, not the BSI lists.
+
 ### Kex panel: key exchange
 
 Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
@@ -715,11 +744,13 @@ SSH protocol (IETF):
 - [RFC 4344: The Secure Shell (SSH) Transport Layer Encryption Modes](https://www.rfc-editor.org/rfc/rfc4344)
 - [RFC 5647: AES Galois Counter Mode for the Secure Shell Transport Layer Protocol](https://www.rfc-editor.org/rfc/rfc5647)
 - [RFC 5656: Elliptic Curve Algorithm Integration in the Secure Shell Transport Layer](https://www.rfc-editor.org/rfc/rfc5656)
+- [RFC 6151: Updated Security Considerations for the MD5 Message-Digest and the HMAC-MD5 Algorithms](https://www.rfc-editor.org/rfc/rfc6151)
 - [RFC 6668: SHA-2 Data Integrity Verification for the Secure Shell (SSH) Transport Layer Protocol](https://www.rfc-editor.org/rfc/rfc6668)
 - [RFC 8308: Extension Negotiation in the Secure Shell (SSH) Protocol](https://www.rfc-editor.org/rfc/rfc8308)
 - [RFC 8332: Use of RSA Keys with SHA-256 and SHA-512 in the Secure Shell (SSH) Protocol](https://www.rfc-editor.org/rfc/rfc8332)
 - [RFC 8709: Ed25519 and Ed448 Public Key Algorithms for the Secure Shell (SSH) Protocol](https://www.rfc-editor.org/rfc/rfc8709)
 - [RFC 8731: Secure Shell (SSH) Key Exchange Method Using Curve25519 and Curve448](https://www.rfc-editor.org/rfc/rfc8731)
+- [RFC 8758: Deprecating RC4 in Secure Shell (SSH)](https://www.rfc-editor.org/rfc/rfc8758)
 - [RFC 9142: Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH)](https://www.rfc-editor.org/rfc/rfc9142)
 - [RFC 9941: Secure Shell (SSH) Key Exchange Method Using Hybrid Streamlined NTRU Prime sntrup761 and X25519 with SHA-512](https://www.rfc-editor.org/rfc/rfc9941)
 - [RFC 9987: Secure Shell (SSH) Agent Protocol](https://www.rfc-editor.org/rfc/rfc9987)
@@ -747,6 +778,15 @@ Post-quantum cryptography (NIST):
 - [FIPS 204: Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final) (ML-DSA)
 - [FIPS 205: Stateless Hash-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/205/final) (SLH-DSA)
 - [NIST IR 8547: Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final)
+
+Algorithms below the warning line (NIST, attacks):
+
+- [FIPS 186-5: Digital Signature Standard (DSS)](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf) (DSA no longer approved for signing)
+- [NIST SP 800-131A Rev. 2: Transitioning the Use of Cryptographic Algorithms and Key Lengths](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf) (Triple DES)
+- [SHA-1 is a Shambles](https://eprint.iacr.org/2020/014) (Leurent, Peyrin 2020: chosen-prefix collisions)
+- [Sweet32: Birthday attacks on 64-bit block ciphers](https://sweet32.info/) (3DES, Blowfish)
+- [Terrapin attack](https://terrapin-attack.com/) (CVE-2023-48795)
+- [OpenSSH security advisory: CBC plaintext recovery](https://www.openssh.org/txt/cbc.adv) (CVE-2008-5161)
 
 National recommendations:
 
