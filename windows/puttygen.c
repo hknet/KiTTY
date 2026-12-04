@@ -2668,7 +2668,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 pp->time_ms = pp->params.argon2_milliseconds;
                 pp->time_passes = 13;
             } else {
-                pp->time_ms = 100;
+                pp->time_ms = 500;
                 pp->time_passes = pp->params.argon2_passes;
             }
             int dlgret = DialogBoxParam(hinst, MAKEINTRESOURCE(215),

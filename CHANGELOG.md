@@ -104,6 +104,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   list shows the selected entry's path and full hash. An entry stored
   before shows "unknown file". In the Group Policy list "Trusted agents and
   pipe clients" each entry gets a name of the administrator's choice.
+- **.ppk passphrase protection**: kittygen and kittygen-cli save a key
+  with Argon2id at 64 MiB of memory and about 500 ms, instead of 8 MiB and
+  about 100 ms. 64 MiB is the memory size of the second recommended
+  setting of RFC 9106. Each guess at the passphrase of a stolen file now
+  costs about 40 times as much. Saving takes about 2 s. Files saved before
+  keep their parameters. PuTTY reads the new files. Keys protected by
+  Windows Hello keep 8 MiB and about 100 ms: their passphrase is a random
+  secret. On a slow machine, lower the values in kittygen under
+  **Key > Parameters for saving key files...**.
 
 ### Fixed
 

@@ -1539,8 +1539,13 @@ const ppk_save_parameters ppk_save_default_parameters = {
      * compared to the memory requirements of the PPK v2 password hash
      * (which was plain SHA-1), so it still imposes a limit on
      * parallel attacks on someone's key file.
+     *
+     * KiTTY: 64 MiB, the memory size of the second recommended
+     * setting of RFC 9106 section 4. It makes each passphrase guess on
+     * a stolen file 8 times as expensive in memory. Older files keep
+     * their own parameters, which are stored in the file.
      */
-    .argon2_mem = 8192,                /* require 8 Mb memory */
+    .argon2_mem = 65536,               /* require 64 MiB memory */
 
     /*
      * Automatically scale the number of Argon2 passes so that the
@@ -1548,9 +1553,13 @@ const ppk_save_parameters ppk_save_default_parameters = {
      * this up to a larger time and _most_ people might be OK with it,
      * but for the moment, I'm trying to err on the side of not
      * stopping anyone from using the tools at all.)
+     *
+     * KiTTY: about half a second. It is spent each time the key is
+     * decrypted: once when kageant loads it, or at each connection
+     * without kageant.
      */
     .argon2_passes_auto = true,
-    .argon2_milliseconds = 100,
+    .argon2_milliseconds = 500,
 
     /*
      * PuTTY's own Argon2 implementation is single-threaded. So we

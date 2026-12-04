@@ -417,8 +417,12 @@ Connection > SSH > Auth > Credentials:
   not a certificate: a renewed certificate passes.
 - A PPK file in version 1, or an encrypted PPK in version 2 (SHA-1
   passphrase derivation), is reported before the connection. Version 3,
-  kittygen's default, uses Argon2. Load the file into kittygen and save it
-  again to convert it.
+  kittygen's default, uses Argon2id. Since 0.85.1.24 kittygen saves with
+  64 MiB of memory (the memory size of RFC 9106's second recommended
+  setting) and about 500 ms per passphrase guess, before with 8 MiB and
+  about 100 ms. Keys protected by Windows Hello keep 8 MiB and 100 ms:
+  their passphrase is a random secret. Load the file into kittygen and
+  save it again to convert it or to raise its parameters.
 
 User key types:
 

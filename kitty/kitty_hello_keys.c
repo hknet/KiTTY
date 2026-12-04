@@ -332,8 +332,14 @@ int kageant_hello_protect_ex(HWND owner, const char *srcpath,
         goto out;
     }
 
+    /* The passphrase is a random secret, which no guessing finds. A
+     * costlier passphrase hash adds nothing but time at each unlock,
+     * so these files keep 8 MiB and about 100 ms. */
+    ppk_save_parameters hello_params = ppk_save_default_parameters;
+    hello_params.argon2_mem = 8192;
+    hello_params.argon2_milliseconds = 100;
     dstfn = filename_from_str(destpath);
-    if (!ppk_save_f(dstfn, key, printed, &ppk_save_default_parameters)) {
+    if (!ppk_save_f(dstfn, key, printed, &hello_params)) {
         filename_free(dstfn);
         *err_out = dupprintf(KT_HELLO_ERR_WRITE_FMT, destpath);
         goto out;
