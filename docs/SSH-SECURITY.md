@@ -84,8 +84,9 @@ keys are the value names in the registry and in session files.
 
 ### The "warn below here" line
 
-The Kex, Host keys and Cipher panels each hold one list in order of
-preference and one entry `-- warn below here --`.
+The Kex and Host keys panels each hold one list in order of preference
+with one entry `-- warn below here --`. The Cipher panel holds two such
+lists: the ciphers and the MACs.
 
 **Does:** KiTTY++ offers every entry of the list to the server in list
 order. The client's order decides: the first algorithm of the client's
@@ -109,6 +110,14 @@ of a running session ends the connection: the terminal cannot take an
 answer then. An algorithm accepted once is not prompted for again in the
 same connection.
 
+For an algorithm that an entry of its own put below the line in
+0.85.1.24, the Terminal Window's Event Log (klink, kscp and ksftp:
+standard error) also shows which entry to move. For example:
+
+```
+'ssh-rsa' is below the warning line since KiTTY++ 0.85.1.24: entry "RSA (SHA-1, ssh-rsa)" on the Host keys panel
+```
+
 **Does not:** the line does not switch anything off. An algorithm below the
 line is still offered and still used when the server supports nothing
 better, after the confirmation. **Algorithms below the warning line:**
@@ -126,18 +135,26 @@ Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
 | ML-KEM / Curve25519 hybrid kex | `mlkem-curve25519` | `mlkem768x25519-sha256` | post-quantum hybrid | RFC 10042 |
 | ML-KEM / NIST ECDH hybrid kex | `mlkem-nist` | `mlkem1024nistp384-sha384`, `mlkem768nistp256-sha256` | post-quantum hybrid | RFC 10042 |
 | ECDH key exchange | `ecdh` | `curve448-sha512`, `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521` | classical | RFC 8731, RFC 5656 |
-| Diffie-Hellman group exchange | `dh-gex-sha1` | `diffie-hellman-group-exchange-sha256`, `diffie-hellman-group-exchange-sha1` | classical | RFC 9142 |
+| Diffie-Hellman group exchange (SHA-256) | `dh-gex-sha1` | `diffie-hellman-group-exchange-sha256` | classical | RFC 9142 |
 | Diffie-Hellman group 18 (8192-bit) to group 15 (3072-bit) | `dh-group18-sha512` to `dh-group15-sha512` | `diffie-hellman-group18-sha512` to `diffie-hellman-group15-sha512` | classical | RFC 9142 |
-| Diffie-Hellman group 14 (2048-bit) | `dh-group14-sha1` | `diffie-hellman-group14-sha256`, `diffie-hellman-group14-sha1` | classical | RFC 9142 |
+| Diffie-Hellman group 14 (2048-bit, SHA-256) | `dh-group14-sha1` | `diffie-hellman-group14-sha256` | classical | RFC 9142 |
+| RSA-based key exchange (2048-bit) | `rsa` | `rsa2048-sha256` | classical | RFC 9142 |
+| Diffie-Hellman group exchange (SHA-1) | `dh-gex-legacy-sha1` | `diffie-hellman-group-exchange-sha1` | classical, SHA-1 | RFC 4419 |
+| Diffie-Hellman group 14 (2048-bit, SHA-1) | `dh-group14-legacy-sha1` | `diffie-hellman-group14-sha1` | classical, SHA-1 | RFC 4253 |
+| RSA-based key exchange (1024-bit, SHA-1) | `rsa1024-sha1` | `rsa1024-sha1` | classical, SHA-1 | RFC 4432 |
 | Diffie-Hellman group 1 (1024-bit) | `dh-group1-sha1` | `diffie-hellman-group1-sha1` | classical, weak | RFC 4253 |
-| RSA-based key exchange | `rsa` | `rsa2048-sha256`, `rsa1024-sha1` | classical | RFC 9142 |
 
-The `KEX` words `dh-gex-sha1` and `dh-group14-sha1` cover the SHA-256
-variant too, despite their names.
+The `KEX` words `dh-gex-sha1` and `dh-group14-sha1` keep their old names
+but cover the SHA-256 variant only. Up to 0.85.1.23 they covered both
+variants.
 
-The default order: NTRU Prime / Curve25519, ML-KEM / Curve25519, ML-KEM /
-NIST ECDH, ECDH, group exchange, groups 18, 17, 16, 15, 14, RSA-based,
-then the line, then group 1.
+The default order: ML-KEM / Curve25519, NTRU Prime / Curve25519, ML-KEM /
+NIST ECDH, ECDH, group exchange (SHA-256), groups 18, 17, 16, 15, 14
+(SHA-256), RSA-based (2048-bit), then the line, then group exchange
+(SHA-1), group 14 (SHA-1), RSA-based (1024-bit, SHA-1), group 1. A
+session saved by 0.85.1.23 or older keeps its own order (NTRU Prime
+first by default) and gains the three SHA-1 entries directly below the
+line.
 
 **Does:** a post-quantum hybrid is used with every server that supports
 one. All five post-quantum wire names count as post-quantum for the
@@ -145,9 +162,9 @@ warning.
 
 **Does not:**
 
-- The SHA-1 variants of group exchange and group 14 and the 1024-bit RSA
-  exchange sit above the line by default. Their entries cannot drop the
-  SHA-1 variant: moving the entry below the line moves both variants.
+- A server that offers only a SHA-1 key exchange gets the confirmation.
+  The SHA-1 entries are not removed: a session can move one of them
+  above the line for such a server (section 4).
 - `mlkem1024nistp384-sha384` is not in OpenSSH. An OpenSSH server uses the
   next common entry.
 - No key exchange authenticates the server.
@@ -185,8 +202,8 @@ panel, "Strict key exchange and the Terrapin warning".
 (`RekeyTime`, default 60) and **Max data before rekey (0 for no limit)**
 (`RekeyBytes`, default `1G`). A rekey renews the session keys. It keeps the
 host key algorithm of the first exchange: the server must present the
-same host key again. A changed Kex or Cipher list applied in Change
-Settings starts a rekey at once. Do not set the data limit to 0: the
+same host key again. A changed Kex, Cipher or MAC list applied in
+Change Settings starts a rekey at once. Do not set the data limit to 0: the
 integrity of SSH-2 depends on a rekey before the 32-bit packet sequence
 number wraps. The manual, Kex panel, "Repeat key exchange".
 
@@ -200,13 +217,17 @@ Connection > SSH > Host keys, **Algorithm selection policy:**, session key
 | Ed25519 | `ed25519` | `ssh-ed25519` | RFC 8709 |
 | Ed448 | `ed448` | `ssh-ed448` | RFC 8709 |
 | ECDSA | `ecdsa` | `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521` | RFC 5656 |
+| RSA (SHA-256, SHA-512) | `rsa` | `rsa-sha2-512`, `rsa-sha2-256` | RFC 8332 |
+| RSA (SHA-1, ssh-rsa) | `rsa-sha1` | `ssh-rsa` (SHA-1 signature) | RFC 4253 |
 | DSA | `dsa` | `ssh-dss` (SHA-1 signature) | RFC 4253 |
-| RSA | `rsa` | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` (SHA-1 signature) | RFC 8332, RFC 4253 |
 
 Each entry also covers its OpenSSH certificate form (`...-cert-v01@openssh.com`)
 except Ed448, for which OpenSSH defines none. The certificate forms are
 offered only when a CA of the CA store covers the host by its **Valid
-hosts**. The default order: Ed448, Ed25519, ECDSA, RSA, DSA, then the line.
+hosts**. The default order: Ed448, Ed25519, ECDSA, RSA (SHA-256,
+SHA-512), then the line, then RSA (SHA-1, ssh-rsa), DSA. A session saved
+by 0.85.1.23 or older keeps DSA where it is (above the line by default)
+and gains RSA (SHA-1, ssh-rsa) directly below the line.
 
 **Does:** the type decides which host key the server must prove.
 **Prefer algorithms for which a host key is known** (`PreferKnownHostKeys`,
@@ -215,9 +236,9 @@ so a known server is checked against its stored key.
 
 **Does not:**
 
-- `ssh-dss` and `ssh-rsa` with SHA-1 sit above the line by default. A
-  server that offers only `ssh-rsa` connects without a warning. Moving RSA
-  below the line also moves `rsa-sha2-512` and `rsa-sha2-256`.
+- A server that offers only `ssh-rsa` gets the confirmation.
+- In a session saved by 0.85.1.23 or older, `ssh-dss` stays above the
+  line until DSA is moved below it.
 - With **Prefer algorithms for which a host key is known** on, the order
   of the KEXINIT shows a listener which key types are stored for the host.
   Off, the list order alone decides, at the cost of a new key prompt when
@@ -287,26 +308,27 @@ session key `Cipher`.
 
 | Entry | `Cipher` word | Wire names, in offer order |
 |---|---|---|
-| AES (SSH-2 only) | `aes` | `aes256-ctr`, `aes256-cbc`, `rijndael-cbc@lysator.liu.se`, `aes192-ctr`, `aes192-cbc`, `aes128-ctr`, `aes128-cbc` |
+| AES-CTR (SSH-2 only) | `aes` | `aes256-ctr`, `aes192-ctr`, `aes128-ctr` |
 | ChaCha20 (SSH-2 only) | `chacha20` | `chacha20-poly1305@openssh.com` |
 | AES-GCM (SSH-2 only) | `aesgcm` | `aes128-gcm@openssh.com`, `aes256-gcm@openssh.com` |
+| AES-CBC (SSH-2 only) | `aes-cbc` | `aes256-cbc`, `rijndael-cbc@lysator.liu.se`, `aes192-cbc`, `aes128-cbc` |
 | 3DES | `3des` | `3des-ctr`, `3des-cbc` |
 | Blowfish | `blowfish` | `blowfish-ctr`, `blowfish-cbc` |
 | Arcfour (SSH-2 only) | `arcfour` | `arcfour256`, `arcfour128` |
 | DES | `des` | `des-cbc`, `des-cbc@ssh.com` (only with **Enable legacy use of single-DES in SSH-2**, `SSH2DES`, off by default) |
 
-The default order: AES, ChaCha20, AES-GCM, 3DES, then the line, then DES,
-Blowfish, Arcfour.
+The default order: AES-CTR, ChaCha20, AES-GCM, then the line, then
+AES-CBC, 3DES, DES, Blowfish, Arcfour. A session saved by 0.85.1.23 or
+older keeps 3DES where it is (above the line by default) and gains
+AES-CBC directly below the line.
 
 **Does:** the cipher is negotiated for each direction.
 
 **Does not:**
 
-- The AES entry includes the CBC modes, in this order: `aes256-cbc` comes
-  before `aes192-ctr` and `aes128-ctr`. A server without `aes256-ctr` but
-  with `aes256-cbc` gets CBC without a warning, even when it also offers
-  `aes128-ctr`.
-- 3DES sits above the line by default.
+- A server that offers only CBC ciphers gets the confirmation.
+- In a session saved by 0.85.1.23 or older, 3DES stays above the line
+  until it is moved below it.
 - The cipher does not decide the security of the session keys: the key
   exchange does.
 
@@ -487,10 +509,11 @@ Per session, best in Default Settings before sessions are created:
 | Kex | Warn if Key Exchange is not post-quantum secure | on |
 | Kex | Attempt GSSAPI key exchange | off, unless Kerberos is in use |
 | Kex | Max minutes / Max data before rekey | 60 / `1G` (the defaults), never 0 |
-| Host keys | Algorithm selection policy | Ed25519, Ed448, ECDSA, RSA, `-- warn below here --`, DSA |
+| Host keys | Algorithm selection policy | Ed25519, Ed448, ECDSA, RSA (SHA-256, SHA-512), `-- warn below here --`, RSA (SHA-1, ssh-rsa), DSA |
 | Host keys | Accept new host keys | off |
 | Host keys | Manual host keys or host CA | one of the two for every server whose key is known in advance |
-| Cipher | Encryption cipher selection policy | ChaCha20, AES-GCM, AES, `-- warn below here --`, 3DES, Blowfish, Arcfour, DES |
+| Cipher | Encryption cipher selection policy | AES-GCM, ChaCha20, AES-CTR, `-- warn below here --`, AES-CBC, 3DES, Blowfish, Arcfour, DES |
+| Cipher | MAC selection policy | HMAC-SHA2-256, HMAC-SHA2-512, `-- warn below here --`, HMAC-SHA1, HMAC-SHA1-96, HMAC-MD5 |
 | Cipher | Enable legacy use of single-DES in SSH-2 | off |
 | Auth | Disconnect if authentication succeeds trivially | on |
 | Auth | Allow agent forwarding | off, on only for the session that needs it |
@@ -518,13 +541,17 @@ For the whole installation:
 - **Classical servers:** the post-quantum warning appears on every
   connection to a server without a post-quantum hybrid. It does not stop
   the connection.
-- **ChaCha20 first:** a server without strict key exchange that supports
-  ChaCha20 gets the Terrapin confirmation. With `-batch` the connection
-  ends. AES-GCM first avoids that prompt with such servers, or a session
-  for the one server with ChaCha20 below the line.
-- **The SHA-1, CBC and short or MD5 MAC entries below the line:** since
-  0.85.1.24 they are entries of their own, below the line by default. A
-  server that offers nothing better gets the confirmation.
+- **ChaCha20:** a server without strict key exchange that supports
+  ChaCha20 gets the Terrapin confirmation when ChaCha20 comes first. With
+  `-batch` the connection ends. AES-GCM first (as above) avoids that
+  prompt with such servers, or a session for the one server with
+  ChaCha20 below the line.
+- **HMAC-SHA1 below the line:** a server with only SHA-1 MACs (OpenSSH
+  before 5.9) gets the confirmation when the cipher is AES-CTR or
+  AES-CBC.
+- **Sessions saved by 0.85.1.23 or older:** they keep 3DES and DSA
+  above the line until the lists are changed. Section 2 lists what a
+  saved session gains on its own.
 - **Trivial authentication:** servers that let users in without
   authentication break.
 
@@ -569,19 +596,26 @@ klink, kscp and ksftp read each of them from the policy key first.
 
 An old server (an embedded device, a switch, an old distribution) often
 supports only `diffie-hellman-group1-sha1` or `group14-sha1`, `ssh-rsa` or
-`ssh-dss` host keys and CBC ciphers.
+`ssh-dss` host keys and CBC ciphers. Since 0.85.1.24 the SHA-1 key
+exchanges, `ssh-rsa` and AES-CBC are below the line by default, in saved
+sessions too. A device that connected without a question with 0.85.1.23
+can stop at the confirmation now. Its `-batch` scripts stop too.
 
 **kitty.exe:** the connection stops at the weak-crypto prompt for each
 algorithm below the line. Accept it once, for this connection. Nothing is
-stored. The next connection prompts again.
+stored. The next connection prompts again. For an algorithm split off
+into an entry of its own in 0.85.1.24, the Terminal Window's Event Log
+shows the entry and its panel (section 2).
 
 **klink, kscp, ksftp:** without `-batch` the same prompt appears on the
-console. With `-batch` the connection ends.
+console. With `-batch` the connection ends. Standard error shows the
+same entry line as the Event Log.
 
 **One old device, defaults unchanged:** save a session for that device
 alone. Move exactly the algorithms it needs above the line in that session
-(for example Diffie-Hellman group 1 on the Kex panel, DSA on the Host keys
-panel). Every other session keeps its lists. Scripts use the session:
+(for example Diffie-Hellman group 14 (2048-bit, SHA-1) on the Kex panel,
+RSA (SHA-1, ssh-rsa) on the Host keys panel). Every other session keeps
+its lists. Scripts use the session:
 
 ```
 klink -batch -load "switch-floor3" show version
@@ -590,6 +624,9 @@ klink -batch -load "switch-floor3" show version
 Add the device's host key to the session's manual host keys or store it
 once. The pin fixes which key is accepted. It does not make a weak key
 type stronger.
+
+`weakcrypto=refuse` does not stop such a session: it refuses only the
+algorithms below the line of the session in use.
 
 **What remains weak:** the session to that device uses the weak
 algorithms. For group 1 the manual states: "Neither we nor current SSH
@@ -606,17 +643,17 @@ marks work that is not in a release.
 |---|---|---|---|
 | ML-KEM hybrids | `mlkem768x25519-sha256` first by default, `mlkem768nistp256-sha256` supported | all three RFC 10042 names, `mlkem1024nistp384-sha384` too | matches |
 | sntrup761 | both names | both names | matches |
-| First key exchange by default | `mlkem768x25519-sha256` | `sntrup761x25519-sha512` | ML-KEM first is planned |
-| SHA-1 key exchange, group 1 | supported, not in the defaults | above the line (group 1 below) | below the line is planned |
-| RSA key exchange (`rsa2048-sha256`, `rsa1024-sha1`) | not supported | above the line | below the line is planned |
+| First key exchange by default | `mlkem768x25519-sha256` | `mlkem768x25519-sha256` (new sessions) | matches |
+| SHA-1 key exchange, group 1 | supported, not in the defaults | entries of their own below the line | matches |
+| RSA key exchange | not supported | `rsa2048-sha256` above the line, `rsa1024-sha1` below | differs |
 | `curve448-sha512` | not supported | offered in the ECDH entry | differs |
 | Post-quantum warning | three lines, INFO level, off when `KexAlgorithms` is set | the same lines, every verbosity, a checkbox | differs in detail (manual) |
 | Strict key exchange | `-v00@openssh.com` names | standard and `-v00@openssh.com` names | done |
 | Terrapin warning | none, strict key exchange only | warning and confirmation without strict key exchange | differs |
-| Host key types | `ssh-dss` not supported, `ssh-rsa` (SHA-1) not in the defaults | `ssh-dss` and `ssh-rsa` above the line | below the line is planned |
+| Host key types | `ssh-dss` not supported, `ssh-rsa` (SHA-1) not in the defaults | `ssh-rsa` an entry of its own below the line, `ssh-dss` below the line (new sessions) | matches |
 | `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | not supported | planned |
 | `ssh-mldsa87-p384` | not supported | not supported | planned |
-| Ciphers | ChaCha20, AES-GCM, AES-CTR only | also AES-CBC and 3DES above the line | 3DES and CBC below the line is planned |
+| Ciphers | ChaCha20, AES-GCM, AES-CTR only | AES-CBC an entry of its own below the line, 3DES below the line (new sessions) | matches |
 | MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a warning line, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
 | `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
@@ -624,11 +661,11 @@ marks work that is not in a release.
 | Agent forwarding names | RFC 9987 `agent-req` / `agent-connect` | `@openssh.com` names | RFC 9987 names planned |
 | FIDO keys | `sk-` user keys and host keys, resident keys | user keys through kageant only, no `sk-` host keys, no resident keys on Windows | differs |
 
-A planned change of a default order reaches new sessions only. A planned
-split of an entry (the SHA-1 key exchange variants, `ssh-rsa`, AES-CBC)
-adds a new entry. A new entry takes its default place in saved sessions
-too: an old device that connects silently today then gets the
-weak-crypto prompt. Its `-batch` scripts stop. Section 4 applies.
+A changed default order reaches new sessions only: ML-KEM first, DSA
+and 3DES below the line. An entry split off in 0.85.1.24 (the SHA-1 key
+exchanges, `ssh-rsa`, AES-CBC) takes its place below the line in saved
+sessions too: an old device that connected without a question with
+0.85.1.23 can get the weak-crypto prompt now. Section 4 applies.
 
 
 ## 6. The SSH servers KiTTY++ is tested against
