@@ -850,11 +850,17 @@ The same round moved kageant's windows to **Segoe UI 9**, the Windows system fon
 
 ### Post-quantum key-exchange warning
 
-When you connect to an SSH server, KiTTY++ checks whether the negotiated key-exchange algorithm is one of the post-quantum hybrid algorithms (mlkem768x25519, mlkem768nistp256, mlkem1024nistp384, sntrup761x25519). If the server does not support any of these — which is common on older or unpatched servers — the key exchange falls back to a classical algorithm. KiTTY++ prints a warning to the terminal at connection time so you know the session is not protected against "harvest now, decrypt later" attacks.
+When you connect to an SSH server, KiTTY++ checks whether the negotiated key-exchange algorithm is one of the post-quantum hybrid algorithms (mlkem768x25519-sha256, mlkem768nistp256-sha256, mlkem1024nistp384-sha384, sntrup761x25519-sha512 and its older name sntrup761x25519-sha512@openssh.com). If the server does not support any of these — which is common on older or unpatched servers — the key exchange falls back to a classical algorithm. KiTTY++ prints the warning of OpenSSH 10.1 and later at connection time, so you know the session is not protected against "store now, decrypt later" attacks:
 
-This mirrors the behaviour added in OpenSSH 10.1/10.2 and is enabled by default.
+```
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+```
 
-**How to enable:** On by default. To turn it off: **Connection > SSH > Kex > Warn if Key Exchange is not post-quantum secure** (uncheck). The warning appears once per session (not on rekey).
+The terminal window shows it with a red "WARNING:". klink, kscp and ksftp write it to standard error, without colour codes. The Terminal Window's Event Log holds one line with the algorithm's name. A rekey that falls back from a post-quantum key exchange to a classical one writes OpenSSH's one line to the Terminal Window's Event Log only (a notable line: the badge on the terminal points to it), never to the terminal. The complete rules, the differences from OpenSSH and the Terrapin warning: the manual, Kex panel, "Post-quantum key exchange warning" and "Strict key exchange and the Terrapin warning". On by default.
+
+**How to enable:** On by default. To turn it off: **Connection > SSH > Kex > Warn if Key Exchange is not post-quantum secure** (uncheck). The three-line warning appears once per session, after the first key exchange.
 
 (no screenshot)
 

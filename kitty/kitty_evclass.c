@@ -56,6 +56,11 @@ static const char *const kitty_evclass_notable[] = {
     "Host key kept (updatehostkeys=ask, not answered): *",
     "Host key replaced (proven by the server): *",
     "Host key removed (no longer offered by the server): *",
+    /* Terrapin (CVE-2023-48795): no strict key exchange with ChaCha20 or a
+     * CBC cipher in ETM mode (ssh/transport2.c). A rekey that left the
+     * post-quantum key exchange (OpenSSH's line) */
+    "SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)",
+    "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: *",
     /* the server refused an environment variable */
     "Server refused to set environment variable * - its sshd_config needs *",
     /* the key file does not match its pinned fingerprint */

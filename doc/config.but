@@ -2853,6 +2853,82 @@ questions about whether to accept the server's host key. Instead, the
 Kerberos exchange will verify the identity of the host you connect to,
 at the same time as verifying your identity to it.
 
+\S{config-ssh-kex-pq} \I{post-quantum warning}Post-quantum key exchange warning
+
+\q{Warn if Key Exchange is not post-quantum secure}, on by default.
+
+A key exchange counts as post-quantum when it is one of the hybrids
+\c{mlkem768x25519-sha256}, \c{mlkem768nistp256-sha256},
+\c{mlkem1024nistp384-sha384} (RFC 10042), \c{sntrup761x25519-sha512} and
+\c{sntrup761x25519-sha512@openssh.com} (RFC 9941). OpenSSH 10.6 counts the
+same algorithms; \c{mlkem1024nistp384-sha384} is not in OpenSSH.
+
+After the first key exchange of a connection, when the negotiated
+algorithm is not post-quantum, the terminal window shows the three lines
+of OpenSSH 10.1 and later. klink, kscp and ksftp write them to standard
+error.
+
+\c ** WARNING: connection is not using a post-quantum key exchange algorithm.
+\c ** This session may be vulnerable to "store now, decrypt later" attacks.
+\c ** The server may need to be upgraded. See https://openssh.com/pq.html
+
+The terminal window shows \q{WARNING:} in red. klink, kscp and ksftp write
+the lines without colour codes. The Terminal Window's Event Log records one
+line with the algorithm:
+
+\c Key exchange 'curve25519-sha256' is not post-quantum secure: the
+\c session may be vulnerable to "store now, decrypt later" attacks
+
+A later key exchange (a rekey, \k{config-ssh-kex-rekey}) that falls back
+from a post-quantum algorithm to a classical one writes one line, once per
+connection, to the Terminal Window's Event Log only, never to the
+terminal. The line is notable: the badge at the top right of the terminal
+points to it.
+
+\c WARNING: rekeyed connection is not using a post-quantum key exchange
+\c algorithm: "curve25519-sha256"
+
+Differences from OpenSSH 10.6p2 (\c{sshconnect.c}, \c{kex.c}):
+
+\b OpenSSH shows no warning when the user set \c{KexAlgorithms}. Every
+KiTTY++ session holds a key exchange list, so the checkbox is the only
+switch.
+
+\b OpenSSH logs the lines at its INFO level, so \c{ssh -q} hides them.
+klink, kscp and ksftp show them at every verbosity.
+
+\b sshd of OpenSSH 10.6 also logs clients that use a classical key
+exchange. KiTTY++ ships no SSH server.
+
+\S{config-ssh-kex-strict} \I{strict key exchange}Strict key exchange and the \i{Terrapin} warning
+
+The Terrapin attack (CVE-2023-48795) can delete packets at the start of a
+connection without either side noticing. Strict key exchange
+(draft-ietf-sshm-strict-kex) stops it: both sides reset their packet
+sequence numbers after every NEWKEYS. Any unexpected packet during the
+first key exchange ends the connection.
+
+KiTTY++ offers both names of the extension in its first KEXINIT: the
+standard \c{kex-strict-c} and OpenSSH's \c{kex-strict-c-v00@openssh.com}.
+Strict key exchange is on when the server offers \c{kex-strict-s} or
+\c{kex-strict-s-v00@openssh.com}. The draft forbids it when one side
+offers only the standard name and the other side only OpenSSH's name.
+Since KiTTY++ always offers both, the server's name always matches one of
+ours.
+
+Without strict key exchange, a direction that uses ChaCha20-Poly1305, or a
+CBC cipher with an encrypt-then-MAC (\c{-etm}) MAC, is open to the attack.
+The Terminal Window's Event Log then records
+
+\c SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)
+
+and a confirmation box offers to continue or to close the connection.
+klink, kscp and ksftp with \c{-batch} close it. When moving ChaCha20
+below the warning line of the cipher list (\k{config-ssh-encryption})
+would avoid the attack with this server, the box mentions it. The Event
+Log line is notable: the badge at the top right of the terminal points to
+it. OpenSSH has no such warning: it relies on strict key exchange alone.
+
 \S{config-ssh-kex-rekey} \ii{Repeat key exchange}
 
 If the session key negotiated at connection startup is used too much

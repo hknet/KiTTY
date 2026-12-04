@@ -28,6 +28,9 @@ const static ssh2_macalg *const buggymacs[] = {
     &ssh_hmac_sha1_buggy, &ssh_hmac_sha1_96_buggy, &ssh_hmac_md5
 };
 
+/* KiTTY: the post-quantum warning's "WARNING:" in red (ssh.h) */
+bool ssh_pq_warning_ansi = false;
+
 const static ptrlen ext_info_c = PTRLEN_DECL_LITERAL("ext-info-c");
 const static ptrlen ext_info_s = PTRLEN_DECL_LITERAL("ext-info-s");
 /*
@@ -1779,14 +1782,38 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
     if (!s->got_session_id &&
         conf_get_bool(s->conf, CONF_ssh_warn_pre_quantum) &&
         !ssh_kex_is_post_quantum(s->kex_alg)) {
-        /* KiTTY: red "WARNING:" prefix, default-coloured body. */
-        ppl_printf("\x1b[1;31mWARNING:\x1b[0m connection is not using a "
-                   "post-quantum key exchange algorithm. This session may be "
-                   "vulnerable to \"store now, decrypt later\" attacks. The "
-                   "server may need to be upgraded.\r\n");
-        ppl_logevent("Key exchange '%s' is not post-quantum secure; session "
-                     "may be vulnerable to 'harvest now, decrypt later' "
-                     "attacks", s->kex_alg->name);
+        /* KiTTY: the three lines of OpenSSH 10.1+ (openssh.com/pq.html).
+         * "WARNING:" in red only where a terminal shows it (kitty.exe sets
+         * ssh_pq_warning_ansi): klink/kscp/ksftp write plain text, which a
+         * redirected standard error keeps as it is. */
+        ppl_printf("** %sWARNING:%s connection is not using a post-quantum "
+                   "key exchange algorithm.\r\n"
+                   "** This session may be vulnerable to \"store now, "
+                   "decrypt later\" attacks.\r\n"
+                   "** The server may need to be upgraded. See "
+                   "https://openssh.com/pq.html\r\n",
+                   ssh_pq_warning_ansi ? "\x1b[1;31m" : "",
+                   ssh_pq_warning_ansi ? "\x1b[0m" : "");
+        ppl_logevent("Key exchange '%s' is not post-quantum secure: the "
+                     "session may be vulnerable to \"store now, decrypt "
+                     "later\" attacks", s->kex_alg->name);
+    }
+    /*
+     * KiTTY: a rekey that falls back from a post-quantum key exchange to a
+     * classical one: one line, as OpenSSH 10.6's kex_check_warn_weak_crypto
+     * (kex.c) logs it, once per connection. The Terminal Window's Event Log
+     * only (a notable line, kitty_evclass.c), never the terminal: the
+     * session's screen is in use by then.
+     */
+    if (ssh_kex_is_post_quantum(s->kex_alg)) {
+        s->pq_kex_negotiated = true;
+    } else if (s->got_session_id && s->pq_kex_negotiated &&
+               !s->pq_rekey_warned &&
+               conf_get_bool(s->conf, CONF_ssh_warn_pre_quantum)) {
+        ppl_logevent("WARNING: rekeyed connection is not using a "
+                     "post-quantum key exchange algorithm: \"%s\"",
+                     s->kex_alg->name);
+        s->pq_rekey_warned = true;
     }
 
     /*

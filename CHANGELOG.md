@@ -47,6 +47,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   to OpenSSH's `kex-strict-c-v00@openssh.com` /
   `kex-strict-s-v00@openssh.com`. A server that uses only the standard names
   now gets strict key exchange too, instead of the Terrapin warning.
+- **Post-quantum warning** (Connection > SSH > Kex): the three lines of
+  OpenSSH 10.1 and later, with the link https://openssh.com/pq.html. klink,
+  kscp and ksftp write it without colour codes: a redirected standard error
+  held the escape bytes. A rekey that falls back from a post-quantum key
+  exchange to a classical one writes OpenSSH's one line to the Terminal
+  Window's Event Log only. This line and the Terrapin warning's line raise
+  the badge on the terminal. The manual's Kex panel documents both warnings
+  with every difference from OpenSSH.
 - **Remember window position and size** (Window > Appearance > Position):
   the checkbox's new label. It always stored the size in columns x rows
   too. Refs hknet/KiTTY#99

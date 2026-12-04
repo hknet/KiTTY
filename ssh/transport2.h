@@ -205,6 +205,9 @@ struct ssh2_transport_state {
     bool need_gss_transient_hostkey;
     bool warned_about_no_gss_transient_hostkey;
     bool got_session_id;
+    /* KiTTY: a key exchange of this connection was post-quantum, the
+     * rekey warning was logged (transport2.c, as OpenSSH's kex.c) */
+    bool pq_kex_negotiated, pq_rekey_warned;
     /* KiTTY: the host key update (kitty/kitty_hostkeys00.h) - how the first
      * key exchange's host key was accepted (KHK00_BY_*), its store type and
      * its text in the store's form (the key the update never removes) */

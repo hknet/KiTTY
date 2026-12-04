@@ -1393,6 +1393,10 @@ extern const ssh_kexes ssh_mlkem_curve25519_hybrid_kex;
 extern const ssh_kexes ssh_mlkem_nist_hybrid_kex;
 /* True if 'kex' is a post-quantum (hybrid PQ + classical) key exchange. */
 bool ssh_kex_is_post_quantum(const ssh_kex *kex);
+/* KiTTY: the post-quantum warning (ssh/transport2.c) shows "WARNING:" in
+ * red. kitty.exe sets it (its terminal reads the colour codes), the console
+ * tools leave it false. */
+extern bool ssh_pq_warning_ansi;
 extern const pq_kemalg ssh_mlkem512;
 extern const pq_kemalg ssh_mlkem768;
 extern const pq_kemalg ssh_mlkem1024;

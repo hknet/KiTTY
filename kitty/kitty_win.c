@@ -597,6 +597,9 @@ static void kitty_agent_pipe_busy(unsigned seconds)
     debug_logevent(KT_WIN_AGENT_PIPE_BUSY_FMT, seconds);
 }
 
+/* ssh/transport2.c (declared in ssh.h, which this file does not include) */
+extern bool ssh_pq_warning_ansi;
+
 /* [KiTTY] agentwmcopydata: window messages when no agent pipe exists, yes
  * unless the value is no. A policy holds it through ReadParameterN. */
 static int kitty_agent_wm_allowed(void)
@@ -620,6 +623,8 @@ void kitty_install_agent_check(void)
     agent_pipe_busy_hook = kitty_agent_pipe_busy;
     agent_wmcopydata_allowed_hook = kitty_agent_wm_allowed;
     agent_wmcopydata_off_hook = kitty_agent_wm_off;
+    /* the post-quantum warning's red "WARNING:" (the terminal shows it) */
+    ssh_pq_warning_ansi = true;
 }
 
 /*

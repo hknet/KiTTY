@@ -25,6 +25,8 @@ int main(void)
 {
     static const char *const notable[] = {
         "SSH agent pipe busy: no answer within 5 s",
+        "SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)",
+        "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: \"curve25519-sha256\"",
         "Reconnect: connection refused (Network error: Connection refused) - stopped",
         "Host key replaced (proven by the server): SHA256:abc, was SHA256:def, web01 port 22",
         "Blocked by Windows policy: the zone does not allow downloads",
@@ -64,7 +66,7 @@ int main(void)
         "broadcast accepted (12 bytes), typing it into this session",
         "broadcast refused: disabled on this install ([KiTTY] sendcmdmode=no in kitty.ini)",
         "broadcast refused: from another KiTTY++ install (group 'a', ours is 'b')",
-        "Key exchange 'curve25519-sha256' is not post-quantum secure; session may be vulnerable to 'harvest now, decrypt later' attacks",
+        "Key exchange 'curve25519-sha256' is not post-quantum secure: the session may be vulnerable to \"store now, decrypt later\" attacks",
         "Host key not stored (readonly=yes): SHA256:abc, web01 port 22",
         "Not saved: the settings store is read-only (readonly=yes in C:\\kitty\\kitty.ini).",
         "File transfer 3: refused by the user",
