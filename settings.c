@@ -95,6 +95,13 @@ static const struct keyvalwhere hknames[] = {
     /* KiTTY: ssh-rsa (SHA-1 signatures) split out of "rsa", anchored
      * directly below WARN: a saved list gains it there as well. */
     { "rsa-sha1",   HK_RSA_SHA1,            HK_WARN, +1 },
+    /* KiTTY: the composite ML-DSA host keys. The two standard names go
+     * directly above WARN, the OpenSSH 10.4/10.5 name directly below it.
+     * Anchored on WARN, not on rsa: a saved list whose rsa sits below the
+     * line still gains the standard names above it. */
+    { "mldsa44-ed25519",         HK_MLDSA44_ED25519,         HK_WARN, -1 },
+    { "mldsa87-p384",            HK_MLDSA87_P384,            HK_WARN, -1 },
+    { "mldsa44-ed25519-openssh", HK_MLDSA44_ED25519_OPENSSH, HK_WARN, +1 },
 };
 
 /*

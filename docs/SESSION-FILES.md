@@ -149,7 +149,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `GSSLibs` | comma-separated, in order of preference, from the words: `gssapi32`, `sspi`, `custom` | - | Connection/SSH/Auth/GSSAPI | GSSAPI libraries to try, in order of preference. |
 | `HideMousePtr` | `0` / `1` | `0` | Window/Appearance | If you enable this option, the mouse pointer will disappear if the KiTTY++ window is selected and you press a key. |
 | `HostAlt` | text | *(empty)* | - | Unused legacy key from classic KiTTY; nothing reads it. |
-| `HostKey` | comma-separated, in order of preference, from the words: `ed25519`, `ed448`, `ecdsa`, `dsa`, `rsa`, `WARN`, `rsa-sha1`; `WARN` marks the warning threshold | `ed25519,ecdsa,rsa,WARN,dsa` | Connection/SSH/Host keys | KiTTY++ supports a variety of SSH-2 host key types, and allows you to choose which one you prefer to use to identify the server. |
+| `HostKey` | comma-separated, in order of preference, from the words: `ed25519`, `ed448`, `ecdsa`, `dsa`, `rsa`, `WARN`, `rsa-sha1`, `mldsa44-ed25519`, `mldsa87-p384`, `mldsa44-ed25519-openssh`; `WARN` marks the warning threshold | `ed25519,ecdsa,rsa,WARN,dsa` | Connection/SSH/Host keys | KiTTY++ supports a variety of SSH-2 host key types, and allows you to choose which one you prefer to use to identify the server. |
 | `HostName` | text | *(empty)* | Session | Host name or IP address of the server. |
 | `HostNotify` | number | `1` | Terminal/Notifications | Desktop notifications, on the Terminal > Notifications panel: lets a program on the host show a notice near the clock (OSC 9, OSC 777, OSC 99), for example when a long job ends. |
 | `HyperlinkBrowser` | path | - | Window/Hyperlinks | Program that opens links when `HyperlinkBrowserUseDefault` is `0`. |

@@ -348,6 +348,13 @@ add_executable(test_mldsa
   test/test_mldsa.c)
 target_link_libraries(test_mldsa crypto utils ${platform_libraries})
 
+# KiTTY: a stored ML-DSA host key's text back into its blob
+add_executable(test_hostkey_blob
+  test/test_hostkey_blob.c
+  kitty/kitty_hostkey_blob.c
+  sshpubk.c)
+target_link_libraries(test_hostkey_blob crypto utils ${platform_libraries})
+
 # KiTTY: the stored forms of a master-password value (kitty_mpw_value.c).
 add_executable(test_mpw_value
   test/test_mpw_value.c
@@ -611,6 +618,7 @@ foreach(t
     test_far2l test_oscnotify test_progstatus test_modkeys test_kittykeys
     test_termenv test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
+    test_hostkey_blob
     test_auditparse test_auditchain test_eventids test_evclass
     test_commentlinks)
   kitty_add_test(${t})

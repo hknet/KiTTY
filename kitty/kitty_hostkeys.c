@@ -31,6 +31,8 @@ static const ssh_keyalg *alg_for_cache_id(const char *keytype)
         &ssh_ecdsa_ed25519, &ssh_ecdsa_ed448,
         &ssh_ecdsa_nistp256, &ssh_ecdsa_nistp384, &ssh_ecdsa_nistp521,
         &ssh_rsa, &ssh_dsa,
+        &ssh_mldsa44_ed25519, &ssh_mldsa87_p384,
+        &ssh_mldsa44_ed25519_openssh,
     };
     for (size_t i = 0; i < lenof(algs); i++)
         if (!strcmp(algs[i]->cache_id, keytype))
@@ -88,6 +90,8 @@ const char *const *kitty_hostkey_scan_types(int *n)
     static const char *const types[] = {
         "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
         "ecdsa-sha2-nistp521", "rsa2", "ssh-ed448", "dss",
+        "ssh-mldsa44-ed25519", "ssh-mldsa87-p384",
+        "ssh-mldsa44-ed25519@openssh.com",
     };
     *n = (int)lenof(types);
     return types;

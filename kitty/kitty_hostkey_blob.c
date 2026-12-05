@@ -46,14 +46,68 @@ static void put_mp_be_fixed(strbuf *sb, mp_int *x, size_t width)
         put_byte(sb, mp_get_byte(x, width - 1 - i));
 }
 
+/* The composite ML-DSA keys: their stored text is "0x" and the hex of the
+ * raw composite public key (composite_cache_str). Decoded byte by byte, so
+ * leading zero bytes survive, then checked by loading it as a key. */
+static const ssh_keyalg *composite_alg(const char *keytype)
+{
+    static const ssh_keyalg *const algs[] = {
+        &ssh_mldsa44_ed25519, &ssh_mldsa87_p384, &ssh_mldsa44_ed25519_openssh,
+    };
+    for (size_t i = 0; i < lenof(algs); i++)
+        if (!strcmp(algs[i]->cache_id, keytype))
+            return algs[i];
+    return NULL;
+}
+
+static int hex_nibble(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static strbuf *composite_blob(const ssh_keyalg *alg, const char *text)
+{
+    size_t len = strlen(text);
+    strbuf *raw, *blob;
+    ssh_key *k;
+    if (len < 4 || text[0] != '0' || (text[1] != 'x' && text[1] != 'X') ||
+        (len - 2) % 2)
+        return NULL;
+    raw = strbuf_new();
+    for (size_t i = 2; i < len; i += 2) {
+        int hi = hex_nibble(text[i]), lo = hex_nibble(text[i + 1]);
+        if (hi < 0 || lo < 0) {
+            strbuf_free(raw);
+            return NULL;
+        }
+        put_byte(raw, (unsigned char)(hi * 16 + lo));
+    }
+    blob = strbuf_new();
+    put_stringz(blob, alg->ssh_id);
+    put_stringsb(blob, raw);
+    k = ssh_key_new_pub(alg, ptrlen_from_strbuf(blob));
+    if (!k) {
+        strbuf_free(blob);
+        return NULL;
+    }
+    ssh_key_free(k);
+    return blob;
+}
+
 strbuf *kitty_hostkey_blob_from_text(const char *keytype, const char *text)
 {
+    const ssh_keyalg *calg;
     char *tok[6] = { NULL, NULL, NULL, NULL, NULL, NULL };
     int n, i;
     strbuf *blob = NULL;
 
     if (!keytype || !text || !*text)
         return NULL;
+    if ((calg = composite_alg(keytype)) != NULL)
+        return composite_blob(calg, text);
     n = split_commas(text, tok, lenof(tok));
 
     if (!strcmp(keytype, "rsa2") && n == 2) {

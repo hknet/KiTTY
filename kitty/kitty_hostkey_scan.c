@@ -37,6 +37,12 @@ static int types_for_name(const char *name, const char **out, int max)
         { "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp256" },
         { "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp384" },
         { "ecdsa-sha2-nistp521", "ecdsa-sha2-nistp521" },
+        { "mldsa44-ed25519", "ssh-mldsa44-ed25519" },
+        { "ssh-mldsa44-ed25519", "ssh-mldsa44-ed25519" },
+        { "mldsa87-p384", "ssh-mldsa87-p384" },
+        { "ssh-mldsa87-p384", "ssh-mldsa87-p384" },
+        { "ssh-mldsa44-ed25519@openssh.com",
+          "ssh-mldsa44-ed25519@openssh.com" },
     };
     int n = 0;
     if (!stricmp(name, "ecdsa")) {
@@ -306,7 +312,8 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
             p = NULL;
             if (!n) {
                 fprintf(stderr, "klink -scan: unknown key type \"%s\" "
-                        "(rsa, dsa, ecdsa, ed25519, ed448 or an SSH name)\n", tok);
+                        "(rsa, dsa, ecdsa, ed25519, ed448, mldsa44-ed25519, "
+                        "mldsa87-p384 or an SSH name)\n", tok);
                 sfree(copy); sfree(host);
                 return 1;
             }

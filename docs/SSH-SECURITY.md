@@ -249,14 +249,30 @@ Connection > SSH > Host keys, **Algorithm selection policy:**, session key
 | RSA (SHA-256, SHA-512) | `rsa` | `rsa-sha2-512`, `rsa-sha2-256` | RFC 8332 |
 | RSA (SHA-1, ssh-rsa) | `rsa-sha1` | `ssh-rsa` (SHA-1 signature) | RFC 4253 |
 | DSA | `dsa` | `ssh-dss` (SHA-1 signature) | RFC 4253 |
+| ML-DSA-44 + Ed25519 | `mldsa44-ed25519` | `ssh-mldsa44-ed25519` | draft-ietf-sshm-composite-sigs |
+| ML-DSA-87 + ECDSA P-384 | `mldsa87-p384` | `ssh-mldsa87-p384` | draft-ietf-sshm-composite-sigs |
+| ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5) | `mldsa44-ed25519-openssh` | `ssh-mldsa44-ed25519@openssh.com` | OpenSSH 10.4 and 10.5 only |
 
 Each entry also covers its OpenSSH certificate form (`...-cert-v01@openssh.com`)
-except Ed448, for which OpenSSH defines none. The certificate forms are
-offered only when a CA of the CA store covers the host by its **Valid
-hosts**. The default order: Ed448, Ed25519, ECDSA, RSA (SHA-256,
-SHA-512), then the line, then RSA (SHA-1, ssh-rsa), DSA. A session saved
-by 0.85.1.23 or older keeps DSA where it is (above the line by default)
-and gains RSA (SHA-1, ssh-rsa) directly below the line.
+except Ed448, for which OpenSSH defines none. The ML-DSA entries have no
+certificate form yet. The certificate forms are offered only when a CA of
+the CA store covers the host by its **Valid hosts**. The default order:
+Ed448, Ed25519, ECDSA, RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
+ML-DSA-87 + ECDSA P-384, then the line, then ML-DSA-44 + Ed25519 (OpenSSH
+10.4/10.5), RSA (SHA-1, ssh-rsa), DSA. A session saved by 0.85.1.23 or
+older keeps DSA where it is (above the line by default). It gains RSA
+(SHA-1, ssh-rsa) directly below the line, the two standard ML-DSA entries
+directly above it and the OpenSSH 10.4/10.5 entry directly below it.
+
+The ML-DSA entries come after RSA, as in OpenSSH 10.6. A server whose
+Ed25519, ECDSA or RSA key is stored keeps using that key. A new server
+that offers both is checked against its classical key. A server that
+offers only an ML-DSA host key connects with the usual new-key prompt
+(0.85.1.23: "Couldn't agree a host key algorithm"). The host key proves
+the server's identity at the time of the connection. Recorded traffic is
+protected by the key exchange (ML-KEM), not by the host key. Each name
+of a key is a key of its own in the store: a server that moves from
+OpenSSH 10.5 to 10.6 shows the new-key prompt once.
 
 **Does:** the type decides which host key the server must prove.
 **Prefer algorithms for which a host key is known** (`PreferKnownHostKeys`,
@@ -689,8 +705,8 @@ marks work that is not in a release.
 | Strict key exchange | `-v00@openssh.com` names | standard and `-v00@openssh.com` names | done |
 | Terrapin warning | none, strict key exchange only | warning and confirmation without strict key exchange | differs |
 | Host key types | `ssh-dss` not supported, `ssh-rsa` (SHA-1) not in the defaults | `ssh-rsa` an entry of its own below the line, `ssh-dss` below the line (new sessions) | matches |
-| `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | not supported | planned |
-| `ssh-mldsa87-p384` | not supported | not supported | planned |
+| `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | host key and user key since 0.85.1.24. Certificates and CA planned | partly |
+| `ssh-mldsa87-p384` | not supported | host key and user key since 0.85.1.24 | differs |
 | Ciphers | ChaCha20, AES-GCM, AES-CTR only | AES-CBC an entry of its own below the line, 3DES below the line (new sessions) | matches |
 | MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a warning line, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
@@ -716,7 +732,7 @@ it. The released 0.85.1.23 and older were not tested this way.
 
 | Server | Tested | What the test checks |
 |---|---|---|
-| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server |
+| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server. an `ssh-mldsa44-ed25519` user key logs in (also through kageant). a server with only an `ssh-mldsa44-ed25519` host key: klink connects, the fingerprint is `ssh-keygen -l`'s, the key is stored and found in the store again. a server with both an Ed25519 and an ML-DSA host key: a stored Ed25519 key stays in use |
 | OpenSSH 10.6p2, standard strict key exchange names only | since 0.85.1.24 | strict key exchange under `kex-strict-s` (draft-ietf-sshm-strict-kex) |
 | OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
 | OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation. agent forwarding under the older name `auth-agent-req@openssh.com` |
@@ -732,7 +748,7 @@ Planned, together with the ML-DSA signatures (section 5):
 
 | Server or library | For |
 |---|---|
-| OpenSSH 10.6p2 | `ssh-mldsa44-ed25519` host keys, user keys and signatures in both directions |
+| OpenSSH 10.6p2 | `ssh-mldsa44-ed25519` certificates (`ssh-mldsa44-ed25519-cert`) |
 | Rebex Buru SFTP Server 2.23 (Rebex library 8.0) | `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` host keys and user keys: the only server with `ssh-mldsa87-p384` |
 | cbssh (ConnectBot's SSH library) | a second, independent check of both ML-DSA signatures as a client |
 | Windows CNG (Windows 11) | the ML-DSA part of both signatures, checked with the operating system's own implementation |

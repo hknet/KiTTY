@@ -60,6 +60,10 @@ struct kexinit_algorithm_list {
     X(HK_RSA, ssh_rsa_sha512)                                   \
     X(HK_RSA, ssh_rsa_sha256)                                   \
     X(HK_RSA_SHA1, ssh_rsa) /* KiTTY: ssh-rsa, its own entry */ \
+    /* KiTTY: the composite ML-DSA host keys */                 \
+    X(HK_MLDSA44_ED25519, ssh_mldsa44_ed25519)                  \
+    X(HK_MLDSA87_P384, ssh_mldsa87_p384)                        \
+    X(HK_MLDSA44_ED25519_OPENSSH, ssh_mldsa44_ed25519_openssh)  \
     X(HK_ED25519, opensshcert_ssh_ecdsa_ed25519)                \
     /* OpenSSH defines no certified version of Ed448 */         \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp256)                 \

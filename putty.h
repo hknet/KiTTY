@@ -412,6 +412,9 @@ enum {
     HK_ED25519,
     HK_ED448,
     HK_RSA_SHA1,   /* KiTTY: ssh-rsa (SHA-1 signatures), split out of HK_RSA */
+    HK_MLDSA44_ED25519,          /* KiTTY: ssh-mldsa44-ed25519 */
+    HK_MLDSA87_P384,             /* KiTTY: ssh-mldsa87-p384 */
+    HK_MLDSA44_ED25519_OPENSSH,  /* KiTTY: ...@openssh.com (10.4/10.5) */
     HK_MAX
 };
 

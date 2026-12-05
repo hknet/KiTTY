@@ -791,6 +791,11 @@ void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg,
             { "DSA",                   HK_DSA },
             { "RSA (SHA-256, SHA-512)", HK_RSA },
             { "RSA (SHA-1, ssh-rsa)",  HK_RSA_SHA1 },  /* KiTTY: split */
+            /* KiTTY: the composite ML-DSA host keys */
+            { "ML-DSA-44 + Ed25519",   HK_MLDSA44_ED25519 },
+            { "ML-DSA-87 + ECDSA P-384", HK_MLDSA87_P384 },
+            { "ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)",
+              HK_MLDSA44_ED25519_OPENSSH },
             { "-- warn below here --", HK_WARN }
         };
 

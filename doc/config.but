@@ -3090,6 +3090,17 @@ signatures \c{rsa-sha2-512} and \c{rsa-sha2-256}.
 SHA-1. Below the warning line by default, see
 \k{config-ssh-split-entries}.
 
+\b \q{ML-DSA-44 + Ed25519} and \q{ML-DSA-87 + ECDSA P-384}: composite
+post-quantum signatures (\c{ssh-mldsa44-ed25519}, \c{ssh-mldsa87-p384}).
+The server signs with \i{ML-DSA} and with Ed25519 or ECDSA P-384: both
+signatures must verify. After RSA by default, as in OpenSSH 10.6.
+
+\b \q{ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)}: the same key type
+under \c{ssh-mldsa44-ed25519@openssh.com}, the name of OpenSSH 10.4
+and 10.5 before the standard name. Below the warning line by default.
+The store keeps a key under each name apart: a server that moves to
+OpenSSH 10.6 shows the new-key prompt once.
+
 If KiTTY++ already has one or more host keys stored for the server,
 it will by default prefer to use one of those, even if the server has
 a key type that is higher in the preference order. You can add such a

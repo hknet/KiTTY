@@ -1354,15 +1354,33 @@ static void test_algorithm_lists(void)
         KEX_MLKEM_NIST_HYBRID, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17,
         KEX_DHGROUP16, KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA,
     };
+    /* the ML-DSA names: the two standard ones directly above WARN, the
+     * OpenSSH 10.4/10.5 one directly below it, in every list */
     static const int hk_default[] = {
-        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_WARN, HK_RSA_SHA1, HK_DSA,
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_MLDSA44_ED25519,
+        HK_MLDSA87_P384, HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1,
+        HK_DSA,
     };
     /* 0.85.1.23's default as saved: DSA stays above WARN */
     static const int hk_saved_default[] = {
-        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_DSA, HK_WARN, HK_RSA_SHA1,
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_DSA, HK_MLDSA44_ED25519,
+        HK_MLDSA87_P384, HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1,
     };
     static const int hk_saved_reordered[] = {
-        HK_RSA, HK_DSA, HK_WARN, HK_RSA_SHA1, HK_ED25519, HK_ED448, HK_ECDSA,
+        HK_RSA, HK_DSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384, HK_WARN,
+        HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1, HK_ED25519, HK_ED448,
+        HK_ECDSA,
+    };
+    /* rsa moved below the line: the standard ML-DSA names stay above it */
+    static const int hk_saved_rsa_below[] = {
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384,
+        HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1, HK_RSA, HK_DSA,
+    };
+    /* rsa-sha1 moved above the line: the 10.4/10.5 name stays below it */
+    static const int hk_saved_sha1_above[] = {
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_RSA_SHA1,
+        HK_MLDSA44_ED25519, HK_MLDSA87_P384, HK_WARN,
+        HK_MLDSA44_ED25519_OPENSSH, HK_DSA,
     };
     static const int cipher_default[] = {
         CIPHER_AES, CIPHER_CHACHA20, CIPHER_AESGCM, CIPHER_WARN,
@@ -1417,6 +1435,12 @@ static void test_algorithm_lists(void)
     check_list("HostKey saved reordered", "HostKey",
                "rsa,dsa,WARN,ed25519,ed448,ecdsa", CONF_ssh_hklist, HK_MAX,
                hk_saved_reordered, lenof(hk_saved_reordered));
+    check_list("HostKey saved, rsa below WARN", "HostKey",
+               "ed448,ed25519,ecdsa,WARN,rsa-sha1,rsa,dsa", CONF_ssh_hklist,
+               HK_MAX, hk_saved_rsa_below, lenof(hk_saved_rsa_below));
+    check_list("HostKey saved, rsa-sha1 above WARN", "HostKey",
+               "ed448,ed25519,ecdsa,rsa,rsa-sha1,WARN,dsa", CONF_ssh_hklist,
+               HK_MAX, hk_saved_sha1_above, lenof(hk_saved_sha1_above));
     check_list("Cipher default", "Cipher", NULL, CONF_ssh_cipherlist,
                CIPHER_MAX, cipher_default, lenof(cipher_default));
     check_list("Cipher saved 0.85.1.23 default", "Cipher",
