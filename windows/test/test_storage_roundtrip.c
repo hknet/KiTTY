@@ -3358,6 +3358,28 @@ int main(int argc, char **argv)
         free(w);
         return 0;
     }
+    /* --unwrap PASSPHRASE VALUE: the cost in the value's tag, the time the
+     * key took and the plaintext (the 32-bit lanes run a value at the real
+     * cost this way). Exit 0 = opened, 1 = not. */
+    if (argc == 4 && !strcmp(argv[1], "--unwrap")) {
+        kmpw_value v;
+        char *pt = NULL;
+        DWORD t0;
+        int ok;
+        if (kmpw_value_parse(argv[3], &v) != 1 || v.kind != KMPW_V2) {
+            printf("unwrap: not an MPW2 value\n");
+            return 1;
+        }
+        printf("cost: v3=%d mem=%u KiB passes=%u\n",
+               v.kdf.v3, v.kdf.mem, v.kdf.passes);
+        kmpw_value_free(&v);
+        t0 = GetTickCount();
+        ok = ksec_unwrap_with_passphrase(argv[3], argv[2], &pt);
+        printf("ms: %lu\n", (unsigned long)(GetTickCount() - t0));
+        printf("plaintext: %s\n", ok && pt ? pt : "(none)");
+        if (pt) free(pt);
+        return ok ? 0 : 1;
+    }
     /* A new KDF at the test cost: 8 MiB, the minimum passes (a store test
      * derives dozens of keys; 64 MiB at 500 ms each would take minutes) */
     kitty_mpw_selftest_new_cost(8192, 1);
