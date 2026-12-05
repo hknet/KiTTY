@@ -8330,7 +8330,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
             }
 #endif
 
-            sfree(wgs->logpal);
             /*
              * Flush the line discipline's edit buffer in the
              * case where local editing has just been disabled.
@@ -8339,10 +8338,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
                 ldisc_configure(wgs->ldisc, wgs->conf);
                 ldisc_echoedit_update(wgs->ldisc);
             }
-
-            if (conf_get_bool(wgs->conf, CONF_system_colour) !=
-                conf_get_bool(prev_conf, CONF_system_colour))
-                term_notify_palette_changed(wgs->term);
 
             /* Pass new config data to the terminal */
             term_reconfig(wgs->term, wgs->conf);
@@ -8366,9 +8361,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
              * just read new settings out of Conf */
             if (wgs->pal)
                 DeleteObject(wgs->pal);
-            wgs->logpal = NULL;
             wgs->pal = NULL;
-            init_palette(wgs);
+            term_notify_palette_changed(wgs->term);
 
             /* Pass new config data to the back end */
 #ifdef MOD_PERSO
@@ -10198,7 +10192,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         if (conf_get_bool(wgs->conf, CONF_system_colour)) {
             /* Refresh palette from system colours. */
             term_notify_palette_changed(wgs->term);
-            init_palette(wgs);
             /* Force a repaint of the terminal window. */
             term_invalidate(wgs->term);
         }
@@ -13664,12 +13657,14 @@ static void free_hdc(WinGuiSeat *wgs, HDC hdc)
 static void init_palette(WinGuiSeat *wgs)
 {
     wgs->pal = NULL;
-    wgs->logpal = snew_plus(
-        LOGPALETTE, (OSC4_NCOLOURS - 1) * sizeof(PALETTEENTRY));
-    wgs->logpal->palVersion = 0x300;
-    wgs->logpal->palNumEntries = OSC4_NCOLOURS;
-    for (unsigned i = 0; i < OSC4_NCOLOURS; i++)
-        wgs->logpal->palPalEntry[i].peFlags = PC_NOCOLLAPSE;
+    if (!wgs->logpal) {
+        wgs->logpal = snew_plus(
+            LOGPALETTE, (OSC4_NCOLOURS - 1) * sizeof(PALETTEENTRY));
+        wgs->logpal->palVersion = 0x300;
+        wgs->logpal->palNumEntries = OSC4_NCOLOURS;
+        for (unsigned i = 0; i < OSC4_NCOLOURS; i++)
+            wgs->logpal->palPalEntry[i].peFlags = PC_NOCOLLAPSE;
+    }
 }
 
 static void wintw_palette_set(TermWin *tw, unsigned start,
