@@ -4923,6 +4923,62 @@ class standard_test_vectors(MyTestBase):
                 self.assertFalse(ssh_key_verify(
                     key, ssh_string(name) + ssh_string(csig), m + b'x'))
 
+    def testMLDSACompositeGenerate(self):
+        # KiTTY: generation of the composite ML-DSA keys (keygen/mldsa.c).
+        # A new key has the encoded sizes of the draft (section 4.1), loads
+        # again from its own private blob with the same public key (the
+        # load derives both halves from the seeds), signs and verifies,
+        # survives a .ppk round trip. Two new keys share no half.
+        def strings(b):
+            out = []
+            while b:
+                n = struct.unpack('>I', b[:4])[0]
+                out.append(b[4:4 + n])
+                b = b[4 + n:]
+            return out
+
+        cases = [('mldsa44_ed25519', b'ssh-mldsa44-ed25519', 1312, 32),
+                 ('mldsa87_p384', b'ssh-mldsa87-p384', 2592, 4 + 97)]
+        with random_prng('mldsa keygen test'):
+            for alg, name, mlen, tlen in cases:
+                with self.subTest(alg=alg):
+                    k = mldsa_generate(alg)
+                    k2 = mldsa_generate(alg)
+                    pub = ssh_key_public_blob(k)
+                    priv = ssh_key_private_blob(k)
+                    n, cpk = strings(pub)
+                    self.assertEqual(n, name)
+                    self.assertEqual(len(cpk), mlen + tlen)
+                    (cpriv,) = strings(priv)
+                    if alg == 'mldsa44_ed25519':
+                        self.assertEqual(len(cpriv), 64)
+
+                    _, cpk2 = strings(ssh_key_public_blob(k2))
+                    self.assertNotEqual(cpk[:mlen], cpk2[:mlen])
+                    self.assertNotEqual(cpk[mlen:], cpk2[mlen:])
+                    self.assertNotEqual(
+                        cpriv[:32], strings(ssh_key_private_blob(k2))[0][:32])
+
+                    kl = ssh_key_new_priv(alg, pub, priv)
+                    self.assertIsNotNone(kl)
+                    self.assertEqualBin(ssh_key_public_blob(kl), pub)
+                    self.assertEqualBin(ssh_key_private_blob(kl), priv)
+
+                    for signer, checker in ((k, kl), (kl, k)):
+                        sig = ssh_key_sign(signer, b'hello, world', 0)
+                        self.assertTrue(
+                            ssh_key_verify(checker, sig, b'hello, world'))
+                        self.assertFalse(
+                            ssh_key_verify(checker, sig, b'hello, World'))
+                    self.assertFalse(ssh_key_verify(
+                        k2, ssh_key_sign(k, b'm', 0), b'm'))
+
+                    ppk = ppk_save_sb(k, 'qa', 'pp', 3, 'id', 8192, 1, 1)
+                    k3, c, e = ppk_load_s(ppk, 'pp')
+                    self.assertEqual((c, e), (b'qa', None))
+                    self.assertEqualBin(ssh_key_public_blob(k3), pub)
+                    self.assertEqualBin(ssh_key_private_blob(k3), priv)
+
     def testMLDSACompositePPK(self):
         # KiTTY: .ppk files of the composite ML-DSA keys (sshpubk.c,
         # kitty_ppk_names). The key type line carries KiTTY++'s own name

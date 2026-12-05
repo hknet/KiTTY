@@ -46,7 +46,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   default) keeps the confirmation.
 - **ML-DSA user keys (post-quantum signatures)**: the composite key types
   `ssh-mldsa44-ed25519` (OpenSSH 10.6) and `ssh-mldsa87-p384`. kittygen
-  imports such a key from OpenSSH's format and exports it again. The
+  generates such keys (key type **ML-DSA**, `kittygen-cli -t
+  mldsa44-ed25519` or `-t mldsa87-p384`), imports them from OpenSSH's
+  format and exports them again. The
   terminal, klink, kscp and ksftp log in with it. A .ppk file of such a
   key starts with `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-v1@kapper.net`:
   PuTTY has no format for these keys yet, so it refuses the file instead
@@ -63,6 +65,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **kittygen defaults**: the window starts on ECDSA with P-384 (was EdDSA
+  with Ed25519), as OpenSSH's development version does. RSA keys get 3072
+  bits (was 2048), ECDSA keys P-384 (was P-256 in the window). kittygen
+  warns below 3072 bits (was 2048). DSA is marked deprecated, SSH-1
+  insecure. The help page "Selecting the type of key" now explains which
+  type to use and which ones are deprecated.
 - **Strict key exchange** (the protection against the Terrapin attack): the
   terminal, klink, kscp and ksftp also offer and recognise the standard
   names `kex-strict-c` / `kex-strict-s` of draft-ietf-sshm-strict-kex next

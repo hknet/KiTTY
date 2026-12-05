@@ -2,6 +2,7 @@ add_sources_from_current_dir(keygen
   dsa.c
   ecdsa.c
   millerrabin.c
+  mldsa.c
   mpunsafe.c
   pockle.c
   prime.c

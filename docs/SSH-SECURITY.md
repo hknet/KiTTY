@@ -444,14 +444,14 @@ User key types:
 
 | Type | Signature on the wire | Notes |
 |---|---|---|
-| Ed25519 | `ssh-ed25519` | the first choice |
+| Ed25519 | `ssh-ed25519` | secure. Not on BSI's SSH list or in the NSA's CNSA suites |
 | Ed448 | `ssh-ed448` | not supported by OpenSSH 10.6 |
-| ECDSA | `ecdsa-sha2-nistp256/384/521` | |
-| RSA | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` | see below |
+| ECDSA | `ecdsa-sha2-nistp256/384/521` | use P-384 or P-521 (kittygen's default type: P-384) |
+| RSA | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` | 3072 bits or more (kittygen's default: 3072, warning below 3072). See below |
 | DSA | `ssh-dss` | SHA-1 signature: do not use |
 | FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com` | through kageant, Windows 10 1903 or later |
-| ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519` | post-quantum and classical signature together (OpenSSH 10.6). Since 0.85.1.24: import from OpenSSH, login. See [MLDSA.md](MLDSA.md) |
-| ML-DSA-87 + ECDSA P-384 | `ssh-mldsa87-p384` | the same with ML-DSA-87. OpenSSH has no such key |
+| ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519` | post-quantum and classical signature together (OpenSSH 10.6). Since 0.85.1.24: generate in kittygen, import from OpenSSH, login. See [MLDSA.md](MLDSA.md) |
+| ML-DSA-87 + ECDSA P-384 | `ssh-mldsa87-p384` | the same with ML-DSA-87. Not in OpenSSH 10.6p2 (the current release), in OpenSSH's development version |
 
 An RSA key signs with `rsa-sha2-512`, else `rsa-sha2-256`, when the
 server lists it in `server-sig-algs` (RFC 8308). A server that sends no
@@ -459,6 +459,71 @@ such list gets an `ssh-rsa` signature with SHA-1, without a warning. A
 FIDO key keeps its secret on the device. Each login needs the touch, plus
 the PIN for a key made with `verify-required`. See
 [FIDO-KEYS.md](FIDO-KEYS.md).
+
+### Which user key type: sources and choices
+
+Checked on 2026-12-05. The sources below change: read their current
+versions.
+
+What the sources state:
+
+| Source | RSA | Elliptic curves | Post-quantum signatures | Time frame |
+|---|---|---|---|---|
+| NIST SP 800-57 Part 1 Rev. 5 (2020), tables 2 and 4 | 2048 bits: 112-bit security. 3072 bits: 128-bit | P-256: 128-bit | - | 112-bit: acceptable through 2030, disallowed for new signatures from 2031 |
+| NIST IR 8547 (final, October 2026), table 2 | every size | ECDSA on every curve, EdDSA | ML-DSA (FIPS 204), SLH-DSA (FIPS 205). Dual signatures accepted "when suitably combined with a NIST-approved scheme" (section 3.2) | RSA, ECDSA, EdDSA: deprecated after 2030, disallowed after 2035, whatever the key size. This replaces the 2031 date of SP 800-57 for signatures |
+| BSI TR-02102-1 (version 2026-01) | at least 3000 bits (table 1.2, section 5.3.1) | at least 250 bits | only in a hybrid with a classical signature. Only ML-DSA-65 or ML-DSA-87, hedged (section 5.3.4, table 5.7). ML-DSA-44 is not recommended | classical signatures until the end of 2035 (section 2.1). DSA until 2029 |
+| BSI TR-02102-4, SSH (version 2026-01), table 5 | `rsa-sha2-*` is not on the list | `ecdsa-sha2-nistp256/384/521` until "2032+" | none yet: BSI intends to recommend hybrids "as soon as suitable standards have been adopted" | `pgp-sign-dss` until 2029. `ssh-ed25519` is not on the list |
+| NSA advisory "Immediate Actions to Push Toward Post-Quantum" (December 2026), appendix tables I and II | at least 3072 bits (CNSA 1.0) | ECDSA and ECDH on P-384 (table II). Section 1 lists EdDSA and curves other than P-384 or P-521 as not approved | ML-DSA-87 only (CNSA 2.0, table I) | CNSA 1.0 as an interim step where CNSA 2.0 is not yet possible |
+| draft-ietf-sshm-composite-sigs-01 (November 2026) | - | - | only `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384`. No type with ML-DSA-65 | a draft, not an RFC |
+
+Further sources for the curve choice:
+
+- Chrome Root Program, December 2026: Chrome intends to stop trusting
+  certificate authority keys on ECDSA P-256 from March 15, 2027. The
+  announcement cites no attack.
+- FIDO: CTAP 2.3 requires no algorithm, except ES256 (P-256) for the U2F
+  fallback (section 10.2). U2F keys support P-256 only. WebAuthn Level 3
+  (section 5.4) recommends EdDSA, ES256 and RS256. RFC 9964 assigns COSE
+  identifiers to ML-DSA.
+- OpenSSH 10.6p2: FIDO key types only for Ed25519 and ECDSA P-256. RSA
+  default 3072 bits since 8.0. ssh-keygen made DSA keys of 1024 bits only.
+  DSA removed in 10.0.
+
+kittygen's choices and their basis:
+
+| Choice | Basis |
+|---|---|
+| Default type: ECDSA P-384 (was Ed25519) | OpenSSH's development version made it the default of ssh-keygen. On BSI's SSH list (TR-02102-4). The NSA allows only P-384 and P-521 for ECDSA. OpenSSH supports it since 5.7 |
+| Most secure: ML-DSA-87 + ECDSA P-384 | a hybrid as BSI requires, ML-DSA at NIST category 5, the only ML-DSA set of CNSA 2.0, P-384 as the NSA requires. OpenSSH 10.6p2 has no such key type |
+| Post-quantum with OpenSSH: ML-DSA-44 + Ed25519 | the only post-quantum user key OpenSSH 10.6 accepts. ML-DSA-44 is NIST category 2: FIPS 204 allows it, BSI does not recommend it |
+| ECDSA default: P-384 (was P-256) | Chrome and the NSA above. BSI lists P-256, P-384 and P-521 |
+| RSA default: 3072 bits (was 2048) | the 128-bit level of SP 800-57. OpenSSH's default since 8.0 |
+| RSA warning below 3072 bits (was 2048) | the NSA's minimum (CNSA 1.0). BSI requires 3000. NIST allows 2048 bits until the end of 2030 |
+| No default of 4096 bits | NIST IR 8547 gives every RSA size the same end dates. 4096 bits cost generation time and signature size without a later end date |
+| DSA marked "deprecated" | the SSH signature is SHA-1 with a 160-bit q at every key size: about 80-bit security. OpenSSH removed DSA in 10.0. BSI: until 2029 |
+| SSH-1 marked "INSECURE" | the SSH-1 protocol itself is not secure, whatever the key |
+| No ML-DSA-65 | no SSH key type uses it |
+| Prime generation: probable primes, no strong primes (unchanged defaults) | a probable prime is composite with a chance below 2^-80 (`keygen/prime.c`). The Miller-Rabin test hides its intermediate results from timing (`keygen/millerrabin.c`). The proven-prime method uses code that is not constant-time (`keygen/mpunsafe.h`). Strong primes add no protection to random primes of these sizes (Rivest, Silverman 2001) |
+
+Limits in practice:
+
+- Post-quantum user keys: KiTTY++ is tested against OpenSSH 10.6p2 only
+  (`ssh-mldsa44-ed25519`). OpenSSH 10.4 and 10.5 use the older name
+  `ssh-mldsa44-ed25519@openssh.com`. Older servers accept no post-quantum
+  user key. OpenSSH 10.6p2, the current release, has no
+  `ssh-mldsa87-p384`. OpenSSH's development version has it and accepts it
+  as a user key only with `PubkeyAcceptedAlgorithms +ssh-mldsa87-p384`.
+- Under BSI TR-02102-4, only ECDSA keys on the NIST curves qualify for SSH
+  today. Ed25519 and `rsa-sha2` keys work with nearly every server but are
+  not on that list.
+- No post-quantum SSH signature is an RFC yet.
+- FIDO keys: OpenSSH supports only Ed25519 and P-256. Many security keys
+  offer only P-256 for FIDO. A FIDO key cannot follow the P-384 advice.
+- Every classical key ends with the classical signatures: NIST disallows
+  them after 2035, BSI recommends them until the end of 2035. A larger key
+  does not move that date. A signature is checked at login only: a
+  quantum computer threatens logins from the day it exists, not logins
+  recorded today.
 
 ### GSSAPI panel
 
@@ -735,6 +800,7 @@ it. The released 0.85.1.23 and older were not tested this way.
 | OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server. an `ssh-mldsa44-ed25519` user key logs in (also through kageant). a server with only an `ssh-mldsa44-ed25519` host key: klink connects, the fingerprint is `ssh-keygen -l`'s, the key is stored and found in the store again. a server with both an Ed25519 and an ML-DSA host key: a stored Ed25519 key stays in use |
 | OpenSSH 10.6p2, standard strict key exchange names only | since 0.85.1.24 | strict key exchange under `kex-strict-s` (draft-ietf-sshm-strict-kex) |
 | OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
+| OpenSSH development version (openssh-portable master after 10.6p2, at a fixed commit, no release signature) | since 0.85.1.24 | `ssh-mldsa87-p384`: user keys from OpenSSH and from kittygen-cli log in by file and through kageant, a server with only an `ssh-mldsa87-p384` host key (the fingerprint is `ssh-keygen -l`'s), signatures both ways (`ssh-keygen -Y`) |
 | OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation. agent forwarding under the older name `auth-agent-req@openssh.com` |
 | OpenSSH 6.6p1 (Ubuntu 14.04 era) | since 0.85.1.24 | the same as 7.4p1 |
 | OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc`. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
@@ -749,7 +815,7 @@ Planned, together with the ML-DSA signatures (section 5):
 | Server or library | For |
 |---|---|
 | OpenSSH 10.6p2 | `ssh-mldsa44-ed25519` certificates (`ssh-mldsa44-ed25519-cert`) |
-| Rebex Buru SFTP Server 2.23 (Rebex library 8.0) | `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` host keys and user keys: the only server with `ssh-mldsa87-p384` |
+| Rebex Buru SFTP Server 2.23 (Rebex library 8.0) | `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` host keys and user keys: a second server with `ssh-mldsa87-p384`, from another vendor |
 | cbssh (ConnectBot's SSH library) | a second, independent check of both ML-DSA signatures as a client |
 | Windows CNG (Windows 11) | the ML-DSA part of both signatures, checked with the operating system's own implementation |
 
@@ -803,6 +869,9 @@ Post-quantum cryptography (NIST):
 - [FIPS 204: Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final) (ML-DSA)
 - [FIPS 205: Stateless Hash-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/205/final) (SLH-DSA)
 - [NIST IR 8547: Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final)
+- [NIST SP 800-57 Part 1 Rev. 5: Recommendation for Key Management](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf) (security strengths, tables 2 and 4)
+- [RFC 9964: ML-DSA for JOSE and COSE](https://www.rfc-editor.org/rfc/rfc9964)
+- [Rivest, Silverman: Are 'Strong' Primes Needed for RSA?](https://eprint.iacr.org/2001/007)
 
 Algorithms below the warning line (NIST, attacks):
 
@@ -817,6 +886,10 @@ National recommendations:
 
 - [BSI TR-02102-4: Cryptographic Mechanisms: Recommendations and Key Lengths - Use of Secure Shell (SSH)](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-4.html)
   (Federal Office for Information Security, Germany, version 2026-01)
+- [BSI TR-02102-1: Cryptographic Mechanisms: Recommendations and Key Lengths](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.html)
+  (version 2026-01: key lengths, hybrid post-quantum signatures)
+- [NSA: Immediate Actions to Push Toward Post-Quantum](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)
+  (cybersecurity advisory, December 2026: CNSA 2.0 and CNSA 1.0 algorithms)
 
 In the KiTTY++ manual: the Kex, Host Keys, Cipher, Auth and GSSAPI panels
 of the configuration chapter, plus the kageant chapter. In this folder:

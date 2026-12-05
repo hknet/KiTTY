@@ -104,36 +104,83 @@ server to accept it.
 
 \S{puttygen-keytype} Selecting the type of key
 
-Before generating a key pair using kittygen, you need to select
-which type of key you need.
+Before you generate a key pair, select its type. A server accepts only
+the types it supports. Which type to use:
 
-The current version of the SSH protocol, SSH-2, supports several
-different key types, although specific servers may not support all of
-them. kittygen can generate:
+\b \e{Most secure:} ML-DSA-87 + ECDSA P-384. OpenSSH 10.6p2, the current
+release, does not support it. OpenSSH's development version does, with
+\c{PubkeyAcceptedAlgorithms +ssh-mldsa87-p384} in the server's
+\c{sshd_config}.
 
-\b An \i{RSA} key for use with the SSH-2 protocol.
+\b \e{Post-quantum with OpenSSH:} ML-DSA-44 + Ed25519. The server needs
+OpenSSH 10.6 or later.
 
-\b A \i{DSA} key for use with the SSH-2 protocol.
+\b \e{Secure with the widest support:} ECDSA with P-384, the default.
+OpenSSH supports it since 5.7 (2011), most other current servers as well.
+OpenSSH's development version makes it the default of ssh-keygen.
 
-\b An \i{ECDSA} (\i{elliptic curve} DSA) key for use with the
-SSH-2 protocol.
+\b \e{Also secure:} EdDSA with Ed25519 (OpenSSH 6.5 and later), ECDSA with
+P-521, RSA with 3072 bits or more.
 
-\b An \i{EdDSA} key (Edwards-curve DSA, another elliptic curve
-algorithm) for use with the SSH-2 protocol.
+\b \e{Only if the server accepts nothing else:} DSA, SSH-1 (RSA).
 
-kittygen can also generate an RSA key suitable for use with the old
-SSH-1 protocol (which only supports RSA); for this, you need to select
-the \q{SSH-1 (RSA)} option. Since the SSH-1 protocol is no longer
-considered secure, it's rare to need this option.
+The types in detail:
+
+\b \i{ML-DSA}: a composite post-quantum key. Each login signs with both
+halves: ML-DSA (FIPS 204) plus a classical algorithm. A forged
+signature needs both broken. ML-DSA-44 + Ed25519 is the type OpenSSH 10.6
+uses. ML-DSA-87 + ECDSA P-384 has the highest strength, but OpenSSH
+10.6p2, the current release, does not support it (OpenSSH's development
+version does). (A signature is checked at login only: a quantum
+computer is a risk from the day it exists, not for logins recorded today.)
+The German BSI recommends ML-DSA only in a hybrid with a classical
+algorithm. Of the parameter sets it recommends only ML-DSA-65 and
+ML-DSA-87 (TR-02102-1, version 2026-01). The NSA's suite CNSA 2.0
+approves only ML-DSA-87. The SSH draft defines only the two types above.
+
+\b \i{EdDSA} (Edwards-curve DSA): Ed25519 is secure and fast. Neither
+the German BSI's SSH guideline nor the NSA's algorithm suites (CNSA) list
+it. Ed448 has a higher strength, but few servers support it (OpenSSH does
+not yet).
+
+\b \i{ECDSA} (\i{elliptic curve} DSA) on the \i{NIST} curves P-256, P-384
+or P-521. Use P-384 or P-521. Chrome stops trusting P-256 certificate
+authorities from March 2027. The NSA's advisory of December 2026 (CNSA
+1.0 and 2.0) allows only P-384 and P-521. OpenSSH supports ECDSA since
+5.7. P-384 is kittygen's default.
+
+\b \i{RSA}: secure with 3072 bits or more. The server must support the
+SHA-2 signatures rsa-sha2-256 or rsa-sha2-512 (OpenSSH 7.2 and later).
+OpenSSH 8.8 turned off the old SHA-1 form ssh-rsa by default.
+
+\b \i{DSA}: deprecated. Its SSH signature uses SHA-1. OpenSSH made only
+1024-bit DSA keys and removed DSA in 10.0.
+
+\b \q{SSH-1 (RSA, INSECURE)}: an RSA key for the old SSH-1 protocol, which is not
+secure.
+
+\b \q{FIDO}: the private key stays on a FIDO security key and cannot be
+copied from it. OpenSSH has FIDO key types only for Ed25519 and ECDSA
+P-256. Use Ed25519 where the security key supports it. Many security keys
+offer only P-256 for FIDO, among them all U2F-only keys. The server needs
+OpenSSH 8.2 or later.
+
+OpenSSH versions in this section: as of OpenSSH 10.6p2.
 
 \S{puttygen-strength} Selecting the size (strength) of the key
 
 The \q{Number of bits} input box allows you to choose the strength
 of the key kittygen will generate.
 
-\b For RSA and DSA, 2048 bits should currently be sufficient for most
-purposes. (Smaller keys of these types are no longer considered
-secure, and kittygen will warn if you try to generate them.)
+\b For RSA, kittygen generates 3072 bits by default, the 128-bit
+security level. kittygen warns below 3072 bits, the minimum of the NSA
+(CNSA 1.0). The German BSI requires at least 3000 bits (TR-02102-1).
+
+\b For DSA, see \k{puttygen-keytype}: OpenSSH made only 1024-bit DSA
+keys. kittygen makes larger DSA keys (the input box starts at 3072 for
+DSA too), but the SSH signature format fixes the prime q at 160 bits with
+SHA-1. A larger DSA key stays at about the 80-bit security level. A server
+may refuse a DSA key above 1024 bits.
 
 \b For ECDSA, only 256, 384, and 521 bits are supported, corresponding
 to \i{NIST}-standardised elliptic curves. (Elliptic-curve keys do not
@@ -145,6 +192,9 @@ known as \q{\i{Ed25519}} and are commonly used) and 448 bits
 (\q{\i{Ed448}}, which is much less common at the time of writing).
 (256 is also accepted for backward compatibility, but the effect is
 the same as 255.)
+
+\b For ML-DSA, the parameter set fixes all sizes: select ML-DSA-44 +
+Ed25519 or ML-DSA-87 + ECDSA P-384 in place of a number of bits.
 
 \S{puttygen-primes} Selecting the \i{prime generation method}
 
@@ -542,8 +592,8 @@ The options supported on the command line are:
 \dt \I{-t-kittygen}\cw{\-t} \e{keytype}
 
 \dd Type of key to generate. You can select \c{rsa}, \c{dsa},
-\c{ecdsa}, \c{eddsa}, \c{ed25519}, \c{ed448}, or \c{rsa1}.
-See \k{puttygen-keytype}.
+\c{ecdsa}, \c{eddsa}, \c{ed25519}, \c{ed448}, \c{mldsa44-ed25519},
+\c{mldsa87-p384}, or \c{rsa1}. See \k{puttygen-keytype}.
 
 \dt \I{-b-kittygen}\cw{\-b} \e{bits}
 

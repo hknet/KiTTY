@@ -124,10 +124,19 @@ The SHA-384 of the ECDSA half comes from
 draft-ietf-lamps-pq-composite-sigs-19, section 7 ("ecdsa-with-SHA384"),
 which the SSH draft cites.
 
+Key generation (`keygen/mldsa.c`, kittygen and kittygen-cli) draws the
+32-byte ML-DSA seed from `random_read()`, as ML-DSA.KeyGen (FIPS 204,
+algorithm 1) draws it. It derives the ML-DSA key pair with
+`mldsa_keygen_internal()`. The classical half is a new key from PuTTY's
+own generators: `eddsa_generate()` for Ed25519, `ecdsa_generate()` for
+P-384 (d uniform in [1, n-1]). The two halves share no randomness.
+`mldsa_composite_from_parts()` in `crypto/mldsa-composite.c` joins them.
+
 | Test | What it proves |
 |---|---|
 | `test/cryptsuite.py`, `testMLDSAComposite` (gate row `cryptsuite`) | the draft's example keys (its appendix): loading the private key from the seeds gives the draft's public key, byte for byte. The composite signatures of draft-ietf-lamps-pq-composite-sigs-19, appendix E (another implementation) verify. A changed byte in either half, a half taken from another message, a wrong length, a trailing byte and another key type name fail. The `@openssh.com` name signs and verifies with the same key |
-| Cross-check with OpenSSH 10.6p2 (KiTTY++'s release tests) | a key made by `ssh-keygen -t mldsa44-ed25519` loads and gives the same public key. A signature of `ssh-keygen -Y sign` verifies. KiTTY++'s signature passes `ssh-keygen -Y verify`. Both refuse a changed message. ssh-mldsa87-p384 has no OpenSSH counterpart |
+| `test/cryptsuite.py`, `testMLDSACompositeGenerate` (gate row `cryptsuite`) | a generated key of each type has the draft's sizes (section 4.1). Loaded again from its own private blob it gives the same public key: the load derives both halves from the seeds. It signs, the reloaded key verifies (both ways), a changed message fails. A second key shares no half with the first. A .ppk round trip keeps both blobs |
+| Cross-check with OpenSSH 10.6p2 (KiTTY++'s release tests) | a key made by `ssh-keygen -t mldsa44-ed25519` loads and gives the same public key. A signature of `ssh-keygen -Y sign` verifies. KiTTY++'s signature passes `ssh-keygen -Y verify`. Both refuse a changed message. A key `kittygen-cli -t mldsa44-ed25519` generates: `ssh-keygen` reads its OpenSSH export as the same key, signs with it, verifies KiTTY++'s signature. An OpenSSH 10.6p2 server accepts it for login (interop leg L). ssh-mldsa87-p384: OpenSSH 10.6p2 (the current release) has no such key. The same checks run against OpenSSH's development version (openssh-portable master), including logins by file and through kageant |
 
 ## Key files
 

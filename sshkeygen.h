@@ -298,3 +298,5 @@ int dsa_generate(struct dsa_key *key, int bits, PrimeGenerationContext *pgc,
                  ProgressReceiver *prog);
 int ecdsa_generate(struct ecdsa_key *key, int bits);
 int eddsa_generate(struct eddsa_key *key, int bits);
+/* KiTTY: ssh_mldsa44_ed25519 or ssh_mldsa87_p384 (keygen/mldsa.c) */
+ssh_key *mldsa_generate(const ssh_keyalg *alg);

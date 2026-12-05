@@ -139,15 +139,21 @@ tolerate.
 
 This can easily happen if you are using kageant and have a
 large number of keys loaded into it, since these servers count each
-offer of a public key as an authentication attempt. This can be worked
-around by specifying the key that's required for the authentication in
+offer of a public key as an authentication attempt. OpenSSH 10.6 and
+later count refused key offers (a key offered without a signature that
+the server does not accept) separately: up to the number set by
+\c{PubkeyAuthOptions max-pk-ok:}\e{n} in \c{sshd_config} they do not count
+against \c{MaxAuthTries}, further ones do. Without a
+\c{PubkeyAuthOptions} line that number is 6. A \c{PubkeyAuthOptions} line
+without \c{max-pk-ok} sets none: every refused offer counts, as in older
+versions. This can be worked around by specifying the key that's required for the authentication in
 the KiTTY++ configuration (see \k{config-ssh-privkey}); KiTTY++ will ignore
 any other keys kageant may have, but will have kageant do the
 authentication, so that you don't have to type your passphrase.
 
 On the server, this can be worked around by disabling public-key
-authentication or (for Sun SSH only) by increasing \c{MaxAuthTries} in
-\c{sshd_config}.
+authentication, by raising \c{max-pk-ok} (OpenSSH 10.6 and later) or (for
+Sun SSH only) by increasing \c{MaxAuthTries} in \c{sshd_config}.
 
 \H{errors-internal} \q{\ii{Internal error}}, \q{\ii{Internal fault}},
 \q{\ii{Assertion failed}}

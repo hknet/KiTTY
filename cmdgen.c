@@ -189,6 +189,7 @@ void help(void)
     printf("  -t    specify key type when generating:\n"
            "           eddsa, ecdsa, rsa, dsa, rsa1   use with -b\n"
            "           ed25519, ed448                 special cases of eddsa\n"
+           "           mldsa44-ed25519, mldsa87-p384  ML-DSA composite keys, no -b\n"
 #ifdef _WINDOWS
            "           ed25519-sk, ecdsa-sk           FIDO security key, made on the device\n"
 #endif
@@ -264,9 +265,9 @@ void help(void)
            "  strong, fast, and accepted by virtually every current SSH server:\n"
            "      %s -t ed25519 -C \"me@example.com\" -o mykey.ppk\n"
            "  You are prompted to enter and confirm the passphrase (the key's\n"
-           "  \"secret\"). For an even larger security margin use -t ed448, where\n"
-           "  the server supports it. Avoid -t rsa / -t dsa unless an older\n"
-           "  server requires them.\n"
+           "  \"secret\"). For a post-quantum key use -t mldsa44-ed25519, where\n"
+           "  the server supports it (OpenSSH 10.6 or later). Avoid -t rsa /\n"
+           "  -t dsa unless an older server requires them.\n"
            "\n"
            "  Tip: include the word \"confirmation\" in the comment to make the\n"
            "  kageant agent (KiTTY's Pageant) pop up an approval prompt on every\n"
@@ -322,6 +323,12 @@ static char *readpassphrase(const char *filename)
 }
 
 #define DEFAULT_RSADSA_BITS 2048
+/* KiTTY: RSA 3072 = the 128-bit level (NIST SP 800-57), OpenSSH's default
+ * since 8.0. DSA and the "probably not secure" warning stay at 2048. */
+#define DEFAULT_RSA_BITS 3072
+/* [KiTTY] the warning threshold: the NSA's minimum for RSA (CNSA 1.0),
+ * above BSI TR-02102-1's 3000 */
+#define MIN_RECOMMENDED_BITS 3072
 
 static void spr_error(SeatPromptResult spr)
 {
@@ -346,7 +353,8 @@ int main(int argc, char **argv)
     Filename *infilename = NULL, *outfilename = NULL;
     LoadedFile *infile_lf = NULL;
     BinarySource *infile_bs = NULL;
-    enum { NOKEYGEN, RSA1, RSA2, DSA, ECDSA, EDDSA, SKED, SKEC } keytype = NOKEYGEN;
+    enum { NOKEYGEN, RSA1, RSA2, DSA, ECDSA, EDDSA, SKED, SKEC,
+           MLDSA44, MLDSA87 } keytype = NOKEYGEN;
     bool sk_uv = false;          /* KiTTY: --verify-required */
     char *outfile = NULL, *outfiletmp = NULL;
     enum { PRIVATE, PUBLIC, PUBLICO, FP, OPENSSH_AUTO,
@@ -759,6 +767,10 @@ int main(int argc, char **argv)
                             keytype = EDDSA, bits = 255, sshver = 2;
                         else if (!strcmp(p, "ed448"))
                             keytype = EDDSA, bits = 448, sshver = 2;
+                        else if (!strcmp(p, "mldsa44-ed25519"))
+                            keytype = MLDSA44, sshver = 2;
+                        else if (!strcmp(p, "mldsa87-p384"))
+                            keytype = MLDSA87, sshver = 2;
 #ifdef _WINDOWS
                         else if (!strcmp(p, "ed25519-sk"))
                             keytype = SKED, bits = 255, sshver = 2;
@@ -846,6 +858,12 @@ int main(int argc, char **argv)
         }
     }
 
+    /* KiTTY: a composite ML-DSA key has fixed sizes */
+    if ((keytype == MLDSA44 || keytype == MLDSA87) && bits != -1) {
+        fprintf_prog(stderr, "-b does not apply to ML-DSA keys\n");
+        errs = true;
+    }
+
     if (bits == -1) {
         /*
          * No explicit key size was specified. Default varies
@@ -857,6 +875,18 @@ int main(int argc, char **argv)
             break;
           case EDDSA:
             bits = 255;
+            break;
+          case RSA1:
+          case RSA2:
+            bits = DEFAULT_RSA_BITS;
+            break;
+          case MLDSA44:
+            /* the private key: two 256-bit seeds. Only the amount of
+             * entropy collected below depends on it. */
+            bits = 512;
+            break;
+          case MLDSA87:
+            bits = 640;                /* 256-bit seed + P-384 integer */
             break;
           default:
             bits = DEFAULT_RSADSA_BITS;
@@ -894,13 +924,18 @@ int main(int argc, char **argv)
             fprintf_prog(stderr, "cannot generate %s keys shorter than"
                     " 256 bits\n", (keytype == DSA ? "DSA" : "RSA"));
             errs = true;
-        } else if (bits < DEFAULT_RSADSA_BITS) {
+        } else if (bits < MIN_RECOMMENDED_BITS) {
             fprintf_prog(stderr, "warning: %s keys shorter than"
-                    " %d bits are probably not secure\n",
-                    (keytype == DSA ? "DSA" : "RSA"), DEFAULT_RSADSA_BITS);
+                    " %d bits are not recommended\n",
+                    (keytype == DSA ? "DSA" : "RSA"), MIN_RECOMMENDED_BITS);
             /* but this is just a warning, so proceed anyway */
         }
     }
+    /* [KiTTY] the weak types: a warning, the key is still generated */
+    if (keytype == DSA)
+        fprintf_prog(stderr, "warning: DSA keys are deprecated\n");
+    else if (keytype == RSA1)
+        fprintf_prog(stderr, "warning: SSH-1 keys are insecure\n");
 
     /* KiTTY: a security key's file keeps no secret to protect */
     if ((keytype == SKED || keytype == SKEC) && hello_recovery) {
@@ -1159,6 +1194,10 @@ int main(int argc, char **argv)
             strftime(default_comment, 30, "ed25519-key-%Y%m%d", &tm);
         else if (keytype == EDDSA)
             strftime(default_comment, 30, "eddsa-key-%Y%m%d", &tm);
+        else if (keytype == MLDSA44)
+            strftime(default_comment, 30, "mldsa44-ed25519-key-%Y%m%d", &tm);
+        else if (keytype == MLDSA87)
+            strftime(default_comment, 30, "mldsa87-p384-key-%Y%m%d", &tm);
         else
             strftime(default_comment, 30, "rsa-key-%Y%m%d", &tm);
 
@@ -1192,6 +1231,12 @@ int main(int argc, char **argv)
             eddsa_generate(ek, bits);
             ssh2key = snew(ssh2_userkey);
             ssh2key->key = &ek->sshk;
+            ssh1key = NULL;
+        } else if (keytype == MLDSA44 || keytype == MLDSA87) {
+            ssh2key = snew(ssh2_userkey);
+            ssh2key->key = mldsa_generate(keytype == MLDSA87 ?
+                                          &ssh_mldsa87_p384 :
+                                          &ssh_mldsa44_ed25519);
             ssh1key = NULL;
         } else {
             RSAKey *rsakey = snew(RSAKey);

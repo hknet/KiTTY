@@ -568,6 +568,7 @@ FUNC_WRAPPED(val_key, rsa_generate, ARG(uint, bits), ARG(boolean, strong),
 FUNC_WRAPPED(val_key, dsa_generate, ARG(uint, bits), ARG(val_pgc, pgc))
 FUNC_WRAPPED(opt_val_key, ecdsa_generate, ARG(uint, bits))
 FUNC_WRAPPED(opt_val_key, eddsa_generate, ARG(uint, bits))
+FUNC(opt_val_key, mldsa_generate, ARG(keyalg, alg))   /* KiTTY */
 FUNC(val_rsa, rsa1_generate, ARG(uint, bits), ARG(boolean, strong),
      ARG(val_pgc, pgc))
 FUNC(val_pgc, primegen_new_context, ARG(primegenpolicy, policy))

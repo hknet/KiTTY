@@ -682,6 +682,9 @@ EdwardsPoint *eddsa_public(mp_int *private_key, const ssh_keyalg *alg);
 /* KiTTY: for the composite ML-DSA keys (crypto/mldsa-composite.c) */
 ssh_key *eddsa_key_from_seed(const ssh_keyalg *alg, ptrlen seed);
 ssh_key *ecdsa_key_from_private(const ssh_keyalg *alg, mp_int *d);
+ssh_key *mldsa_composite_from_parts(const ssh_keyalg *alg,
+                                    const unsigned char *mseed,
+                                    ssh_key *trad);
 
 typedef enum KeyComponentType {
     KCT_TEXT, KCT_BINARY, KCT_MPINT

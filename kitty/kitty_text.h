@@ -4249,6 +4249,17 @@
 #define KT_KGEN_SK_UV                                "PIN required (verify-required)"
 #define KT_KGEN_SK_WAITING                           "Waiting for the security key..."
 #define KT_KGEN_SK_FAILED                            "Security key: %s"
+/* kittygen: composite ML-DSA keys (the entries = the Host keys panel labels) */
+#define KT_KGEN_MLDSA_RADIO                          "&ML-DSA"
+#define KT_KGEN_MLDSA_MENU                           "SSH-2 &ML-DSA key"
+#define KT_KGEN_MLDSA_PARAMS                         "Parameter set to use for ge&nerating this key:"   /* K: Key menu */
+#define KT_KGEN_MLDSA_44                             "ML-DSA-44 + Ed25519"
+#define KT_KGEN_MLDSA_87                             "ML-DSA-87 + ECDSA P-384"
+/* kittygen: the weak key types, marked in the type rows and the Key menu */
+#define KT_KGEN_DSA_RADIO                            "&DSA (deprecated)"
+#define KT_KGEN_SSH1_RADIO                           "SSH-&1 (RSA, INSECURE)"
+#define KT_KGEN_DSA_MENU                             "SSH-2 &DSA key (deprecated)"
+#define KT_KGEN_SSH1_MENU                            "SSH-&1 key (RSA, INSECURE)"
 
 /* kittygen: the passphrase prompt and the Windows Hello doors dialog */
 #define KT_KGEN_PASS_PROMPT_HELLO                    "Enter the recovery passphrase, the recovery code, or the " \

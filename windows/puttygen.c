@@ -43,8 +43,12 @@
 
 #define WM_DONEKEY (WM_APP + 1)
 
-#define DEFAULT_KEY_BITS 2048
-#define DEFAULT_ECCURVE_INDEX 0
+/* KiTTY: RSA 3072 = the 128-bit level (NIST SP 800-57), OpenSSH's default
+ * since 8.0. The warning below stays at 2048. */
+#define DEFAULT_KEY_BITS 3072
+#define MIN_RECOMMENDED_BITS 3072          /* NSA CNSA 1.0: RSA >= 3072 */
+/* KiTTY: P-384 (index into ec_nist_curve_lengths = 256, 384, 521) */
+#define DEFAULT_ECCURVE_INDEX 1
 #define DEFAULT_EDCURVE_INDEX 0
 
 static Filename *cmdline_keyfile = NULL;
@@ -612,7 +616,7 @@ static void kitty_show_about_modeless(HWND owner)
     }
 }
 
-typedef enum {RSA, DSA, ECDSA, EDDSA} keytype;
+typedef enum {RSA, DSA, ECDSA, EDDSA, MLDSA} keytype;
 
 /*
  * Thread to generate a key.
@@ -625,6 +629,9 @@ struct rsa_key_thread_params {
     keytype keytype;
     const PrimeGenerationPolicy *primepolicy;
     bool rsa_strong;
+    /* KiTTY: ML-DSA - the composite type plus where the new key goes */
+    const ssh_keyalg *mldsa_alg;
+    ssh_key **mldsa_out;
     union {
         RSAKey *key;
         struct dsa_key *dsakey;
@@ -649,6 +656,8 @@ static DWORD WINAPI generate_key_thread(void *param)
         ecdsa_generate(params->eckey, params->curve_bits);
     else if (params->keytype == EDDSA)
         eddsa_generate(params->edkey, params->curve_bits);
+    else if (params->keytype == MLDSA)
+        *params->mldsa_out = mldsa_generate(params->mldsa_alg);
     else
         rsa_generate(params->key, params->key_bits, params->rsa_strong,
                      pgc, &prog.rec);
@@ -670,6 +679,7 @@ struct InitialParams {
     FingerprintType fptype;
     int keybits;
     int eccurve_index, edcurve_index;
+    int mldsa_index;                   /* KiTTY: 0 = ML-DSA-44, 1 = 87 */
 };
 
 struct MainDlgState {
@@ -685,6 +695,10 @@ struct MainDlgState {
     int key_bits, curve_bits;
     bool ssh2;
     keytype keytype;
+    /* KiTTY: ML-DSA keys are allocated by mldsa_generate(), not built in
+     * the union below. The thread leaves the key here for WM_DONEKEY. */
+    const ssh_keyalg *mldsa_alg;
+    ssh_key *mldsa_gen;
     const PrimeGenerationPolicy *primepolicy;
     bool rsa_strong;
     FingerprintType fptype;
@@ -782,6 +796,8 @@ static void free_current_ssh2_key(struct MainDlgState *state)
       case RSA:
         freersakey(&state->key);
         break;
+      case MLDSA:
+        break;                         /* never in place */
     }
 
     state->ssh2key.key = NULL;
@@ -973,6 +989,8 @@ enum {
     IDC_COPYPUB,       /* KiTTY: public key to the clipboard */
     IDC_KEYSSH2SK,     /* KiTTY: FIDO security key, made on the device */
     IDC_SKTYPESTATIC, IDC_SKTYPE, IDC_SKUV,
+    IDC_KEYSSH2MLDSA,  /* KiTTY: composite ML-DSA keys (appended) */
+    IDC_MLDSASTATIC, IDC_MLDSA,
 };
 
 /*
@@ -1274,6 +1292,7 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2ECDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2EDDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2SK), 1);
+        EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2MLDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_BITS), 1);
         EnableMenuItem(state->filemenu, IDC_LOAD, MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVE, MF_GRAYED|MF_BYCOMMAND);
@@ -1285,6 +1304,8 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableMenuItem(state->keymenu, IDC_KEYSSH2ECDSA,
                        MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->keymenu, IDC_KEYSSH2EDDSA,
+                       MF_ENABLED|MF_BYCOMMAND);
+        EnableMenuItem(state->keymenu, IDC_KEYSSH2MLDSA,
                        MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->cvtmenu, IDC_IMPORT, MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->cvtmenu, IDC_EXPORT_OPENSSH_AUTO,
@@ -1311,6 +1332,7 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2ECDSA), 0);
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2EDDSA), 0);
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2SK), 0);
+        EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2MLDSA), 0);
         EnableWindow(GetDlgItem(hwnd, IDC_BITS), 0);
         EnableMenuItem(state->filemenu, IDC_LOAD, MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVE, MF_GRAYED|MF_BYCOMMAND);
@@ -1322,6 +1344,8 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableMenuItem(state->keymenu, IDC_KEYSSH2ECDSA,
                        MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->keymenu, IDC_KEYSSH2EDDSA,
+                       MF_GRAYED|MF_BYCOMMAND);
+        EnableMenuItem(state->keymenu, IDC_KEYSSH2MLDSA,
                        MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->cvtmenu, IDC_IMPORT, MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->cvtmenu, IDC_EXPORT_OPENSSH_AUTO,
@@ -1348,6 +1372,7 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2ECDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2EDDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2SK), 1);
+        EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2MLDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_BITS), 1);
         EnableMenuItem(state->filemenu, IDC_LOAD, MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVE, MF_ENABLED|MF_BYCOMMAND);
@@ -1359,6 +1384,8 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableMenuItem(state->keymenu, IDC_KEYSSH2ECDSA,
                        MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->keymenu, IDC_KEYSSH2EDDSA,
+                       MF_ENABLED|MF_BYCOMMAND);
+        EnableMenuItem(state->keymenu, IDC_KEYSSH2MLDSA,
                        MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->cvtmenu, IDC_IMPORT, MF_ENABLED|MF_BYCOMMAND);
         /*
@@ -1413,7 +1440,7 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
  */
 void ui_update_key_type_ctrls(HWND hwnd)
 {
-    enum { BITS, ECCURVE, EDCURVE, SK, NOTHING } which;
+    enum { BITS, ECCURVE, EDCURVE, SK, MLDSAPARAMS, NOTHING } which;
     static const int sk_ids[] = {
         IDC_SKTYPESTATIC, IDC_SKTYPE, IDC_SKUV, 0
     };
@@ -1425,6 +1452,9 @@ void ui_update_key_type_ctrls(HWND hwnd)
     };
     static const int edcurve_ids[] = {
         IDC_EDCURVESTATIC, IDC_EDCURVE, 0
+    };
+    static const int mldsa_ids[] = {
+        IDC_MLDSASTATIC, IDC_MLDSA, 0
     };
     static const int nothing_ids[] = {
         IDC_NOTHINGSTATIC, 0
@@ -1440,6 +1470,8 @@ void ui_update_key_type_ctrls(HWND hwnd)
         which = EDCURVE;
     } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2SK)) {
         which = SK;
+    } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2MLDSA)) {
+        which = MLDSAPARAMS;
     } else {
         /* Currently not used since Ed25519 stopped being the only
          * thing in its class, but I'll keep it here in case it comes
@@ -1451,23 +1483,33 @@ void ui_update_key_type_ctrls(HWND hwnd)
     hidemany(hwnd, eccurve_ids, which != ECCURVE);
     hidemany(hwnd, edcurve_ids, which != EDCURVE);
     hidemany(hwnd, sk_ids, which != SK);
+    hidemany(hwnd, mldsa_ids, which != MLDSAPARAMS);
     hidemany(hwnd, nothing_ids, which != NOTHING);
 }
 void ui_set_key_type(HWND hwnd, struct MainDlgState *state, int button)
 {
-    /* KiTTY: IDC_KEYSSH2SK sits outside the IDC_KEYSSH1..EDDSA range (ids
-     * are appended). It has no menu item. */
+    /* KiTTY: IDC_KEYSSH2SK and IDC_KEYSSH2MLDSA sit outside the
+     * IDC_KEYSSH1..EDDSA range (ids are appended). SK has no menu item. */
     int i;
+    bool outside = (button == IDC_KEYSSH2SK || button == IDC_KEYSSH2MLDSA);
     CheckRadioButton(hwnd, IDC_KEYSSH1, IDC_KEYSSH2EDDSA, button);
     CheckDlgButton(hwnd, IDC_KEYSSH2SK,
                    button == IDC_KEYSSH2SK ? BST_CHECKED : BST_UNCHECKED);
-    if (button == IDC_KEYSSH2SK) {
+    CheckDlgButton(hwnd, IDC_KEYSSH2MLDSA,
+                   button == IDC_KEYSSH2MLDSA ? BST_CHECKED : BST_UNCHECKED);
+    if (outside) {
         for (i = IDC_KEYSSH1; i <= IDC_KEYSSH2EDDSA; i++)
             CheckMenuItem(state->keymenu, i, MF_BYCOMMAND | MF_UNCHECKED);
     } else {
         CheckMenuRadioItem(state->keymenu, IDC_KEYSSH1, IDC_KEYSSH2EDDSA,
                            button, MF_BYCOMMAND);
     }
+    if (button == IDC_KEYSSH2MLDSA)
+        CheckMenuRadioItem(state->keymenu, IDC_KEYSSH2MLDSA, IDC_KEYSSH2MLDSA,
+                           IDC_KEYSSH2MLDSA, MF_BYCOMMAND);
+    else
+        CheckMenuItem(state->keymenu, IDC_KEYSSH2MLDSA,
+                      MF_BYCOMMAND | MF_UNCHECKED);
     ui_update_key_type_ctrls(hwnd);
 }
 void ui_set_primepolicy(HWND hwnd, struct MainDlgState *state, int option)
@@ -1968,6 +2010,9 @@ static void start_generating_key(HWND hwnd, struct MainDlgState *state)
     params->rsa_strong = state->rsa_strong;
     params->key = &state->key;
     params->dsakey = &state->dsakey;
+    params->mldsa_alg = state->mldsa_alg;
+    params->mldsa_out = &state->mldsa_gen;
+    state->mldsa_gen = NULL;
 
     HANDLE hThread = CreateThread(NULL, 0, generate_key_thread,
                                   params, 0, &threadid);
@@ -2308,11 +2353,13 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             AppendMenu(menu1, MF_ENABLED, IDC_HELLODOORS,
                        KT_KGEN_MENU_HELLO_DOORS);
             AppendMenu(menu1, MF_SEPARATOR, 0, 0);
-            AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH1, "SSH-&1 key (RSA)");
+            AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH1, KT_KGEN_SSH1_MENU);
             AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH2RSA, "SSH-2 &RSA key");
-            AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH2DSA, "SSH-2 &DSA key");
+            AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH2DSA, KT_KGEN_DSA_MENU);
             AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH2ECDSA, "SSH-2 &ECDSA key");
             AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH2EDDSA, "SSH-2 EdD&SA key");
+            AppendMenu(menu1, MF_ENABLED, IDC_KEYSSH2MLDSA,
+                       KT_KGEN_MLDSA_MENU);
             AppendMenu(menu1, MF_SEPARATOR, 0, 0);
             AppendMenu(menu1, MF_ENABLED, IDC_PRIMEGEN_PROB,
                        "Use probable primes (fast)");
@@ -2441,12 +2488,15 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                        "&Save private key", IDC_SAVE);
             endbox(&cp);
             beginbox(&cp, "Parameters", IDC_BOX_PARAMS);
-            radioline(&cp, "Type of key to generate:", IDC_TYPESTATIC, 6,
+            /* KiTTY: two rows of 4 + 3. Seven across leaves about 55
+             * dialog units per column, too narrow for "SSH-1 (RSA)". */
+            radioline(&cp, "Type of key to generate:", IDC_TYPESTATIC, 4,
                       "&RSA", IDC_KEYSSH2RSA,
-                      "&DSA", IDC_KEYSSH2DSA,
+                      KT_KGEN_DSA_RADIO, IDC_KEYSSH2DSA,
                       "&ECDSA", IDC_KEYSSH2ECDSA,
                       "EdD&SA", IDC_KEYSSH2EDDSA,
-                      "SSH-&1 (RSA)", IDC_KEYSSH1,
+                      KT_KGEN_MLDSA_RADIO, IDC_KEYSSH2MLDSA,
+                      KT_KGEN_SSH1_RADIO, IDC_KEYSSH1,
                       KT_KGEN_SK_RADIO, IDC_KEYSSH2SK,
                       NULL);
             cp2 = cp;
@@ -2489,6 +2539,16 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     sfree(desc);
                 }
             }
+            ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
+            /* KiTTY: ML-DSA - the parameter set, in the same row */
+            cp2 = cp;
+            staticddl(&cp2, KT_KGEN_MLDSA_PARAMS,
+                      IDC_MLDSASTATIC, IDC_MLDSA, 30);
+            SendDlgItemMessage(hwnd, IDC_MLDSA, CB_RESETCONTENT, 0, 0);
+            SendDlgItemMessage(hwnd, IDC_MLDSA, CB_ADDSTRING, 0,
+                               (LPARAM)KT_KGEN_MLDSA_44);
+            SendDlgItemMessage(hwnd, IDC_MLDSA, CB_ADDSTRING, 0,
+                               (LPARAM)KT_KGEN_MLDSA_87);
             ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
             /* KiTTY: FIDO - the key type on the device and its PIN
              * requirement, one row in place of the bits/curve row */
@@ -2533,6 +2593,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     { IDC_ECCURVE,         { IDC_ECCURVESTATIC, 0 } },
                     { IDC_EDCURVE,         { IDC_EDCURVESTATIC, 0 } },
                     { IDC_SKTYPE,          { IDC_SKTYPESTATIC, IDC_SKUV, 0 } },
+                    { IDC_MLDSA,           { IDC_MLDSASTATIC, 0 } },
                 };
                 kitty_theme_align_rows(hwnd, kg_rows, lenof(kg_rows));
             }
@@ -2563,6 +2624,8 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                            params->eccurve_index, 0);
         SendDlgItemMessage(hwnd, IDC_EDCURVE, CB_SETCURSEL,
                            params->edcurve_index, 0);
+        SendDlgItemMessage(hwnd, IDC_MLDSA, CB_SETCURSEL,
+                           params->mldsa_index, 0);
 
         /*
          * Initially, hide the progress bar and the key display,
@@ -2634,6 +2697,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
           case IDC_KEYSSH2DSA:
           case IDC_KEYSSH2ECDSA:
           case IDC_KEYSSH2EDDSA:
+          case IDC_KEYSSH2MLDSA:
           case IDC_KEYSSH2SK: {
             state = (struct MainDlgState *)
                 GetWindowLongPtr(hwnd, GWLP_USERDATA);
@@ -2786,6 +2850,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     assert(curveindex >= 0);
                     assert(curveindex < n_ec_ed_curve_lengths);
                     state->curve_bits = ec_ed_curve_lengths[curveindex];
+                } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2MLDSA)) {
+                    state->keytype = MLDSA;
+                    int psindex = SendDlgItemMessage(hwnd, IDC_MLDSA,
+                                                     CB_GETCURSEL, 0, 0);
+                    state->mldsa_alg = (psindex == 1 ? &ssh_mldsa87_p384 :
+                                        &ssh_mldsa44_ed25519);
                 } else {
                     /* Somehow, no button was checked */
                     break;
@@ -2805,10 +2875,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     state->key_bits = DEFAULT_KEY_BITS;
                     SetDlgItemInt(hwnd, IDC_BITS, DEFAULT_KEY_BITS, false);
                 } else if ((state->keytype == RSA || state->keytype == DSA) &&
-                           state->key_bits < DEFAULT_KEY_BITS) {
+                           state->key_bits < MIN_RECOMMENDED_BITS) {
                     char *message = dupprintf(
                         "Keys shorter than %d bits are not recommended. "
-                        "Really generate this key?", DEFAULT_KEY_BITS);
+                        "Really generate this key?", MIN_RECOMMENDED_BITS);
                     int ret = MessageBox(hwnd, message, KT_CAP_KITTYGEN_WARNING,
                                          MB_ICONWARNING | MB_OKCANCEL);
                     sfree(message);
@@ -2820,6 +2890,11 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     raw_entropy_required = (state->key_bits / 2) * 2;
                 else if (state->keytype == ECDSA || state->keytype == EDDSA)
                     raw_entropy_required = (state->curve_bits / 2) * 2;
+                else if (state->keytype == MLDSA)
+                    /* the private key: the 256-bit ML-DSA seed plus the
+                     * Ed25519 seed (256) or the P-384 integer (384) */
+                    raw_entropy_required =
+                        (state->mldsa_alg == &ssh_mldsa87_p384 ? 640 : 512);
                 else
                     unreachable("we must have initialised keytype by now");
 
@@ -3440,6 +3515,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 state->ssh2key.key = &state->eckey.sshk;
             } else if (state->keytype == EDDSA) {
                 state->ssh2key.key = &state->edkey.sshk;
+            } else if (state->keytype == MLDSA) {
+                assert(state->mldsa_gen);
+                state->ssh2key.key = state->mldsa_gen;
+                state->mldsa_gen = NULL;
             } else {
                 state->ssh2key.key = &state->key.sshk;
             }
@@ -3463,6 +3542,11 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 strftime(*state->commentptr, 30, "ecdsa-key-%Y%m%d", &tm);
             else if (state->keytype == EDDSA)
                 strftime(*state->commentptr, 30, "eddsa-key-%Y%m%d", &tm);
+            else if (state->keytype == MLDSA)
+                strftime(*state->commentptr, 30,
+                         state->mldsa_alg == &ssh_mldsa87_p384 ?
+                         "mldsa87-p384-key-%Y%m%d" :
+                         "mldsa44-ed25519-key-%Y%m%d", &tm);
             else
                 strftime(*state->commentptr, 30, "rsa-key-%Y%m%d", &tm);
         }
@@ -3581,6 +3665,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
           case IDC_KEYSSH2DSA:
           case IDC_KEYSSH2ECDSA:
           case IDC_KEYSSH2EDDSA:
+          case IDC_KEYSSH2MLDSA:
+          case IDC_MLDSASTATIC:
+          case IDC_MLDSA:
             topic = WINHELP_CTX_puttygen_keytype; break;
           case IDC_BITSSTATIC:
           case IDC_BITS:
@@ -3722,13 +3809,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      */
     init_help();
 
-    params->keybutton = IDC_KEYSSH2EDDSA;
+    /* KiTTY: ECDSA P-384 by default, as OpenSSH ssh-keygen after 10.6 */
+    params->keybutton = IDC_KEYSSH2ECDSA;
     params->primepolicybutton = IDC_PRIMEGEN_PROB;
     params->rsa_strong = false;
     params->fptype = SSH_FPTYPE_DEFAULT;
     params->keybits = DEFAULT_KEY_BITS;
     params->eccurve_index = DEFAULT_ECCURVE_INDEX;
     params->edcurve_index = DEFAULT_EDCURVE_INDEX;
+    params->mldsa_index = 0;
 
     save_params = ppk_save_default_parameters;
 
@@ -3777,6 +3866,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             } else if (!strcmp(val, "ed448")) {
                 params->keybutton = IDC_KEYSSH2EDDSA;
                 argbits = 448;
+            } else if (!strcmp(val, "mldsa44-ed25519")) {
+                params->keybutton = IDC_KEYSSH2MLDSA;
+                params->mldsa_index = 0;
+            } else if (!strcmp(val, "mldsa87-p384")) {
+                params->keybutton = IDC_KEYSSH2MLDSA;
+                params->mldsa_index = 1;
             } else {
                 opt_error("unknown key type '%s'\n", val);
             }

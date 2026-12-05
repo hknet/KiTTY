@@ -272,6 +272,34 @@ static ssh_key *composite_new_priv_openssh(const ssh_keyalg *alg,
     return &ck->sshk;
 }
 
+/*
+ * KiTTY: a new key from its parts, for key generation (keygen/mldsa.c).
+ * 'mseed' is the 32-byte seed xi that ML-DSA.KeyGen (FIPS 204,
+ * algorithm 1) draws at random before it runs KeyGen_internal. 'trad' is
+ * a freshly generated key of this algorithm's second half (Ed25519 or
+ * ECDSA P-384). The function takes ownership of 'trad'. The private key
+ * written later holds exactly these two parts (draft section 4.1).
+ */
+ssh_key *mldsa_composite_from_parts(const ssh_keyalg *alg,
+                                    const unsigned char *mseed,
+                                    ssh_key *trad)
+{
+    const struct composite_extra *x = extra_of(alg);
+    assert(ssh_key_alg(trad) == x->trad);
+
+    struct composite_key *ck = snew(struct composite_key);
+    memset(ck, 0, sizeof(*ck));
+    ck->sshk.vt = alg;
+    ck->mldsa_pk = strbuf_new();
+    ck->mldsa_sk = strbuf_new_nm();
+    mldsa_keygen_internal(BinarySink_UPCAST(ck->mldsa_pk),
+                          BinarySink_UPCAST(ck->mldsa_sk), x->params(),
+                          mseed);
+    memcpy(ck->mldsa_seed, mseed, MLDSA_SEED_LEN);
+    ck->trad = trad;
+    return &ck->sshk;
+}
+
 static char *composite_invalid(ssh_key *key, unsigned flags)
 {
     /* everything was checked when the key was loaded */
