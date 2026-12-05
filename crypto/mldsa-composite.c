@@ -480,8 +480,23 @@ static bool composite_verify(ssh_key *key, ptrlen sig, ptrlen data)
 
 static int composite_pubkey_bits(const ssh_keyalg *self, ptrlen blob)
 {
-    /* the size of the composite public key in bits, as the key's size
-     * for display */
+    /* The size shown with the key fingerprint, in bits: the ML-DSA public
+     * key (1312 bytes for ML-DSA-44, 2592 for ML-DSA-87) plus the size the
+     * classical part shows on its own (255 for Ed25519, 384 for ECDSA
+     * P-384). This gives 10751 and 21120.
+     *
+     * The ML-DSA part follows OpenSSL 3.5: EVP_PKEY_get_bits() of an ML-DSA
+     * key is its public key length times 8.
+     *
+     * ssh-keygen -l prints 512 for ssh-mldsa44-ed25519. OpenSSH 10.6 sets
+     * that value in its key type table as the size of the private key: the
+     * two 32-byte seeds. It is the same for every key of the type. For a
+     * host key it describes a key the client never sees. It also does not
+     * grow with the parameter set. The public key size here matches the
+     * key the client holds.
+     *
+     * Neither number is the security strength: ML-DSA-44 is NIST category
+     * 2, ML-DSA-87 is category 5. */
     const struct composite_extra *x = extra_of(self);
     return (int)(mldsa_pk_len(x->params()) * 8) + (x->ecdsa ? 384 : 255);
 }
