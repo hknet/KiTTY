@@ -65,6 +65,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **Default order of ciphers and ECDSA host keys**: new sessions start with
+  AES-GCM (256-bit first), then AES-CTR, then ChaCha20 (was AES-CTR,
+  ChaCha20, AES-GCM). ECDSA host keys are tried as P-384, P-521, P-256 (was
+  P-256 first), in saved sessions too. The reasons: docs/SSH-SECURITY.md,
+  "Why this order above the line".
 - **kittygen defaults**: the window starts on ECDSA with P-384 (was EdDSA
   with Ed25519), as OpenSSH's development version does. RSA keys get 3072
   bits (was 2048), ECDSA keys P-384 (was P-256 in the window). kittygen

@@ -642,7 +642,7 @@ distinguished at a glance - production red, staging blue, and so on.
 The group starts with the icon the window gets from the values below,
 as they stand now: it follows each change before the session is saved.
 
-\q{Icon (from internal resources)} takes the number of one of the icons
+\q{Icon} takes the number of one of the icons
 of KiTTY++: 0 and 1 are the default, 2 to 52 come from \c{kitty++.icl}
 beside \c{kitty.exe}. Most are a white symbol on a coloured tile (server,
 database, cloud, firewall, console, git and more); 3 to 9 are computers in
@@ -3391,8 +3391,7 @@ where no pipe exists at all (Pageant before 0.75). It is stored per installation
 as \c{agentpipewait} in \c{kitty.ini}. A Group Policy can set it
 (\q{Busy agent pipe: maximum wait (seconds)}).
 
-\q{Use window messages when no agent pipe exists (Pageant before 0.75):
-logins and agent forwarding}, on by default.
+\q{Agent over window messages (Pageant before 0.75)}, on by default.
 
 Switched off, a terminal window, klink, kscp and ksftp use agent pipes
 only: a program that holds only the \q{Pageant} window then counts as no
@@ -3539,8 +3538,8 @@ to narrow it further. It is what keeps a CA for one estate from
 vouching for hosts in another, so it is worth being precise here rather
 than writing \c{*}.
 
-\b \q{Accept certificates without names (valid for every host in Valid
-hosts)}: off by default. A host certificate without names is then valid
+\b \q{Accept certificates without names (any host in Valid hosts)}: off
+by default. A host certificate without names is then valid
 for no host, as in OpenSSH 10.3. Not recommended: a stolen certificate
 without names lets one server pose as any host. Why and the fix:
 \k{config-ssh-cert-nameless}.
@@ -3792,7 +3791,7 @@ The three settings for every session are on the leaf \q{Settings}
 Three settings for every session, on the leaf \q{Settings} under
 \q{Host Keys}.
 
-\b \q{Store an unknown host key without confirmation (every session)}:
+\b \q{Accept new host keys in every session}:
 accept-new for every session (\k{config-ssh-kitty-accept-new}). Off by
 default. \c{autostoresshkey} in \c{[KiTTY]}.
 

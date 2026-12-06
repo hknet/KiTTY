@@ -1398,7 +1398,7 @@ static void test_algorithm_lists(void)
         HK_MLDSA44_ED25519_OPENSSH, HK_DSA,
     };
     static const int cipher_default[] = {
-        CIPHER_AES, CIPHER_CHACHA20, CIPHER_AESGCM, CIPHER_WARN,
+        CIPHER_AESGCM, CIPHER_AES, CIPHER_CHACHA20, CIPHER_WARN,
         CIPHER_AESCBC, CIPHER_3DES, CIPHER_DES, CIPHER_BLOWFISH,
         CIPHER_ARCFOUR,
     };

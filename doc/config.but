@@ -3407,7 +3407,7 @@ as OpenSSH's
 \c{accept-new}. A changed key is never accepted this way: the usual
 warning follows, and under \c{-batch} the connection ends. For one run:
 \c{-accept-new} (\k{using-cmdline-accept-new}); for every session:
-\q{Store an unknown host key without confirmation (every session)} on
+\q{Accept new host keys in every session} on
 \k{kitty-cfg-host-key-settings} (\c{autostoresshkey=yes} in \c{[KiTTY]}). With
 \c{readonly=yes} the key is used for this connection only and not
 stored. The line in the Terminal Window's Event Log records that.

@@ -154,6 +154,50 @@ above the line: no Curve25519, no post-quantum hybrid, no ChaCha20, no
 Ed25519, no `rsa-sha2-*`. Its tables recommend, they do not mark the rest
 as weak. The line follows the documents above, not the BSI lists.
 
+### Why this order above the line
+
+Checked on 2026-12-06. Above the warning line the order decides what a
+server that supports several algorithms gets: in SSH the client's order
+wins.
+
+- **Key exchange.** ML-KEM / Curve25519 first, as OpenSSH 10.6p2. Inside
+  "ML-KEM / NIST", ML-KEM-1024 with P-384 comes before ML-KEM-768 with
+  P-256: the NSA's CNSA 2.0 approves only ML-KEM-1024. OpenSSH 10.6p2 has
+  no ML-KEM-1024.
+- **Host keys, Ed448 first.** Ed448 has a higher strength than Ed25519,
+  about 224 against 128 bits (RFC 7748). OpenSSH 10.6p2 has no Ed448, so an
+  OpenSSH server gets the next entry. The order is upstream PuTTY's.
+- **Host keys, ECDSA.** Within the entry P-384, P-521, P-256 (since
+  0.85.1.24, before: P-256 first). The NSA's CNSA 1.0 uses P-384 for
+  ECDSA. Its advisory of December 2026 lists curves other than P-384 or
+  P-521 as not approved. BSI TR-02102-4 lists all three. OpenSSH's
+  development version also puts P-384 first.
+- **Host keys, ML-DSA after RSA.**
+  - A host key signature is checked at connect only: a recorded session
+    is protected by the key exchange (ML-KEM), not by the host key.
+  - The SSH name of the composite keys comes from a draft
+    (draft-ietf-sshm-composite-sigs-01). It changed once: OpenSSH 10.4 and
+    10.5 used `ssh-mldsa44-ed25519@openssh.com`. A key stored under a name
+    that changes again brings a changed-key warning.
+  - KiTTY++ is tested against OpenSSH only.
+  - An ML-DSA-44 signature has 2420 bytes, against 64 for Ed25519.
+  - OpenSSH 10.6p2 also puts ML-DSA-44 last. Its development version puts
+    it first.
+
+  The entries move up once the draft is an RFC and a second
+  implementation passes.
+- **Ciphers.** AES-GCM (256-bit first), AES-CTR, ChaCha20-Poly1305.
+  - BSI TR-02102-4, table 3, recommends AES-GCM and AES-CTR only.
+  - The NSA's CNSA uses AES with 256-bit keys.
+  - Terrapin (CVE-2023-48795) affects ChaCha20-Poly1305 and CBC with
+    Encrypt-then-MAC on a server without strict key exchange: "AES-GCM
+    (RFC5647) is not affected by Terrapin as it does not use the SSH
+    sequence numbers" (terrapin-attack.com).
+  - ChaCha20 stays above the line: strict key exchange protects it. It is
+    OpenSSH's first choice.
+  - Without AES acceleration in the processor, AES-GCM is slower than
+    ChaCha20.
+
 ### Kex panel: key exchange
 
 Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
@@ -257,7 +301,7 @@ Each entry also covers its OpenSSH certificate form (`...-cert-v01@openssh.com`)
 except Ed448, for which OpenSSH defines none. The ML-DSA entries have no
 certificate form yet. The certificate forms are offered only when a CA of
 the CA store covers the host by its **Valid hosts**. The default order:
-Ed448, Ed25519, ECDSA, RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
+Ed448, Ed25519, ECDSA (P-384, P-521, P-256), RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
 ML-DSA-87 + ECDSA P-384, then the line, then ML-DSA-44 + Ed25519 (OpenSSH
 10.4/10.5), RSA (SHA-1, ssh-rsa), DSA. A session saved by 0.85.1.23 or
 older keeps DSA where it is (above the line by default). It gains RSA
@@ -365,9 +409,10 @@ session key `Cipher`.
 | Arcfour (SSH-2 only) | `arcfour` | `arcfour256`, `arcfour128` |
 | DES | `des` | `des-cbc`, `des-cbc@ssh.com` (only with **Enable legacy use of single-DES in SSH-2**, `SSH2DES`, off by default) |
 
-The default order: AES-CTR, ChaCha20, AES-GCM, then the line, then
-AES-CBC, 3DES, DES, Blowfish, Arcfour. A session saved by 0.85.1.23 or
-older keeps 3DES where it is (above the line by default) and gains
+The default order: AES-GCM (256-bit, then 128-bit), AES-CTR, ChaCha20,
+then the line, then AES-CBC, 3DES, DES, Blowfish, Arcfour. A session saved
+by 0.85.1.23 or older keeps its own order, with 3DES where it is (above the
+line by default). It gains
 AES-CBC directly below the line, or directly after AES-CTR when that sits
 below the line.
 
@@ -557,8 +602,8 @@ warning, identified by signer, issuing CA and the program's
 `OriginalFilename`, or by SHA-256 for an unsigned program. The user's own
 store is never read for this list.
 
-**Agent pipes only:** **Use window messages when no agent pipe exists
-(Pageant before 0.75): logins and agent forwarding** (`[KiTTY]
+**Agent pipes only:** **Agent over window messages (Pageant before 0.75)**
+(`[KiTTY]
 agentwmcopydata`, on by default). Off, the terminal, klink, kscp and ksftp
 use agent pipes only. A window message carries no reliable identity of the
 program that sent it. **Busy agent pipe: wait up to, in seconds (0 =
@@ -666,9 +711,9 @@ For the whole installation:
   the connection.
 - **ChaCha20:** a server without strict key exchange that supports
   ChaCha20 gets the Terrapin confirmation when ChaCha20 comes first. With
-  `-batch` the connection ends. AES-GCM first (as above) avoids that
-  prompt with such servers, or a session for the one server with
-  ChaCha20 below the line.
+  `-batch` the connection ends. AES-GCM first (the default since
+  0.85.1.24) avoids that prompt with such servers, or a session for the
+  one server with ChaCha20 below the line.
 - **HMAC-SHA1 below the line:** a server with only SHA-1 MACs (OpenSSH
   before 5.9) gets the confirmation when the cipher is AES-CTR or
   AES-CBC.

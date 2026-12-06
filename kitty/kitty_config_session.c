@@ -7240,7 +7240,7 @@ void scb_panel_window(struct controlbox *b, bool midsession, int protocol)
                   HELPCTX(kitty_hyperlinks), kitty_checkbox_int_handler,
                   I(CONF_url_defregex));
     /* Short label + a wide field: a regex deserves the room. */
-    ctrl_editbox(s, KT_HYPERLINKS_CUSTOM_REGEX, NO_SHORTCUT, 80,
+    ctrl_editbox(s, KT_HYPERLINKS_CUSTOM_REGEX, NO_SHORTCUT, 75,
                  HELPCTX(kitty_hyperlinks), kitty_urlregex_field_handler,
                  I(CONF_url_regex), ED_STR);
     /* The compile error of the field, red, right under it; blank when

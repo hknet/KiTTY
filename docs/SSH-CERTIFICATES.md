@@ -200,8 +200,8 @@ for its CA)`.
 The fix: re-sign the host keys with their names, as above
 (`ssh-keygen -s host_ca -h -n web01.example.com,10.0.0.5 ...`).
 
-The exception, per CA: **Accept certificates without names (valid for every host
-in Valid hosts)** in the CA's record (*Application → Security → Certificate
+The exception, per CA: **Accept certificates without names (any host in Valid
+hosts)** in the CA's record (*Application → Security → Certificate
 Authorities*), off by default. Ticked, a certificate of that CA without names is
 valid for every host in its **Valid hosts**, as before OpenSSH 10.3.
 

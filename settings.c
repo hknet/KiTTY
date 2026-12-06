@@ -1070,7 +1070,11 @@ void load_open_settings(settings_r *sesskey, Conf *conf)
 #ifndef NO_GSSAPI
     gppb(sesskey, "GssapiFwd", false, conf, CONF_gssapifwd);
 #endif
-    gprefs(sesskey, "Cipher", "\0",
+    /* KiTTY: new lists start with AES-GCM (BSI TR-02102-4, not open to
+     * Terrapin), then AES-CTR, then ChaCha20 (not on BSI's list). A saved
+     * list keeps its order. */
+    gprefs(sesskey, "Cipher",
+           "aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour",
            ciphernames, CIPHER_MAX, conf, CONF_ssh_cipherlist);
     gprefs(sesskey, "MAC", "\0",
            macnames, MAC_MAX, conf, CONF_ssh_maclist);

@@ -569,7 +569,7 @@
 
 /* Window/Icon */
 #define KT_ICON_DEFINE_THE_WINDOW_ICON               "Define the window icon"
-#define KT_ICON_ICON_FROM_INTERNAL_RESOURCES         "Icon (from internal resources)"
+#define KT_ICON_ICON_FROM_INTERNAL_RESOURCES         "Icon"
 #define KT_ICON_EXTERNAL_ICON_FILE                   "External icon file:"
 #define KT_ICON_SELECT_ICON_FILE                     "Select icon file"
 /* hknet/KiTTY#62: the button beside the number with its picker box
@@ -1184,8 +1184,7 @@
 /* [KiTTY] agentpipewait (agent-client.c agent_pipe_open) */
 #define KT_SECURITY_AGENT_PIPE_WAIT                  "Busy agent pipe: wait up to, in seconds (0 = no wait):"
 /* [KiTTY] agentwmcopydata (agent-client.c agent_query, agent_exists) */
-#define KT_SECURITY_AGENT_WMCOPYDATA                 "Use window messages when no agent pipe exists (Pageant before 0.75): " \
-        "logins and agent forwarding"
+#define KT_SECURITY_AGENT_WMCOPYDATA                 "Agent over window messages (Pageant before 0.75)"
 /* [KiTTY] weakcrypto (ssh/transport2.c kitty_weakcrypto_refused) */
 #define KT_SECURITY_WEAKCRYPTO                       "Algorithms below the warning line:"
 #define KT_SECURITY_WEAKCRYPTO_PROMPT                "Prompt"
@@ -1308,7 +1307,7 @@
 #define KT_SYSTEM_REGISTER_LINE                      "Point telnet://, ssh://, kitty:// and the session files at this KiTTY++. An entry another program owns stays as it is."
 #define KT_SYSTEM_REGISTER                           "Register this KiTTY++..."
 #define KT_SYSTEM_PATH_GROUP                         "Command-line tools"
-#define KT_SYSTEM_PATH_CHECK                         "Add this KiTTY++ folder to the user PATH (klink, kscp, ksftp in every shell)"
+#define KT_SYSTEM_PATH_CHECK                         "Add this folder to the user PATH (klink, kscp, ksftp)"
 #define KT_SYSTEM_PATH_NOTE                          "Takes effect in shells opened from now on."
 /* System > Shortcuts: the installer's entry points for a copy from the ZIP */
 #define KT_SYSTEM_SC_GROUP                           "Shortcuts"
@@ -1546,7 +1545,7 @@
  * hostkeyspertype */
 #define KT_HK_SETTINGS_TITLE                         "Host Key Settings"
 #define KT_HK_SWITCHES_GROUP                         "Host keys of every session"
-#define KT_HK_ACCEPTNEW_ALL                          "Store an unknown host key without confirmation (every session)"
+#define KT_HK_ACCEPTNEW_ALL                          "Accept new host keys in every session"
 #define KT_HK_UPDATE_ALL                             "Keys the server lists after the login:"
 #define KT_HK_UPD_CH_YES                             "Store new keys, remove old ones (as OpenSSH)"
 #define KT_HK_UPD_CH_ASKREMOVE                       "Store new keys, confirm each removal"
@@ -4744,8 +4743,8 @@
 #define KT_CERT_PROMPT_NAMELESS_FMT                  "which was signed by \"%s\", a certification authority %s " \
         "trusts for this server, but holds no server name. %s refuses such certificates, as " \
         "OpenSSH 10.3 does, unless the authority's entry allows them: Application > Security > " \
-        "Certificate Authorities, \"Accept certificates without names (valid for every host in " \
-        "Valid hosts)\"."
+        "Certificate Authorities, \"Accept certificates without names (any host in Valid " \
+        "hosts)\"."
 #define KT_CERT_PROMPT_NAMELESS_MEANS                "This means that either the server's administrator " \
         "issued a certificate without the server's name, or you have actually connected to " \
         "another computer pretending to be the server."
@@ -4754,7 +4753,7 @@
 #define KT_CERT_INFO_NO_USER_NAMES                   "No user names: OpenSSH 10.3 accepts this certificate for no user."
 /* ssh/ca-config.c: a CA record's exception, off by default, the warning
  * line under it */
-#define KT_CA_NAMELESS_CHECKBOX                      "Accept certificates without names (valid for every host in Valid hosts)"
+#define KT_CA_NAMELESS_CHECKBOX                      "Accept certificates without names (any host in Valid hosts)"
 #define KT_CA_NAMELESS_WARNING                       "Not recommended: a stolen certificate without names lets one server " \
         "pose as any host."
 /* windows/dialog.c: the host key box - an unknown key, a changed key, a

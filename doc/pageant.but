@@ -1617,7 +1617,7 @@ KiTTY++ follows OpenSSH 10.3 in kageant's rules as in its clients
 (\k{config-ssh-cert-nameless}). A CA can issue such a certificate by
 accident. A stolen one lets one server pose as any host. The fix: sign
 the host keys with their names (\c{-n}). The exception: \q{Accept
-certificates without names (valid for every host in Valid hosts)} in the
+certificates without names (any host in Valid hosts)} in the
 CA's record. With it, a destination \q{All servers of a host CA} takes
 that CA's certificates without names too. \s{Not recommended}: the box
 reopens the gap OpenSSH 10.3 closed. It applies to the CA store's CAs

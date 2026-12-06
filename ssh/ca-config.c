@@ -524,9 +524,10 @@ void setup_ca_config_box_at(struct controlbox *b, const char *path,
               HELPCTX(ssh_cert_valid_expr));
 
     /* KiTTY: label shortened so the row never wraps - the WHY of the RSA
-     * scope is in the help behind the row. The checkboxes sit further right
-     * than upstream put them, which is what gives the label its room. */
-    ctrl_columns(s, 4, 42, 20, 19, 19);
+     * scope is in the help behind the row. The label takes what it needs,
+     * the three checkboxes share the rest evenly (at 42/20/19/19 "SHA-256"
+     * and "SHA-512" were cut by a pixel). */
+    ctrl_columns(s, 4, 40, 20, 20, 20);
     c = ctrl_text(s, "Signature types (RSA only):",
                   HELPCTX(ssh_cert_rsa_hash));
     c->column = 0;

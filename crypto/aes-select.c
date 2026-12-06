@@ -114,9 +114,10 @@ const ssh2_ciphers ssh2_aes_cbc = { lenof(aes_cbc_list), aes_cbc_list };
 
 static const ssh_cipheralg *const aesgcm_list[] = {
     /* OpenSSH only defines protocol ids for 128- and 256-bit AES-GCM,
-     * not 192-bit. */
-    &ssh_aes128_gcm,
+     * not 192-bit. KiTTY: 256 first, as in the CTR list (NSA CNSA: AES
+     * with 256-bit keys). */
     &ssh_aes256_gcm,
+    &ssh_aes128_gcm,
 };
 
 const ssh2_ciphers ssh2_aesgcm = { lenof(aesgcm_list), aesgcm_list };

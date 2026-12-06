@@ -660,7 +660,10 @@ void kitty_proxy_build_panel(struct controlbox *b)
     c->column = 1;
     c->align_next_to = pd->pwbox;
     ctrl_columns(s, 1, 100);
-    ctrl_editbox(s, KT_NAMED_PROXIES_COMMAND_TO_SEND_TELNET_LOCAL, NO_SHORTCUT, 100, HELPCTX(kitty_named_proxies),
+    /* the label as a text line of its own: it wraps, an edit box label
+     * does not (it was cut after one line) */
+    ctrl_text(s, KT_NAMED_PROXIES_COMMAND_TO_SEND_TELNET_LOCAL, HELPCTX(kitty_named_proxies));
+    ctrl_editbox(s, NULL, NO_SHORTCUT, 100, HELPCTX(kitty_named_proxies),
                  pxp_str_handler, I(CONF_proxy_telnet_command), ED_STR);
     ctrl_editbox(s, KT_NAMED_PROXIES_EXCLUDE_HOSTS_IPS_SEPARATE,
                  NO_SHORTCUT, 100, HELPCTX(kitty_named_proxies),

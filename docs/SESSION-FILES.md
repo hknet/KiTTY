@@ -14,6 +14,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | Change | Key | Was | Now |
 |---|---|---|---|
 | added | `MAC` | - | list |
+| default changed | `Cipher` | - | `aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour` |
 | default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed25519,ecdsa,rsa,WARN,dsa` |
 
 ## Keys
@@ -88,7 +89,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `CapsLockCyr` | `0` / `1` | `0` | Window/Charset translation | This feature allows you to switch between a US/UK keyboard layout and a Cyrillic keyboard layout by using the Caps Lock key, if you need to type (for example) Russian and English side by side in the same document. |
 | `ChangeUsername` | `0` / `1` | `0` | Connection/SSH/Auth | In the SSH-1 protocol, it is impossible to change username after failing to authenticate. |
 | `CheckUpdateStartup` | `0` / `1` | `1` | - | Retired: the update check is `[KiTTY] checkupdate` in kitty.ini; the key is removed when the session is next saved. |
-| `Cipher` | comma-separated, in order of preference, from the words: `aes`, `chacha20`, `aesgcm`, `WARN`, `aes-cbc`, `3des`, `des`, `blowfish`, `arcfour`; `WARN` marks the warning threshold | - | Connection/SSH/Cipher | SSH encryption algorithms in order of preference; those after `WARN` raise a warning before use. |
+| `Cipher` | comma-separated, in order of preference, from the words: `aes`, `chacha20`, `aesgcm`, `WARN`, `aes-cbc`, `3des`, `des`, `blowfish`, `arcfour`; `WARN` marks the warning threshold | `aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour` | Connection/SSH/Cipher | SSH encryption algorithms in order of preference; those after `WARN` raise a warning before use. |
 | `CJKAmbigWide` | `0` / `1` | `0` | Window/Charset translation | There are some Unicode characters whose width is not well-defined. |
 | `ClipboardActivityMark` | `0` / `1` | `1` | Window/Copy & Paste/Remote clipboard/Notifications | `1` shows a marker at the front of the window title when the host reads or writes the clipboard. |
 | `ClipboardActivitySeconds` | number | `5` | Window/Copy & Paste/Remote clipboard/Notifications | Seconds the clipboard activity marker stays in the title. |

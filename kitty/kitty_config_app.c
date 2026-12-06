@@ -2399,7 +2399,8 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
                   NO_SHORTCUT, HELPCTX(kitty_verifyagent),
                   kitty_verifyagent_handler, P(NULL));
     /* a kset number (KSET_NUMBER is defined further down) */
-    ctrl_editbox(s, KT_SECURITY_AGENT_PIPE_WAIT, NO_SHORTCUT, 25,
+    /* 18: a number up to 60 needs little room, the label needs the rest */
+    ctrl_editbox(s, KT_SECURITY_AGENT_PIPE_WAIT, NO_SHORTCUT, 18,
                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
                  KSET(KI_AGENTPIPEWAIT), ED_STR);
     ctrl_checkbox(s, KT_SECURITY_AGENT_WMCOPYDATA, NO_SHORTCUT,
@@ -2677,7 +2678,7 @@ static void kitty_system_handler(dlgcontrol *ctrl, dlgparam *dlg,
     ksys_refresh(dlg);
 }
 
-/* System > "Add this KiTTY++ folder to the user PATH" (kitty_userpath.c) */
+/* System > "Add this folder to the user PATH" (kitty_userpath.c) */
 static void kitty_syspath_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event)
 {
     if (event == EVENT_REFRESH) {
