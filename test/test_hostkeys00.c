@@ -101,6 +101,11 @@ int main(void)
     expect_int("an unknown mode: yes", kitty_hk00_mode(), KHK00_MODE_YES);
     expect_int("word no", kitty_hk00_mode_from_word("No"), KHK00_MODE_NO);
     expect_int("word ask", kitty_hk00_mode_from_word("ASK"), KHK00_MODE_ASK);
+    expect_int("word askremove", kitty_hk00_mode_from_word("AskRemove"), KHK00_MODE_ASKREMOVE);
+    kitty_hk00_set_mode(KHK00_MODE_ASKREMOVE);
+    expect_int("updatehostkeys=askremove kept", kitty_hk00_mode(), KHK00_MODE_ASKREMOVE);
+    expect("updatehostkeys=askremove updates", kitty_hk00_enabled(), true);
+    kitty_hk00_set_mode(KHK00_MODE_YES);
     expect_int("word yes", kitty_hk00_mode_from_word("yes"), KHK00_MODE_YES);
     expect_int("word empty: yes", kitty_hk00_mode_from_word(""), KHK00_MODE_YES);
     expect_int("word other: yes", kitty_hk00_mode_from_word("asked"), KHK00_MODE_YES);

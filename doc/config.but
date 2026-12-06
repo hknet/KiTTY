@@ -3425,13 +3425,17 @@ that connection. The key this connection was verified with is never
 removed. Each change is a line in the Terminal Window's Event Log.
 kitty.exe also shows a notice for each stored key. With
 \c{updatehostkeys=ask} all changes of a connection are put to you
-first. With no answer nothing changes.
+first. With no answer nothing changes. With \c{updatehostkeys=askremove}
+new keys are stored, a removal is put to you first. A key of a type the update does
+not take (DSA, a type below the warning line of the session) is neither
+stored nor removed.
 
 The update runs only when the connection's key matched the store or was
 stored by this connection. It does not run for Connect Once, for a key
 from the manual host keys (\k{config-ssh-kex-manual-hostkeys}), for a
-certificate, or with \c{readonly=yes}. To switch it off: \q{Ignore} at
-\q{Keys the server proves (hostkeys-00)} on
+certificate, or with \c{readonly=yes}. The Terminal Window's Event Log
+then shows the reason. To switch it off: \q{Ignore} at
+\q{Keys the server lists after the login} on
 \k{kitty-cfg-host-key-settings} (\c{updatehostkeys=no} in \c{[KiTTY]}). With the
 Windows Event Log records on (KiTTY++_Session or Application log), each change
 is also event 213 (kitty.exe, source KiTTY++_kitty) or 313 (klink, kscp, ksftp,

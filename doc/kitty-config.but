@@ -3796,14 +3796,16 @@ Three settings for every session, on the leaf \q{Settings} under
 accept-new for every session (\k{config-ssh-kitty-accept-new}). Off by
 default. \c{autostoresshkey} in \c{[KiTTY]}.
 
-\b \q{Keys the server proves (hostkeys-00)}: the host key update
-(\k{config-ssh-kitty-update-hostkeys}). \q{Store and notify} stores
-each proven key and shows a notice. \q{Confirm each change} puts all
-changes of a connection to you first, in the form set for
-\q{Unknown host key}: lines in the terminal with the answer on a
-notice, or a box. With no answer nothing changes. \q{Ignore}
-switches the update off. \c{updatehostkeys} in \c{[KiTTY]}:
-\c{yes} (default), \c{ask}, \c{no}.
+\b \q{Keys the server lists after the login}: the host key update
+(\k{config-ssh-kitty-update-hostkeys}). \q{Store new keys, remove old
+ones (as OpenSSH)} stores each proven key, removes a key the server no
+longer lists and shows a notice for each stored key. \q{Store new keys,
+confirm each removal} stores the same way, a removal waits for your
+answer. \q{Confirm each change} puts all changes of a connection to you
+first, in the form set for \q{Unknown host key}: lines in the terminal
+with the answer on a notice, or a box. With no answer nothing changes.
+\q{Ignore} switches the update off. \c{updatehostkeys} in \c{[KiTTY]}:
+\c{yes} (default), \c{askremove}, \c{ask}, \c{no}.
 
 \b \q{Keys per type and host}: keys of one type stored per host and
 port, 1 to 32, default 2. With 2 a server can rotate its key. The new

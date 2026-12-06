@@ -1547,8 +1547,9 @@
 #define KT_HK_SETTINGS_TITLE                         "Host Key Settings"
 #define KT_HK_SWITCHES_GROUP                         "Host keys of every session"
 #define KT_HK_ACCEPTNEW_ALL                          "Store an unknown host key without confirmation (every session)"
-#define KT_HK_UPDATE_ALL                             "Keys the server proves (hostkeys-00):"
-#define KT_HK_UPD_CH_YES                             "Store and notify"
+#define KT_HK_UPDATE_ALL                             "Keys the server lists after the login:"
+#define KT_HK_UPD_CH_YES                             "Store new keys, remove old ones (as OpenSSH)"
+#define KT_HK_UPD_CH_ASKREMOVE                       "Store new keys, confirm each removal"
 #define KT_HK_UPD_CH_ASK                             "Confirm each change"
 #define KT_HK_UPD_CH_NO                              "Ignore"
 #define KT_HK_PERTYPE                                "Keys per type and host:"
@@ -4672,6 +4673,13 @@
 #define KT_HOSTKEY_UPDATE_REMOVED                    "Host key removed (no longer offered by the server): %s, %s port %d"
 #define KT_HOSTKEY_UPDATE_FAILED                     "Host key not stored (the server's proof failed): %s, %s port %d"
 #define KT_HOSTKEY_UPDATE_REFUSED                    "Host keys not updated (the server refused the proof request): %s port %d"
+/* hostkeys-00 received, the update does not run: why (host, port) */
+#define KT_HOSTKEY_UPDATE_OFF                        "Host keys not updated (updatehostkeys=no): %s port %d"
+#define KT_HOSTKEY_UPDATE_READONLY                   "Host keys not updated (readonly=yes): %s port %d"
+#define KT_HOSTKEY_UPDATE_MANUAL                     "Host keys not updated (the host key is configured manually): %s port %d"
+#define KT_HOSTKEY_UPDATE_ONCE                       "Host keys not updated (the host key was accepted for this connection only): %s port %d"
+#define KT_HOSTKEY_UPDATE_CERT                       "Host keys not updated (the host was verified by a certificate): %s port %d"
+#define KT_HOSTKEY_UPDATE_UNREADABLE                 "Host keys not updated (the server's key list could not be read): %s port %d"
 /* hostkeyspertype 2 or more: a proven key stored beside the stored key(s) of
  * its type (the key number, the new key, key 1 of its type). Key 2 moved to
  * key 1's value once key 1 was removed. */
@@ -4689,6 +4697,7 @@
  * answer "Change nothing" */
 #define KT_HOSTKEY_UPDATE_UNANSWERED                 "Host key not stored (updatehostkeys=ask, not answered): %s, %s port %d"
 #define KT_HOSTKEY_UPDATE_KEPT_UNANSWERED            "Host key kept (updatehostkeys=ask, not answered): %s, %s port %d"
+#define KT_HOSTKEY_UPDATE_KEPT_UNANSWERED_RM         "Host key kept (updatehostkeys=askremove, not answered): %s, %s port %d"
 #define KT_HOSTKEY_UPDATE_DECLINED                   "Host key not stored (declined): %s, %s port %d"
 #define KT_HOSTKEY_UPDATE_KEPT                       "Host key kept (declined): %s, %s port %d"
 /* updatehostkeys=yes, kitty.exe: the notice for every key the update stores

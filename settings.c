@@ -105,6 +105,54 @@ static const struct keyvalwhere hknames[] = {
 };
 
 /*
+ * KiTTY: the entries split out of an older entry (the weaker form of it),
+ * anchored directly below WARN. A saved list whose parent entry already
+ * sits below WARN would get the weaker form ahead of the stronger one, so
+ * there it goes directly after its parent. Only for a child the saved list
+ * did not contain: a list that contains it keeps its order.
+ */
+static const struct kitty_split_entry {
+    const struct keyvalwhere *mapping;
+    int child, parent, warn;
+} kitty_split_entries[] = {
+    { ciphernames, CIPHER_AESCBC,      CIPHER_AES,     CIPHER_WARN },
+    { kexnames,    KEX_DHGEX_SHA1,     KEX_DHGEX,      KEX_WARN },
+    { kexnames,    KEX_DHGROUP14_SHA1, KEX_DHGROUP14,  KEX_WARN },
+    { kexnames,    KEX_RSA1024_SHA1,   KEX_RSA,        KEX_WARN },
+    { hknames,     HK_RSA_SHA1,        HK_RSA,         HK_WARN },
+};
+
+static int kitty_list_pos(Conf *conf, int primary, int n, int v)
+{
+    for (int j = 0; j < n; j++)
+        if (conf_get_int_int(conf, primary, j) == v)
+            return j;
+    return -1;
+}
+
+static void kitty_place_split_entries(const struct keyvalwhere *mapping,
+                                      Conf *conf, int primary, int n,
+                                      unsigned long listed)
+{
+    for (size_t e = 0; e < lenof(kitty_split_entries); e++) {
+        const struct kitty_split_entry *k = &kitty_split_entries[e];
+        int pc, pp, pw;
+        if (k->mapping != mapping || (listed & (1UL << k->child)))
+            continue;                   /* another list, or listed: kept */
+        pc = kitty_list_pos(conf, primary, n, k->child);
+        pp = kitty_list_pos(conf, primary, n, k->parent);
+        pw = kitty_list_pos(conf, primary, n, k->warn);
+        if (pc < 0 || pp < 0 || pw < 0 || pp < pw || pc > pp)
+            continue;                   /* parent above WARN, or already after */
+        /* move the child from pc to directly after the parent (pp) */
+        for (int j = pc; j < pp; j++)
+            conf_set_int_int(conf, primary, j,
+                             conf_get_int_int(conf, primary, j + 1));
+        conf_set_int_int(conf, primary, pp, k->child);
+    }
+}
+
+/*
  * All the terminal modes that we know about for the "TerminalModes"
  * setting. (Also used by config.c for the drop-down list.)
  * This is currently precisely the same as the set in
@@ -429,6 +477,7 @@ static void gprefs_from_str(const char *str,
     }
 
     sfree(commalist);
+    unsigned long listed = seen;        /* KiTTY: in the saved list */
 
     /*
      * Now go through 'mapping' and add values that weren't mentioned
@@ -475,6 +524,7 @@ static void gprefs_from_str(const char *str,
             }
         }
     }
+    kitty_place_split_entries(mapping, conf, primary, n, listed);
 }
 
 /*

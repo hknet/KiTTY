@@ -13,8 +13,8 @@ static const struct kitty_hk00_ui *hk00_ui = NULL;
 
 void kitty_hk00_set_mode(int mode)
 {
-    hk00_mode = (mode == KHK00_MODE_NO || mode == KHK00_MODE_ASK) ?
-        mode : KHK00_MODE_YES;
+    hk00_mode = (mode == KHK00_MODE_NO || mode == KHK00_MODE_ASK ||
+                 mode == KHK00_MODE_ASKREMOVE) ? mode : KHK00_MODE_YES;
 }
 
 int kitty_hk00_mode(void)
@@ -46,6 +46,8 @@ int kitty_hk00_mode_from_word(const char *v)
         return KHK00_MODE_NO;
     if (v && word_is(v, "ask"))
         return KHK00_MODE_ASK;
+    if (v && word_is(v, "askremove"))
+        return KHK00_MODE_ASKREMOVE;
     return KHK00_MODE_YES;
 }
 

@@ -1370,8 +1370,9 @@ static void scb_panel_hostkey_settings(struct controlbox *b)
                     KT_HK_SWITCHES_GROUP);
     ctrl_checkbox(s, KT_HK_ACCEPTNEW_ALL, NO_SHORTCUT, HELPCTX(kitty_host_key_settings),
                   kitty_kset_handler, P((void *)kset_find(KI_AUTOSTORESSHKEY)));
-    /* updatehostkeys: Store and notify / Confirm each change / Ignore */
-    ctrl_droplist(s, KT_HK_UPDATE_ALL, NO_SHORTCUT, 55, HELPCTX(kitty_host_key_settings),
+    /* updatehostkeys, its four values. Width 100: the label on a
+     * line of its own, the list below it at full width (the texts are long) */
+    ctrl_droplist(s, KT_HK_UPDATE_ALL, NO_SHORTCUT, 100, HELPCTX(kitty_host_key_settings),
                   kitty_kset_handler, P((void *)kset_find(KI_UPDATEHOSTKEYS)));
     /* hostkeyspertype: 1-32 */
     ctrl_editbox(s, KT_HK_PERTYPE, NO_SHORTCUT, 25, HELPCTX(kitty_host_key_settings),

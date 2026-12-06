@@ -723,6 +723,7 @@ static const struct kset_choice kset_scriptbridge_choices[] = {
 /* Host keys > Settings: updatehostkeys (kitty_hostkeys00.h KHK00_MODE_*) */
 static const struct kset_choice kset_hk00_choices[] = {
     { KT_HK_UPD_CH_YES, "yes", KHK00_MODE_YES },
+    { KT_HK_UPD_CH_ASKREMOVE, "askremove", KHK00_MODE_ASKREMOVE },
     { KT_HK_UPD_CH_ASK, "ask", KHK00_MODE_ASK },
     { KT_HK_UPD_CH_NO,  "no",  KHK00_MODE_NO } };
 

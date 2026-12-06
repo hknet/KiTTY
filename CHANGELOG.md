@@ -94,7 +94,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   its own below the warning line, in saved sessions too: "Diffie-Hellman
   group exchange (SHA-1)", "Diffie-Hellman group 14 (2048-bit, SHA-1)",
   "RSA-based key exchange (1024-bit, SHA-1)", "RSA (SHA-1, ssh-rsa)" and
-  "AES-CBC (SSH-2 only)". A server that offers only such an algorithm now
+  "AES-CBC (SSH-2 only)". In a saved session whose stronger entry already
+  sits below the line, the new entry goes directly after it. A server that
+  offers only such an algorithm now
   gets the weak-crypto confirmation. klink, kscp and ksftp with `-batch`
   end the connection. The Terminal Window's Event Log shows the entry to
   move above the line in that server's session. New sessions also put
@@ -141,6 +143,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Host key update removed a stored key the server still offered**
+  (since 0.85.1.20): with that key's type below the warning line of the
+  session, or for DSA, the key was not taken from the server's list and
+  then removed as "no longer offered". Such a key now stays stored. When
+  the update does not run (`updatehostkeys=no`, `readonly=yes`, a manual
+  host key, Connect Once, a certificate), the Terminal Window's Event Log
+  now shows the reason.
 - **Font size reset** (Ctrl+Num 0, `[Shortcuts] fontreset`): the terminal
   window closed with a crash. The reset now returns to the font size the
   window had before its first Font Up or Font Down. The terminal menu got

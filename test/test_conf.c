@@ -1347,12 +1347,21 @@ static void test_algorithm_lists(void)
         KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
     };
     /* a reordered list with WARN near the top */
+    /* a reordered list with WARN near the top: dh-gex, group 14 and rsa
+     * sit below it, so each SHA-1 form goes directly after its parent */
     static const int kex_saved_reordered[] = {
-        KEX_ECDH, KEX_WARN,
-        KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1,
-        KEX_DHGROUP1, KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID,
-        KEX_MLKEM_NIST_HYBRID, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17,
-        KEX_DHGROUP16, KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA,
+        KEX_ECDH, KEX_WARN, KEX_DHGROUP1, KEX_NTRU_HYBRID,
+        KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID, KEX_DHGEX,
+        KEX_DHGEX_SHA1, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
+        KEX_DHGROUP15, KEX_DHGROUP14, KEX_DHGROUP14_SHA1, KEX_RSA,
+        KEX_RSA1024_SHA1,
+    };
+    /* every entry listed but the three SHA-1 forms, the parents below WARN */
+    static const int kex_saved_parents_below[] = {
+        KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_ECDH, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
+        KEX_DHGROUP15, KEX_WARN, KEX_DHGEX, KEX_DHGEX_SHA1, KEX_DHGROUP14,
+        KEX_DHGROUP14_SHA1, KEX_RSA, KEX_RSA1024_SHA1, KEX_DHGROUP1,
     };
     /* the ML-DSA names: the two standard ones directly above WARN, the
      * OpenSSH 10.4/10.5 one directly below it, in every list */
@@ -1371,10 +1380,16 @@ static void test_algorithm_lists(void)
         HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1, HK_ED25519, HK_ED448,
         HK_ECDSA,
     };
-    /* rsa moved below the line: the standard ML-DSA names stay above it */
+    /* rsa-sha1 in the saved list, below the line: kept where it is */
     static const int hk_saved_rsa_below[] = {
         HK_ED448, HK_ED25519, HK_ECDSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384,
         HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1, HK_RSA, HK_DSA,
+    };
+    /* rsa below the line in a 0.85.1.23 list (no rsa-sha1 yet): the new
+     * rsa-sha1 goes directly after rsa, not ahead of it */
+    static const int hk_saved_rsa_below_old[] = {
+        HK_ED448, HK_ED25519, HK_ECDSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384,
+        HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA, HK_RSA_SHA1, HK_DSA,
     };
     /* rsa-sha1 moved above the line: the 10.4/10.5 name stays below it */
     static const int hk_saved_sha1_above[] = {
@@ -1392,8 +1407,9 @@ static void test_algorithm_lists(void)
         CIPHER_AES, CIPHER_CHACHA20, CIPHER_AESGCM, CIPHER_3DES, CIPHER_WARN,
         CIPHER_AESCBC, CIPHER_DES, CIPHER_BLOWFISH, CIPHER_ARCFOUR,
     };
+    /* aes below WARN: aes-cbc goes directly after it */
     static const int cipher_saved_reordered[] = {
-        CIPHER_CHACHA20, CIPHER_WARN, CIPHER_AESCBC, CIPHER_AES,
+        CIPHER_CHACHA20, CIPHER_WARN, CIPHER_AES, CIPHER_AESCBC,
         CIPHER_AESGCM, CIPHER_3DES, CIPHER_DES, CIPHER_BLOWFISH,
         CIPHER_ARCFOUR,
     };
@@ -1427,6 +1443,13 @@ static void test_algorithm_lists(void)
                "dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa",
                CONF_ssh_kexlist, KEX_MAX,
                kex_saved_reordered, lenof(kex_saved_reordered));
+    check_list("KEX saved, the SHA-1 parents below WARN", "KEX",
+               "mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,"
+               "dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+               "dh-group15-sha512,WARN,dh-gex-sha1,dh-group14-sha1,rsa,"
+               "dh-group1-sha1",
+               CONF_ssh_kexlist, KEX_MAX,
+               kex_saved_parents_below, lenof(kex_saved_parents_below));
     check_list("HostKey default", "HostKey", NULL, CONF_ssh_hklist, HK_MAX,
                hk_default, lenof(hk_default));
     check_list("HostKey saved 0.85.1.23 default", "HostKey",
@@ -1438,6 +1461,9 @@ static void test_algorithm_lists(void)
     check_list("HostKey saved, rsa below WARN", "HostKey",
                "ed448,ed25519,ecdsa,WARN,rsa-sha1,rsa,dsa", CONF_ssh_hklist,
                HK_MAX, hk_saved_rsa_below, lenof(hk_saved_rsa_below));
+    check_list("HostKey saved 0.85.1.23, rsa below WARN", "HostKey",
+               "ed448,ed25519,ecdsa,WARN,rsa,dsa", CONF_ssh_hklist, HK_MAX,
+               hk_saved_rsa_below_old, lenof(hk_saved_rsa_below_old));
     check_list("HostKey saved, rsa-sha1 above WARN", "HostKey",
                "ed448,ed25519,ecdsa,rsa,rsa-sha1,WARN,dsa", CONF_ssh_hklist,
                HK_MAX, hk_saved_sha1_above, lenof(hk_saved_sha1_above));

@@ -52,6 +52,11 @@ typedef struct hk00_req {
     char *keystrs[HK00_MAX];
     /* decided once the proofs are in */
     bool may_remove;
+    /* the store types of offered keys not taken (hk00_skip_reason): the
+     * server still offers them, so a stored key of such a type is not
+     * "no longer offered" and stays */
+    const char *skipped[HK00_MAX];
+    size_t nskipped;
     struct hk00_gone *gone;
     size_t ngone, gone_alloc;
     /* updatehostkeys=ask: the question while it waits for its answer */
@@ -102,6 +107,16 @@ static void hk00_req_free(void *vreq)
     sfree(req->conn_key);
     sfree(req->host);
     sfree(req);
+}
+
+/* One Event Log line only (klink -v shows it): why the update did not run.
+ * Not on standard error - a script with -hostkey or a CA would get the line
+ * on every connection. */
+static void hk00_note(struct ssh2_connection_state *s, char *line)
+{
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    ppl_logevent("%s", line);
+    sfree(line);
 }
 
 /* One Event Log line, and on klink, kscp and ksftp standard error too */
@@ -245,8 +260,19 @@ static bool hk00_going(hk00_req *req, const char *cache_id, const char *key)
     return false;
 }
 
+/* Is this store type one the server offers but this update does not take? */
+static bool hk00_type_skipped(hk00_req *req, const char *cache_id)
+{
+    for (size_t i = 0; i < req->nskipped; i++)
+        if (!strcmp(req->skipped[i], cache_id))
+            return true;
+    return false;
+}
+
 /* The stored keys the server no longer offers, when the list may remove
- * any: every stored key of every type, against the decision. */
+ * any: every stored key of every type, against the decision. A type the
+ * update skips (DSA, below the warn line) is left alone: its keys are
+ * offered, only not taken. */
 static void hk00_collect_gone(hk00_req *req)
 {
     const struct kitty_hk00_store *st = kitty_hk00_get_store();
@@ -255,7 +281,8 @@ static void hk00_collect_gone(hk00_req *req)
     for (size_t ai = 0; ai < n_keyalgs; ai++) {
         const ssh_keyalg *alg = all_keyalgs[ai];
         int count;
-        if (alg->is_certificate || hk00_seen_type(ai))
+        if (alg->is_certificate || hk00_seen_type(ai) ||
+            hk00_type_skipped(req, alg->cache_id))
             continue;
         count = st->count(req->host, req->port, alg->cache_id);
         for (int k = 1; k <= count; k++) {
@@ -483,7 +510,9 @@ static void hk00_refused_changes(struct ssh2_connection_state *s,
         const struct kitty_hk00_change *c = &req->ch[i];
         const char *fmt = c->kind == KHK00_CH_NEW ?
             (declined ? KT_HOSTKEY_UPDATE_DECLINED : KT_HOSTKEY_UPDATE_UNANSWERED) :
-            (declined ? KT_HOSTKEY_UPDATE_KEPT : KT_HOSTKEY_UPDATE_KEPT_UNANSWERED);
+            (declined ? KT_HOSTKEY_UPDATE_KEPT :
+             kitty_hk00_mode() == KHK00_MODE_ASKREMOVE ?
+             KT_HOSTKEY_UPDATE_KEPT_UNANSWERED_RM : KT_HOSTKEY_UPDATE_KEPT_UNANSWERED);
         hk00_record(s, dupprintf(fmt, c->fp, req->host, req->port));
         hk00_wev(s, req, c->keytype, c->fp, declined ? "declined" : "unanswered",
                  NULL);
@@ -550,7 +579,28 @@ static bool hk00_finish(struct ssh2_connection_state *s, hk00_req *req)
     if (!nnew && !req->ngone)
         return false;                    /* nothing changes */
 
-    if (kitty_hk00_mode() != KHK00_MODE_ASK) {
+    if (kitty_hk00_mode() == KHK00_MODE_ASKREMOVE) {
+        /* the proven new keys now, the removals only after a Yes. A
+         * replacement (hostkeyspertype=1) removes a key too: then the whole
+         * set goes to the question, as in the mode that confirms each change. */
+        bool replaces = false;
+        for (size_t i = 0; i < req->n; i++)
+            if (req->offers[i].action == KHK00_REPLACE)
+                replaces = true;
+        if (!replaces) {
+            if (nnew) {
+                size_t ngone = req->ngone;
+                req->ngone = 0;
+                hk00_apply(s, req, true);
+                req->ngone = ngone;
+                for (size_t i = 0; i < req->n; i++)
+                    if (hk00_is_new(req->offers[i].action))
+                        req->offers[i].action = KHK00_SKIP;   /* done */
+            }
+            if (!req->ngone)
+                return false;
+        }
+    } else if (kitty_hk00_mode() != KHK00_MODE_ASK) {
         hk00_apply(s, req, true);
         return false;
     }
@@ -622,8 +672,17 @@ void kitty_hk00_received(struct ssh2_connection_state *s, PktIn *pktin)
         return;
     how = ssh2_transport_kitty_hk00(s->kitty_transport, &conn_type, &conn_key,
                                     &host, &port, &sid);
-    if (!kitty_hk00_eligible(kitty_hk00_enabled(), st->readonly(), how))
+    if (!kitty_hk00_eligible(kitty_hk00_enabled(), st->readonly(), how)) {
+        /* one line with the reason: a silent skip cost a round of guessing */
+        const char *why = !kitty_hk00_enabled() ? KT_HOSTKEY_UPDATE_OFF :
+            st->readonly() ? KT_HOSTKEY_UPDATE_READONLY :
+            how == KHK00_BY_MANUAL ? KT_HOSTKEY_UPDATE_MANUAL :
+            how == KHK00_BY_ONCE ? KT_HOSTKEY_UPDATE_ONCE :
+            how == KHK00_BY_CERT ? KT_HOSTKEY_UPDATE_CERT : NULL;
+        if (why && host)
+            hk00_note(s, dupprintf(why, host, port));
         return;
+    }
 
     hk00_req *req = snew(hk00_req);
     memset(req, 0, sizeof(*req));
@@ -652,6 +711,8 @@ void kitty_hk00_received(struct ssh2_connection_state *s, PktIn *pktin)
             if (skip) {                 /* not taken: one line with the reason */
                 hk00_record(s, dupprintf(skip, alg->ssh_id, req->host,
                                          req->port));
+                if (req->nskipped < HK00_MAX)
+                    req->skipped[req->nskipped++] = alg->cache_id;
                 continue;
             }
         }
@@ -683,6 +744,9 @@ void kitty_hk00_received(struct ssh2_connection_state *s, PktIn *pktin)
      * hk00_finish and nothing of the list is stored. The same for a key the
      * verifying key leaves no room for. */
     if (plan == KHK00_PLAN_UNUSED) {
+        if (!usable)                    /* a cut or unparsable list */
+            hk00_note(s, dupprintf(KT_HOSTKEY_UPDATE_UNREADABLE, req->host,
+                                     req->port));
         hk00_req_free(req);
         return;
     }

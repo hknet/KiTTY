@@ -183,7 +183,7 @@ NIST ECDH, ECDH, group exchange (SHA-256), groups 18, 17, 16, 15, 14
 (SHA-1), group 14 (SHA-1), RSA-based (1024-bit, SHA-1), group 1. A
 session saved by 0.85.1.23 or older keeps its own order (NTRU Prime
 first by default) and gains the three SHA-1 entries directly below the
-line.
+line, each directly after its SHA-256 form when that sits below the line.
 
 **Does:** a post-quantum hybrid is used with every server that supports
 one. All five post-quantum wire names count as post-quantum for the
@@ -261,8 +261,10 @@ Ed448, Ed25519, ECDSA, RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
 ML-DSA-87 + ECDSA P-384, then the line, then ML-DSA-44 + Ed25519 (OpenSSH
 10.4/10.5), RSA (SHA-1, ssh-rsa), DSA. A session saved by 0.85.1.23 or
 older keeps DSA where it is (above the line by default). It gains RSA
-(SHA-1, ssh-rsa) directly below the line, the two standard ML-DSA entries
-directly above it and the OpenSSH 10.4/10.5 entry directly below it.
+(SHA-1, ssh-rsa) directly below the line, or directly after RSA (SHA-256,
+SHA-512) when that sits below the line, the two standard ML-DSA entries
+directly above the line and the OpenSSH 10.4/10.5 entry directly below
+it.
 
 The ML-DSA entries come after RSA, as in OpenSSH 10.6. A server whose
 Ed25519, ECDSA or RSA key is stored keeps using that key. A new server
@@ -331,16 +333,17 @@ an attacker shows the attacker's key. Compare a new fingerprint with one
 from the server's console or its administrator.
 
 **Host key update** (Application > Security > Host Keys > Settings).
-**Keys the server proves (hostkeys-00):** `[KiTTY] updatehostkeys`, `yes`
-(default), `ask` or `no`. **Keys per type and host:** `[KiTTY]
+**Keys the server lists after the login:** `[KiTTY] updatehostkeys`,
+`yes` (default, as OpenSSH), `askremove` (a removal waits for a Yes), `ask`
+or `no`. **Keys per type and host:** `[KiTTY]
 hostkeyspertype`, 1 to 32, default 2. **Does:** after the login an OpenSSH
 server lists all its host keys. KiTTY++ stores a new key only after the
 server signed it for this connection. It removes a stored key the server
 no longer offers. This lets a server rotate its key without a changed-key
 warning. **Does not:** it runs only when the connection was verified by the
 store (not for Connect Once, a manual host key, a certificate or
-`readonly=yes`). A DSA key and a key of a type below the warning line are
-never stored this way. The manual, Host Keys panel, "Host key update".
+`readonly=yes`). The Event Log then shows the reason. A DSA key and a key
+of a type below the warning line are neither stored nor removed this way. The manual, Host Keys panel, "Host key update".
 
 **Read-only store** (`[KiTTY] readonly=yes`, also a Group Policy). No
 program writes to the settings store: a new host key is accepted for one
@@ -365,7 +368,8 @@ session key `Cipher`.
 The default order: AES-CTR, ChaCha20, AES-GCM, then the line, then
 AES-CBC, 3DES, DES, Blowfish, Arcfour. A session saved by 0.85.1.23 or
 older keeps 3DES where it is (above the line by default) and gains
-AES-CBC directly below the line.
+AES-CBC directly below the line, or directly after AES-CTR when that sits
+below the line.
 
 **Does:** the cipher is negotiated for each direction.
 

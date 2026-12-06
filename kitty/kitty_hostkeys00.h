@@ -28,11 +28,14 @@
 
 /* kitty.ini [KiTTY] updatehostkeys: yes (the default: store, kitty.exe
  * shows a notice), ask (confirm all changes of a connection first), no */
-enum { KHK00_MODE_NO = 0, KHK00_MODE_YES = 1, KHK00_MODE_ASK = 2 };
+/* ASKREMOVE: proven new keys are stored, a removal waits for a Yes */
+enum { KHK00_MODE_NO = 0, KHK00_MODE_YES = 1, KHK00_MODE_ASK = 2,
+       KHK00_MODE_ASKREMOVE = 3 };
 void kitty_hk00_set_mode(int mode);       /* anything else: yes */
 int kitty_hk00_mode(void);
 bool kitty_hk00_enabled(void);            /* mode != no */
-/* the stored word -> the mode: "no", "ask" (any case), anything else yes */
+/* the stored word -> the mode: "no", "ask", "askremove" (any case),
+ * anything else yes */
 int kitty_hk00_mode_from_word(const char *v);
 
 /* kitty.ini [KiTTY] hostkeyspertype: keys of one type kept per host and
