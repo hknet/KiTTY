@@ -88,6 +88,16 @@ static char *dacl_text(const char *path, int *protected_)
     return s;
 }
 
+/* The ACE list of an SDDL DACL, without the control flags in front of it.
+ * Rewriting an inheriting DACL sets SE_DACL_AUTO_INHERITED ("AI"). Whether the
+ * old file had that flag depends on how its folder's ACL was last written, so
+ * comparing it would test the machine, not the write. */
+static const char *dacl_aces(const char *sddl)
+{
+    const char *p = sddl ? strchr(sddl, '(') : NULL;
+    return p ? p : "";
+}
+
 /* the SID of this process's user, as SDDL text (LocalFree it) */
 static char *my_sid(void)
 {
@@ -243,7 +253,7 @@ int main(void)
     check(kitty_write_file_whole(f, body, strlen(body)), "the inheriting file is replaced");
     after = dacl_text(f, &pa);
     check(!pb && !pa, "  it still inherits");
-    check(before && after && strcmp(before, after) == 0, "  its access list is the same");
+    check(before && after && strcmp(dacl_aces(before), dacl_aces(after)) == 0, "  its access list is the same");
     LocalFree(before); LocalFree(after);
 
     /* 4. a hidden file stays hidden */
