@@ -855,6 +855,7 @@ it. The released 0.85.1.23 and older were not tested this way.
 | OpenSSH 6.6p1 (Ubuntu 14.04 era) | since 0.85.1.24 | the same as 7.4p1 |
 | OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc`. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
 | Dropbear 2016.74 | since 0.85.1.24 | login with the defaults. a session whose cipher list starts with the warning line |
+| AsyncSSH 2.24.1 (Python) | since 0.85.1.24 | the key exchange `mlkem1024nistp384-sha384`, chosen also when the server lists ML-KEM-768 first. an Ed448 host key (the fingerprint checked) and an Ed448 user key. `curve448-sha512`. every key exchange, cipher, MAC and host key algorithm AsyncSSH offers, one at a time: each connects, is refused below the warning line, or gets "Couldn't agree" when KiTTY++ does not have it. all at once: the server reports KiTTY++'s first choice of each kind |
 
 The old servers use OpenSSL 1.0.2u, the last release of that line. For each
 server the test records which algorithms were negotiated. A server that
