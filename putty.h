@@ -398,6 +398,9 @@ enum {
     KEX_DHGEX_SHA1,
     KEX_DHGROUP14_SHA1,
     KEX_RSA1024_SHA1,
+    /* KiTTY: ML-KEM-1024 / P-384 split out of KEX_MLKEM_NIST_HYBRID (which
+     * now holds ML-KEM-768 / P-256 only), so it can go first on its own */
+    KEX_MLKEM1024_NIST_HYBRID,
     KEX_MAX
 };
 

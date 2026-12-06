@@ -2760,11 +2760,12 @@ Curve25519-based method (one of those included in \q{ECDH}), in such
 a way that it should be no \e{less} secure than that commonly-used
 method, and hopefully also resistant to a new class of attacks.
 
-\b \q{ML-KEM / Curve25519 hybrid} and \q{ML-KEM NIST ECDH hybrid}:
-similar hybrid constructs of \i{ML-KEM}, another lattice-based key
-exchange method intended to be \i{quantum-resistant}. In the former,
-ML-KEM is hybridised with Curve25519; in the latter, with NIST P384
-or P256.
+\b \q{ML-KEM-1024 / NIST P-384 hybrid}, \q{ML-KEM-768 / Curve25519
+hybrid} and \q{ML-KEM-768 / NIST P-256 hybrid}: similar hybrid
+constructs of \i{ML-KEM}, another lattice-based key exchange method
+intended to be \i{quantum-resistant}. ML-KEM runs in parallel with the
+elliptic curve of the entry. ML-KEM-1024 is the strongest parameter set:
+the NSA's CNSA 2.0 approves only ML-KEM-1024.
 
 \b \q{\i{ECDH}}: elliptic curve Diffie-Hellman key exchange,
 with a variety of standard curves and hash algorithms.
@@ -2818,8 +2819,9 @@ If the first algorithm KiTTY++ finds is below the \q{warn below here}
 line, you will see a warning box when you make the connection, similar
 to that for cipher selection (see \k{config-ssh-encryption}).
 
-The default order puts \q{ML-KEM / Curve25519 hybrid} first, as OpenSSH
-does. The three SHA-1 entries and \q{Group 1} are below the warning line.
+The default order puts \q{ML-KEM-1024 / NIST P-384 hybrid} first.
+OpenSSH has no ML-KEM-1024: an OpenSSH server gets \q{ML-KEM-768 /
+Curve25519 hybrid}, OpenSSH's own default. The three SHA-1 entries and \q{Group 1} are below the warning line.
 
 \S2{config-ssh-split-entries} The entries split out in 0.85.1.24
 

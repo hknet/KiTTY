@@ -1334,14 +1334,14 @@ static void test_algorithm_lists(void)
 {
     /* nothing saved: the new default order */
     static const int kex_default[] = {
-        KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
         KEX_ECDH, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
         KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
         KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
     };
     /* 0.85.1.23's default as a session saved it */
     static const int kex_saved_default[] = {
-        KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID,
         KEX_ECDH, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
         KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
         KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
@@ -1351,17 +1351,32 @@ static void test_algorithm_lists(void)
      * sit below it, so each SHA-1 form goes directly after its parent */
     static const int kex_saved_reordered[] = {
         KEX_ECDH, KEX_WARN, KEX_DHGROUP1, KEX_NTRU_HYBRID,
-        KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID, KEX_DHGEX,
-        KEX_DHGEX_SHA1, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
+        KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_DHGEX, KEX_DHGEX_SHA1, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
         KEX_DHGROUP15, KEX_DHGROUP14, KEX_DHGROUP14_SHA1, KEX_RSA,
         KEX_RSA1024_SHA1,
     };
-    /* every entry listed but the three SHA-1 forms, the parents below WARN */
+    /* every entry listed but the three SHA-1 forms and ML-KEM-1024, the
+     * parents below WARN */
     static const int kex_saved_parents_below[] = {
-        KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
         KEX_ECDH, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
         KEX_DHGROUP15, KEX_WARN, KEX_DHGEX, KEX_DHGEX_SHA1, KEX_DHGROUP14,
         KEX_DHGROUP14_SHA1, KEX_RSA, KEX_RSA1024_SHA1, KEX_DHGROUP1,
+    };
+    static const int kex_saved_mlkem_nist_below[] = {
+        KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_ECDH, KEX_DHGEX,
+        KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16, KEX_DHGROUP15,
+        KEX_DHGROUP14, KEX_RSA, KEX_WARN, KEX_DHGEX_SHA1,
+        KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_MLKEM_NIST_HYBRID,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_DHGROUP1,
+    };
+    static const int kex_saved_mlkem1024_below[] = {
+        KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_ECDH, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
+        KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
+        KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_DHGROUP1,
     };
     /* the ML-DSA names: all three directly above WARN, in every list */
     static const int hk_default[] = {
@@ -1443,6 +1458,23 @@ static void test_algorithm_lists(void)
                "dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa",
                CONF_ssh_kexlist, KEX_MAX,
                kex_saved_reordered, lenof(kex_saved_reordered));
+    /* mlkem-nist below WARN in a saved list: ML-KEM-1024 goes directly
+     * after it, not to the top */
+    check_list("KEX saved, mlkem-nist below WARN", "KEX",
+               "mlkem-curve25519,ntru-curve25519,ecdh,dh-gex-sha1,"
+               "dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+               "dh-group15-sha512,dh-group14-sha1,rsa,WARN,mlkem-nist,"
+               "dh-group1-sha1",
+               CONF_ssh_kexlist, KEX_MAX,
+               kex_saved_mlkem_nist_below, lenof(kex_saved_mlkem_nist_below));
+    /* ML-KEM-1024 saved below WARN: kept where it is */
+    check_list("KEX saved, ML-KEM-1024 below WARN", "KEX",
+               "mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,dh-gex-sha1,"
+               "dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+               "dh-group15-sha512,dh-group14-sha1,rsa,WARN,mlkem1024-nist,"
+               "dh-group1-sha1",
+               CONF_ssh_kexlist, KEX_MAX,
+               kex_saved_mlkem1024_below, lenof(kex_saved_mlkem1024_below));
     check_list("KEX saved, the SHA-1 parents below WARN", "KEX",
                "mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,"
                "dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"

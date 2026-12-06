@@ -57,6 +57,11 @@ static const struct keyvalwhere kexnames[] = {
     { "mlkem-curve25519",   KEX_MLKEM_25519_HYBRID, -1, +1 },
     { "ntru-curve25519",    KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID, +1 },
     { "mlkem-nist",         KEX_MLKEM_NIST_HYBRID, KEX_NTRU_HYBRID, +1 },
+    /* KiTTY: ML-KEM-1024 / P-384, split out of "mlkem-nist" (which keeps
+     * its name for ML-KEM-768 / P-256), at the top of every list: a saved
+     * list gains it there too. Listed after mlkem-curve25519 so it is
+     * added after it, at position 0. */
+    { "mlkem1024-nist",     KEX_MLKEM1024_NIST_HYBRID, -1, +1 },
     { "ecdh",               KEX_ECDH,       -1, +1 },
     /* KiTTY: these two words keep their upstream names but cover the
      * SHA-256 variant only. The SHA-1 variants are the "-legacy-sha1"
@@ -120,6 +125,7 @@ static const struct kitty_split_entry {
     { kexnames,    KEX_DHGEX_SHA1,     KEX_DHGEX,      KEX_WARN },
     { kexnames,    KEX_DHGROUP14_SHA1, KEX_DHGROUP14,  KEX_WARN },
     { kexnames,    KEX_RSA1024_SHA1,   KEX_RSA,        KEX_WARN },
+    { kexnames,    KEX_MLKEM1024_NIST_HYBRID, KEX_MLKEM_NIST_HYBRID, KEX_WARN },
     { hknames,     HK_RSA_SHA1,        HK_RSA,         HK_WARN },
 };
 

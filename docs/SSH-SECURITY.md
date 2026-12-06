@@ -160,10 +160,9 @@ Checked on 2026-12-06. Above the warning line the order decides what a
 server that supports several algorithms gets: in SSH the client's order
 wins.
 
-- **Key exchange.** ML-KEM / Curve25519 first, as OpenSSH 10.6p2. Inside
-  "ML-KEM / NIST", ML-KEM-1024 with P-384 comes before ML-KEM-768 with
-  P-256: the NSA's CNSA 2.0 approves only ML-KEM-1024. OpenSSH 10.6p2 has
-  no ML-KEM-1024.
+- **Key exchange.** ML-KEM-1024 with P-384 first: the NSA's CNSA 2.0
+  approves only ML-KEM-1024. OpenSSH 10.6p2 has no ML-KEM-1024. An OpenSSH
+  server gets ML-KEM-768 / Curve25519, OpenSSH's own default.
 - **Host keys, Ed448 first.** Ed448 has a higher strength than Ed25519,
   about 224 against 128 bits (RFC 7748). OpenSSH 10.6p2 has no Ed448, so an
   OpenSSH server gets the next entry. The order is upstream PuTTY's.
@@ -205,8 +204,9 @@ Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
 | Entry | `KEX` word | Wire names, in offer order | Kind | Standard |
 |---|---|---|---|---|
 | NTRU Prime / Curve25519 hybrid kex | `ntru-curve25519` | `sntrup761x25519-sha512`, `sntrup761x25519-sha512@openssh.com` | post-quantum hybrid | RFC 9941 |
-| ML-KEM / Curve25519 hybrid kex | `mlkem-curve25519` | `mlkem768x25519-sha256` | post-quantum hybrid | RFC 10042 |
-| ML-KEM / NIST ECDH hybrid kex | `mlkem-nist` | `mlkem1024nistp384-sha384`, `mlkem768nistp256-sha256` | post-quantum hybrid | RFC 10042 |
+| ML-KEM-1024 / NIST P-384 hybrid kex | `mlkem1024-nist` | `mlkem1024nistp384-sha384` | post-quantum hybrid | RFC 10042 |
+| ML-KEM-768 / Curve25519 hybrid kex | `mlkem-curve25519` | `mlkem768x25519-sha256` | post-quantum hybrid | RFC 10042 |
+| ML-KEM-768 / NIST P-256 hybrid kex | `mlkem-nist` | `mlkem768nistp256-sha256` | post-quantum hybrid | RFC 10042 |
 | ECDH key exchange | `ecdh` | `curve448-sha512`, `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521` | classical | RFC 8731, RFC 5656 |
 | Diffie-Hellman group exchange (SHA-256) | `dh-gex-sha1` | `diffie-hellman-group-exchange-sha256` | classical | RFC 9142 |
 | Diffie-Hellman group 18 (8192-bit) to group 15 (3072-bit) | `dh-group18-sha512` to `dh-group15-sha512` | `diffie-hellman-group18-sha512` to `diffie-hellman-group15-sha512` | classical | RFC 9142 |
@@ -218,16 +218,18 @@ Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
 | Diffie-Hellman group 1 (1024-bit) | `dh-group1-sha1` | `diffie-hellman-group1-sha1` | classical, weak | RFC 4253 |
 
 The `KEX` words `dh-gex-sha1` and `dh-group14-sha1` keep their old names
-but cover the SHA-256 variant only. Up to 0.85.1.23 they covered both
-variants.
+but cover the SHA-256 variant only. `mlkem-nist` covers ML-KEM-768 / P-256
+only. Up to 0.85.1.23 each covered both variants.
 
-The default order: ML-KEM / Curve25519, NTRU Prime / Curve25519, ML-KEM /
-NIST ECDH, ECDH, group exchange (SHA-256), groups 18, 17, 16, 15, 14
-(SHA-256), RSA-based (2048-bit), then the line, then group exchange
-(SHA-1), group 14 (SHA-1), RSA-based (1024-bit, SHA-1), group 1. A
-session saved by 0.85.1.23 or older keeps its own order (NTRU Prime
-first by default) and gains the three SHA-1 entries directly below the
-line, each directly after its SHA-256 form when that sits below the line.
+The default order: ML-KEM-1024 / NIST P-384, ML-KEM-768 / Curve25519, NTRU
+Prime / Curve25519, ML-KEM-768 / NIST P-256, ECDH, group exchange
+(SHA-256), groups 18, 17, 16, 15, 14 (SHA-256), RSA-based (2048-bit), then
+the line, then group exchange (SHA-1), group 14 (SHA-1), RSA-based
+(1024-bit, SHA-1), group 1. A session saved by 0.85.1.23 or older keeps its
+own order (NTRU Prime first by default). It gains the three SHA-1 entries
+directly below the line, each directly after its SHA-256 form when that
+sits below the line. It gains ML-KEM-1024 / NIST P-384 at the top, or
+directly after ML-KEM-768 / NIST P-256 when that sits below the line.
 
 **Does:** a post-quantum hybrid is used with every server that supports
 one. All five post-quantum wire names count as post-quantum for the
@@ -672,7 +674,7 @@ Per session, best in Default Settings before sessions are created:
 | Panel | Setting | Value |
 |---|---|---|
 | Connection > SSH | SSH protocol version | 2 |
-| Kex | Algorithm selection policy | ML-KEM / Curve25519, NTRU Prime / Curve25519, ML-KEM / NIST ECDH, ECDH, `-- warn below here --`, then the rest |
+| Kex | Algorithm selection policy | ML-KEM-1024 / NIST P-384, ML-KEM-768 / Curve25519, NTRU Prime / Curve25519, ML-KEM-768 / NIST P-256, ECDH, `-- warn below here --`, then the rest |
 | Kex | Warn if Key Exchange is not post-quantum secure | on |
 | Kex | Attempt GSSAPI key exchange | off, unless Kerberos is in use |
 | Kex | Max minutes / Max data before rekey | 60 / `1G` (the defaults), never 0 |

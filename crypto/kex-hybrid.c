@@ -396,11 +396,20 @@ static const ssh_kex ssh_mlkem1024_p384 = {
     .extra = &ssh_mlkem1024_p384_hybrid,
 };
 
+/* KiTTY: one list per parameter set, so ML-KEM-1024 can be ordered on its
+ * own (the NSA's CNSA 2.0 approves ML-KEM-1024 only) */
 static const ssh_kex *const mlkem_nist_hybrid_list[] = {
-    &ssh_mlkem1024_p384,
     &ssh_mlkem768_p256,
 };
 
 const ssh_kexes ssh_mlkem_nist_hybrid_kex = {
     lenof(mlkem_nist_hybrid_list), mlkem_nist_hybrid_list,
+};
+
+static const ssh_kex *const mlkem1024_nist_hybrid_list[] = {
+    &ssh_mlkem1024_p384,
+};
+
+const ssh_kexes ssh_mlkem1024_nist_hybrid_kex = {
+    lenof(mlkem1024_nist_hybrid_list), mlkem1024_nist_hybrid_list,
 };

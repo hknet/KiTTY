@@ -66,6 +66,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **ML-KEM-1024 key exchange first**: "ML-KEM / NIST ECDH" is now two
+  entries, ML-KEM-1024 / NIST P-384 (first in the list) and ML-KEM-768 /
+  NIST P-256. A server that offers ML-KEM-1024 now uses it. OpenSSH has
+  none and keeps ML-KEM-768 / Curve25519. Saved sessions gain the new entry
+  at the top.
 - **Default order of ciphers and ECDSA host keys**: new sessions start with
   AES-GCM (256-bit first), then AES-CTR, then ChaCha20 (was AES-CTR,
   ChaCha20, AES-GCM). ECDSA host keys are tried as P-384, P-521, P-256 (was

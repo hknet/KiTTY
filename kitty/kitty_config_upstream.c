@@ -744,8 +744,10 @@ void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
             { "RSA-based key exchange (1024-bit, SHA-1)", KEX_RSA1024_SHA1 },
             { "ECDH key exchange",                  KEX_ECDH },
             { "NTRU Prime / Curve25519 hybrid kex", KEX_NTRU_HYBRID },
-            { "ML-KEM / Curve25519 hybrid kex",     KEX_MLKEM_25519_HYBRID },
-            { "ML-KEM / NIST ECDH hybrid kex",      KEX_MLKEM_NIST_HYBRID },
+            { "ML-KEM-768 / Curve25519 hybrid kex", KEX_MLKEM_25519_HYBRID },
+            { "ML-KEM-768 / NIST P-256 hybrid kex", KEX_MLKEM_NIST_HYBRID },
+            /* KiTTY: split out of "ML-KEM / NIST ECDH" */
+            { "ML-KEM-1024 / NIST P-384 hybrid kex", KEX_MLKEM1024_NIST_HYBRID },
             { "-- warn below here --",              KEX_WARN }
         };
 

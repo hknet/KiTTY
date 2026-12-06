@@ -640,6 +640,10 @@ static void ssh2_write_kexinit_lists(
             preferred_kex[n_preferred_kex++] =
                 &ssh_mlkem_nist_hybrid_kex;
             break;
+          case KEX_MLKEM1024_NIST_HYBRID:      /* KiTTY */
+            preferred_kex[n_preferred_kex++] =
+                &ssh_mlkem1024_nist_hybrid_kex;
+            break;
           case KEX_WARN:
             /* Flag for later. Don't bother if it's the last in
              * the list. */
