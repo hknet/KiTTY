@@ -3097,7 +3097,8 @@ signatures must verify. After RSA by default, as in OpenSSH 10.6.
 
 \b \q{ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)}: the same key type
 under \c{ssh-mldsa44-ed25519@openssh.com}, the name of OpenSSH 10.4
-and 10.5 before the standard name. Below the warning line by default.
+and 10.5 before the standard name. The same signature: above the
+warning line by default, after the two others.
 The store keeps a key under each name apart: a server that moves to
 OpenSSH 10.6 shows the new-key prompt once.
 

@@ -57,8 +57,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **ML-DSA host keys**: three new entries on Connection > SSH > Host
   keys. **ML-DSA-44 + Ed25519** and **ML-DSA-87 + ECDSA P-384** sit after
   RSA, above the warning line, as in OpenSSH 10.6. **ML-DSA-44 + Ed25519
-  (OpenSSH 10.4/10.5)** is the name of those two OpenSSH releases, below the
-  line. Saved sessions gain the entries in these places. A server whose
+  (OpenSSH 10.4/10.5)** is the name of those two OpenSSH releases for the
+  same signature, after the other two. Saved sessions gain the entries in
+  these places. A server whose
   classical host key is stored keeps using it. A server that offers only
   an ML-DSA host key now connects with the usual new-key prompt.
   `klink -scan -t mldsa44-ed25519` and the Host Keys panel list such keys.

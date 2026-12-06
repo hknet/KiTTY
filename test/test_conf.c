@@ -1363,39 +1363,39 @@ static void test_algorithm_lists(void)
         KEX_DHGROUP15, KEX_WARN, KEX_DHGEX, KEX_DHGEX_SHA1, KEX_DHGROUP14,
         KEX_DHGROUP14_SHA1, KEX_RSA, KEX_RSA1024_SHA1, KEX_DHGROUP1,
     };
-    /* the ML-DSA names: the two standard ones directly above WARN, the
-     * OpenSSH 10.4/10.5 one directly below it, in every list */
+    /* the ML-DSA names: all three directly above WARN, in every list */
     static const int hk_default[] = {
         HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_MLDSA44_ED25519,
-        HK_MLDSA87_P384, HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1,
+        HK_MLDSA87_P384, HK_MLDSA44_ED25519_OPENSSH, HK_WARN, HK_RSA_SHA1,
         HK_DSA,
     };
     /* 0.85.1.23's default as saved: DSA stays above WARN */
     static const int hk_saved_default[] = {
         HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_DSA, HK_MLDSA44_ED25519,
-        HK_MLDSA87_P384, HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1,
+        HK_MLDSA87_P384, HK_MLDSA44_ED25519_OPENSSH, HK_WARN, HK_RSA_SHA1,
     };
     static const int hk_saved_reordered[] = {
-        HK_RSA, HK_DSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384, HK_WARN,
-        HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1, HK_ED25519, HK_ED448,
+        HK_RSA, HK_DSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384, HK_MLDSA44_ED25519_OPENSSH,
+        HK_WARN, HK_RSA_SHA1, HK_ED25519, HK_ED448,
         HK_ECDSA,
     };
     /* rsa-sha1 in the saved list, below the line: kept where it is */
     static const int hk_saved_rsa_below[] = {
         HK_ED448, HK_ED25519, HK_ECDSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384,
-        HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA_SHA1, HK_RSA, HK_DSA,
+        HK_MLDSA44_ED25519_OPENSSH, HK_WARN, HK_RSA_SHA1, HK_RSA, HK_DSA,
     };
     /* rsa below the line in a 0.85.1.23 list (no rsa-sha1 yet): the new
      * rsa-sha1 goes directly after rsa, not ahead of it */
     static const int hk_saved_rsa_below_old[] = {
         HK_ED448, HK_ED25519, HK_ECDSA, HK_MLDSA44_ED25519, HK_MLDSA87_P384,
-        HK_WARN, HK_MLDSA44_ED25519_OPENSSH, HK_RSA, HK_RSA_SHA1, HK_DSA,
+        HK_MLDSA44_ED25519_OPENSSH, HK_WARN, HK_RSA, HK_RSA_SHA1, HK_DSA,
     };
-    /* rsa-sha1 moved above the line: the 10.4/10.5 name stays below it */
+    /* rsa-sha1 moved above the line: the ML-DSA names still come in
+     * directly above WARN */
     static const int hk_saved_sha1_above[] = {
         HK_ED448, HK_ED25519, HK_ECDSA, HK_RSA, HK_RSA_SHA1,
-        HK_MLDSA44_ED25519, HK_MLDSA87_P384, HK_WARN,
-        HK_MLDSA44_ED25519_OPENSSH, HK_DSA,
+        HK_MLDSA44_ED25519, HK_MLDSA87_P384, HK_MLDSA44_ED25519_OPENSSH,
+        HK_WARN, HK_DSA,
     };
     static const int cipher_default[] = {
         CIPHER_AESGCM, CIPHER_AES, CIPHER_CHACHA20, CIPHER_WARN,

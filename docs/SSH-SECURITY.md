@@ -302,13 +302,12 @@ except Ed448, for which OpenSSH defines none. The ML-DSA entries have no
 certificate form yet. The certificate forms are offered only when a CA of
 the CA store covers the host by its **Valid hosts**. The default order:
 Ed448, Ed25519, ECDSA (P-384, P-521, P-256), RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
-ML-DSA-87 + ECDSA P-384, then the line, then ML-DSA-44 + Ed25519 (OpenSSH
-10.4/10.5), RSA (SHA-1, ssh-rsa), DSA. A session saved by 0.85.1.23 or
+ML-DSA-87 + ECDSA P-384, ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5), then the
+line, then RSA (SHA-1, ssh-rsa), DSA. A session saved by 0.85.1.23 or
 older keeps DSA where it is (above the line by default). It gains RSA
 (SHA-1, ssh-rsa) directly below the line, or directly after RSA (SHA-256,
-SHA-512) when that sits below the line, the two standard ML-DSA entries
-directly above the line and the OpenSSH 10.4/10.5 entry directly below
-it.
+SHA-512) when that sits below the line. It gains the three ML-DSA entries
+directly above the line.
 
 The ML-DSA entries come after RSA, as in OpenSSH 10.6. A server whose
 Ed25519, ECDSA or RSA key is stored keeps using that key. A new server
@@ -870,7 +869,10 @@ Planned, together with the ML-DSA signatures (section 5):
 
 OpenSSH 10.5p1 was measured once, for the ML-DSA name of OpenSSH 10.4 and
 10.5 (`ssh-mldsa44-ed25519@openssh.com`): the same wire format, only the
-name differs.
+name differs. The signature code (`ssh-mldsa-eddsa.c`, the ML-DSA library
+`libcrux-mlkem-mldsa.c`) of 10.4p1, 10.5p1 and 10.6p2 was compared on
+2026-12-06: the same message, labels and key layout. That is why the
+OpenSSH 10.4/10.5 entry sits above the line.
 
 
 ## 7. Further reading
