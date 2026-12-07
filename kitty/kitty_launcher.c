@@ -2524,11 +2524,14 @@ static void LauncherRememberWorkplaceProxy( const char *proxyname, unsigned int 
 
 /* How long the mode was last switched on for; 0 = until it is switched off or
  * the launcher exits. Remembered with the proxy, so switching it on from the
- * tray repeats the choice made in the config box. */
+ * tray repeats the choice made in the config box. Nothing remembered (or a
+ * negative value): 240, the config box's preselection (kitty_config_app.c). */
+#define LAUNCHER_WORKPLACE_DEFAULT_MINUTES 240u
 static unsigned int LauncherRememberedWorkplaceMinutes( void ) {
 	char buffer[32] = "" ;
-	if( !ReadParameterN( INIT_SECTION, KI_WORKPLACEMINUTES, buffer, sizeof(buffer) ) ) return 0 ;
-	if( atoi(buffer) <= 0 ) return 0 ;
+	if( !ReadParameterN( INIT_SECTION, KI_WORKPLACEMINUTES, buffer, sizeof(buffer) ) )
+		return LAUNCHER_WORKPLACE_DEFAULT_MINUTES ;
+	if( atoi(buffer) < 0 ) return LAUNCHER_WORKPLACE_DEFAULT_MINUTES ;
 	return (unsigned int)atoi(buffer) ;
 }
 
