@@ -3031,7 +3031,11 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
 
     def testOpenSSHCert(self):
         def per_base_keytype_tests(alg, run_validation_tests=False,
-                                   run_ca_rsa_tests=False, ca_signflags=None):
+                                   run_ca_rsa_tests=False, ca_signflags=None,
+                                   random_sig=False):
+            # KiTTY: random_sig - the key signs with fresh randomness each
+            # time (ML-DSA), so two signatures differ: each is verified
+            # instead of compared
             cert_pub = sign_cert_via_testcrypt(
                 make_signature_preimage(
                     key_to_certify = base_key.public_blob(),
@@ -3067,7 +3071,11 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
             test_string = b'hello, world'
             base_sig = base_key.sign(test_string, 0)
             certified_sig = certified_key.sign(test_string, 0)
-            self.assertEqual(base_sig, certified_sig)
+            if random_sig:
+                self.assertEqual(base_key.verify(certified_sig, test_string),
+                                 True)
+            else:
+                self.assertEqual(base_sig, certified_sig)
             self.assertEqual(certified_key.verify(base_sig, test_string), True)
 
             # Check a successful certificate verification
@@ -3354,6 +3362,92 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
         per_base_keytype_tests('rsa', run_ca_rsa_tests=True)
         per_base_keytype_tests('rsa', run_ca_rsa_tests=True, ca_signflags=2)
         per_base_keytype_tests('rsa', run_ca_rsa_tests=True, ca_signflags=4)
+
+        # KiTTY: certificates for Ed448 and the composite ML-DSA keys. The
+        # Ed448 certificate is NOT an OpenSSH type (OpenSSH has no Ed448):
+        # its name ssh-ed448-cert-v01@openssh.com comes from the AsyncSSH
+        # library, which we follow for the tests. Each
+        # type is certified by a CA of its own type and by an Ed25519 CA,
+        # and certifies an Ed25519 key in turn. The full validation runs
+        # once per type. The certified key's OpenSSH blob (agent form)
+        # loads back to the same certificate and private key.
+        def ed448_key(seed):
+            priv = hashlib.shake_256(seed).digest(57)
+            x, y = ecc_edwards_get_affine(eddsa_public(
+                mp_from_bytes_le(priv), 'ed448'))
+            pub = (int(y) | ((int(x) & 1) << 455)).to_bytes(57, 'little')
+            return ssh_key_new_priv(
+                'ed448', ssh_string(b"ssh-ed448") + ssh_string(pub),
+                ssh_string(priv))
+
+        ed25519_ca = ssh_key_new_priv('ed25519', b64('AAAAC3NzaC1lZDI1NTE5AAAAIMUJEFAmSV/qtoxSmVOHUgTMKYjqkDy8fTfsfCKV+sN7'), b64('AAAAIK4STyaf63xHidqhvUop9/OKiYqSh/YEWLCp1lL5Vs4u'))
+        ed25519_leaf = ssh_key_new_priv('ed25519', b64('AAAAC3NzaC1lZDI1NTE5AAAAIMt0/CMBL+64GQ/r/JyGxo6oHs86i9bOHhMJYbDbxEJf'), b64('AAAAIB38jy02ZWYb4EXrJG9RIljEhqidrG5DdhZvMvoeOTZs'))
+        # OpenSSH 10.4/10.5: the same ML-DSA-44 key under the name
+        # ssh-mldsa44-ed25519@openssh.com, its certificate
+        # ssh-mldsa44-ed25519-cert-v01@openssh.com. As a CA it puts that
+        # name into the certificate (signature key and signature).
+        def mldsa44_openssh(key):
+            name, rest = ssh_decode_string(key.public_blob(), True)
+            self.assertEqual(name, b'ssh-mldsa44-ed25519')
+            return ssh_key_new_priv(
+                'mldsa44_ed25519_openssh',
+                ssh_string(b'ssh-mldsa44-ed25519@openssh.com') + rest,
+                key.private_blob())
+
+        with random_prng('kitty cert test'):
+            kitty_types = [
+                ('ed448', ed448_key(b'ca448'), ed448_key(b'leaf448')),
+                ('mldsa44_ed25519', mldsa_generate('mldsa44_ed25519'),
+                 mldsa_generate('mldsa44_ed25519')),
+                ('mldsa87_p384', mldsa_generate('mldsa87_p384'),
+                 mldsa_generate('mldsa87_p384')),
+                ('mldsa44_ed25519_openssh',
+                 mldsa44_openssh(mldsa_generate('mldsa44_ed25519')),
+                 mldsa44_openssh(mldsa_generate('mldsa44_ed25519'))),
+            ]
+        for alg, own_ca, leaf in kitty_types:
+            rnd = alg.startswith('mldsa')
+            with self.subTest(alg=alg), random_prng('kitty cert ' + alg):
+                ca_key, base_key = own_ca, leaf
+                per_base_keytype_tests(alg, run_validation_tests=True,
+                                       random_sig=rnd)
+                ca_key = ed25519_ca
+                per_base_keytype_tests(alg, random_sig=rnd)
+                # the new type as the CA of an Ed25519 key
+                ca_key, base_key = own_ca, ed25519_leaf
+                per_base_keytype_tests('ed25519')
+
+                # the agent form: string certificate, then the private
+                # part as OpenSSH writes it after a certificate
+                cert_pub = sign_cert_via_testcrypt(
+                    make_signature_preimage(
+                        key_to_certify = leaf.public_blob(),
+                        ca_key = own_ca, certtype = CertType.host,
+                        keyid = b'id', serial = 7,
+                        principals = [b'host.example.com']), own_ca)
+                certified = ssh_key_new_priv(alg + '-cert', cert_pub,
+                                             leaf.private_blob())
+                self.assertEqual(certified.public_blob(), cert_pub)
+                ossh = certified.openssh_blob()
+                reloaded = ssh_key_new_priv_openssh(alg + '-cert', ossh)
+                self.assertEqual(reloaded.public_blob(), cert_pub)
+                self.assertEqual(reloaded.private_blob(),
+                                 leaf.private_blob())
+                self.assertEqual(reloaded.openssh_blob(), ossh)
+                # the certified key signs as the plain key does
+                sig = reloaded.sign(b'agent test', 0)
+                self.assertTrue(leaf.verify(sig, b'agent test'))
+                # the private part after the certificate: Ed448 repeats
+                # the public point (as Ed25519), ML-DSA does not
+                rest = ossh[4 + len(cert_pub):]
+                n = struct.unpack('>I', rest[:4])[0]
+                if alg == 'ed448':
+                    self.assertEqual(n, 57)          # the public point
+                else:
+                    self.assertEqual(4 + n, len(rest))  # the private string
+                result, err = reloaded.check_cert(
+                    True, b'host.example.com', 1000, '')
+                self.assertEqual(result, True)
 
     def testAESGCMBlockBoundaries(self):
         # For standard AES-GCM test vectors, see the separate tests in

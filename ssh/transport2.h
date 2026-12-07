@@ -66,7 +66,9 @@ struct kexinit_algorithm_list {
     X(HK_MLDSA87_P384, ssh_mldsa87_p384)                        \
     X(HK_MLDSA44_ED25519_OPENSSH, ssh_mldsa44_ed25519_openssh)  \
     X(HK_ED25519, opensshcert_ssh_ecdsa_ed25519)                \
-    /* OpenSSH defines no certified version of Ed448 */         \
+    /* KiTTY: Ed448 certificates - not OpenSSH: named by the */ \
+    /* AsyncSSH library (crypto/openssh-certs.c) */             \
+    X(HK_ED448, opensshcert_ssh_ecdsa_ed448)                    \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp384)                 \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp521)                 \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp256)                 \
@@ -74,6 +76,12 @@ struct kexinit_algorithm_list {
     X(HK_RSA, opensshcert_ssh_rsa_sha512)                       \
     X(HK_RSA, opensshcert_ssh_rsa_sha256)                       \
     X(HK_RSA_SHA1, opensshcert_ssh_rsa)                         \
+    /* KiTTY: the ML-DSA certificates of OpenSSH 10.6 and later */ \
+    X(HK_MLDSA44_ED25519, opensshcert_ssh_mldsa44_ed25519)      \
+    X(HK_MLDSA87_P384, opensshcert_ssh_mldsa87_p384)            \
+    /* and the one of OpenSSH 10.4/10.5 (-cert-v01@openssh.com) */ \
+    X(HK_MLDSA44_ED25519_OPENSSH,                               \
+      opensshcert_ssh_mldsa44_ed25519_openssh)                  \
     /* end of list */
 #define COUNT_HOSTKEY_ALGORITHM(type, alg) +1
 #define N_HOSTKEY_ALGORITHMS (0 HOSTKEY_ALGORITHMS(COUNT_HOSTKEY_ALGORITHM))

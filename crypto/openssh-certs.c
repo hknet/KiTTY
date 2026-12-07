@@ -126,6 +126,16 @@ static const unsigned rsa_base_ossh_fmt[] = {
     RSA_n, RSA_e, RSA_d, RSA_p, RSA_q, RSA_iqmp };
 static const unsigned rsa_cert_ossh_fmt[] = { RSA_d, RSA_p, RSA_q, RSA_iqmp };
 
+/* KiTTY: the composite ML-DSA keys (crypto/mldsa-composite.c) carry the
+ * composite public key as one string and the composite private key as
+ * a second one. After a certificate OpenSSH writes the private string
+ * alone, without the public copy Ed25519 has (ssh-mldsa-eddsa.c,
+ * ssh_mldsa44_ed25519_serialize_private). */
+enum { MLDSA_pub, MLDSA_priv };
+static const unsigned mldsa_pub_fmt[] = { MLDSA_pub };
+static const unsigned mldsa_base_ossh_fmt[] = { MLDSA_pub, MLDSA_priv };
+static const unsigned mldsa_cert_ossh_fmt[] = { MLDSA_priv };
+
 /*
  * Routines to transform one kind of blob into another based on those
  * foo_fmt integer arrays.
@@ -240,7 +250,44 @@ static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
     X(ssh_ecdsa_nistp521, "ecdsa-sha2-nistp521","ecdsa-sha2-nistp521", ecdsa) \
     /* end of list */
 
+/*
+ * KiTTY: certificate types whose names do not follow the pattern above,
+ * with each name spelled out: X(name, cert algorithm id, cert key id,
+ * base key id, fmt).
+ *
+ * Ed448: NOT an OpenSSH type. OpenSSH has no Ed448 at all, so it has no
+ * Ed448 certificate. The name ssh-ed448-cert-v01@openssh.com was made up
+ * by the AsyncSSH library (Python), after the pattern of OpenSSH's own
+ * names, although @openssh.com is OpenSSH's name space. We follow
+ * AsyncSSH, the only implementation there is to test against. Should
+ * OpenSSH ever define Ed448 certificates, its name or layout may differ.
+ *
+ * ML-DSA: OpenSSH's own names (10.6 and later), without the
+ * "-v01@openssh.com" suffix. In OpenSSH 10.4 and 10.5 the ML-DSA-44 key
+ * is ssh-mldsa44-ed25519@openssh.com, its certificate
+ * ssh-mldsa44-ed25519-cert-v01@openssh.com, with the same layout
+ * (10.5p1 ssh-mldsa-eddsa.c:486/498). Long-term-support distributions
+ * keep those releases, so their servers' certificates are accepted too.
+ */
+#define KITTY_KEYALG_LIST(X)                                            \
+    X(ssh_ecdsa_ed448, "ssh-ed448-cert-v01@openssh.com",                \
+      "ssh-ed448-cert-v01@openssh.com", "ssh-ed448", eddsa)             \
+    X(ssh_mldsa44_ed25519, "ssh-mldsa44-ed25519-cert",                  \
+      "ssh-mldsa44-ed25519-cert", "ssh-mldsa44-ed25519", mldsa)         \
+    X(ssh_mldsa87_p384, "ssh-mldsa87-p384-cert",                        \
+      "ssh-mldsa87-p384-cert", "ssh-mldsa87-p384", mldsa)               \
+    X(ssh_mldsa44_ed25519_openssh,                                      \
+      "ssh-mldsa44-ed25519-cert-v01@openssh.com",                       \
+      "ssh-mldsa44-ed25519-cert-v01@openssh.com",                       \
+      "ssh-mldsa44-ed25519@openssh.com", mldsa)                         \
+    /* end of list */
+
 #define KEYALG_DEF(name, ssh_alg_id_prefix, ssh_key_id_prefix, fmt_prefix) \
+    KEYALG_DEF_FULL(name, ssh_alg_id_prefix "-cert-v01@openssh.com",    \
+                    ssh_key_id_prefix "-cert-v01@openssh.com",          \
+                    ssh_key_id_prefix, fmt_prefix)
+#define KEYALG_DEF_FULL(name, cert_alg_id, cert_key_id, base_key_id,    \
+                        fmt_prefix)                                     \
     static const struct opensshcert_extra opensshcert_##name##_extra = { \
         .pub_fmt = { .fmt = fmt_prefix ## _pub_fmt,                     \
                      .len = lenof(fmt_prefix ## _pub_fmt) },            \
@@ -248,8 +295,8 @@ static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
                            .len = lenof(fmt_prefix ## _base_ossh_fmt) }, \
         .cert_ossh_fmt = { .fmt = fmt_prefix ## _cert_ossh_fmt,         \
                            .len = lenof(fmt_prefix ## _cert_ossh_fmt) }, \
-        .cert_key_ssh_id = ssh_key_id_prefix "-cert-v01@openssh.com",   \
-        .base_key_ssh_id = ssh_key_id_prefix,                           \
+        .cert_key_ssh_id = cert_key_id,                                 \
+        .base_key_ssh_id = base_key_id,                                 \
     };                                                                  \
                                                                         \
     const ssh_keyalg opensshcert_##name = {                             \
@@ -277,20 +324,26 @@ static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
         .alg_desc = opensshcert_alg_desc,                               \
         .variable_size = opensshcert_variable_size,                     \
         .related_alg = opensshcert_related_alg,                         \
-        .ssh_id = ssh_alg_id_prefix "-cert-v01@openssh.com",            \
-        .cache_id = "opensshcert-" ssh_key_id_prefix,                   \
+        .ssh_id = cert_alg_id,                                          \
+        .cache_id = "opensshcert-" base_key_id,                         \
         .extra = &opensshcert_##name##_extra,                           \
         .is_certificate = true,                                         \
         .base_alg = &name,                                              \
     };
 KEYALG_LIST(KEYALG_DEF)
+KITTY_KEYALG_LIST(KEYALG_DEF_FULL)
 #undef KEYALG_DEF
+#undef KEYALG_DEF_FULL
 
 #define KEYALG_LIST_ENTRY(name, algid, keyid, fmt) &opensshcert_##name,
+#define KITTY_KEYALG_LIST_ENTRY(name, algid, keyid, baseid, fmt)        \
+    &opensshcert_##name,
 static const ssh_keyalg *const opensshcert_all_keyalgs[] = {
     KEYALG_LIST(KEYALG_LIST_ENTRY)
+    KITTY_KEYALG_LIST(KITTY_KEYALG_LIST_ENTRY)
 };
 #undef KEYALG_LIST_ENTRY
+#undef KITTY_KEYALG_LIST_ENTRY
 
 static strbuf *get_base_public_blob(BinarySource *src,
                                     const opensshcert_extra *extra)
@@ -487,6 +540,20 @@ static ssh_key *opensshcert_ca_pub_key(
         *algname = pubkey_blob_to_alg_name(alg_source);
 
     const ssh_keyalg *ca_alg = pubkey_blob_to_alg(alg_source);
+    /* KiTTY: a CA key of OpenSSH 10.4/10.5 carries the ML-DSA-44 name
+     * ssh-mldsa44-ed25519@openssh.com, in its key blob and in every
+     * signature it makes. That name is a host key and CA name only: it is
+     * not in all_keyalgs, so no key file or agent key takes it. Its
+     * certificate name is known here too, so that a certificate signed
+     * by such a certificate is refused as signed by a certified key. */
+    if (!ca_alg) {
+        ptrlen name = pubkey_blob_to_alg_name(alg_source);
+        if (ptrlen_eq_string(name, ssh_mldsa44_ed25519_openssh.ssh_id))
+            ca_alg = &ssh_mldsa44_ed25519_openssh;
+        else if (ptrlen_eq_string(
+                     name, opensshcert_ssh_mldsa44_ed25519_openssh.ssh_id))
+            ca_alg = &opensshcert_ssh_mldsa44_ed25519_openssh;
+    }
     if (!ca_alg)
         return NULL;  /* don't even recognise the certifying key type */
 

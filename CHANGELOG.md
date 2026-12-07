@@ -63,6 +63,18 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   classical host key is stored keeps using it. A server that offers only
   an ML-DSA host key now connects with the usual new-key prompt.
   `klink -scan -t mldsa44-ed25519` and the Host Keys panel list such keys.
+- **Certificates for ML-DSA and Ed448 keys**: host certificates, user
+  certificates and CA keys of the types `ssh-mldsa44-ed25519-cert` and
+  `ssh-mldsa87-p384-cert` (the names of OpenSSH 10.6) and
+  `ssh-ed448-cert-v01@openssh.com`. Host certificates and CA keys of
+  OpenSSH 10.4 and 10.5 (`ssh-mldsa44-ed25519-cert-v01@openssh.com`,
+  `ssh-mldsa44-ed25519@openssh.com`), which long-term-support
+  distributions keep. The Ed448 name is not OpenSSH's:
+  OpenSSH has no Ed448. It is the name of the AsyncSSH library (Python),
+  which KiTTY++ follows. The tests check it against AsyncSSH. A .ppk file
+  of a certified ML-DSA key starts with
+  `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-cert-v1@kapper.net`, for
+  the reason given above. [docs/SSH-CERTIFICATES.md](docs/SSH-CERTIFICATES.md).
 
 ### Changed
 

@@ -71,7 +71,7 @@ receives it. User authentication does not authenticate the server.
 **Agent and forwarding.** kageant holds private keys and signs on request.
 Any program that reaches its pipe can request a signature. Agent forwarding
 lets a server request signatures from kageant for as long as the session
-runs. A compromised server can then log in elsewhere with your keys. It
+runs. A compromised server can then log in elsewhere with the user's keys. It
 cannot copy them. kageant's confirmation, destination rules and session
 binding limit what such a request achieves.
 
@@ -299,9 +299,23 @@ Connection > SSH > Host keys, **Algorithm selection policy:**, session key
 | ML-DSA-87 + ECDSA P-384 | `mldsa87-p384` | `ssh-mldsa87-p384` | draft-ietf-sshm-composite-sigs |
 | ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5) | `mldsa44-ed25519-openssh` | `ssh-mldsa44-ed25519@openssh.com` | OpenSSH 10.4 and 10.5 only |
 
-Each entry also covers its OpenSSH certificate form (`...-cert-v01@openssh.com`)
-except Ed448, for which OpenSSH defines none. The ML-DSA entries have no
-certificate form yet. The certificate forms are offered only when a CA of
+Each entry also covers its certificate form: `...-cert-v01@openssh.com`
+for the classical types, `ssh-mldsa44-ed25519-cert` and
+`ssh-mldsa87-p384-cert` for ML-DSA (the OpenSSH 10.6 names, without
+`-v01@openssh.com`). The OpenSSH 10.4/10.5 entry covers
+`ssh-mldsa44-ed25519-cert-v01@openssh.com`, the name of those releases.
+Long-term-support distributions keep 10.4 and 10.5. A CA key of those
+releases (`ssh-mldsa44-ed25519@openssh.com`) is accepted too.
+
+Ed448 certificates use the name `ssh-ed448-cert-v01@openssh.com`. That
+name is NOT OpenSSH's: OpenSSH has no Ed448 keys and no Ed448
+certificates. The name comes from the AsyncSSH library (Python), which
+formed it after OpenSSH's names for the other types. KiTTY++ uses
+AsyncSSH's name and layout so that the two work together. The tests
+check Ed448 certificates against AsyncSSH, not against OpenSSH
+(section 6).
+
+The certificate forms are offered only when a CA of
 the CA store covers the host by its **Valid hosts**. The default order:
 Ed448, Ed25519, ECDSA (P-384, P-521, P-256), RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
 ML-DSA-87 + ECDSA P-384, ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5), then the
@@ -696,7 +710,8 @@ For the whole installation:
 - `[KiTTY] restrictacl=yes`.
 - `[KiTTY] verifyagent` on, `agentwmcopydata=no`.
 - kageant: Ed25519 or FIDO keys, **Confirm each use** or destination rules
-  for keys that reach servers you do not control, `blockforwardedchanges=yes`.
+  for keys that reach servers outside the same administration,
+  `blockforwardedchanges=yes`.
 - `pipeclients=trusted` where every client of kageant is known.
 - Key files in PPK version 3 with a passphrase, or Windows Hello protection.
 
@@ -820,8 +835,9 @@ marks work that is not in a release.
 | Strict key exchange | `-v00@openssh.com` names | standard and `-v00@openssh.com` names | done |
 | Terrapin warning | none, strict key exchange only | warning and confirmation without strict key exchange | differs |
 | Host key types | `ssh-dss` not supported, `ssh-rsa` (SHA-1) not in the defaults | `ssh-rsa` an entry of its own below the line, `ssh-dss` below the line (new sessions) | matches |
-| `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | host key and user key since 0.85.1.24. Certificates and CA planned | partly |
-| `ssh-mldsa87-p384` | not supported | host key and user key since 0.85.1.24 | differs |
+| `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | host key, user key, certificate and CA since 0.85.1.24 | matches |
+| `ssh-mldsa87-p384` | not supported | host key, user key, certificate and CA since 0.85.1.24 | differs |
+| Ed448 certificates | not supported (OpenSSH has no Ed448) | `ssh-ed448-cert-v01@openssh.com` since 0.85.1.24, the name of the AsyncSSH library, not of OpenSSH | differs |
 | Ciphers | ChaCha20, AES-GCM, AES-CTR only | AES-CBC an entry of its own below the line, 3DES below the line (new sessions) | matches |
 | MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a warning line, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
@@ -847,32 +863,40 @@ it. The released 0.85.1.23 and older were not tested this way.
 
 | Server | Tested | What the test checks |
 |---|---|---|
-| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server. an `ssh-mldsa44-ed25519` user key logs in (also through kageant). a server with only an `ssh-mldsa44-ed25519` host key: klink connects, the fingerprint is `ssh-keygen -l`'s, the key is stored and found in the store again. a server with both an Ed25519 and an ML-DSA host key: a stored Ed25519 key stays in use |
+| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server. an `ssh-mldsa44-ed25519` user key logs in (also through kageant). a server with only an `ssh-mldsa44-ed25519` host key: klink connects, the fingerprint is `ssh-keygen -l`'s, the key is stored and found in the store again. a server with both an Ed25519 and an ML-DSA host key: a stored Ed25519 key stays in use. `ssh-mldsa44-ed25519-cert`: a host certificate accepted through a trusted CA under `-batch` (refused without the CA), a user certificate logs in with the CA as the only line in `authorized_keys`. certificates from `ssh-keygen -s` checked by KiTTY++, certificates from KiTTY++ read by `ssh-keygen -L` (a changed byte refused), CAs of another key type both ways. RFC 4716 public key files: `ssh-keygen -i` reads kittygen-cli's file, kittygen-cli reads `ssh-keygen -e`'s file |
 | OpenSSH 10.6p2, standard strict key exchange names only | since 0.85.1.24 | strict key exchange under `kex-strict-s` (draft-ietf-sshm-strict-kex) |
 | OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
-| OpenSSH development version (openssh-portable master after 10.6p2, at a fixed commit, no release signature) | since 0.85.1.24 | `ssh-mldsa87-p384`: user keys from OpenSSH and from kittygen-cli log in by file and through kageant, a server with only an `ssh-mldsa87-p384` host key (the fingerprint is `ssh-keygen -l`'s), signatures both ways (`ssh-keygen -Y`) |
+| OpenSSH 10.5p1 (the ML-DSA names of 10.4 and 10.5) | since 0.85.1.24 | `ssh-mldsa44-ed25519-cert-v01@openssh.com`: a host certificate from an ML-DSA-44 CA accepted through a trusted CA under `-batch` (refused without the CA). an Ed25519 host certificate and an Ed25519 user certificate from a CA key `ssh-mldsa44-ed25519@openssh.com`. certificates from `ssh-keygen -s` checked by KiTTY++, certificates from KiTTY++ read by `ssh-keygen -L` (a changed byte refused), CAs of another key type both ways. 10.5p1 enables ML-DSA in none of its default lists: the test server enables it |
+| OpenSSH development version (openssh-portable master after 10.6p2, at a fixed commit, no release signature) | since 0.85.1.24 | `ssh-mldsa87-p384`: user keys from OpenSSH and from kittygen-cli log in by file and through kageant, a server with only an `ssh-mldsa87-p384` host key (the fingerprint is `ssh-keygen -l`'s), signatures both ways (`ssh-keygen -Y`). `ssh-mldsa87-p384-cert` host and user certificates as for 10.6p2 above. RFC 4716 files of both ML-DSA types both ways, a certificate of about 9 KB in an RFC 4716 file read by `ssh-keygen -i` |
 | OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation. agent forwarding under the older name `auth-agent-req@openssh.com` |
 | OpenSSH 6.6p1 (Ubuntu 14.04 era) | since 0.85.1.24 | the same as 7.4p1 |
 | OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc`. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
 | Dropbear 2016.74 | since 0.85.1.24 | login with the defaults. a session whose cipher list starts with the warning line |
-| AsyncSSH 2.24.1 (Python) | since 0.85.1.24 | the key exchange `mlkem1024nistp384-sha384`, chosen also when the server lists ML-KEM-768 first. an Ed448 host key (the fingerprint checked) and an Ed448 user key. `curve448-sha512`. every key exchange, cipher, MAC and host key algorithm AsyncSSH offers, one at a time: each connects, is refused below the warning line, or gets "Couldn't agree" when KiTTY++ does not have it. all at once: the server reports KiTTY++'s first choice of each kind |
+| AsyncSSH 2.24.1 (Python) | since 0.85.1.24 | the key exchange `mlkem1024nistp384-sha384`, chosen also when the server lists ML-KEM-768 first. an Ed448 host key (the fingerprint checked) and an Ed448 user key. `curve448-sha512`. every key exchange, cipher, MAC and host key algorithm AsyncSSH offers, one at a time: each connects, is refused below the warning line, or gets "Couldn't agree" when KiTTY++ does not have it. all at once: the server reports KiTTY++'s first choice of each kind. Ed448 certificates (`ssh-ed448-cert-v01@openssh.com`, AsyncSSH's name): a host certificate accepted through a trusted CA, a user certificate logs in. certificates from AsyncSSH checked by KiTTY++, certificates from KiTTY++ read by AsyncSSH (a changed byte refused) |
 
 The old servers use OpenSSL 1.0.2u, the last release of that line. For each
 server the test records which algorithms were negotiated. A server that
 could not be built or started counts as not tested, never as passed.
 
+Ed448 certificates are tested against AsyncSSH only, on purpose. OpenSSH
+has no Ed448: OpenSSH 10.6p2 and its development version refuse an Ed448
+certificate file. The name `ssh-ed448-cert-v01@openssh.com` ends in
+`@openssh.com`, but it is AsyncSSH's name, formed after OpenSSH's names
+for the other types. KiTTY++ follows AsyncSSH for Ed448 certificates. The
+tests do not claim OpenSSH compatibility for them.
+
 Planned, together with the ML-DSA signatures (section 5):
 
 | Server or library | For |
 |---|---|
-| OpenSSH 10.6p2 | `ssh-mldsa44-ed25519` certificates (`ssh-mldsa44-ed25519-cert`) |
 | Rebex Buru SFTP Server 2.23 (Rebex library 8.0) | `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` host keys and user keys: a second server with `ssh-mldsa87-p384`, from another vendor |
 | cbssh (ConnectBot's SSH library) | a second, independent check of both ML-DSA signatures as a client |
 | Windows CNG (Windows 11) | the ML-DSA part of both signatures, checked with the operating system's own implementation |
 
-OpenSSH 10.5p1 was measured once, for the ML-DSA name of OpenSSH 10.4 and
-10.5 (`ssh-mldsa44-ed25519@openssh.com`): the same wire format, only the
-name differs. The signature code (`ssh-mldsa-eddsa.c`, the ML-DSA library
+The ML-DSA names of OpenSSH 10.4 and 10.5
+(`ssh-mldsa44-ed25519@openssh.com`, its certificate
+`ssh-mldsa44-ed25519-cert-v01@openssh.com`) have the same wire format as
+the 10.6 names. Only the names differ. The signature code (`ssh-mldsa-eddsa.c`, the ML-DSA library
 `libcrux-mlkem-mldsa.c`) of 10.4p1, 10.5p1 and 10.6p2 was compared on
 2026-12-06: the same message, labels and key layout. That is why the
 OpenSSH 10.4/10.5 entry sits above the line.

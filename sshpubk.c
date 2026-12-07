@@ -572,6 +572,9 @@ const ssh_keyalg *const all_keyalgs[] = {
     &opensshcert_ssh_ecdsa_nistp521,
     &ssh_mldsa44_ed25519,     /* KiTTY: composite ML-DSA keys */
     &ssh_mldsa87_p384,
+    &opensshcert_ssh_ecdsa_ed448,     /* KiTTY: certificates for Ed448 */
+    &opensshcert_ssh_mldsa44_ed25519, /* and the composite ML-DSA keys */
+    &opensshcert_ssh_mldsa87_p384,
 };
 const size_t n_keyalgs = lenof(all_keyalgs);
 
@@ -586,6 +589,9 @@ const size_t n_keyalgs = lenof(all_keyalgs);
  * version 2 or 3 file covers this name. The public blob inside the file
  * carries the standard name, so the exported public key is standard.
  * The plain names are refused in a .ppk file until PuTTY defines them.
+ * A key with its certificate gets the same treatment:
+ * ssh-mldsa44-ed25519-cert-v1@kapper.net (and ssh-mldsa87-p384-cert-...)
+ * in the file, the certificate name of OpenSSH 10.6 refused there.
  */
 static const struct {
     const ssh_keyalg *alg;
@@ -593,6 +599,9 @@ static const struct {
 } kitty_ppk_names[] = {
     { &ssh_mldsa44_ed25519, "ssh-mldsa44-ed25519-v1@kapper.net" },
     { &ssh_mldsa87_p384, "ssh-mldsa87-p384-v1@kapper.net" },
+    { &opensshcert_ssh_mldsa44_ed25519,
+      "ssh-mldsa44-ed25519-cert-v1@kapper.net" },
+    { &opensshcert_ssh_mldsa87_p384, "ssh-mldsa87-p384-cert-v1@kapper.net" },
 };
 
 static const char *ppk_key_type_name(const ssh_keyalg *alg)

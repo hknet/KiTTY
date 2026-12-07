@@ -1473,6 +1473,13 @@ extern const ssh_keyalg opensshcert_ssh_rsa_sha512;
 extern const ssh_keyalg opensshcert_ssh_ecdsa_ed25519;
 extern const ssh_keyalg opensshcert_ssh_ecdsa_nistp256;
 extern const ssh_keyalg opensshcert_ssh_ecdsa_nistp384;
+/* KiTTY: certificates for Ed448 and the composite ML-DSA keys */
+extern const ssh_keyalg opensshcert_ssh_ecdsa_ed448;
+extern const ssh_keyalg opensshcert_ssh_mldsa44_ed25519;
+extern const ssh_keyalg opensshcert_ssh_mldsa87_p384;
+/* KiTTY: the OpenSSH 10.4/10.5 name, host certificates only: not in
+ * all_keyalgs, as its base key ssh_mldsa44_ed25519_openssh is not */
+extern const ssh_keyalg opensshcert_ssh_mldsa44_ed25519_openssh;
 extern const ssh_keyalg opensshcert_ssh_ecdsa_nistp521;
 extern const ssh2_macalg ssh_hmac_md5;
 extern const ssh2_macalg ssh_hmac_sha1;

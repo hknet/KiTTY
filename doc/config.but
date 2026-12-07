@@ -3104,6 +3104,16 @@ warning line by default, after the two others.
 The store keeps a key under each name apart: a server that moves to
 OpenSSH 10.6 shows the new-key prompt once.
 
+Each entry also covers the \i{certificate} form of its key type (see
+\k{config-ssh-kex-cert}). The ML-DSA certificates use the names of
+OpenSSH 10.6, \c{ssh-mldsa44-ed25519-cert} and
+\c{ssh-mldsa87-p384-cert}. The OpenSSH 10.4/10.5 entry covers
+\c{ssh-mldsa44-ed25519-cert-v01@openssh.com}, the name of those
+releases, which long-term-support distributions keep. The
+Ed448 certificate name \c{ssh-ed448-cert-v01@openssh.com} is not
+OpenSSH's: OpenSSH has no Ed448. The name comes from the AsyncSSH
+library, which KiTTY++ follows.
+
 If KiTTY++ already has one or more host keys stored for the server,
 it will by default prefer to use one of those, even if the server has
 a key type that is higher in the preference order. You can add such a

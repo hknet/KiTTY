@@ -29,6 +29,20 @@ def maybe_encode(s):
         return s
     return s.encode('UTF-8')
 
+# KiTTY: certificate names that do not follow the usual pattern. The
+# ML-DSA certificates of OpenSSH 10.6 and later have no -v01 suffix. The
+# 10.4/10.5 key name already ends in @openssh.com: its certificate is
+# ssh-mldsa44-ed25519-cert-v01@openssh.com.
+KITTY_CERT_NAMES = {
+    b'ssh-mldsa44-ed25519': b'ssh-mldsa44-ed25519-cert',
+    b'ssh-mldsa87-p384': b'ssh-mldsa87-p384-cert',
+    b'ssh-mldsa44-ed25519@openssh.com':
+        b'ssh-mldsa44-ed25519-cert-v01@openssh.com',
+}
+
+def cert_name(alg):
+    return KITTY_CERT_NAMES.get(alg, alg + b"-cert-v01@openssh.com")
+
 def make_signature_preimage(
         key_to_certify, ca_key, certtype, keyid, serial, principals,
         valid_after=0, valid_before=0xFFFFFFFFFFFFFFFF,
@@ -41,7 +55,7 @@ def make_signature_preimage(
         nonce = os.urandom(32)
 
     buf = io.BytesIO()
-    buf.write(ssh.ssh_string(alg + b"-cert-v01@openssh.com"))
+    buf.write(ssh.ssh_string(cert_name(alg)))
     buf.write(ssh.ssh_string(nonce))
     buf.write(pubkeydata)
     buf.write(ssh.ssh_uint64(serial))
