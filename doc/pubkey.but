@@ -1,110 +1,97 @@
 \C{pubkey} Using public keys for SSH authentication
 
-\H{pubkey-intro} \ii{Public key authentication} - an introduction
+\H{pubkey-intro} \ii{Public key authentication}: an introduction
 
-Public key authentication is an alternative means of identifying
-yourself to a login server, instead of typing a password. It is more
-secure and more flexible, but more difficult to set up.
+Public key authentication identifies the user to a login server
+without a password. It is more secure and more flexible than a
+password, but takes more effort to set up.
 
-In conventional password authentication, you prove you are who you
-claim to be by proving that you know the correct password. The only
-way to prove you know the password is to tell the server what you
-think the password is. This means that if the server has been
-hacked, or \i\e{spoofed} (see \k{gs-hostkey}), an attacker can learn
-your password.
+With password authentication, the user proves the identity by proving
+knowledge of the correct password. The only way to prove it is to send
+the password to the server. A server that has been hacked, or
+\i\e{spoofed} (see \k{gs-hostkey}), therefore gives an attacker the
+password.
 
-Public key authentication solves this problem. You generate a \i\e{key
-pair}, consisting of a \i{public key} (which everybody is allowed to
-know) and a \i{private key} (which you keep secret and do not give to
-anybody). The private key is able to generate \i\e{signatures}.
-A signature created using your private key cannot be forged by
-anybody who does not have that key; but anybody who has your public
-key can verify that a particular signature is genuine.
+Public key authentication solves this problem. The user generates a
+\i\e{key pair}: a \i{public key} (which anybody may know) and a
+\i{private key} (which the user keeps secret). The private key
+generates \i\e{signatures}. Nobody without the private key can forge a
+signature. Anybody with the public key can verify that a signature is
+genuine.
 
-So you generate a key pair on your own computer, and you copy the
-public key to the server. Then, when the server requires you to prove
-who you are, KiTTY++ can generate a signature using your private key.
-The server can verify that signature (since it has your public key)
-and allow you to log in. Now if the server is hacked or spoofed, the
-attacker does not gain your private key or password; they only gain
-one signature. And signatures cannot be re-used, so they have gained
-nothing.
+The user generates a key pair on the local computer and copies the
+public key to the server. When the server requires proof of identity,
+KiTTY++ generates a signature with the private key. The server
+verifies the signature with the public key and accepts the login. An
+attacker on a hacked or spoofed server gains neither the private key
+nor a password, only one signature. A signature cannot be re-used, so
+the attacker gains nothing.
 
-There is a problem with this: if your private key is stored
-unprotected on your own computer, then anybody who gains access to
-\e{that} will be able to generate signatures as if they were you. So
-they will be able to log in to your server under your account. For
-this reason, your private key is usually \i\e{encrypted} when it is
-stored on your local machine, using a \i{passphrase} of your choice. In
-order to generate a signature, KiTTY++ must decrypt the key, so you
-have to type your passphrase.
+A private key stored unprotected on the local computer is a risk:
+anybody with access to \e{that} computer can generate signatures as
+the user and log in to the server under the user's account. The
+private key is therefore usually \i\e{encrypted} on the local computer
+with a \i{passphrase}. To generate a signature, KiTTY++ decrypts the
+key, which requires the passphrase.
 
-This can make public-key authentication less convenient than
-password authentication: every time you log in to the server,
-instead of typing a short password, you have to type a longer
-passphrase. One solution to this is to use an \i\e{authentication
-agent}, a separate program which holds decrypted private keys and
-generates signatures on request. KiTTY++'s authentication agent is
-called \i{kageant}. When you begin a Windows session, you start kageant
-and load your private key into it (typing your passphrase once). For
-the rest of your session, you can start KiTTY++ any number of times
-and kageant will automatically generate signatures without you
-having to do anything. When you close your Windows session, kageant
-shuts down, without ever having stored your decrypted private key on
-disk. Many people feel this is a good compromise between security
-and convenience. See \k{pageant} for further details.
+This makes public-key authentication less convenient than password
+authentication: every login takes a long passphrase instead of a short
+password. An \i\e{authentication agent} solves this: a separate program
+that holds decrypted private keys and generates signatures on request.
+KiTTY++'s authentication agent is \i{kageant}. At the start of a
+Windows session, start kageant and load the private key into it (with
+the passphrase, once). For the rest of the session, KiTTY++ can start
+any number of times. kageant generates the signatures without user
+action. At the end of the Windows session, kageant shuts down. The
+decrypted private key is never stored on disk. This is a compromise
+between security and convenience. \k{pageant} has the details.
 
-There is more than one \i{public-key algorithm} available. The most
-common are \i{RSA} and \i{ECDSA}, but others exist, notably \i{DSA}
-(otherwise known as \i{DSS}), the USA's federal Digital Signature Standard.
-The key types supported by KiTTY++ are described in \k{puttygen-keytype}.
+There is more than one \i{public-key algorithm}. The most common are
+\i{RSA} and \i{ECDSA}. Others exist, notably \i{DSA} (also known as
+\i{DSS}), the USA's federal Digital Signature Standard. \k{puttygen-keytype}
+describes the key types KiTTY++ supports.
 
 \H{pubkey-puttygen} Using \i{kittygen}, the KiTTY++ key generator
 
 kittygen is a key generator. It \I{generating keys}generates pairs of
-public and private keys to be used with KiTTY++, kscp, ksftp, and klink,
-as well as the KiTTY++ authentication agent, kageant (see \k{pageant}).
-kittygen generates RSA, DSA, ECDSA, and EdDSA keys.
+public and private keys for KiTTY++, kscp, ksftp, klink and the
+KiTTY++ authentication agent kageant (see \k{pageant}). kittygen
+generates RSA, DSA, ECDSA and EdDSA keys.
 
-When you run kittygen you will see a window where you have two main
-choices: \q{Generate}, to generate a new public/private key pair, or
-\q{Load} to load in an existing private key.
+The kittygen window offers two main choices: \q{Generate}, to generate
+a new public/private key pair, or \q{Load} to load an existing private
+key.
 
 \S{puttygen-generating} Generating a new key
 
-This is a general outline of the procedure for generating a new key
-pair. The following sections describe the process in more detail.
+This is an outline of the procedure for generating a new key pair. The
+following sections describe each step in more detail.
 
-\b First, you need to select which type of key you want to generate,
-and also select the strength of the key. This is described in more
-detail in \k{puttygen-keytype} and
-\k{puttygen-strength}.
+\b Select the type of key and its strength. See \k{puttygen-keytype}
+and \k{puttygen-strength}.
 
-\b Then press the \q{Generate} button, to actually generate the key.
+\b Press the \q{Generate} button to generate the key.
 \K{puttygen-generate} describes this step.
 
-\b Once you have generated the key, select a comment field
-(\k{puttygen-comment}) and a passphrase (\k{puttygen-passphrase}).
+\b Set a comment (\k{puttygen-comment}) and a passphrase
+(\k{puttygen-passphrase}).
 
-\b Now you're ready to save the private key to disk; press the
-\q{Save private key} button. (See \k{puttygen-savepriv}).
+\b Press the \q{Save private key} button to save the private key to
+disk. (See \k{puttygen-savepriv}).
 
-Your key pair is now ready for use. You may also want to copy the
-public key to your server, either by copying it out of the \q{Public
-key for pasting into OpenSSH authorized_keys file} box (see
-\k{puttygen-pastekey}), or by using the \q{Save public key} button
-(\k{puttygen-savepub}). However, you don't need to do this
-immediately; if you want, you can load the private key back into
-kittygen later (see \k{puttygen-load}) and the public key will be
-available for copying and pasting again.
+The key pair is now ready for use. Copy the public key to the server:
+from the \q{Public key for pasting into OpenSSH authorized_keys file}
+box (see \k{puttygen-pastekey}), or with the \q{Save public key} button
+(\k{puttygen-savepub}). This can also be done later: load the private
+key into kittygen again (see \k{puttygen-load}) and the public key is
+available for copying again.
 
-\K{pubkey-gettingready} describes the typical process of configuring
-KiTTY++ to attempt public-key authentication, and configuring your SSH
-server to accept it.
+\K{pubkey-gettingready} describes how to configure KiTTY++ for
+public-key authentication and the SSH server to accept it.
 
 \S{puttygen-keytype} Selecting the type of key
 
-Before you generate a key pair, select its type. A server accepts only
+Select the key type before generating a key pair. A server accepts only
 the types it supports. Which type to use:
 
 \b \e{Most secure:} ML-DSA-87 + ECDSA P-384. OpenSSH 10.6p2, the current
@@ -169,8 +156,8 @@ OpenSSH versions in this section: as of OpenSSH 10.6p2.
 
 \S{puttygen-strength} Selecting the size (strength) of the key
 
-The \q{Number of bits} input box allows you to choose the strength
-of the key kittygen will generate.
+The \q{Number of bits} input box sets the strength of the key kittygen
+generates.
 
 \b For RSA, kittygen generates 3072 bits by default, the 128-bit
 security level. kittygen warns below 3072 bits, the minimum of the NSA
@@ -182,33 +169,28 @@ DSA too), but the SSH signature format fixes the prime q at 160 bits with
 SHA-1. A larger DSA key stays at about the 80-bit security level. A server
 may refuse a DSA key above 1024 bits.
 
-\b For ECDSA, only 256, 384, and 521 bits are supported, corresponding
-to \i{NIST}-standardised elliptic curves. (Elliptic-curve keys do not
-need as many bits as RSA keys for equivalent security, so these numbers
-are smaller than the RSA recommendations.)
+\b For ECDSA, only 256, 384 and 521 bits are supported, matching the
+\i{NIST}-standardised elliptic curves. (Elliptic-curve keys need fewer
+bits than RSA keys for the same security.)
 
-\b For EdDSA, the only valid sizes are 255 bits (these keys are also
-known as \q{\i{Ed25519}} and are commonly used) and 448 bits
-(\q{\i{Ed448}}, which is much less common at the time of writing).
-(256 is also accepted for backward compatibility, but the effect is
-the same as 255.)
+\b For EdDSA, the only valid sizes are 255 bits (also known as
+\q{\i{Ed25519}}, in common use) and 448 bits (\q{\i{Ed448}}, much less
+common). (256 is also accepted for backward compatibility, with the
+same effect as 255.)
 
 \b For ML-DSA, the parameter set fixes all sizes: select ML-DSA-44 +
 Ed25519 or ML-DSA-87 + ECDSA P-384 in place of a number of bits.
 
 \S{puttygen-primes} Selecting the \i{prime generation method}
 
-(This is entirely optional. Unless you know better, it's entirely
-sensible to skip this and use the default settings.)
+(This is optional. The default settings suit most uses.)
 
-On the \q{Key} menu, you can also optionally change the method for
-generating the prime numbers used in the generated key. This is used
-for RSA and DSA keys only. (The other key types don't require
-generating prime numbers at all.)
+The \q{Key} menu sets the method for generating the prime numbers of
+the key. It applies to RSA and DSA keys only. (The other key types
+need no prime numbers.)
 
 The prime-generation method does not affect compatibility: a key
-generated with any of these methods will still work with all the same
-SSH servers.
+generated with any of these methods works with the same SSH servers.
 
 The available methods are:
 
@@ -218,283 +200,236 @@ The available methods are:
 
 \b Use proven primes with even distribution (slowest)
 
-The \q{probable primes} method sounds unsafe, but it's the most
-commonly used prime-generation strategy. There is in theory a
-possibility that it might accidentally generate a number that isn't
-prime, but the software does enough checking to make that probability
-vanishingly small (less than 1 in 2^80, or 1 in 10^24). So, in
-practice, nobody worries about it very much.
+The \q{probable primes} method is the most common prime-generation
+method. In theory it can generate a number that is not prime. The
+software checks enough to make that probability negligible (less than
+1 in 2^80, or 1 in 10^24).
 
-The other methods cause kittygen to use numbers that it is \e{sure}
-are prime, because it generates the output number together with a
-proof of its primality. This takes more effort, but it eliminates that
-theoretical risk in the probabilistic method.
+With the other methods, kittygen uses numbers that are \e{certainly}
+prime: it generates each number together with a proof of its
+primality. This takes more effort. It removes the theoretical risk of
+the probabilistic method.
 
-There in one way in which kittygen's \q{proven primes} method is not
-strictly better than its \q{probable primes} method. If you use
-kittygen to generate an RSA key on a computer that is potentially
-susceptible to timing- or cache-based \i{side-channel attacks}, such
-as a shared computer, the \q{probable primes} method is designed to
-resist such attacks, whereas the \q{proven primes} methods are not.
-(This is only a concern for RSA keys; for other key types, primes
-are either not secret or not involved.)
+kittygen's \q{proven primes} method is not better in every respect.
+On a computer exposed to timing- or cache-based \i{side-channel
+attacks}, such as a shared computer, the \q{probable primes} method is designed to resist such attacks for an RSA key. The \q{proven primes} methods do
+not. (This concerns RSA keys only. For other key types, primes are
+either not secret or not used.)
 
-You might choose to switch from probable to proven primes if you have
-a local security standard that demands it, or if you don't trust the
-probabilistic argument for the safety of the usual method.
+Switch from probable to proven primes when a local security standard
+demands it, or when the probabilistic argument is not trusted.
 
-For RSA keys, there's also an option on the \q{Key} menu to use
-\i{\q{strong} primes} as the prime factors of the public key. A \q{strong}
-prime is a prime number chosen to have a particular structure that
-makes certain factoring algorithms more difficult to apply, so some
-security standards recommend their use. However, the most modern
-factoring algorithms are unaffected, so this option is probably not
-worth turning on \e{unless} you have a local standard that recommends
-it.
+For RSA keys, the \q{Key} menu also offers \i{\q{strong} primes} as
+the prime factors of the public key. A \q{strong} prime has a
+structure that makes certain factoring algorithms harder to apply.
+Some security standards recommend them for this reason. The most
+modern factoring algorithms are unaffected: turn this option on only
+when a local standard recommends it.
 
 \S{puttygen-generate} The \q{Generate} button
 
-Once you have chosen the type of key you want, and the strength of
-the key, press the \q{Generate} button and kittygen will begin the
-process of actually generating the key.
+After selecting the type and the strength of the key, press the
+\q{Generate} button. kittygen starts generating the key.
 
-First, a progress bar will appear and kittygen will prompt you to move
-the mouse around to generate randomness. Wave the mouse in circles
-over the blank area in the kittygen window, and the progress bar
-will gradually fill up as kittygen collects enough randomness. You
-don't need to wave the mouse in particularly imaginative patterns
-(although it can't hurt); kittygen will collect enough randomness
-just from the fine detail of \e{exactly} how far the mouse has moved
-each time Windows samples its position.
+A progress bar appears and kittygen prompts for mouse movement to
+generate randomness. Move the mouse over the blank area in the kittygen
+window. The progress bar fills up as kittygen collects randomness. Any
+movement pattern works: kittygen takes the randomness from the fine
+detail of \e{exactly} how far the mouse moved each time Windows samples
+its position.
 
-When the progress bar reaches the end, kittygen will begin creating
-the key. The progress bar will reset to the start, and gradually
-move up again to track the progress of the key generation. It will
-not move evenly, and may occasionally slow down to a stop; this is
-unfortunately unavoidable, because key generation is a random
-process and it is impossible to reliably predict how long it will
-take.
+When the progress bar reaches the end, kittygen creates the key. The
+progress bar starts again from zero and tracks the key generation. It
+does not move evenly and can stop for a while. Key generation is a
+random process: its duration cannot be predicted.
 
-When the key generation is complete, a new set of controls will
-appear in the window to indicate this.
+When the key generation is complete, new controls appear in the
+window.
 
 \S{puttygen-fingerprint} The \q{\ii{Key fingerprint}} box
 
-The \q{Key fingerprint} box shows you a fingerprint value for the
-generated key. This is derived cryptographically from the \e{public}
-key value, so it doesn't need to be kept secret; it is supposed to
-be more manageable for human beings than the public key itself.
+The \q{Key fingerprint} box shows a fingerprint of the generated key.
+It is derived cryptographically from the \e{public} key value and
+needs no secrecy. It is easier for people to handle than the public
+key itself.
 
-The fingerprint value is intended to be cryptographically secure, in
-the sense that it is computationally infeasible for someone to
-invent a second key with the same fingerprint, or to find a key with
-a particular fingerprint. So some utilities, such as the kageant key
+The fingerprint is cryptographically secure: it is computationally
+infeasible to create a second key with the same fingerprint, or a key
+with a given fingerprint. Some utilities therefore list key
+fingerprints instead of the whole public key, such as the kageant key
 list box (see \k{pageant-mainwin-keylist}) and the Unix \c{ssh-add}
-utility, will list key fingerprints rather than the whole public key.
+utility.
 
-By default, kittygen will display SSH-2 key fingerprints in the
-\q{SHA256} format. If you need to see the fingerprint in the older
-\q{MD5} format (which looks like \c{aa:bb:cc:...}), you can choose
-\q{Show fingerprint as MD5} from the \q{Key} menu, but bear in mind
-that this is less cryptographically secure; it may be feasible for
-an attacker to create a key with the same fingerprint as yours.
+kittygen shows SSH-2 key fingerprints in the \q{SHA256} format by
+default. \q{Show fingerprint as MD5} in the \q{Key} menu shows the older
+\q{MD5} format (which looks like \c{aa:bb:cc:...}). MD5 is less
+secure: an attacker may be able to create a key with the same
+fingerprint.
 
-\S{puttygen-comment} Setting a comment for your key
+\S{puttygen-comment} Setting a comment for the key
 
-If you have more than one key and use them for different purposes,
-you don't need to memorise the key fingerprints in order to tell
-them apart. kittygen allows you to enter a \e{comment} for your key,
-which will be displayed whenever KiTTY++ or kageant prompts you for the
-passphrase.
+Several keys for different purposes can be told apart by a \e{comment} instead of their fingerprints. KiTTY++ and kageant show the comment in
+every passphrase prompt.
 
-The default comment format, if you don't specify one, contains the
-key type and the date of generation, such as \c{rsa-key-20011212}.
-Another commonly used approach is to use your name and the name of
-the computer the key will be used on, such as \c{simon@simons-pc}.
+The default comment holds the key type and the date of generation,
+such as \c{rsa-key-20011212}. Another common form is the user name and
+the computer the key is used on, such as \c{simon@simons-pc}.
 
-To alter the key comment, just type your comment text into the
-\q{Key comment} box before saving the private key. If you want to
-change the comment later, you can load the private key back into
-kittygen, change the comment, and save it again.
+To change the comment, type the text into the \q{Key comment} box
+before saving the private key. To change it later, load the private
+key into kittygen again, change the comment and save the key again.
 
-\S{puttygen-passphrase} Setting a \i{passphrase} for your key
+\S{puttygen-passphrase} Setting a \i{passphrase} for the key
 
-The \q{Key passphrase} and \q{Confirm passphrase} boxes allow you to
-choose a passphrase for your key. The passphrase will be used to
-\i{encrypt} the key on disk, so you will not be able to use the key
-without first entering the passphrase.
+The \q{Key passphrase} and \q{Confirm passphrase} boxes set the
+passphrase of the key. The passphrase \i{encrypt}s the key on disk:
+the key cannot be used without the passphrase.
 
-When you save the key, kittygen will check that the \q{Key passphrase}
-and \q{Confirm passphrase} boxes both contain exactly the same
-passphrase, and will refuse to save the key otherwise.
+When saving, kittygen checks that the \q{Key passphrase} and
+\q{Confirm passphrase} boxes contain exactly the same passphrase. It
+refuses to save the key otherwise.
 
-If you leave the passphrase fields blank, the key will be saved
-unencrypted. You should \e{not} do this without good reason; if you
-do, your private key file on disk will be all an attacker needs to
-gain access to any machine configured to accept that key. If you
-want to be able to \I{passwordless login}log in without having to
-type a passphrase every time, you should consider using kageant
-(\k{pageant}) so that your decrypted key is only held in memory
-rather than on disk.
+With blank passphrase fields, the key is saved unencrypted. Do
+\e{not} do this without good reason: the private key file on disk is
+then all an attacker needs to access every computer that accepts that
+key. To \I{passwordless login}log in without a passphrase each time,
+use kageant (\k{pageant}). It holds the decrypted key in memory only,
+not on disk.
 
-Under special circumstances you may genuinely \e{need} to use a key
-with no passphrase; for example, if you need to run an automated
-batch script that needs to make an SSH connection, you can't be
-there to type the passphrase. In this case we recommend you generate
-a special key for each specific batch script (or whatever) that
-needs one, and on the server side you should arrange that each key
-is \e{restricted} so that it can only be used for that specific
-purpose. The documentation for your SSH server should explain how to
-do this (it will probably vary between servers).
+Some cases genuinely \e{need} a key without a passphrase, such as an
+automated batch script that makes an SSH connection with nobody present
+to type the passphrase. Generate a separate key for each such script.
+On the server, \e{restrict} each key to that specific purpose. The documentation of the SSH server usually describes how (it differs between
+servers).
 
-Choosing a good passphrase is difficult. Just as you shouldn't use a
-dictionary word as a password because it's easy for an attacker to
-run through a whole dictionary, you should not use a song lyric,
-quotation or other well-known sentence as a passphrase. \i{DiceWare}
-(\W{http://www.diceware.com/}\cw{www.diceware.com}) recommends using
-at least five words each generated randomly by rolling five dice,
-which gives over 2^64 possible passphrases and is probably not a bad
-scheme. If you want your passphrase to make grammatical sense, this
-cuts down the possibilities a lot and you should use a longer one as
-a result.
+A good passphrase is hard to choose. A dictionary word is a weak
+password because an attacker can try a whole dictionary. For the same
+reason, a song lyric, quotation or other well-known sentence is a weak
+passphrase. \i{DiceWare} (\W{http://www.diceware.com/}\cw{www.diceware.com})
+recommends at least five words, each chosen by rolling five dice. This
+gives over 2^64 possible passphrases. A passphrase that makes
+grammatical sense has far fewer possibilities: make it longer.
 
-\e{Do not forget your passphrase}. There is no way to recover it.
+\e{Do not forget the passphrase}. There is no way to recover it.
 
-\S{puttygen-cert} Adding a \i{certificate} to your key
+\S{puttygen-cert} Adding a \i{certificate} to a key
 
-In some environments, user authentication keys can be signed in turn
-by a \q{certifying authority} (\q{CA} for short), and user accounts on
-an SSH server can be configured to automatically trust any key that's
-certified by the right signature.
+In some environments, a \q{certifying authority} (\q{CA} for short)
+signs user authentication keys. User accounts on an SSH server can be configured to trust every key certified by the right signature.
 
-This can be a convenient setup if you have a very large number of
-servers. When you change your key pair, you might otherwise have to
-edit the \cw{authorized_keys} file on every server individually, to
-make them all accept the new key. But if instead you configure all
-those servers \e{once} to accept keys signed as yours by a CA, then
-when you change your public key, all you have to do is to get the new
-key certified by the same CA as before, and then all your servers will
-automatically accept it without needing individual reconfiguration.
+This suits a large number of servers. Without it, a new key pair means
+editing the \cw{authorized_keys} file on every server. With all
+servers configured \e{once} to accept keys the CA signed for the user,
+a new public key only needs a certificate from the same CA. Every
+server then accepts it without further configuration.
 
-To get your key signed by a CA, you'll probably send the CA the new
-\e{public} key (not the private half), and get back a modified version
-of the public key with the certificate included.
+To get a key signed, send the CA the new \e{public} key (not the
+private half). The CA returns a modified version of the public key
+with the certificate included.
 
-If you want to incorporate the certificate into your PPK file for
-convenience, you can use the \q{Add certificate to key} menu option in
-kittygen's \q{Key} menu. This will give you a single file containing
-your private key and the certificate, which is everything you need to
-authenticate to a server prepared to accept that certificate. 
+\q{Add certificate to key} in kittygen's \q{Key} menu stores the
+certificate in the PPK file. The single file then holds the private
+key and the certificate: everything needed to authenticate to a
+server that accepts that certificate.
 
-To remove the certificate again and restore the uncertified PPK file,
-there's also a \q{Remove certificate from key} option.
+\q{Remove certificate from key} removes the certificate again and
+restores the uncertified PPK file.
 
-(However, you don't \e{have} to incorporate the certificate into your
-PPK file. You can equally well use it separately, via the
-\q{Certificate to use with the private key} option in KiTTY++ itself.
-See \k{config-ssh-cert}. It's up to you which you find more
-convenient.)
+(The certificate does not \e{have} to be in the PPK file. KiTTY++ can
+use it as a separate file, through the \q{Certificate to use with the
+private key} option. See \k{config-ssh-cert}.)
 
-When the currently loaded key in kittygen contains a certificate, the
-large \q{Public key for pasting} edit box (see \k{puttygen-pastekey})
-is replaced by a button that brings up an information box showing
-details of the certificate, such as who it certifies your key as belonging
-to, when it expires (if ever), and the fingerprint of the CA key that
-signed it in turn.
+When the key loaded in kittygen contains a certificate, a button
+replaces the large \q{Public key for pasting} edit box (see
+\k{puttygen-pastekey}). The button opens an information box with the
+details of the certificate: whom it certifies the key as belonging to,
+when it expires (if ever) and the fingerprint of the CA key that
+signed it.
 
-\S{puttygen-savepriv} Saving your private key to a disk file
+\S{puttygen-savepriv} Saving the private key to a disk file
 
-Once you have generated a key, set a comment field and set a
-passphrase, you are ready to save your private key to disk.
+After generating the key and setting a comment and a passphrase, save
+the private key to disk.
 
-Press the \q{Save private key} button. kittygen will put up a dialog
-box for choosing where to save the file. Select a directory, type in a
-file name, and press \q{Save}.
+Press the \q{Save private key} button. kittygen opens a dialog box for
+the file location. Select a directory, type a file name and press
+\q{Save}.
 
-This file is in KiTTY++'s native format (\c{*.\i{PPK}}); it is the one you
-will need to tell KiTTY++ to use for authentication (see
-\k{config-ssh-privkey}) or tell kageant to load (see
-\k{pageant-mainwin-addkey}).
+This file is in KiTTY++'s native format (\c{*.\i{PPK}}). It is the
+file KiTTY++ uses for authentication (see \k{config-ssh-privkey}) and
+the file kageant loads (see \k{pageant-mainwin-addkey}).
 
-(You can optionally change some details of the PPK format for your saved
-key files; see \k{puttygen-save-params}. But the defaults should be
-fine for most purposes.)
+(Some details of the PPK format can be changed: see
+\k{puttygen-save-params}. The defaults suit most purposes.)
 
-\S{puttygen-savepub} Saving your public key to a disk file
+\S{puttygen-savepub} Saving the public key to a disk file
 
 RFC 4716 specifies a \I{SSH-2 public key format}standard format for
 storing SSH-2 public keys on disk. Some SSH servers (such as
-\i\cw{ssh.com}'s) require a public key in this format in order to accept
+\i\cw{ssh.com}'s) require a public key in this format to accept
 authentication with the corresponding private key. (Others, such as
-OpenSSH, use a different format; see \k{puttygen-pastekey}.)
+OpenSSH, use a different format: see \k{puttygen-pastekey}.)
 
-To save your public key in the SSH-2 standard format, press the
-\q{Save public key} button in kittygen. kittygen will put up a
-dialog box for choosing where to save the file. Select a directory,
-type in a file name, and press \q{Save}.
+To save the public key in the SSH-2 standard format, press the
+\q{Save public key} button in kittygen. kittygen opens a dialog box
+for the file location. Select a directory, type a file name and press
+\q{Save}.
 
-You will then probably want to copy the public key file to your SSH
-server machine. See \k{pubkey-gettingready} for general instructions
-on configuring public-key authentication once you have generated a
-key.
+Then copy the public key file to the SSH server.
+\k{pubkey-gettingready} describes how to configure public-key
+authentication with the generated key.
 
-If you use this option with an SSH-1 key, the file kittygen saves
-will contain exactly the same text that appears in the \q{Public key
-for pasting} box. This is the only existing standard for SSH-1
-public keys.
+For an SSH-1 key, the saved file contains exactly the text of the
+\q{Public key for pasting} box. This is the only existing standard for
+SSH-1 public keys.
 
 \S{puttygen-pastekey} \q{Public key for pasting into OpenSSH
 \i{authorized_keys file}}
 
-The \i{OpenSSH} server, among others, requires your public key to be
-given to it in a one-line format before it will accept authentication
-with your private key. (SSH-1 servers also used this method.)
+The \i{OpenSSH} server, among others, needs the public key in a
+one-line format before it accepts authentication with the private key.
+(SSH-1 servers also used this method.)
 
-The \q{Public key for pasting into OpenSSH authorized_keys file} gives the
-public-key data in the correct one-line format. Typically you will
-want to select the entire contents of the box using the mouse, press
-Ctrl+C to copy it to the clipboard, and then paste the data into a
-KiTTY++ session which is already connected to the server.
+The \q{Public key for pasting into OpenSSH authorized_keys file} box
+holds the public-key data in this one-line format. Select the whole
+content of the box with the mouse, press Ctrl+C to copy it to the
+clipboard and paste it into a KiTTY++ session connected to the server.
 
-See \k{pubkey-gettingready} for general instructions on configuring
-public-key authentication once you have generated a key.
+\k{pubkey-gettingready} describes how to configure public-key
+authentication with the generated key.
 
 \S{puttygen-save-params} Parameters for saving key files
 
-Selecting \q{Parameters for saving key files...} from the \q{Key} menu
-lets you adjust some aspects of PPK-format private key files stored on
-disk. None of these options affect compatibility with SSH servers.
+\q{Parameters for saving key files...} in the \q{Key} menu adjusts
+some aspects of PPK-format private key files on disk. None of these
+options affect compatibility with SSH servers.
 
-In most cases, it's entirely sensible to leave all of these at their
-default settings.
+The default settings suit most cases.
 
 \S2{puttygen-save-ppk-version} PPK file version
 
-This defaults to version 3, which is fine for most uses.
+The default is version 3, which suits most uses.
 
-You might need to select PPK version 2 if you need your private key
-file to be loadable in older versions of PuTTY (0.74 and older), or in
-other tools which do not yet support the version 3 format (which was
-introduced in 2021).
+PPK version 2 is needed for private key files that must load in older
+versions of PuTTY (0.74 and older), or in other tools without support
+for the version 3 format (introduced in 2021).
 
-The version 2 format is less resistant to brute-force decryption, and
-doesn't support any of the following options to control that.
+The version 2 format is less resistant to brute-force decryption. It
+does not support the following options that control this resistance.
 
 \S2{puttygen-save-passphrase-hashing} Options affecting \i{passphrase hashing}
 
-All of the following options only affect keys saved with passphrases.
-They control how much work is required to decrypt the key (which
-happens every time you type its passphrase). This allows you to trade
-off the cost of legitimate use of the key against the resistance of
-the encrypted key to password-guessing attacks.
+The following options only affect keys saved with a passphrase. They
+control how much work decrypting the key takes (at every passphrase
+entry). They trade the cost of legitimate use of the key against the
+resistance of the encrypted key to password-guessing attacks.
 
 These options only affect PPK version 3.
 
 \dt Key derivation function
 
-\dd The variant of the \i{Argon2} key derivation function to use.
-You might change this if you consider your exposure to \i{side-channel
-attacks} to be different to the norm.
+\dd The variant of the \i{Argon2} key derivation function. Change it when the exposure to \i{side-channel attacks} differs from the
+norm.
 
 \dt Memory to use for passphrase hash
 
@@ -502,98 +437,82 @@ attacks} to be different to the norm.
 
 \dt Time to use for passphrase hash
 
-\dd Controls how much time is required to attempt decrypting the key.
-You can either specify an approximate time in milliseconds (on this
-machine), or explicitly specify a number of hash passes (which is what
-the time is turned into during encryption).
+\dd The time one attempt to decrypt the key takes: either an
+approximate time in milliseconds (on this computer) or a number of
+hash passes (encryption turns the time into hash passes).
 
 \dt Parallelism for passphrase hash
 
 \dd Number of parallelisable threads that can be used to decrypt the
-key. The default, 1, forces the process to run single-threaded, even
-on machines with multiple cores.
+key. The default, 1, runs the process single-threaded, also on
+computers with multiple cores.
 
 \S{puttygen-load} Reloading a private key
 
-kittygen allows you to load an existing private key file into
-memory. If you do this, you can then change the passphrase and
-comment before saving it again; you can also make extra copies of
-the public key.
+kittygen loads an existing private key file into memory. The
+passphrase and the comment can then be changed before the key is saved
+again. Extra copies of the public key can be made as well.
 
-To load an existing key, press the \q{Load} button. kittygen will
-put up a dialog box where you can browse around the file system and
-find your key file. Once you select the file, kittygen will prompt you
-for a passphrase (if necessary) and will then display the key
-details in the same way as if it had just generated the key.
+To load an existing key, press the \q{Load} button. kittygen opens a
+dialog box to select the key file. kittygen prompts for the passphrase
+(if needed) and shows the key details as for a newly generated key.
 
-If you use the Load command to load a foreign key format, it will
-work, but you will see a message box warning you that the key you
-have loaded is not a KiTTY++ native key. See \k{puttygen-conversions}
-for information about importing foreign key formats.
+The Load command also loads a foreign key format. A message box then
+warns that the loaded key is not a KiTTY++ native key. See
+\k{puttygen-conversions} on importing foreign key formats.
 
 \S{puttygen-conversions} Dealing with private keys in other formats
 
 SSH-2 private keys have no standard format. \I{OpenSSH private
 key format}OpenSSH and \I{ssh.com private key format}\cw{ssh.com} have
-different formats, and KiTTY++'s is different again.
-So a key generated with one client cannot immediately be used with
-another.
+different formats. KiTTY++'s format differs from both. A key generated
+with one client therefore cannot be used directly with another.
 
-Using the \I{importing keys}\q{Import} command from the \q{Conversions}
-menu, kittygen can load SSH-2 private keys in OpenSSH's format and
-\cw{ssh.com}'s format. Once you have loaded one of these key types, you
-can then save it back out as a KiTTY++-format key (\c{*.\i{PPK}}) so that
-you can use it with the KiTTY++ suite. The passphrase will be unchanged by this
-process (unless you deliberately change it). You may want to change
-the key comment before you save the key, since some OpenSSH key
-formats contained no space for a comment, and \cw{ssh.com}'s default
-comment format is long and verbose.
+The \I{importing keys}\q{Import} command in the \q{Conversions} menu
+loads SSH-2 private keys in OpenSSH's format and \cw{ssh.com}'s format.
+kittygen then saves such a key as a KiTTY++-format key (\c{*.\i{PPK}})
+for use with the KiTTY++ suite. The passphrase stays the same (unless
+it is changed on purpose). Consider changing the key comment before
+saving: some OpenSSH key formats had no space for a comment.
+\cw{ssh.com}'s default comment format is long and verbose.
 
 kittygen can also \i{export private keys} in OpenSSH format and in
-\cw{ssh.com} format. To do so, select one of the \q{Export} options
-from the \q{Conversions} menu. Exporting a key works exactly like
-saving it (see \k{puttygen-savepriv}) - you need to have typed your
-passphrase in beforehand, and you will be warned if you are about to
-save a key without a passphrase.
+\cw{ssh.com} format: select one of the \q{Export} options in the
+\q{Conversions} menu. Exporting a key works exactly like saving it
+(see \k{puttygen-savepriv}): the passphrase must be typed in
+beforehand. kittygen warns before it saves a key without a passphrase.
 
-For OpenSSH there are two options. Modern OpenSSH actually has two
-formats it uses for storing private keys: an older (\q{\i{PEM-style}})
-format, and a newer \q{native} format with better resistance to
-passphrase guessing and support for comments. \q{Export OpenSSH key}
-will automatically choose the oldest format supported for the key
-type, for maximum backward compatibility with older versions of
-OpenSSH; for newer key types like Ed25519, it will use the newer
-format as that is the only legal option. If you have some specific
-reason for wanting to use OpenSSH's newer format even for RSA, DSA,
-or ECDSA keys \dash for instance, you know your file will only be
-used by OpenSSH 6.5 or newer (released in 2014), and want the extra
-security \dash you can choose \q{Export OpenSSH key (force new file
-format)}.
+For OpenSSH there are two options. Modern OpenSSH has two formats for
+storing private keys: an older (\q{\i{PEM-style}}) format and a newer
+\q{native} format with better resistance to passphrase guessing and
+support for comments. \q{Export OpenSSH key} picks the oldest format
+supported for the key type, for the widest compatibility with older
+versions of OpenSSH. For newer key types like Ed25519 it uses the
+newer format, the only valid option. \q{Export OpenSSH key (force new
+file format)} uses OpenSSH's newer format for RSA, DSA and ECDSA keys
+as well. Use it for the extra security when the file is used only by
+OpenSSH 6.5 or newer (released in 2014).
 
 Most clients for the older SSH-1 protocol use a standard format for
-storing private keys on disk. KiTTY++ uses this format as well; so if
-you have generated an SSH-1 private key using OpenSSH or
-\cw{ssh.com}'s client, you can use it with KiTTY++, and vice versa.
-Hence, the export options are not available if you have generated an
-SSH-1 key.
+private keys on disk. KiTTY++ uses this format as well: an SSH-1
+private key generated with OpenSSH or \cw{ssh.com}'s client works with
+KiTTY++. A KiTTY++ SSH-1 key works with them. The export options are therefore not
+available for an SSH-1 key.
 
 \S{puttygen-cli} kittygen command-line configuration
 
-kittygen supports a set of command-line options to configure many of
-the same settings you can select in the GUI. This allows you to start
-it up with your own preferences ready-selected, which might be useful
-if you generate a lot of keys. (For example, you could make a Windows
-shortcut that runs kittygen with some command line options, or a batch
-file or Powershell script that you could distribute to a whole
-organisation containing your local standards.)
+kittygen has command-line options for many of the settings of the GUI.
+kittygen then starts with these settings preselected, which helps when
+generating many keys. (Examples: a Windows shortcut that runs kittygen
+with command line options, or a batch file or PowerShell script with the local standards, distributed across an organisation.)
 
 The options supported on the command line are:
 
 \dt \I{-t-kittygen}\cw{\-t} \e{keytype}
 
-\dd Type of key to generate. You can select \c{rsa}, \c{dsa},
-\c{ecdsa}, \c{eddsa}, \c{ed25519}, \c{ed448}, \c{mldsa44-ed25519},
-\c{mldsa87-p384}, or \c{rsa1}. See \k{puttygen-keytype}.
+\dd Type of key to generate: \c{rsa}, \c{dsa}, \c{ecdsa}, \c{eddsa},
+\c{ed25519}, \c{ed448}, \c{mldsa44-ed25519}, \c{mldsa87-p384} or
+\c{rsa1}. See \k{puttygen-keytype}.
 
 \dt \I{-b-kittygen}\cw{\-b} \e{bits}
 
@@ -601,8 +520,8 @@ The options supported on the command line are:
 
 \dt \I{--primes-kittygen}\cw{\-\-primes} \e{method}
 
-\dd Method for generating prime numbers. You can select \c{probable},
-\c{proven}, and \c{proven-even}. See \k{puttygen-primes}.
+\dd Method for generating prime numbers: \c{probable}, \c{proven} or
+\c{proven-even}. See \k{puttygen-primes}.
 
 \dt \I{--strong-rsa-kittygen}\cw{\-\-strong-rsa}
 
@@ -611,13 +530,13 @@ modulus are \q{strong primes}. See \k{puttygen-primes}.
 
 \dt \I{--ppk-param-kittygen}\cw{\-\-ppk-param} \e{key}\cw{=}\e{value}\cw{,}...
 
-\dd Allows setting all the same details of the PPK save file format
-described in \k{puttygen-save-params}.
+\dd Sets the details of the PPK save file format described in
+\k{puttygen-save-params}.
 
 \lcont{
 
-Aspects to change are specified as a series of \e{key}\cw{=}\e{value} pairs
-separated by commas. The \e{key}s are:
+The settings are a series of \e{key}\cw{=}\e{value} pairs separated by
+commas. The \e{key}s are:
 
 \dt \cw{version}
 
@@ -625,7 +544,7 @@ separated by commas. The \e{key}s are:
 
 \dt \cw{kdf}
 
-\dd The variant of Argon2 to use: \cw{argon2id}, \cw{argon2i}, and
+\dd The variant of Argon2: \cw{argon2id}, \cw{argon2i} or
 \cw{argon2d}.
 
 \dt \cw{memory}
@@ -634,13 +553,12 @@ separated by commas. The \e{key}s are:
 
 \dt \cw{time}
 
-\dd Specifies how much time is required to attempt decrypting the key,
-in milliseconds.
+\dd The time one attempt to decrypt the key takes, in milliseconds.
 
 \dt \cw{passes}
 
-\dd Alternative to \cw{time}: specifies the number of hash passes
-required to attempt decrypting the key.
+\dd Alternative to \cw{time}: the number of hash passes one attempt to
+decrypt the key takes.
 
 \dt \cw{parallelism}
 
@@ -651,25 +569,22 @@ key.
 
 \dt \I{-E-upper-kittygen}\cw{\-E} \e{fptype}
 
-\dd Algorithm to use when displaying key fingerprints. You can
-select \c{sha256} or \c{md5}. See \k{puttygen-fingerprint}.
+\dd Algorithm for key fingerprints: \c{sha256} or \c{md5}. See
+\k{puttygen-fingerprint}.
 
 \H{pubkey-gettingready} Getting ready for public key authentication
 
-Connect to your SSH server using KiTTY++ with the SSH protocol. When the
-connection succeeds you will be prompted for your user name and
-password to login. Once logged in, you must configure the server to
-accept your public key for authentication:
+Connect to the SSH server with KiTTY++ and the SSH protocol. The
+server prompts for the user name and password. After the login,
+configure the server to accept the public key for authentication:
 
-\b If your server is \i{OpenSSH}, you should change into the
-\i\c{.ssh} directory under your home directory, and open the file
-\i\c{authorized_keys} with your favourite editor. (You may have to
-create this file, if this is the first key you have put in it.) Then
-switch to the kittygen window, select all of the text in the \q{Public
-key for pasting into OpenSSH authorized_keys file} box (see
-\k{puttygen-pastekey}), and copy it to the clipboard (\c{Ctrl+C}).
-Then, switch back to the KiTTY++ window and insert the data into the
-open file, making sure it ends up all on one line. Save the file.
+\b On an \i{OpenSSH} server, change to the \i\c{.ssh} directory in
+the home directory and open the file \i\c{authorized_keys} in an
+editor. (Create the file if this is its first key.) In the kittygen
+window, select all of the text in the \q{Public key for pasting into
+OpenSSH authorized_keys file} box (see \k{puttygen-pastekey}) and copy
+it to the clipboard (\c{Ctrl+C}). In the KiTTY++ window, insert the
+data into the open file, all on one line. Save the file.
 
 \lcont{
 (In very old versions of OpenSSH, SSH-2 keys had to be put in a
@@ -677,30 +592,26 @@ separate file called \c{authorized_keys2}. In all current versions,
 the same \c{authorized_keys} file is used for both SSH-1 and SSH-2 keys.)
 }
 
-\b If your server is \i\cw{ssh.com}'s product and is using SSH-2, you
-need to save a \e{public} key file from kittygen (see
-\k{puttygen-savepub}), and copy that into the \i\c{.ssh2} directory on
-the server. Then you should go into that \c{.ssh2} directory, and edit
-(or create) a file called \c{authorization}. In this file you should
-put a line like \c{Key mykey.pub}, with \c{mykey.pub} replaced by the
-name of your key file.
+\b On an \i\cw{ssh.com} server with SSH-2, save a \e{public} key file
+from kittygen (see \k{puttygen-savepub}) and copy it into the
+\i\c{.ssh2} directory on the server. In that \c{.ssh2} directory, edit
+(or create) a file called \c{authorization}. Add a line like
+\c{Key mykey.pub}, with \c{mykey.pub} replaced by the file name of the
+key.
 
-\b For other SSH server software, you should refer to the manual for
-that server.
+\b For other SSH server software, see the manual of that server.
 
-You may also need to ensure that your home directory, your \c{.ssh}
-directory, and any other files involved (such as
-\c{authorized_keys}, \c{authorized_keys2} or \c{authorization}) are
-not group-writable or world-writable; servers will typically ignore
-the keys unless this is done. You can typically do this by using a
-command such as
+The home directory, the \c{.ssh} directory and the other files
+involved (such as \c{authorized_keys}, \c{authorized_keys2} or
+\c{authorization}) must usually not be group-writable or
+world-writable. Servers typically ignore the keys otherwise. A command
+such as this one fixes the permissions:
 
 \c chmod go-w $HOME $HOME/.ssh $HOME/.ssh/authorized_keys
 
-Your server should now be configured to accept authentication using
-your private key. Now you need to configure KiTTY++ to \e{attempt}
-authentication using your private key. You can do this in any of
-three ways:
+The server is now configured to accept authentication with the private key. Next,
+configure KiTTY++ to \e{attempt} authentication with the private key,
+in one of three ways:
 
 \b Select the private key in KiTTY++'s configuration. See
 \k{config-ssh-privkey} for details.
@@ -708,5 +619,5 @@ three ways:
 \b Specify the key file on the command line with the \c{\-i} option.
 See \k{using-cmdline-identity} for details.
 
-\b Load the private key into kageant (see \k{pageant}). In this case
-KiTTY++ will automatically try to use it for authentication if it can.
+\b Load the private key into kageant (see \k{pageant}). KiTTY++ then
+tries it for authentication automatically.

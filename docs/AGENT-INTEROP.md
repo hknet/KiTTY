@@ -22,7 +22,7 @@ kageant:
    when the database opens.
 
 kageant knows the sender: the agent log records the add with
-keepassxc.exe, kageant's add rules apply. kageant cannot forward to
+keepassxc.exe. kageant's add rules apply. kageant cannot forward to
 another agent on `\\.\pipe\openssh-ssh-agent` at the same time.
 
 ### "Use Pageant"
@@ -33,9 +33,8 @@ another agent on `\\.\pipe\openssh-ssh-agent` at the same time.
 2. KeePassXC: **Settings > SSH Agent > Enable SSH Agent integration**,
    **Use Pageant**.
 
-A window message carries no sender: kageant cannot identify KeePassXC,
-and every program on the PC can send such requests while the setting is
-on. kageant treats them as requests of an unknown program. Use "Use
+A window message carries no sender: kageant cannot identify KeePassXC.
+Every program on the PC can send such requests while the setting is on. kageant treats them as requests of an unknown program. Use "Use
 OpenSSH" where possible.
 
 **Use both agents** sends each key to both. Each needs its setting above.

@@ -17,11 +17,11 @@ tracker on GitHub:
 The issue tracker is public. Security vulnerabilities do not belong
 there: see \k{feedback-vulns}.
 
-\H{feedback-before} Before you report
+\H{feedback-before} Checks before a report
 
 \b Search the
 \W{https://github.com/hknet/KiTTY/issues}{existing issues} for the
-same problem. If an issue already exists, add your details to it
+same problem. If an issue already exists, add the new details to it
 instead of opening a new one.
 
 \b Read the CHANGELOG of the newest release on the
@@ -37,13 +37,13 @@ KiTTY++} in the System menu).
 
 \b The Windows version.
 
-\b Whether you run the 32-bit or the 64-bit build.
+\b The build: 32-bit or 64-bit.
 
-\b Whether KiTTY++ is installed (MSI) or portable (ZIP).
+\b The installation type: installed (MSI) or portable (ZIP).
 
 \b The exact steps that reproduce the problem.
 
-\b What happened and what you expected to happen instead.
+\b The actual result and the expected result.
 
 \b The lines of the Terminal Window's Event Log around the problem. Choose \q{Event Log} from
 the System menu, select the lines and click Copy (see
@@ -68,8 +68,8 @@ Include the same details as in a bug report (\k{feedback-bugs}).
 
 \H{feedback-features} Requesting features
 
-Open an issue for a feature request. Describe the use case: what you
-want to achieve and why the current features do not cover it.
+Open an issue for a feature request. Describe the use case: the goal
+and the reason the current features do not cover it.
 
 \H{feedback-patches} Contributing code
 

@@ -26,54 +26,54 @@ signature. PowerShell, for an \c{.exe} or \c{.msi}:
 \c Get-AuthenticodeSignature kitty.exe |
 \c   Format-List Status, SignerCertificate
 
-\c{Status} must be \c{Valid}, the subject must begin with
+\c{Status} must be \c{Valid}. The subject must begin with
 \c{CN=KAPPER NETWORK-COMMUNICATIONS GmbH}. The built-in update check
-deletes a downloaded installer unrun if it fails this test.
+deletes a downloaded installer without running it if it fails this test.
 
 \H{pgpkeys-sha256sums} Checking the SHA256SUMS file
 
 Each ZIP and each ISO folder contains \c{SHA256SUMS}, one SHA-256
 hash per file (the 32-bit package also \c{SHA1SUMS}). Installers are
-not listed; their signature is their check.
+not listed: their signature is their check.
 
 \c certutil -hashfile kitty.exe SHA256
 \c Get-FileHash kitty.exe -Algorithm SHA256
 
-Compare with the file's line; case does not matter. \c{README-BETA.md} has a
-one-line command that checks all files and prints \c{OK} or \c{FAIL}
-for each. Windows XP has no SHA-256 tool: check the 32-bit package on
-a newer Windows first.
+Compare the result with the file's line. Case does not matter.
+\c{README-BETA.md} has a one-line command that checks all files and
+prints \c{OK} or \c{FAIL} for each. Windows XP has no SHA-256 tool:
+check the 32-bit package on a newer Windows first.
 
-\H{pgpkeys-selfcheck} The programs check themselves
+\H{pgpkeys-selfcheck} Self-checks of the programs
 
 A release build checks at every start:
 
 \b Its file name must begin with its own or the matching PuTTY name,
-ignoring case (\c{kitty (1).exe} runs), or it stops with
+ignoring case (\c{kitty (1).exe} runs). Otherwise it stops with
 \q{\cw{Renamed executable}}.
 
 \b Its Authenticode signature: it refuses when the file was changed,
 its signature removed or re-signed by somebody else (\q{\cw{Signature check
-failed}}), never because Windows cannot judge the signature (Windows
-XP, offline Windows 7). Nothing is fetched from the network.
+failed}}). It never refuses because Windows cannot judge the signature
+(Windows XP, offline Windows 7). Nothing is fetched from the network.
 
-\b Its release stamp, an Ed25519 signature over the file's SHA-256
-by a key made for that release only, needing no Windows cryptography:
-\q{\cw{Integrity check failed}} with \c{modified}, \c{truncated},
-\c{bad stamp} or \c{no stamp}, also in the Windows Event Log
-(Application log, source \c{KiTTY++}). A hidden program that cannot
-read its own file
-refuses with \c{cannot check}; a visible one starts.
+\b Its release stamp: an Ed25519 signature over the file's SHA-256,
+made by a key for that release only. It needs no Windows cryptography.
+A failure shows \q{\cw{Integrity check failed}} with \c{modified},
+\c{truncated}, \c{bad stamp} or \c{no stamp}, also in the Windows
+Event Log (Application log, source \c{KiTTY++}). A hidden program that
+cannot read its own file refuses with \c{cannot check}. A visible one
+starts.
 
 Builds from source have none of this. \q{Application >
 Security > Applications} in the configuration box shows the state of
 each KiTTY++ program file beside the running one (red = changed,
 foreign-signed, unchecked or other version). The checks make tampering
-harder; they are not a security boundary.
+harder. They are not a security boundary.
 
 \H{pgpkeys-fail} When a check fails
 
-Do not run the file; download it again. If a file from the release
+Do not run the file. Download it again. If a file from the release
 page fails, report it privately (\q{Report a vulnerability} at
 \W{https://github.com/hknet/KiTTY/security}{\c{https://github.com/hknet/KiTTY/security}})
 with file name, version and the exact message, not as a public issue.

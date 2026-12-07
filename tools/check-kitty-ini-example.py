@@ -10,7 +10,7 @@ There are two copies of "the template" and they drift apart independently:
                                     creates a kitty.ini for the first time, so a
                                     key misspelt here is a key no user can set.
 
-Three checks, two of them fatal:
+The checks:
 
   1. FATAL  every global option the source reads is mentioned in the example
             file (the original check).
@@ -54,6 +54,73 @@ Three checks, two of them fatal:
             writes the file; release.ps1 -NextBaseline runs it on the
             release tag's example.
 
+  8. FATAL  a commented `;key=value` of the example that is not the built-in
+            default. The header of the generated kitty.ini states "The values
+            shown are the built-in defaults". `;shrinkbitmap=no` stood there
+            while kitty/kitty_image.c starts ShrinkBitmapEnable at 1.
+            Static analysis, no build. The default of a kset_keys[] row
+            (kitty/kitty_config_shared.c) is, in this order:
+              - the initializer of its `var`,
+              - else the initializer of the variable its `get` returns
+                (`return X ;`, one `return f() ;` hop followed),
+              - else its `dflt`.
+            A key outside kset_keys[] with an ini_params[] row
+            (kitty/kitty_params.c) uses the initializer of the row's variable
+            or of the variable its setter assigns (`X = arg ;` or
+            `X = arg ? 1 : 0 ;`). A file-scope variable without an
+            initializer starts at 0. The shown value then goes through what
+            load_ini_params() does with it (yes/no/other, atoi, the floor). A
+            keyword the row ignores leaves the default and passes, also where
+            the setter is not resolved. Spellings: yes/no case-blind for a
+            switch, a choice's stored word case-blind (stricmp), a number by
+            value, KSET_SECS in seconds against the ms default. A var below
+            the row's floor (-1 = unset) counts as the floor, as kset_get_int
+            shows it.
+            [Shortcuts] actions: the sc_actions[] row of kitty_shortcuts.c,
+            its `dflt` as modifiers + key. The shown value goes through a
+            mirror of DefineShortcuts, read from its own strstr chain: any
+            modifier order, an empty value = no key (InitShortcuts keeps the
+            default only for a value DefineShortcuts rejects). A rejected
+            value fails: the example shows the default in a spelling the
+            reader takes. InitShortcuts and DefineShortcuts are checked for
+            the form the mirror relies on.
+            Every other key: its read sites, the calls of the readers in
+            SITE_READERS that carry its KI_* macro and section. Each site
+            resolves in a known shape, or the key is NOT CHECKED. All sites
+            must agree on the default.
+              [Agent] helpers: kageant_bool_get / kageant_policy_get_def
+                (the def argument), kageant_policy_get (the def its body
+                hands on), kageant_int_setting (def, lo, hi). Words from the
+                helper's own stricmp lines.
+              [Agent] hand-written readers (kitty_inifile_read): words from
+                `!stricmp(buf, "w")) x = V`, atoi or a parse function. The
+                default is every literal fallback (`: D` before `)` or `;`,
+                a closing `return D ;`), all equal. A reader without one
+                hands its result to its one caller, whose fallbacks count.
+              ReadParameterN / ReadParameterDup: `&& !stricmp(buf, "W")`, a
+                buffer starting "" then `stricmp(buf, "W") != 0`,
+                `if (!Read) return N|NULL`, atoi into a variable (local or
+                global initializer, `v > 0 ? v : D`), a setter per word, a
+                parse function per word, a text copied into a char array
+                (its initializer), `if (!x[0]) x = dupstr(D)`.
+            A shown empty value passes where every read site reads an empty
+            value as unset (EMPTY_IS_UNSET, its code checked at run time).
+            NOT resolved, listed as NOT CHECKED with the reason and a count
+            (-v lists the keys): text keys with a non-empty value, file and
+            folder keys of the store, sites in no known shape, readers whose
+            defaults differ, numbered keys built at run time. A `dflt` row
+            trusts the table: a reader elsewhere with its own fallback is not
+            compared. A reader outside SITE_READERS is not seen. A self-test
+            plants a wrong switch, number and choice, a correct value in
+            another spelling and `shrinkbitmap=no`, a wrong and a correct
+            [Shortcuts] key and a wrong and a correct [Agent] word and number
+            before the tree is checked ([Agent]: a hand-written word reader,
+            a helper switch, a helper number).
+            A key whose KI_* macro also stands outside its read sites and
+            outside the known non-reading uses (writers, the test door, name
+            comparisons, the store move's lists, the settings panel's kset
+            plumbing) has a reader the check does not see: NOT CHECKED.
+
 It intentionally focuses on string-literal keys in the global sections used by
 kitty.ini, not on per-session registry/portable settings.
 """
@@ -70,7 +137,13 @@ FEATURES = ROOT / "FEATURES.md"
 DOC_BASELINE = ROOT / "tools" / "kitty-ini-doc-baseline.txt"
 KEYS_BASELINE = ROOT / "docs" / "kitty-ini-keys-baseline.txt"
 # Keys removed on purpose (check 7): (section, key) -> the release and reason.
-RETIRED_KEYS: dict[tuple[str, str], str] = {}
+RETIRED_KEYS: dict[tuple[str, str], str] = {
+    # kageant reads only the ...2 names (kitty/kitty_inikeys.h). The example
+    # listed the old names, which nothing has read since the column format
+    # changed. A kitty.ini that holds them loses nothing.
+    ("Agent", "keylistcolumns"): "replaced by keylistcolumns2",
+    ("Agent", "agentlogcolumns"): "replaced by agentlogcolumns2",
+}
 TEMPLATE = ROOT / "kitty" / "kitty_ini.h"
 # Every section kitty.ini has. It used to be four of these, which meant the
 # [Print], [Launcher] and [FontFallback] keys - 14 of them - were documented
@@ -104,6 +177,7 @@ ALLOW_TEMPLATE_UNREAD = {
     #   kageant_policy_get(KI_AGENT_BLOCKIPCADD, ...)    kitty/kitty_kageant_settings.c
     #   snprintf(key, ..., "startupkey%d", i)            kitty/kitty_pageant.c
     #   kageant_setting_str_get(KI_AGENT_KEYLISTGEOMETRY, ...)  windows/pageant.c
+    #   kageant_setting_str_dup(KI_AGENT_KEYLISTCOLUMNS2, ...)  windows/pageant.c
     ("Agent", "blockipcadd"),
     ("Agent", "blockipcremove"),
     ("Agent", "allowipclock"),
@@ -113,9 +187,9 @@ ALLOW_TEMPLATE_UNREAD = {
     ("Agent", "allowwmcopydata"),
     ("Agent", "leavepageantwindow"),
     ("Agent", "keylistgeometry"),
-    ("Agent", "keylistcolumns"),
+    ("Agent", "keylistcolumns2"),
     ("Agent", "agentloggeometry"),
-    ("Agent", "agentlogcolumns"),
+    ("Agent", "agentlogcolumns2"),
     ("Agent", "startupkey1"),
     #   snprintf(key, ..., "%s%d", KI_AGENT_FORWARDTARGET, i)  kitty/kitty_pageant.c
     ("Agent", "forwardtarget1"),
@@ -434,6 +508,1368 @@ def write_keys_baseline(release: str, example: Path) -> int:
     return 0
 
 
+# ---- check 8: the values shown are the built-in defaults ---------------------
+
+KSET_FILE = ROOT / "kitty" / "kitty_config_shared.c"
+PARAMS_FILE = ROOT / "kitty" / "kitty_params.c"
+# kset_keys[] fields in declaration order (struct kset_key). A row may stop
+# early. C fills the rest with zero.
+KSET_FIELDS = ("section", "key", "kind", "file_only", "get", "set", "var",
+               "min", "max", "dflt", "get_str", "set_str", "choices", "nchoices")
+INIP_IGNORE = "IGN"
+
+
+def strip_c_comments(text: str) -> str:
+    """Comments blanked out, line ends kept: offsets still map to lines."""
+    def blank(m: re.Match) -> str:
+        return re.sub(r"[^\n]", " ", m.group(0))
+    return re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'',
+                  lambda m: m.group(0) if m.group(0)[0] in "\"'" else blank(m),
+                  text, flags=re.S)
+
+
+def line_of(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def split_top(s: str) -> list[str]:
+    """Split at commas outside (), {}."""
+    out, depth, cur = [], 0, []
+    for ch in s:
+        if ch in "({":
+            depth += 1
+        elif ch in ")}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    if "".join(cur).strip():
+        out.append("".join(cur).strip())
+    return out
+
+
+class CSource:
+    """The kitty/ and windows/ C sources plus the headers the constants
+    come from, read once."""
+
+    def __init__(self) -> None:
+        self.files = sorted(list((ROOT / "kitty").glob("*.c")) +
+                            list((ROOT / "windows").glob("*.c")))
+        self.text = {p: strip_c_comments(read_text(p)) for p in self.files}
+        self.macros = inikey_macros()
+        self.symbols = self._symbols()
+
+    def _symbols(self) -> dict[str, int]:
+        """#define NAME <int> and enum members of kitty/, windows/, putty.h."""
+        syms: dict[str, int] = {}
+        heads = (list((ROOT / "kitty").glob("*.h")) + list((ROOT / "windows").glob("*.h"))
+                 + [ROOT / "putty.h"])
+        for p in heads:
+            if not p.exists():
+                continue
+            t = strip_c_comments(read_text(p))
+            for name, val in re.findall(r"#define\s+(\w+)\s+\(?\s*(-?\d+)\s*\)?\s*$", t, re.M):
+                syms.setdefault(name, int(val))
+            for body in re.findall(r"\benum\b[^{;]*\{([^}]*)\}", t):
+                n = 0
+                for item in split_top(body):
+                    m = re.match(r"(\w+)\s*(?:=\s*(.+))?$", item.strip(), re.S)
+                    if not m:
+                        break
+                    if m.group(2) is not None:
+                        v = self._eval(m.group(2), syms)
+                        if v is None:
+                            break
+                        n = v
+                    syms.setdefault(m.group(1), n)
+                    n += 1
+        return syms
+
+    @staticmethod
+    def _eval(expr: str, syms: dict[str, int]) -> int | None:
+        e = re.sub(r"\s+", "", expr).strip("()")
+        neg = e.startswith("-")
+        e = e.lstrip("-")
+        if re.fullmatch(r"\d+", e):
+            v = int(e)
+        elif e in ("true", "TRUE"):
+            v = 1
+        elif e in ("false", "FALSE"):
+            v = 0
+        elif e in syms:
+            v = syms[e]
+        else:
+            return None
+        return -v if neg else v
+
+    def eval(self, expr: str) -> int | None:
+        return self._eval(expr, self.symbols)
+
+    def _declarations(self):
+        """name -> [(expr, 'file:line')] of every `[static] int NAME = EXPR ;`
+        and of every file-scope `[static] int NAME ;` (static storage: C
+        starts it at 0), read once."""
+        if "_decl" not in self.__dict__:
+            init, zero = {}, {}
+            typ = r"(?:static\s+)?(?:volatile\s+)?(?:int|BOOL|bool|unsigned(?:\s+int)?)\s+"
+            ipat = re.compile(r"^[ \t]*" + typ + r"(\w+)\s*=\s*([^;,{]+?)\s*;", re.M)
+            zpat = re.compile(r"^" + typ + r"(\w+)\s*;", re.M)
+            for p, t in self.text.items():
+                rel = p.relative_to(ROOT).as_posix()
+                for m in ipat.finditer(t):
+                    init.setdefault(m.group(1), []).append((m.group(2), f"{rel}:{line_of(t, m.start())}"))
+                for m in zpat.finditer(t):
+                    zero.setdefault(m.group(1), []).append(
+                        ("0", f"{rel}:{line_of(t, m.start())}, static storage without an initializer"))
+            self.__dict__["_decl"] = (init, zero)
+        return self.__dict__["_decl"]
+
+    def initializer(self, var: str):
+        """(expr, 'file:line') of `[static] int VAR = EXPR ;`, or a reason."""
+        init, zero = self._declarations()
+        hits = list(init.get(var, [])) or list(zero.get(var, []))
+        if not hits:
+            return None, f"no initializer of {var}"
+        if len({re.sub(r'\s+', '', h[0]) for h in hits}) > 1:
+            return None, f"{var} has {len(hits)} differing initializers"
+        return hits[0], None
+
+    def getter_target(self, func: str, depth: int = 0) -> str | None:
+        """The variable a getter returns when its body is `return X ;`, one
+        call deep `return f() ;` followed too."""
+        pat = re.compile(r"\b(?:int|bool|BOOL)\s+" + re.escape(func) +
+                         r"\s*\(\s*(?:void)?\s*\)\s*\{\s*return\s+(\w+)\s*(\(\s*\))?\s*;\s*\}")
+        for t in self.text.values():
+            m = pat.search(t)
+            if m:
+                if m.group(2):
+                    return self.getter_target(m.group(1), depth + 1) if depth < 2 else None
+                return m.group(1)
+        return None
+
+    def setter_target(self, func: str) -> str | None:
+        """The variable a setter stores into when its body is `X = arg ;` or
+        `X = arg ? 1 : 0 ;` (see setter_normalizes)."""
+        pat = re.compile(r"\bvoid\s+" + re.escape(func) +
+                         r"\s*\(\s*(?:const\s+)?int\s+(\w+)\s*\)\s*\{\s*(\w+)\s*=\s*\1\s*"
+                         r"(?:\?\s*1\s*:\s*0\s*)?;\s*\}")
+        for t in self.text.values():
+            m = pat.search(t)
+            if m:
+                return m.group(2)
+        return None
+
+    def setter_normalizes(self, func: str) -> bool:
+        """The setter stores `arg ? 1 : 0`, not arg."""
+        pat = re.compile(r"\bvoid\s+" + re.escape(func) + r"\s*\(\s*(?:const\s+)?int\s+(\w+)\s*\)"
+                         r"\s*\{\s*\w+\s*=\s*\1\s*\?\s*1\s*:\s*0\s*;\s*\}")
+        return any(pat.search(t) for t in self.text.values())
+
+    def functions(self, p: Path) -> list[tuple[str, int, int, int]]:
+        """(name, head start, body start, body end) of every function of a file."""
+        cache = self.__dict__.setdefault("_funcs", {})
+        if p not in cache:
+            # braces counted with string and character literals blanked
+            t = re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'',
+                       lambda m: m.group(0)[0] + " " * (len(m.group(0)) - 2) + m.group(0)[0],
+                       self.text[p])
+            out = []
+            for m in re.finditer(r"^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\([^;{}()]*(?:\([^;{}()]*\)[^;{}()]*)*\)\s*\{",
+                                 t, re.M):
+                if m.group(1) in ("if", "while", "for", "switch", "return", "sizeof"):
+                    continue
+                depth, end = 0, None
+                for i in range(m.end() - 1, len(t)):
+                    if t[i] == "{":
+                        depth += 1
+                    elif t[i] == "}":
+                        depth -= 1
+                        if depth == 0:
+                            end = i
+                            break
+                if end is not None:
+                    out.append((m.group(1), m.start(), m.end(), end))
+            cache[p] = out
+        return cache[p]
+
+    def enclosing(self, p: Path, pos: int):
+        """(name, body start, body end) of the function holding pos, or None."""
+        for name, head, body, end in self.functions(p):
+            if body <= pos <= end:
+                return name, body, end
+        return None
+
+    def function_body(self, name: str):
+        """(path, body start, body end) of the one definition of a function."""
+        hits = [(p, b, e) for p in self.files for n, _, b, e in self.functions(p) if n == name]
+        return hits[0] if len(hits) == 1 else None
+
+    def string_macro(self, name: str) -> str | None:
+        """#define NAME "text" of kitty/ and windows/, headers and sources. A
+        name defined twice with different texts counts as not found."""
+        if "_strmac" not in self.__dict__:
+            d: dict[str, set[str]] = {}
+            texts = [read_text(p) for p in list((ROOT / "kitty").glob("*.h")) +
+                     list((ROOT / "windows").glob("*.h"))] + list(self.text.values())
+            for t in texts:
+                for n, v in re.findall(r'#define\s+(\w+)\s+"((?:[^"\\]|\\.)*)"\s*$', t, re.M):
+                    d.setdefault(n, set()).add(v)
+            self.__dict__["_strmac"] = {n: v.pop() for n, v in d.items() if len(v) == 1}
+        return self.__dict__["_strmac"].get(name)
+
+    def section_name(self, tok: str) -> str:
+        tok = tok.strip()
+        if tok == "INIT_SECTION":
+            return self.macros.get("KI_SECTION_KITTY", "KiTTY")
+        return self.macros.get(tok, tok.strip('"'))
+
+
+def kset_choice_tables(src: CSource) -> dict[str, list[tuple[str, str]]]:
+    """kset_choice arrays: name -> [(stored, value expr)]."""
+    t = src.text[KSET_FILE]
+    out = {}
+    for m in re.finditer(r"struct\s+kset_choice\s+(\w+)\s*\[\s*\]\s*=\s*\{(.*?)\}\s*;", t, re.S):
+        rows = re.findall(r'\{\s*[^,{}]+,\s*"([^"]*)"\s*,\s*([^}]+?)\s*\}', m.group(2) + "}")
+        out[m.group(1)] = rows
+    return out
+
+
+def kset_rows(src: CSource) -> list[dict]:
+    t = src.text[KSET_FILE]
+    m = re.search(r"struct\s+kset_key\s+kset_keys\s*\[\s*\]\s*=\s*\{", t)
+    if not m:
+        raise SystemExit(f"check-kitty-ini-example: no kset_keys[] in {KSET_FILE}")
+    rows, depth, start = [], 0, None
+    for i in range(m.end(), len(t)):
+        ch = t[i]
+        if ch == "{":
+            depth += 1
+            if depth == 1:
+                start = i
+        elif ch == "}":
+            if depth == 0:
+                break
+            depth -= 1
+            if depth == 0:
+                f = split_top(t[start + 1:i])
+                f += ["0"] * (len(KSET_FIELDS) - len(f))
+                row = dict(zip(KSET_FIELDS, f))
+                row["section"] = src.section_name(row["section"])
+                row["key"] = src.macros.get(row["key"], row["key"].strip('"'))
+                row["line"] = line_of(t, start)
+                rows.append(row)
+    return rows
+
+
+def inip_rows(src: CSource) -> list[dict]:
+    t = src.text[PARAMS_FILE]
+    a = re.search(r"\bIniParam\s+ini_params\s*\[\s*\]\s*=\s*\{", t)
+    if not a:
+        raise SystemExit(f"check-kitty-ini-example: no ini_params[] in {PARAMS_FILE}")
+    end = re.compile(r"\}\s*;").search(t, a.end()).start()
+    rows = []
+    for m in re.finditer(r"\bINIP_(KW|NUM)\s*\(([^()]*)\)", t[:end]):
+        if m.start() < a.end():
+            continue
+        f = split_top(m.group(2))
+        sec, key = src.section_name(f[0]), src.macros.get(f[2], f[2].strip('"'))
+        if m.group(1) == "KW":
+            row = dict(kind="KW", yes=f[3], no=f[4], other=f[5], var=f[6], setter=f[7])
+        else:
+            row = dict(kind="NUM", min=f[3], var=f[4], setter=f[5])
+        row.update(section=sec, key=key, line=line_of(t, m.start()))
+        rows.append(row)
+    return rows
+
+
+def is_null(tok: str) -> bool:
+    return tok.strip() in ("NULL", "0", "")
+
+
+def resolve_kset(row: dict, src: CSource, choices: dict) -> dict:
+    """{'value': ini spelling, 'source': kind + file:line, 'how': var/getter/dflt}
+    or {'reason': why not}."""
+    kind = row["kind"]
+    if kind in ("KSET_TEXT", "KSET_MULTITEXT", "KSET_FILE"):
+        return {"reason": "text value: no literal default resolved"}
+    here = f"{KSET_FILE.relative_to(ROOT).as_posix()}:{row['line']}"
+    expr = None
+    if not is_null(row["var"]):
+        var = row["var"].lstrip("&").strip()
+        hit, why = src.initializer(var)
+        if not hit:
+            return {"reason": f"var: {why}"}
+        expr, where, how = hit[0], f"{var} = {hit[0]} ({hit[1]})", "var"
+    elif not is_null(row["get"]):
+        var = src.getter_target(row["get"])
+        if var:
+            hit, why = src.initializer(var)
+            if not hit:
+                return {"reason": f"getter {row['get']}: {why}"}
+            expr, where, how = hit[0], f"{row['get']} -> {var} = {hit[0]} ({hit[1]})", "getter"
+        else:
+            expr, where, how = row["dflt"], f"dflt {row['dflt']}, getter {row['get']} not a plain variable ({here})", "dflt"
+    else:
+        expr, where, how = row["dflt"], f"dflt {row['dflt']} ({here})", "dflt"
+    v = src.eval(expr)
+    if kind == "KSET_CHOICE":
+        tab = choices.get(row["choices"].strip())
+        if tab is None:
+            return {"reason": f"choice table {row['choices']} not found"}
+        for stored, cval in tab:
+            cv = src.eval(cval)
+            if (v is not None and cv == v) or re.sub(r"\s+", "", cval) == re.sub(r"\s+", "", expr):
+                return {"value": stored, "source": where, "how": how}
+        return {"reason": f"default {expr} is none of {row['choices']}"}
+    if v is None:
+        return {"reason": f"default {expr} not a resolvable number"}
+    if kind in ("KSET_INT", "KSET_SECS"):
+        # kset_get_int: a var below the floor (-1 = unset) shows as the floor
+        mn = src.eval(row["min"])
+        if how == "var" and mn is not None and v < mn:
+            where += f", below the floor {mn}, shown as {mn}"
+            v = mn
+    if kind == "KSET_BOOL":
+        return {"value": "yes" if v else "no", "source": where, "how": how, "num": v}
+    if kind == "KSET_INT":
+        return {"value": str(v), "source": where, "how": how, "num": v}
+    if kind == "KSET_SECS":
+        # stored as seconds (kitty_kset_handler: "%g" of ms / 1000), held in ms
+        return {"value": "%g" % (v / 1000.0), "source": where, "how": how, "ms": v}
+    return {"reason": f"kind {kind} not compared"}
+
+
+def kset_matches(res: dict, kind: str, shown: str) -> bool:
+    s = shown.strip()
+    if kind == "KSET_BOOL":
+        # kset_get_int and load_ini_params: yes/no, case-blind. Any other
+        # word is not a boolean spelling.
+        return s.lower() == res["value"]
+    if kind == "KSET_INT":
+        return re.fullmatch(r"-?\d+", s) is not None and int(s) == res["num"]
+    if kind == "KSET_SECS":
+        try:
+            return int(float(s) * 1000.0 + 0.5) == res["ms"]
+        except ValueError:
+            return False
+    # KSET_CHOICE: the stored word, matched with stricmp
+    return s.lower() == res["value"].lower()
+
+
+def resolve_inip(row: dict, src: CSource) -> dict:
+    """An ini_params[] row: the target variable's initializer."""
+    here = f"{PARAMS_FILE.relative_to(ROOT).as_posix()}:{row['line']}"
+    if not is_null(row["var"]):
+        var = row["var"].lstrip("&").strip()
+    else:
+        var = src.setter_target(row["setter"])
+        if not var:
+            return {"reason": "ini_params setter is not one plain assignment",
+                    "detail": row["setter"]}
+    hit, why = src.initializer(var)
+    if not hit:
+        return {"reason": f"ini_params: {why}"}
+    v = src.eval(hit[0])
+    if v is None:
+        return {"reason": f"ini_params: {var} = {hit[0]} not a number"}
+    norm = is_null(row["var"]) and src.setter_normalizes(row["setter"])
+    return {"num": v, "how": "ini_params", "norm": norm,
+            "source": f"ini_params {here} -> {var} = {hit[0]} ({hit[1]})"}
+
+
+def inip_matches(res: dict, row: dict, shown: str, src: CSource) -> bool:
+    """What load_ini_params() makes of the shown value equals the default.
+    A keyword the row ignores (IGN) leaves the default: that matches."""
+    s = shown.strip()
+    if row["kind"] == "NUM":
+        m = re.match(r"\s*[-+]?\d+", s)       # atoi
+        v = int(m.group(0)) if m else 0
+        mn = None if row["min"] == INIP_IGNORE else src.eval(row["min"])
+        if mn is not None and v < mn:
+            v = mn
+        return v == res["num"]
+    tok = row["yes"] if s.lower() == "yes" else row["no"] if s.lower() == "no" else row["other"]
+    if tok.strip() == INIP_IGNORE:
+        return True
+    v = src.eval(tok)
+    if res.get("norm") and v is not None:
+        v = 1 if v else 0             # the setter stores `arg ? 1 : 0`
+    return v == res["num"]
+
+
+def inip_ignored(row: dict, shown: str) -> bool:
+    """The KW row ignores the shown word: load_ini_params() leaves the
+    default, whatever it is."""
+    if row["kind"] != "KW":
+        return False
+    s = shown.strip().lower()
+    tok = row["yes"] if s == "yes" else row["no"] if s == "no" else row["other"]
+    return tok.strip() == INIP_IGNORE
+
+
+def inip_word(res: dict, row: dict, src: CSource) -> str:
+    """The default of an ini_params[] row as the ini spells it."""
+    if row["kind"] == "NUM":
+        return str(res["num"])
+    for word in ("yes", "no"):
+        tok = row[word].strip()
+        if tok != INIP_IGNORE and src.eval(tok) == res["num"]:
+            return word
+    if row["other"].strip() != INIP_IGNORE and src.eval(row["other"]) == res["num"]:
+        return "a word other than yes or no"
+    return f"{res['num']} (no keyword stores it)"
+
+
+# ---- check 8, keys outside kset_keys[] and ini_params[] ----------------------
+
+SC_FILE = ROOT / "kitty" / "kitty_shortcuts.c"
+SC_MODS = ("CONTROLKEY", "ALTKEY", "ALTGRKEY", "SHIFTKEY", "WINKEY")
+# Readers that return the same for an empty value as for no value, with the
+# code that makes it so (checked at run time: a reader whose code no longer
+# matches drops out). A shown `;key=` that only these read is the key unset:
+# the default, whatever the caller makes of it.
+EMPTY_IS_UNSET = {
+    "ReadParameterN": ("kitty/kitty_params.c",
+                       r"\bint\s+set\s*=\s*v\s*\[\s*0\s*\]\s*!=\s*'\\0'"),
+    "ReadParameterDup": ("kitty/kitty_params.c",
+                         r'char\s*\*\s*ReadParameterDup\s*\([^)]*\)\s*\{[^}]*'
+                         r'return\s+v\s*\?\s*v\s*:\s*dupstr\s*\(\s*""\s*\)'),
+    "kitty_settings_ini_dup": ("kitty/kitty_globalsettings.c",
+                               r"\bif\s*\(\s*m\s*&&\s*!\s*m\s*\[\s*0\s*\]\s*\)"),
+    "kageant_ini_read_dup": ("kitty/kitty_kageant_settings.c",
+                             r"return\s+kitty_settings_ini_dup\s*\(\s*KI_SECTION_AGENT"),
+    "kageant_setting_str_dup": ("kitty/kitty_kageant_settings.c",
+                                r"\*\s*ini\s*=\s*kageant_ini_read_dup\s*\(\s*inikey\s*\)"),
+    "ShortcutsIniDup": ("kitty/kitty_shortcuts.c",
+                        r"char\s*\*\s*ShortcutsIniDup\s*\([^)]*\)\s*\{[^}]*"
+                        r'return\s+v\s*\?\s*v\s*:\s*dupstr\s*\(\s*""\s*\)'),
+}
+# The readers a read site is found through. Position of the section argument
+# (None: the section is implied by the reader).
+SITE_READERS = {
+    "ReadParameterN": 0, "ReadParameterDup": 0, "readINI": 1, "kitty_read_ini_dup": 1,
+    "kitty_inifile_read": 0, "kitty_inifile_read_dup": 0, "kitty_settings_ini_dup": 0,
+    "kitty_console_global_read": None, "ShortcutsIniDup": None,
+    "kageant_ini_read_dup": None, "kageant_setting_str_dup": None,
+    "kageant_bool_get": None, "kageant_policy_get": None, "kageant_policy_get_def": None,
+    "kageant_policy_read": None, "kageant_int_setting": None,
+}
+IMPLIED_SECTION = {"kitty_console_global_read": "KiTTY", "ShortcutsIniDup": "Shortcuts"}
+
+
+def empty_is_unset(src: CSource) -> set[str]:
+    out = set()
+    for name, (rel, pat) in EMPTY_IS_UNSET.items():
+        p = ROOT / rel
+        if p in src.text and re.search(pat, src.text[p], re.S):
+            out.add(name)
+    return out
+
+
+def call_args(t: str, open_paren: int):
+    """(top-level arguments, index after the closing paren) of a call."""
+    depth = 0
+    for i in range(open_paren, len(t)):
+        if t[i] == "(":
+            depth += 1
+        elif t[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return split_top(t[open_paren + 1:i]), i + 1
+    return None, open_paren
+
+
+def key_tokens(src: CSource, key: str) -> set[str]:
+    """The KI_* macros spelling the key exactly (case-blind, as Windows reads
+    ini keys)."""
+    return {m for m, v in src.macros.items() if v.lower() == key.lower()}
+
+
+def reader_calls(src: CSource) -> dict[str, list[dict]]:
+    """Every SITE_READERS call of the sources, read once: key (lower case,
+    the KI_* macro expanded) -> calls with their section."""
+    if "_calls" not in src.__dict__:
+        idx: dict[str, list[dict]] = {}
+        pat = re.compile(r"\b(" + "|".join(SITE_READERS) + r")\s*\(")
+        for p, t in src.text.items():
+            for m in pat.finditer(t):
+                reader = m.group(1)
+                args, end = call_args(t, m.end() - 1)
+                sec_at = SITE_READERS[reader]
+                kat = 0 if sec_at is None else sec_at + 1
+                if not args or len(args) <= kat:
+                    continue
+                a = args[kat].strip()
+                key = src.macros.get(a) or (a.strip('"') if a.startswith('"') else None)
+                if not key:
+                    continue
+                if sec_at is None:
+                    sec = "Agent" if reader.startswith("kageant_") else IMPLIED_SECTION[reader]
+                else:
+                    sec = src.section_name(args[sec_at])
+                idx.setdefault(key.lower(), []).append(
+                    dict(reader=reader, args=args, path=p, pos=m.start(), end=end, section=sec,
+                         where=f"{p.relative_to(ROOT).as_posix()}:{line_of(t, m.start())}"))
+        src.__dict__["_calls"] = idx
+    return src.__dict__["_calls"]
+
+
+def read_sites(src: CSource, section: str, key: str) -> list[dict]:
+    """Every call of a SITE_READERS reader that reads this section and key."""
+    return [s for s in reader_calls(src).get(key.lower(), []) if s["section"] == section]
+
+
+# Calls that carry a key's macro without reading a value with a default:
+# writers, deleters, the test builds' settings door, key-name comparisons.
+NON_READING = {
+    "WriteParameter", "WriteParameterNoReport", "writeINI", "delINI", "kitty_inifile_write",
+    "kitty_settings_file_write", "kitty_settings_file_del", "RegDeleteValue",
+    "kageant_setting_write", "kageant_setting_str_set", "kageant_policy_set",
+    "KTS_PARAM", "KTS_GET", "KTS_CONSOLE",
+    "strcmp", "stricmp", "_stricmp", "strcasecmp",
+}
+# The [KiTTY] settings panel's plumbing of a kset_keys[] row: it reads through
+# kset_read_dup (kitty_config_shared.c), ReadParameterDup for a row that is not
+# file_only.
+KSET_PLUMBING = {"KSET", "kset_find", "KSET_FILESEL", "KSET_TEXTBOX"}
+
+
+def call_around(t: str, pos: int) -> str | None:
+    """The innermost call whose argument list holds pos, None outside one."""
+    depth = 0
+    for i in range(pos - 1, max(-1, pos - 600), -1):
+        ch = t[i]
+        if ch == ")":
+            depth += 1
+        elif ch == "(":
+            if depth == 0:
+                m = re.search(r"(\w+)\s*$", t[max(0, i - 60):i])
+                return m.group(1) if m else None
+            depth -= 1
+        elif ch in ";{}" and depth == 0:
+            return None
+    return None
+
+
+def unmodelled_uses(src: CSource, key: str, sites: list[dict], kset_row: dict | None = None) -> list[str]:
+    """Uses of the key's macro that are no modelled read site and no known
+    non-reading use: a reader whose default is not seen."""
+    toks = key_tokens(src, key)
+    spans = {(s["path"], s["pos"], s["end"]) for s in sites}
+    sm = ROOT / "kitty" / "kitty_storemove.c"
+    ksm = None
+    if sm in src.text:
+        m = re.search(r"\bksm_section_keys\s*\[\s*\]\s*=\s*\{", src.text[sm])
+        e = re.compile(r"\}\s*;").search(src.text[sm], m.end()) if m else None
+        ksm = (m.start(), e.end()) if m and e else None
+    kset_span = None
+    if kset_row is not None:
+        t = src.text[KSET_FILE]
+        m = re.search(r"struct\s+kset_key\s+kset_keys\s*\[\s*\]\s*=\s*\{", t)
+        e = re.compile(r"\}\s*;").search(t, m.end()) if m else None
+        kset_span = (m.start(), e.end()) if m and e else None
+    if "_tokpos" not in src.__dict__:
+        idx: dict[str, list] = {}
+        for p, t in src.text.items():
+            for m in re.finditer(r"\bKI_\w+\b", t):
+                idx.setdefault(m.group(0), []).append((p, m.start()))
+        src.__dict__["_tokpos"] = idx
+    out = []
+    for tok in toks:
+        for p, pos in src.__dict__["_tokpos"].get(tok, []):
+            t = src.text[p]
+            if any(pp == p and a <= pos <= b for pp, a, b in spans):
+                continue
+            call = call_around(t, pos)
+            if call in NON_READING:
+                continue
+            if kset_row is not None and kset_row["file_only"].strip() in ("false", "0") and (
+                    call in KSET_PLUMBING or
+                    (p == KSET_FILE and kset_span and kset_span[0] <= pos <= kset_span[1])):
+                continue
+            if p == sm:
+                enc = src.enclosing(p, pos)
+                if (enc and enc[0] == "ksm_layout_key") or (ksm and ksm[0] <= pos <= ksm[1]):
+                    continue        # where a store lives, or a hive value's section
+            out.append(f"{call or 'no call'} ({p.relative_to(ROOT).as_posix()}:{line_of(t, pos)})")
+    return out
+
+
+def other_uses(src: CSource, key: str) -> list[str]:
+    """Calls that carry the key's macro but are no reader of SITE_READERS."""
+    toks = key_tokens(src, key)
+    out = []
+    for p, t in src.text.items():
+        for tok in toks:
+            for m in re.finditer(r"\b(\w+)\s*\([^;()]*\b" + re.escape(tok) + r"\b", t):
+                if m.group(1) not in SITE_READERS and m.group(1) not in out:
+                    out.append(f"{m.group(1)} ({p.relative_to(ROOT).as_posix()}:{line_of(t, m.start())})")
+    return out
+
+
+# A site resolution: {"kind": "word" | "num" | "text" | "notword", "dflt": the
+# default in the kind's terms, "spell": its ini spelling, "words": word -> value
+# for "word", "where": file:line} or {"reason": why not}.
+
+def word_value(res: dict, shown: str):
+    """What the site makes of the shown value, in the terms of res["dflt"].
+    None: the reader does not take the value (it fails)."""
+    s = shown.strip()
+    k = res["kind"]
+    if k == "word":
+        if s == "" and res.get("blank_unset"):
+            return res["dflt"]        # no word matches: the reader keeps its fallback
+        for w, v in res["words"].items():
+            if w.lower() == s.lower():
+                return v
+        if res.get("digits") and re.fullmatch(r"\d+", s):
+            return int(s)
+        # a parse function's catch-all: any other word gives this value
+        return res.get("other")
+    if k == "num":
+        if not re.fullmatch(r"-?\d+", s):
+            return None
+        v = int(s)
+        if "lo" in res and not (res["lo"] <= v <= res["hi"]):
+            return None
+        return v
+    if k == "notword":
+        # the state the reader keeps unless the value is one of these words
+        return "off" if s.lower() in {w.lower() for w in res["words"]} else "on"
+    return s                          # text, compared as written
+
+
+def spell_of(res: dict) -> str:
+    k = res["kind"]
+    if k == "word":
+        ws = [w for w, v in res["words"].items() if v == res["dflt"]]
+        if not ws and res.get("other") is not None and res["other"] == res["dflt"]:
+            return "any word but " + "/".join(res["words"])
+        if not ws and res.get("digits") and isinstance(res["dflt"], int):
+            return str(res["dflt"])
+        if not ws and res.get("blank_unset"):
+            return f'"" (unset: {res["dflt"]}, no word stores it)'
+        return ws[0] if ws else f"{res['dflt']} (no word stores it)"
+    if k == "notword":
+        return "any value but " + "/".join(res["words"])
+    if k == "text":
+        return f'"{res["dflt"]}"'
+    return str(res["dflt"])
+
+
+def words_in(body: str, var: str | None = None) -> dict[str, object]:
+    """`!stricmp(buf, "w")) X = V ;` pairs of a reader body: word -> value.
+    `||` lists of words share the value."""
+    out: dict[str, object] = {}
+    for cond, val in re.findall(r"if\s*\(((?:\s*\|\|\s*|\s*!\s*_?stricmp\s*\(\s*\w+\s*,\s*\"[^\"]*\"\s*\))+)\)"
+                                r"\s*(?:\w+\s*=\s*|return\s+)([^;]+?)\s*;", body):
+        for w in re.findall(r'stricmp\s*\(\s*\w+\s*,\s*"([^"]*)"\s*\)', cond):
+            out.setdefault(w, val.strip())
+    return out
+
+
+def agent_policy_default(src: CSource):
+    """kageant_policy_get(K, reg): the def its body hands to _def."""
+    fb = src.function_body("kageant_policy_get")
+    if not fb:
+        return None, "kageant_policy_get not found once"
+    p, b, e = fb
+    m = re.search(r"return\s+kageant_policy_get_def\s*\(\s*\w+\s*,\s*\w+\s*,\s*([^)]+?)\s*\)\s*;",
+                  src.text[p][b:e])
+    if not m:
+        return None, "kageant_policy_get is no `return kageant_policy_get_def(..., D)`"
+    return m.group(1), f"{p.relative_to(ROOT).as_posix()}:{line_of(src.text[p], b + m.start())}"
+
+
+def helper_words(src: CSource, func: str):
+    """The yes/no words of a kageant boolean helper, from its body."""
+    fb = src.function_body(func)
+    if not fb:
+        return None
+    p, b, e = fb
+    ws = {w: src.eval(v) for w, v in words_in(src.text[p][b:e]).items()}
+    return ws if ws and None not in ws.values() else None
+
+
+def fallbacks(body: str) -> list[str]:
+    """The literal fallbacks of a reader body: `: D` before `)` or `;`, and a
+    closing `return D ;`."""
+    out = re.findall(r":\s*(-?\d+|[A-Z][A-Z0-9_]*)\s*\)*\s*;", body)
+    out += re.findall(r":\s*(-?\d+|[A-Z][A-Z0-9_]*)\s*\)", body)
+    m = re.search(r"return\s+(-?\d+|[A-Z][A-Z0-9_]*)\s*;\s*$", body)
+    if m:
+        out.append(m.group(1))
+    return out
+
+
+def parser_words(src: CSource, func: str):
+    """A parse function `int f(const char *t)`: word -> value from its
+    `if (!stricmp(t, "w") ...) return V ;` lines, the value of any other word
+    (a closing `return V ;`), and whether plain digits are seconds (strtol with
+    no unit = 1)."""
+    fb = src.function_body(func)
+    if not fb:
+        return None
+    p, b, e = fb
+    body = src.text[p][b:e]
+    ws = {w: src.eval(v) for w, v in words_in(body).items()}
+    if None in ws.values():
+        return None
+    digits = bool(re.search(r"\bstrtol\s*\(", body) and
+                  re.search(r"case\s*'\\0'\s*:[^;]*?unit\s*=\s*1\s*;", body))
+    other = None
+    if not digits:
+        m = re.search(r"return\s+(-?\d+|[A-Z][A-Z0-9_]*)\s*;\s*$", body)
+        other = src.eval(m.group(1)) if m else None
+    return ws, other, digits
+
+
+def resolve_agent_hand(site: dict, src: CSource) -> dict:
+    """kitty_inifile_read(KI_SECTION_AGENT, K, buf, ...) in a hand-written
+    reader: its words (or atoi, or a parse function) and its fallbacks. Every
+    fallback must agree. A reader with none hands its result to one caller
+    (`= f()`), whose fallbacks count."""
+    t = src.text[site["path"]]
+    enc = src.enclosing(site["path"], site["pos"])
+    if not enc:
+        return {"reason": "reader outside a function", "detail": site["where"]}
+    name, b, e = enc
+    body = t[b:e]
+    res: dict = {"where": f"{name} ({site['where']})"}
+    ws = words_in(body)
+    pm = re.search(r"=\s*(\w+)\s*\(\s*buf\s*\)", body)
+    if ws:
+        vals = {w: src.eval(v) for w, v in ws.items()}
+        if None in vals.values():
+            return {"reason": "a word of the reader stores no number", "detail": res["where"]}
+        # an empty value matches no word: the reader keeps its fallback
+        res.update(kind="word", words=vals, blank_unset=True)
+    elif pm and pm.group(1) == "atoi":
+        res.update(kind="num")
+    elif pm:
+        pw = parser_words(src, pm.group(1))
+        if not pw:
+            return {"reason": f"parse function {pm.group(1)} not read", "detail": res["where"]}
+        vals, other, digits = pw
+        res.update(kind="word", words=vals, digits=digits, other=other)
+        res["where"] += f", words of {pm.group(1)}"
+    else:
+        return {"reason": "reader takes neither words nor a number", "detail": res["where"]}
+    fbs = fallbacks(body)
+    if not fbs:
+        callers = [(p, n, cb, ce) for p in src.files for n, _, cb, ce in src.functions(p)
+                   if re.search(r"=\s*" + re.escape(name) + r"\s*\(\s*\)", src.text[p][cb:ce])]
+        if len(callers) != 1:
+            return {"reason": f"{name} has no fallback and not one caller", "detail": res["where"]}
+        p, n, cb, ce = callers[0]
+        fbs = fallbacks(src.text[p][cb:ce])
+        res["where"] += f", fallback in {n} ({p.relative_to(ROOT).as_posix()}:{line_of(src.text[p], cb)})"
+    vals = {src.eval(x) for x in fbs}
+    if not fbs or None in vals or len(vals) != 1:
+        return {"reason": "reader fallbacks unclear or differing",
+                "detail": f"{res['where']}: {', '.join(sorted(set(fbs)))}"}
+    res["dflt"] = vals.pop()
+    res["where"] += f", fallback {'/'.join(sorted(set(fbs)))}"
+    return res
+
+
+def resolve_agent_helper(site: dict, src: CSource) -> dict:
+    r, a = site["reader"], site["args"]
+    where = f"{r}({', '.join(a)}) ({site['where']})"
+    if r == "kageant_int_setting":
+        if len(a) != 5:
+            return {"reason": "kageant_int_setting without 5 arguments", "detail": site["where"]}
+        d, lo, hi = (src.eval(x) for x in a[2:5])
+        if None in (d, lo, hi):
+            return {"reason": "kageant_int_setting default or range not a number",
+                    "detail": where}
+        return {"kind": "num", "dflt": d, "lo": lo, "hi": hi, "where": where}
+    if r == "kageant_policy_get":
+        d, at = agent_policy_default(src)
+        if d is None:
+            return {"reason": at, "detail": site["where"]}
+        where += f", default {d} ({at})"
+        helper = "kageant_policy_read"
+    elif r in ("kageant_policy_get_def", "kageant_policy_read"):
+        d = a[2] if len(a) > 2 else None
+        helper = "kageant_policy_read"
+    else:
+        d = a[2] if len(a) > 2 else None
+        helper = r
+    v = src.eval(d) if d else None
+    ws = helper_words(src, helper)
+    if v is None or not ws:
+        return {"reason": f"{r}: default or words of {helper} not read", "detail": where}
+    return {"kind": "word", "words": ws, "dflt": v, "where": where, "blank_unset": True}
+
+
+def after(t: str, pos: int, n: int = 400) -> str:
+    return t[pos:pos + n]
+
+
+def block_after(t: str, pos: int) -> str | None:
+    """The `{ ... }` block opening right after pos (`) {`)."""
+    m = re.match(r"\s*\)\s*\{", t[pos:])
+    if not m:
+        return None
+    depth = 0
+    for i in range(pos + m.end() - 1, len(t)):
+        if t[i] == "{":
+            depth += 1
+        elif t[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return t[pos + m.end():i]
+    return None
+
+
+def local_init(body_before: str, var: str) -> str | None:
+    """The last `int ... var = X` of a function body before a point."""
+    hits = re.findall(r"\bint\s+(?:[^;]*?,\s*)?" + re.escape(var) + r"\s*=\s*(-?\w+)\s*[,;]", body_before)
+    return hits[-1] if hits else None
+
+
+def resolve_param_site(site: dict, src: CSource) -> dict:
+    """A ReadParameterN / ReadParameterDup site of [KiTTY], [ConfigBox],
+    [Launcher], [FontFallback] in one of the shapes below, or a reason."""
+    t = src.text[site["path"]]
+    a, pos, end = site["args"], site["pos"], site["end"]
+    w = site["where"]
+    enc = src.enclosing(site["path"], pos)
+    before = t[enc[1]:pos] if enc else ""
+    buf = a[2].strip() if len(a) > 2 else None
+    nxt = after(t, end)
+    if site["reader"] == "ReadParameterN" and buf:
+        eb = re.escape(buf)
+        # `Read(...) && !stricmp(buf, "W")`: on unless the value is W
+        m = re.match(r"\s*&&\s*!\s*_?stricmp\s*\(\s*" + eb + r'\s*,\s*"([^"]*)"\s*\)', nxt)
+        if m:
+            return {"kind": "notword", "words": [m.group(1)], "dflt": "on",
+                    "where": f"{w}: on unless {m.group(1)}"}
+        # `char buf[N] = "" ; Read(...) ; ... stricmp(buf, "W") != 0`
+        if re.search(r"\bchar\s+" + eb + r'\s*\[[^\]]*\]\s*=\s*""\s*;', before):
+            m = re.match(r"\s*;[^;]*?_?stricmp\s*\(\s*" + eb + r'\s*,\s*"([^"]*)"\s*\)\s*!=\s*0', nxt)
+            if m:
+                return {"kind": "notword", "words": [m.group(1)], "dflt": "on",
+                        "where": f"{w}: {buf} starts \"\", on unless {m.group(1)}"}
+        # `if (!Read(...)) return N ; return !(!stricmp(buf, "a") || ...) ;`
+        if re.search(r"if\s*\(\s*!\s*$", t[max(0, pos - 20):pos]):
+            m = re.match(r"\s*\)\s*return\s+(\d+)\s*;\s*return\s*!\s*\(([^;]*)\)\s*;", nxt)
+            if m and re.fullmatch(r"(?:\s*\|\|\s*|\s*!\s*_?stricmp\s*\(\s*" + eb + r'\s*,\s*"[^"]*"\s*\))+',
+                                  m.group(2)):
+                ws = re.findall(r'"([^"]*)"', m.group(2))
+                return {"kind": "notword", "words": ws, "dflt": "on" if int(m.group(1)) else "off",
+                        "where": f"{w}: unset returns {m.group(1)}, off for {'/'.join(ws)}"}
+            # `if (!Read(...)) return NULL ;`: unset is no value
+            if re.match(r"\s*\)\s*return\s+NULL\s*;", nxt):
+                return {"kind": "text", "dflt": "", "where": f"{w}: unset returns NULL"}
+            # `if (!Read(...)) return N ; ... return [(cast)] atoi(buf) ;`
+            m = re.match(r"\s*\)\s*return\s+(\d+)\s*;", nxt)
+            if m and enc and re.search(r"return\s+(?:\(\s*\w+(?:\s+\w+)?\s*\)\s*)?atoi\s*\(\s*" + eb + r"\s*\)\s*;",
+                                       t[end:enc[2]]):
+                return {"kind": "num", "dflt": int(m.group(1)), "where": f"{w}: unset returns {m.group(1)}"}
+        # `if (Read(...) && atoi(buf) >= 0) var = [(cast)] atoi(buf) ;`
+        m = re.match(r"\s*&&\s*atoi\s*\(\s*" + eb + r"\s*\)\s*>=\s*0\s*\)\s*(\w+)\s*=\s*"
+                     r"(?:\(\s*\w+(?:\s+\w+)?\s*\)\s*)?atoi\s*\(\s*" + eb + r"\s*\)\s*;", nxt)
+        if m:
+            d = local_init(before, m.group(1))
+            if d is None or src.eval(d) is None:
+                return {"reason": f"atoi into {m.group(1)}: no local initializer", "detail": w}
+            return {"kind": "num", "dflt": src.eval(d), "where": f"{w}: int {m.group(1)} = {d}"}
+        # `if (Read(...)) var = atoi(buf) ;`
+        m = re.match(r"\s*\)\s*(\w+)\s*=\s*atoi\s*\(\s*" + eb + r"\s*\)\s*;", nxt)
+        if m:
+            var = m.group(1)
+            rest = nxt[m.end():]
+            r = re.match(r"\s*return\s+" + var + r"\s*>\s*0\s*\?\s*" + var + r"\s*:\s*(\w+)\s*;", rest)
+            if r:
+                d, how = r.group(1), f"`return {var} > 0 ? {var} : {r.group(1)}`"
+            else:
+                d = local_init(before, var)
+                how = f"int {var} = {d}"
+                if d is None:
+                    hit, why = src.initializer(var)
+                    if not hit:
+                        return {"reason": f"atoi into {var}: {why}", "detail": w}
+                    d, how = hit[0], f"{var} = {hit[0]} ({hit[1]})"
+            v = src.eval(d)
+            if v is None:
+                return {"reason": f"atoi into {var}: default {d} not a number", "detail": w}
+            return {"kind": "num", "dflt": v, "where": f"{w}: {how}"}
+        blk = block_after(t, end)
+        if blk is not None:
+            # `v = D ; if (Read(...)) { v = parse(buf) ; if (v < 0) v = D ; }`
+            m = re.match(r"\s*(\w+)\s*=\s*(\w+)\s*\(\s*" + eb + r"\s*\)\s*;"
+                         r"\s*if\s*\(\s*\1\s*<\s*0\s*\)\s*\1\s*=\s*(\w+)\s*;\s*$", blk)
+            if m and m.group(2) != "atoi":
+                var, parser, back = m.groups()
+                pre = re.findall(r"\b" + var + r"\s*=\s*(\w+)\s*;", before)
+                pw = parser_words(src, parser)
+                if pre and pw and src.eval(pre[-1]) is not None and src.eval(pre[-1]) == src.eval(back):
+                    return {"kind": "word", "words": pw[0], "dflt": src.eval(pre[-1]),
+                            "where": f"{w}: {var} = {pre[-1]}, words of {parser}"}
+            # `{ int s = atoi(buf) ; ... if (s > 0) VAR = ... }`
+            m = re.search(r"\bint\s+(\w+)\s*=\s*atoi\s*\(\s*" + eb + r"\s*\)\s*;", blk)
+            if m:
+                g = re.search(r"if\s*\(\s*" + m.group(1) + r"\s*>\s*0\s*\)\s*(\w+)\s*=", blk)
+                if g:
+                    hit, why = src.initializer(g.group(1))
+                    if not hit or src.eval(hit[0]) is None:
+                        return {"reason": f"atoi into {g.group(1)}: {why or 'not a number'}", "detail": w}
+                    return {"kind": "num", "dflt": src.eval(hit[0]),
+                            "where": f"{w}: {g.group(1)} = {hit[0]} ({hit[1]})"}
+            # `!stricmp(buf, "w")) Setter(N)`: the setter's variable
+            pairs = re.findall(r"!\s*_?stricmp\s*\(\s*" + eb + r'\s*,\s*"([^"]*)"\s*\)\s*\)\s*\{?\s*(\w+)\s*\(\s*(-?\d+)\s*\)',
+                               blk)
+            if pairs and len({s for _, s, _ in pairs}) == 1:
+                setter = pairs[0][1]
+                var = src.setter_target(setter)
+                if not var:
+                    return {"reason": f"{setter} is not one plain assignment", "detail": w}
+                hit, why = src.initializer(var)
+                if not hit or src.eval(hit[0]) is None:
+                    return {"reason": f"{setter} -> {var}: {why or 'not a number'}", "detail": w}
+                norm = src.setter_normalizes(setter)
+                ws = {wd: (1 if int(n) else 0) if norm else int(n) for wd, _, n in pairs}
+                return {"kind": "word", "words": ws, "dflt": src.eval(hit[0]),
+                        "where": f"{w}: {setter} -> {var} = {hit[0]} ({hit[1]})"}
+            # `if (... !stricmp(buf, "w") ...) VAR = N ; else ... VAR = (d >= 1) ? d : N`
+            m = re.match(r"\s*if\s*\(([^{;]*?)\)\s*(\w+)\s*=\s*(-?\d+)\s*;", blk)
+            if m and "stricmp" in m.group(1):
+                var = m.group(2)
+                ws = {wd: int(m.group(3)) for wd in
+                      re.findall(r'stricmp\s*\(\s*' + eb + r'\s*,\s*"([^"]*)"\s*\)', m.group(1))}
+                hit, why = src.initializer(var)
+                if not hit or src.eval(hit[0]) is None:
+                    return {"reason": f"{var}: {why or 'not a number'}", "detail": w}
+                digits = re.search(var + r"\s*=\s*\(\s*(\w+)\s*>=\s*1\s*\)\s*\?\s*\1\s*:", blk) is not None
+                return {"kind": "word", "words": ws, "dflt": src.eval(hit[0]), "digits": digits,
+                        "where": f"{w}: {var} = {hit[0]} ({hit[1]})"}
+    if site["reader"] == "ReadParameterDup":
+        m = re.search(r"\bchar\s*\*\s*(\w+)\s*=\s*$", t[max(0, pos - 60):pos])
+        if m:
+            x = re.escape(m.group(1))
+            # `if (x[0]) { ... snprintf(VAR, ...` / strcpy: VAR's initializer
+            g = re.match(r"\s*;\s*if\s*\(\s*" + x + r"\s*\[\s*0\s*\]\s*\)\s*\{[^}]*?\b(?:snprintf|strcpy|strncpy)\s*\(\s*(\w+)\s*,",
+                         nxt)
+            if g:
+                var = g.group(1)
+                for p, tt in src.text.items():
+                    i = re.search(r"^(?:static\s+)?char\s+" + re.escape(var) +
+                                  r'\s*\[[^\]]*\]\s*=\s*"([^"\\]*)"\s*;', tt, re.M)
+                    if i:
+                        return {"kind": "text", "dflt": i.group(1),
+                                "where": f"{w}: {var} = \"{i.group(1)}\" "
+                                         f"({p.relative_to(ROOT).as_posix()}:{line_of(tt, i.start())})"}
+            # `if (!x[0]) { ... x = dupstr(DEFAULT) ;`
+            g = re.match(r"\s*;\s*if\s*\(\s*!\s*" + x + r"\s*\[\s*0\s*\]\s*\)\s*\{[^}]*?\b" + x +
+                         r'\s*=\s*dupstr\s*\(\s*(\w+|"[^"\\]*")\s*\)', nxt)
+            if g:
+                lit = g.group(1)
+                txt = lit.strip('"') if lit.startswith('"') else src.string_macro(lit)
+                if txt is not None and "\\" not in txt:
+                    return {"kind": "text", "dflt": txt, "where": f"{w}: unset = {lit}"}
+    if site["reader"] == "kitty_console_global_read" and len(a) > 1 and console_blank(src):
+        # `kitty_console_global_read(K, v, ...) ; return !stricmp(v, "W") ;`
+        # with v "" when the key is set nowhere: on unless W
+        v = re.escape(a[1].strip())
+        m = re.match(r"\s*;\s*return\s*!\s*_?stricmp\s*\(\s*" + v + r'\s*,\s*"([^"]*)"\s*\)\s*;', nxt)
+        if m:
+            return {"kind": "notword", "words": [m.group(1)], "dflt": "on",
+                    "where": f"{w}: \"\" when unset, on unless {m.group(1)}"}
+    return {"reason": f"{site['reader']} site in no known shape", "detail": w}
+
+
+def console_blank(src: CSource) -> bool:
+    """kitty_console_global_read answers "" for a key set nowhere: it hands
+    the buffer to kitty_settings_read, which starts it with a NUL."""
+    t = src.text.get(ROOT / "kitty" / "kitty_globalsettings.c", "")
+    return bool(re.search(r"void\s+kitty_console_global_read\s*\([^)]*\)\s*\{[^}]*"
+                          r"kitty_settings_read\s*\(\s*&\s*s\s*,\s*value\s*,\s*len\s*\)", t) and
+                re.search(r"void\s+kitty_settings_read\s*\([^)]*\)\s*\{[^}]*?"
+                          r"value\s*\[\s*0\s*\]\s*=\s*'\\0'\s*;", t))
+
+
+def resolve_sites(section: str, key: str, src: CSource, eiu: set[str]) -> dict:
+    """A key outside both tables: every read site resolved, the defaults
+    agree. `empty_ok`: every site reads an empty value as unset."""
+    sites = read_sites(src, section, key)
+    if not sites:
+        toks = key_tokens(src, key)
+        near = sorted(v for v in src.macros.values()
+                      if v.lower() != key.lower() and v.lower().startswith(key.lower())
+                      and re.fullmatch(r"\d+", v[len(key):]))
+        if near:
+            return {"reason": "no reader of this key", "detail": "the source reads " + ", ".join(near)}
+        if not toks and re.search(r"\d$", key):
+            return {"reason": "numbered key, its name built at run time: no default"}
+        uses = other_uses(src, key)
+        return {"reason": "no read site through a known reader",
+                "detail": ", ".join(uses[:2]) if uses else ""}
+    empty_ok = all(s["reader"] in eiu for s in sites)
+    hidden = unmodelled_uses(src, key, sites)
+    if hidden:
+        return {"reason": "a use outside the modelled readers",
+                "detail": ", ".join(hidden[:2]) + (f" (+{len(hidden) - 2})" if len(hidden) > 2 else "")}
+    res = []
+    for s in sites:
+        r = s["reader"]
+        if r in ("kitty_inifile_read",) and section == "Agent":
+            res.append(resolve_agent_hand(s, src))
+        elif r.startswith("kageant_") and r not in ("kageant_setting_str_dup", "kageant_ini_read_dup"):
+            res.append(resolve_agent_helper(s, src))
+        elif r in ("ReadParameterN", "ReadParameterDup", "kitty_console_global_read"):
+            res.append(resolve_param_site(s, src))
+        else:
+            res.append({"reason": f"{r} site: the caller's default not traced",
+                        "detail": s["where"]})
+    bad = [r for r in res if "reason" in r]
+    if bad:
+        out = dict(bad[0])
+        if len(sites) > 1:
+            out["detail"] = (out.get("detail", "") + f", {len(sites)} read sites").lstrip(", ")
+        out["empty_ok"] = empty_ok
+        return out
+    if len({(r["kind"], str(r["dflt"])) for r in res}) != 1:
+        return {"reason": "read sites with differing defaults", "empty_ok": empty_ok,
+                "detail": "; ".join(f"{spell_of(r)} at {r['where']}" for r in res)}
+    first = res[0]
+    return {"sites": res, "value": spell_of(first), "empty_ok": empty_ok,
+            "source": "; ".join(r["where"] for r in res),
+            "how": "agent reader" if section == "Agent" else "reader"}
+
+
+def sites_match(r: dict, shown: str) -> bool:
+    for res in r["sites"]:
+        v = word_value(res, shown)
+        if v is None or v != res["dflt"]:
+            return False
+    return True
+
+
+def sc_parser(src: CSource):
+    """DefineShortcuts and InitShortcuts of kitty_shortcuts.c, as data:
+    ({"{ALT}": "ALTKEY", ...}, [("{F12}", "VK_F12"), ...]) or a reason. The
+    shape the mirror below relies on is checked here."""
+    t = src.text.get(SC_FILE)
+    if t is None:
+        return "kitty/kitty_shortcuts.c missing"
+    fb = [(b, e) for n, _, b, e in src.functions(SC_FILE) if n == "DefineShortcuts"]
+    if len(fb) != 1:
+        return "DefineShortcuts not found once"
+    body = t[fb[0][0]:fb[0][1]]
+    mods = dict(re.findall(r'strstr\s*\(\s*pst\s*,\s*"(\{\w+\})"\s*\)\s*==\s*pst\s*\)\s*\{\s*key\s*\+=\s*(\w+)', body))
+    names = re.findall(r'strstr\s*\(\s*pst\s*,\s*"(\{\w+\})"\s*\)\s*==\s*pst\s*\)\s*\{\s*key\s*=\s*key\s*\+\s*(\w+)', body)
+    need = (r"if\s*\(\s*strlen\s*\(\s*buf\s*\)\s*==\s*0\s*\)\s*return\s+0\s*;",
+            r"else\s+if\s*\(\s*pst\s*\[\s*0\s*\]\s*==\s*'\{'\s*\)\s*\{\s*key\s*=\s*0\s*;\s*\}",
+            r"else\s*\{\s*key\s*=\s*key\s*\+\s*toupper\s*\(\s*pst\s*\[\s*0\s*\]\s*\)\s*;\s*\}",
+            r"if\s*\(\s*key\s*==\s*0\s*\)\s*\{\s*key\s*=\s*-1\s*;\s*\}")
+    if not mods or not names or not all(re.search(n, body) for n in need):
+        return "DefineShortcuts not in the form the mirror reads"
+    if set(mods.values()) - set(SC_MODS):
+        return "DefineShortcuts has a modifier the mirror does not know"
+    if not re.search(r"if\s*\(\s*!\s*readINI\s*\([^;]*?sc_actions\s*\[\s*i\s*\]\s*\.\s*key[^;]*?\)\s*\|\|"
+                     r"\s*\(\s*\(\s*\*\s*slot\s*=\s*DefineShortcuts\s*\(\s*buffer\s*\)\s*\)\s*<\s*0\s*\)\s*\)"
+                     r"\s*\*\s*slot\s*=\s*sc_actions\s*\[\s*i\s*\]\s*\.\s*dflt\s*;", t):
+        return "InitShortcuts does not read `readINI || DefineShortcuts < 0 -> dflt`"
+    return mods, names
+
+
+def sc_parse(text: str, mods: dict, names: list):
+    """DefineShortcuts mirrored on symbols: "none" (0, no key), "reject" (-1:
+    InitShortcuts keeps the default) or (modifiers, key)."""
+    if text == "":
+        return "none"
+    pst, got = text, []
+    while True:
+        hit = next((tok for tok in mods if pst.startswith(tok)), None)
+        if hit is None:
+            break
+        got.append(mods[hit])
+        pst = pst[len(hit):]
+    base = next((vk for tok, vk in names if pst.startswith(tok)), None)
+    if base is None:
+        if pst.startswith("{"):
+            return "reject"
+        base = f"'{pst[0].upper()}'" if pst else None
+    if not got and base is None:
+        return "reject"
+    return tuple(sorted(got)), base
+
+
+def sc_dflt(expr: str):
+    e = re.sub(r"\s+", "", expr)
+    if e == "0":
+        return "none"
+    parts = e.split("+")
+    got = sorted(p for p in parts if p in SC_MODS)
+    rest = [p for p in parts if p not in SC_MODS]
+    if len(rest) != 1 or not re.fullmatch(r"VK_\w+|'.'", rest[0]):
+        return None
+    base = rest[0] if rest[0].startswith("VK_") else rest[0].upper()
+    return tuple(got), base
+
+
+def sc_spell(v, mods: dict, names: list, reverse: bool = False) -> str:
+    """The ini spelling of a parsed shortcut ({CONTROL}{SHIFT}{F2})."""
+    if v == "none":
+        return ""
+    inv = {}
+    for tok, sym in mods.items():
+        inv.setdefault(sym, tok)
+    ms = [inv[m] for m in SC_MODS if m in v[0]]
+    if reverse:
+        ms.reverse()
+    if v[1] is None:
+        b = ""
+    elif v[1].startswith("'"):
+        b = v[1][1]
+    else:
+        b = next((tok for tok, vk in names if vk == v[1]), None)
+        if b is None:
+            return None
+    return "".join(ms) + b
+
+
+def sc_rows(src: CSource) -> list[dict]:
+    """sc_actions[] rows: key, dflt, line, the #ifdef around it."""
+    t = src.text.get(SC_FILE, "")
+    m = re.search(r"\bsc_actions\s*\[\s*\]\s*=\s*\{", t)
+    if not m:
+        return []
+    close = re.compile(r"\}\s*;").search(t, m.end())
+    end = close.start() if close else len(t)
+    rows, cond = [], None
+    for line_m in re.finditer(r"[^\n]*", t[m.end():end]):
+        ln = line_m.group(0)
+        c = re.match(r"\s*#\s*ifdef\s+(\w+)", ln)
+        if c:
+            cond = c.group(1)
+        elif re.match(r"\s*#\s*endif", ln):
+            cond = None
+        r = re.match(r"\s*SC_ACT\s*\((.*)\)\s*,?\s*$", ln)
+        if r:
+            f = split_top(r.group(1))
+            rows.append(dict(key=src.macros.get(f[1], f[1].strip('"')), dflt=f[2], cond=cond,
+                             line=line_of(t, m.end() + line_m.start())))
+    return rows
+
+
+def example_values(lines: list[str]) -> list[tuple[str, str, str, int]]:
+    """(section, key, value, line) of every `;key=value` against the margin."""
+    out, section = [], None
+    for n, line in enumerate(lines, 1):
+        m = re.match(r"\s*\[([^\]]+)\]", line)
+        if m:
+            section = m.group(1)
+            continue
+        m = re.match(r";([A-Za-z0-9_.-]+)\s*=(.*)$", line)
+        if m and section in SECTIONS:
+            out.append((section, m.group(1), m.group(2).strip(), n))
+    return out
+
+
+def default_table(src: CSource, lines: list[str] | None = None):
+    """(section, key.lower()) -> resolver entry: kset rows first, then
+    ini_params[], the [Shortcuts] actions, then the read sites of every other
+    key the example lines show."""
+    choices = kset_choice_tables(src)
+    eiu = empty_is_unset(src)
+    table: dict[tuple[str, str], dict] = {}
+    for row in kset_rows(src):
+        r = resolve_kset(row, src, choices)
+        r.update(row=row, table="kset")
+        table[(row["section"], row["key"].lower())] = r
+    for row in inip_rows(src):
+        k = (row["section"], row["key"].lower())
+        if k in table:
+            continue
+        r = resolve_inip(row, src)
+        r.update(row=row, table="inip")
+        table[k] = r
+    sc = sc_parser(src)
+    for row in sc_rows(src):
+        k = ("Shortcuts", row["key"].lower())
+        if k in table:
+            continue
+        here = f"{SC_FILE.relative_to(ROOT).as_posix()}:{row['line']}"
+        if isinstance(sc, str):
+            r = {"reason": sc}
+        else:
+            d = sc_dflt(row["dflt"])
+            spell = sc_spell(d, *sc) if d is not None else None
+            if d is None or spell is None:
+                r = {"reason": "sc_actions default not a modifier+key sum", "detail": here}
+            else:
+                r = {"sc": d, "value": spell, "how": "shortcuts", "cond": row["cond"],
+                     "source": f"sc_actions {row['dflt']} ({here})"}
+        r.update(table="sc", parser=sc)
+        table[k] = r
+    for section, key, _, _ in example_values(lines or []):
+        k = (section, key.lower())
+        if k in table:
+            continue
+        r = resolve_sites(section, key, src, eiu)
+        r.update(table="site")
+        table[k] = r
+    # a text key of kset_keys[] whose readers all read an empty value as unset
+    for (section, key), r in table.items():
+        if r["table"] == "kset" and "reason" in r:
+            sites = read_sites(src, section, r["row"]["key"])
+            r["empty_ok"] = (bool(sites) and all(s["reader"] in eiu for s in sites)
+                             and not unmodelled_uses(src, r["row"]["key"], sites, r["row"]))
+    return table
+
+
+def sc_matches(r: dict, shown: str) -> bool:
+    v = sc_parse(shown.strip(), *r["parser"])
+    return v != "reject" and v == r["sc"]
+
+
+def check_defaults(lines: list[str], table: dict, src: CSource, hows: dict | None = None):
+    """Check 8: (mismatches, not_checked). Both lists of printable strings
+    keyed for the self-test as (section, key, text). hows: counts of the
+    compared values by resolver."""
+    bad, skipped = [], []
+    ex = EXAMPLE.relative_to(ROOT).as_posix()
+    for section, key, shown, n in example_values(lines):
+        r = table.get((section, key.lower()))
+        if r is None:
+            skipped.append((section, key, "not in kset_keys[] or ini_params[]", ""))
+            continue
+        how = r.get("how")
+        if "reason" in r:
+            if r.get("empty_ok") and shown == "":
+                how = "empty = unset"            # every reader reads it as no value
+            elif r["table"] == "inip" and inip_ignored(r["row"], shown):
+                how = "ini_params ignored word"  # load_ini_params() keeps the default
+            else:
+                skipped.append((section, key, r["reason"], r.get("detail", "")))
+                continue
+            ok, want = True, ""
+        elif r["table"] == "kset":
+            ok = kset_matches(r, r["row"]["kind"], shown)
+            want = r["value"]
+        elif r["table"] == "inip":
+            ok = inip_matches(r, r["row"], shown, src)
+            want = inip_word(r, r["row"], src)
+        elif r["table"] == "sc":
+            ok = sc_matches(r, shown)
+            want = r["value"] or '"" (no key)'
+        elif shown == "" and r.get("empty_ok"):
+            ok, want, how = True, "", "empty = unset"
+        else:
+            ok = sites_match(r, shown)
+            want = r["value"]
+        if hows is not None:
+            hows[how] = hows.get(how, 0) + 1
+        if not ok:
+            bad.append((section, key, f"{section} {key}: example {shown or chr(34) * 2} ({ex}:{n}), "
+                                      f"program {want} ({r['source']})"))
+    return bad, skipped
+
+
+def defaults_self_test(lines: list[str], table: dict, src: CSource) -> list[str]:
+    """Plant a wrong bool, int and choice value in a copy of the example,
+    each must be caught. Plant a correct one in another spelling, it must
+    pass."""
+    failed = []
+    vals = example_values(lines)
+    picks = {}
+    for section, key, shown, n in vals:
+        r = table.get((section, key.lower()))
+        if not r or "value" not in r or r["table"] != "kset":
+            continue
+        kind = r["row"]["kind"]
+        if kind in ("KSET_BOOL", "KSET_INT", "KSET_CHOICE") and kind not in picks:
+            picks[kind] = (section, key, n, r)
+    for kind in ("KSET_BOOL", "KSET_INT", "KSET_CHOICE"):
+        if kind not in picks:
+            failed.append(f"no {kind} key in the example to plant")
+            continue
+        section, key, n, r = picks[kind]
+        if kind == "KSET_BOOL":
+            wrong = "no" if r["value"] == "yes" else "yes"
+        elif kind == "KSET_INT":
+            wrong = str(r["num"] + 1)
+        else:
+            tab = kset_choice_tables(src)[r["row"]["choices"].strip()]
+            wrong = next(s for s, _ in tab if s.lower() != r["value"].lower())
+        for planted, expect_bad in ((wrong, True), (r["value"].upper(), False)):
+            copy = list(lines)
+            copy[n - 1] = f";{key}={planted}"
+            bad, _ = check_defaults(copy, table, src)
+            caught = any(b[0] == section and b[1] == key for b in bad)
+            if caught != expect_bad:
+                failed.append(f"[{section}] {key}={planted} "
+                              + ("not caught" if expect_bad else "flagged although correct"))
+    # The case that made the check: shrinkbitmap=no against a default of on.
+    at = [n for s, k, _, n in vals if s == "KiTTY" and k.lower() == "shrinkbitmap"]
+    if not at:
+        failed.append("[KiTTY] shrinkbitmap not in the example")
+    else:
+        copy = list(lines)
+        copy[at[0] - 1] = ";shrinkbitmap=no"
+        if not any(b[1].lower() == "shrinkbitmap" for b in check_defaults(copy, table, src)[0]):
+            failed.append("[KiTTY] shrinkbitmap=no not caught")
+
+    def plant(section, key, n, planted, expect_bad):
+        copy = list(lines)
+        copy[n - 1] = f";{key}={planted}"
+        caught = any(b[0] == section and b[1] == key for b in check_defaults(copy, table, src)[0])
+        if caught != expect_bad:
+            failed.append(f"[{section}] {key}={planted} "
+                          + ("not caught" if expect_bad else "flagged although correct"))
+
+    # [Shortcuts]: an action with two modifiers and no #ifdef around it.
+    # Wrong: no key, one modifier more or less. Right: the modifiers in the
+    # other order.
+    sc = [(s, k, n, table[(s, k.lower())]) for s, k, _, n in vals
+          if s == "Shortcuts" and table.get((s, k.lower()), {}).get("sc") not in (None, "none")
+          and not table[(s, k.lower())].get("cond")]
+    sc.sort(key=lambda x: -len(x[3]["sc"][0]))
+    if not sc:
+        failed.append("no [Shortcuts] action with a default key in the example to plant")
+    else:
+        section, key, n, r = sc[0]
+        mods, names = r["parser"]
+        d = r["sc"]
+        other = (tuple(m for m in d[0] if m != "WINKEY") if "WINKEY" in d[0]
+                 else tuple(sorted(d[0] + ("WINKEY",))))
+        plant(section, key, n, "", True)
+        plant(section, key, n, sc_spell((other, d[1]), mods, names), True)
+        plant(section, key, n, sc_spell(d, mods, names, reverse=True), False)
+    # [Agent]: a hand-written word reader, a helper switch, a helper number.
+    ag = {}
+    for s, k, _, n in vals:
+        r = table.get((s, k.lower()), {})
+        if s == "Agent" and "sites" in r:
+            res = r["sites"][0]
+            helper = re.match(r"kageant_(?:bool_get|policy_get|policy_get_def|policy_read|int_setting)\(",
+                              res["where"]) is not None
+            if res["kind"] == "word" and len(set(res["words"].values())) > 1:
+                ag.setdefault("helper word" if helper else "word", (s, k, n, r))
+            elif res["kind"] == "num" and helper:
+                ag.setdefault("helper num", (s, k, n, r))
+    for kind in ("word", "helper word", "helper num"):
+        if kind not in ag:
+            failed.append(f"no [Agent] {kind} key in the example to plant")
+            continue
+        section, key, n, r = ag[kind]
+        res = r["sites"][0]
+        if kind != "helper num":
+            wrong = next(w for w, v in res["words"].items() if v != res["dflt"])
+            right = next(w for w, v in res["words"].items() if v == res["dflt"]).upper()
+        else:
+            wrong = str(res["dflt"] + 1)
+            right = str(res["dflt"])
+        plant(section, key, n, wrong, True)
+        plant(section, key, n, right, False)
+    return failed
+
+
 def main(verbose: bool = False) -> int:
 
     for path in (EXAMPLE, TEMPLATE):
@@ -542,6 +1978,38 @@ def main(verbose: bool = False) -> int:
                 print(f"  [{section}] {key}", file=sys.stderr)
             print("  -> keep the key, or list it in RETIRED_KEYS with its reason "
                   "(and name it in the CHANGELOG)", file=sys.stderr)
+
+    # 8. every commented `;key=value` shows the built-in default.
+    src = CSource()
+    ex_lines = read_text(EXAMPLE).splitlines()
+    table = default_table(src, ex_lines)
+    st = defaults_self_test(ex_lines, table, src)
+    if st:
+        failed = True
+        print("check 8's self-test failed for:", file=sys.stderr)
+        for s in st:
+            print(f"  {s}", file=sys.stderr)
+    hows: dict[str, int] = {}
+    wrong, skipped = check_defaults(ex_lines, table, src, hows)
+    checked = len(example_values(ex_lines)) - len(skipped)
+    if wrong:
+        failed = True
+        print(f"{EXAMPLE.relative_to(ROOT)} shows {len(wrong)} value(s) that are not "
+              "the built-in default:", file=sys.stderr)
+        for _, _, text in wrong:
+            print(f"  {text}", file=sys.stderr)
+        print("  -> show the default in the example, or change the default in "
+              "the source", file=sys.stderr)
+    print(f"check 8: self-test {'FAILED' if st else 'ok'}. {checked} value(s) "
+          "compared, by "
+          + ", ".join(f"{k} {v}" for k, v in sorted(hows.items())) + ".")
+    by: dict[str, list[str]] = {}
+    for section, key, why, detail in skipped:
+        by.setdefault(why, []).append(f"[{section}] {key}" + (f" ({detail})" if detail else ""))
+    print(f"check 8: NOT CHECKED {len(skipped)} value(s)"
+          + ("" if verbose else ", -v lists the keys") + ":")
+    for why, keys in sorted(by.items(), key=lambda x: (-len(x[1]), x[0])):
+        print(f"  {len(keys):4d}  {why}" + (f": {' '.join(keys)}" if verbose else ""))
 
     if failed:
         return 1

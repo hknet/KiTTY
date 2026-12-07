@@ -1,19 +1,20 @@
 \C{gs} Getting started with KiTTY++
 
-This chapter gives a quick guide to the simplest types of
-interactive login session using KiTTY++.
+This chapter describes the simplest types of interactive login session
+with KiTTY++.
 
 \H{gs-install} \i{Installing} KiTTY++
 
 Two MSI packages: \c{KiTTY-}\e{ver}\c{-x64-peruser.msi} installs for
-the current user in \c{%LOCALAPPDATA%\\Programs\\KiTTY}, no
-administrator rights; \c{KiTTY-}\e{ver}\c{-x64-system.msi} installs for
+the current user in \c{%LOCALAPPDATA%\\Programs\\KiTTY}, without
+administrator rights. \c{KiTTY-}\e{ver}\c{-x64-system.msi} installs for
 all users in \c{C:\\Program Files\\KiTTY} and needs an elevated
 prompt. The portable build needs no install.
 
 \i{Silent install}: \c{msiexec /i} \e{package}\c{ /qn}. The system
 package must run elevated: \c{/qn} cannot show the UAC prompt and fails
-(exit code 1625 or 1603). \c{/passive} shows progress, asks nothing.
+(exit code 1625 or 1603). \c{/passive} shows progress and waits for no
+input.
 
 \b \c{DESKTOPSHORTCUT=1}: a Desktop shortcut (off by default).
 
@@ -27,60 +28,50 @@ Uninstall: \c{msiexec /x} \e{package}\c{ /qn}.
 
 \H{gs-insecure} \ii{Starting a session}
 
-When you start KiTTY++, you will see a \i{dialog box}. This dialog box
-allows you to control everything KiTTY++ can do. See \k{config} for
-details of all the things you can control.
+KiTTY++ starts with a \i{dialog box}. This dialog box controls
+everything KiTTY++ can do. \k{config} describes every setting.
 
-You don't usually need to change most of the configuration options.
-To start the simplest kind of session, all you need to do is to
-enter a few basic parameters.
+Most settings need no change. The simplest kind of session needs only
+a few basic parameters.
 
-In the \q{Host Name} box, enter the Internet \i{host name} of the server
-you want to connect to. You should have been told this by the
-provider of your login account.
+In the \q{Host Name} box, enter the Internet \i{host name} of the
+server. The provider of the login account supplies it.
 
-Now select a login \i{protocol} to use, from the \q{Connection type}
-controls. For a login session, you should select \i{SSH}, \i{Telnet},
-\i{Rlogin}, or \i{SUPDUP}. See \k{which-one} for a description of the
-differences between these protocols, and advice on which one to
-use. The \I{raw protocol}\e{Raw} protocol is not used for interactive
-login sessions; you would usually use this for debugging other Internet
-services (see \k{using-rawprot}). The \e{Serial} option is used for
-connecting to a local serial line, and works somewhat differently:
-see \k{using-serial} for more information on this.
+Select a login \i{protocol} in the \q{Connection type} controls. For a
+login session, select \i{SSH}, \i{Telnet}, \i{Rlogin} or \i{SUPDUP}.
+\k{which-one} describes the differences between these protocols and
+which one to use. The \I{raw protocol}\e{Raw} protocol is not used for
+interactive login sessions. It usually serves for debugging other
+Internet services (see \k{using-rawprot}). The \e{Serial} option
+connects to a local serial line and works differently: see
+\k{using-serial}.
 \#{FIXME: describe bare ssh-connection}
 
-When you change the selected protocol, the number in the \q{Port}
-box will change. This is normal: it happens because the various
-login services are usually provided on different network ports by
-the server machine. Most servers will use the standard port numbers,
-so you will not need to change the port setting. If your server
-provides login services on a non-standard port, your system
-administrator should have told you which one. (For example, many
-\i{MUDs} run Telnet service on a port other than 23.)
+A change of the selected protocol changes the number in the \q{Port}
+box. This is normal: servers usually provide the various login
+services on different network ports. Most servers use the standard
+port numbers, so the port setting needs no change. For a server with login services on a non-standard port, the system administrator supplies the port number. (For example, many \i{MUDs} run Telnet service on a port
+other than 23.)
 
-Once you have filled in the \q{Host Name}, \q{Connection type}, and
-possibly \q{Port} settings, you are ready to connect. Press the
-\q{Open} button at the bottom of the dialog box, and KiTTY++ will
-begin trying to connect you to the server.
+With \q{Host Name}, \q{Connection type} and, if needed, \q{Port} set,
+press the \q{Open} button at the bottom of the dialog box. KiTTY++
+starts to connect to the server.
 
-If you connect to the same servers repeatedly, save the settings as a
-\e{saved session} and start it from the list - typing in the
-\q{Saved Sessions} box searches the list as you type, sessions can be
-filed into folders, and the \q{Start} button (or Enter on a
-highlighted entry) opens a session in a new window while keeping this
-dialog open for the next one. See \k{config-saving} for all of it,
-and \k{kitty-features} for the rest of what KiTTY++ adds - including
-the tray launcher, which starts saved sessions without opening this
-dialog at all.
+For servers in regular use, save the settings as a \e{saved session}
+and start it from the list. Typing in the \q{Saved Sessions} box
+searches the list while typing. Sessions can be filed into folders.
+The \q{Start} button (or Enter on a highlighted entry) opens a session
+in a new window and keeps this dialog open for the next one. See
+\k{config-saving} for details. \k{kitty-features} describes the other
+KiTTY++ additions, among them the tray launcher: it starts saved
+sessions without this dialog.
 
 \H{gs-hostkey} \ii{Verifying the host key} (SSH only)
 
-If you are not using the \i{SSH} protocol, you can skip this
-section.
+This section applies to the \i{SSH} protocol only.
 
-If you are using SSH to connect to a server for the first time, you
-will probably see a message looking something like this:
+The first SSH connection to a server usually shows a message like
+this:
 
 \c The host key is not cached for this server:
 \c  ssh.example.com (port 22)
@@ -97,132 +88,108 @@ will probably see a message looking something like this:
 \c connection.
 
 With \c{readonly=yes} in \c{kitty.ini} the host key store is read-only:
-there is no \q{Accept}, only \q{Connect Once}, and the key is not
-stored. In klink, kscp and ksftp the question offers connect-once only.
+there is no \q{Accept}, only \q{Connect Once}. The key is not stored. In klink, kscp and ksftp the question offers connect-once only.
 
-This is a feature of the SSH protocol. It is designed to protect you
-against a network attack known as \i\e{spoofing}: secretly
-redirecting your connection to a different computer, so that you
-send your password to the wrong machine. Using this technique, an
-attacker would be able to learn the password that guards your login
-account, and could then log in as if they were you and use the
-account for their own purposes.
+This check is part of the SSH protocol. It protects against a network
+attack known as \i\e{spoofing}: the attacker secretly redirects the
+connection to a different computer. The user then sends the password
+to the wrong machine. The attacker learns the password of the login
+account, logs in as the user and uses the account for other purposes.
 
-To prevent this attack, each server has a unique identifying code,
-called a \e{host key}. These keys are created in a way that prevents
-one server from forging another server's key. So if you connect to a
-server and it sends you a different host key from the one you were
-expecting, KiTTY++ can warn you that the server may have been switched
-and that a spoofing attack might be in progress.
+Against this attack, each server has a unique identifying code, the
+\e{host key}. The way these keys are created prevents one server from
+forging another server's key. A server that sends a different host
+key from the expected one causes a KiTTY++ warning: the server may
+have been switched. A spoofing attack may be in progress.
 
-KiTTY++ \I{host key cache}records the host key for each server you
-connect to, in the Windows \i{Registry} (or, in portable mode, in a
-file beside the program, so the cache travels with a portable copy).
-Every time you connect to a
-server, it checks that the host key presented by the server is the
-same host key as it was the last time you connected. If it is not,
-you will see a stronger warning, and you will have the chance to
-abandon your connection before you type any private information (such
-as a password) into it. (See \k{errors-hostkey-wrong} for what that
-looks like.)
+KiTTY++ \I{host key cache}records the host key of each server in the
+Windows \i{Registry} (or, in the folder store of a portable KiTTY++,
+in the \c{SshHostKeys} folder, so the cache travels with a portable
+copy). On every
+connection it checks that the server presents the same host key as
+last time. On a mismatch, KiTTY++ shows a stronger warning. The
+connection can be abandoned there, before any private information
+(such as a password) is typed. (See \k{errors-hostkey-wrong} for that
+warning.)
 
-However, when you connect to a server you have not connected to
-before, KiTTY++ has no way of knowing whether the host key is the
-right one or not. So it gives the warning shown above, and puts up the question
-whether you want to \I{trusting host keys}trust this host key or
-not.
+On the first connection to a server, KiTTY++ cannot know whether the
+host key is the right one. It shows the warning above with the
+question whether to \I{trusting host keys}trust this host key.
 
-Whether or not to trust the host key is your choice. If you are
-connecting within a company network, you might feel that all the
-network users are on the same side and spoofing attacks are
-unlikely, so you might choose to trust the key without checking it.
-If you are connecting across a hostile network (such as the
-Internet), you should check with your system administrator, perhaps
-by telephone or in person. (When verifying the fingerprint, be careful
-with letters and numbers that can be confused with each other:
-\c{0}/\c{O}, \c{1}/\c{I}/\c{l}, and so on.)
+The decision to trust the host key belongs to the user. Inside a
+company network, spoofing attacks may be unlikely. There the key may
+be trusted without a check. Across a hostile network (such as the
+Internet), check the fingerprint with the system administrator, for example by telephone or in person. (When verifying the fingerprint, take care with
+characters that look alike: \c{0}/\c{O}, \c{1}/\c{I}/\c{l} and so on.)
 
 Many servers have more than one host key. If the system administrator
-sends you more than one \I{host key fingerprint}fingerprint, you should
-make sure the one KiTTY++ shows you is on the list, but it doesn't matter
-which one it is.
+supplies more than one \I{host key fingerprint}fingerprint, the one
+KiTTY++ shows must be on the list. Which one it is does not matter.
 
-If you don't have any fingerprints that look like the example
+Some fingerprint lists do not look like the example
 (\I{SHA256 fingerprint}\c{SHA256:} followed by a long string of
-characters), but instead have pairs of characters separated by colons
-like \c{a4:db:96:a7:...}, try pressing the \q{More info...} button and
-see if you have a fingerprint matching the \q{\i{MD5 fingerprint}}
-there. This is an older and less secure way to summarise the same
-underlying host key; it's possible for an attacker to create their
-own host key with the same fingerprint; so you should avoid relying on
-this fingerprint format unless you have no choice. The
-\q{More info...} dialog box also shows the full host public key, in
-case that is easier to compare than a fingerprint.
+characters) but show pairs of characters separated by colons, such as
+\c{a4:db:96:a7:...}. For those, press the \q{More info...} button and
+look for a matching \q{\i{MD5 fingerprint}} there. This older format
+summarises the same host key but is less secure: an attacker can
+create a host key with the same MD5 fingerprint. Rely on it only when
+no other format is available. The \q{More info...} dialog box also
+shows the full host public key, for cases where that is easier to
+compare than a fingerprint.
 
 See \k{config-ssh-hostkey} for advanced options for managing host keys.
 
-\# FIXME: this is all very fine but of course in practice the world
-doesn't work that way. Ask the team if they have any good ideas for
-changes to this section!
+\# FIXME: this is all very fine but in practice the world does not
+\# work that way. Collect ideas from the team for changes to this
+\# section.
 
 \H{gs-login} \ii{Logging in}
 
-After you have connected, and perhaps verified the server's host
-key, you will be prompted to log in, probably using a \i{username} and
-a \i{password}. Your system administrator should have provided you
-with these. (If, instead, your system administrator has asked you to
-provide, or provided you with, a \q{public key} or \q{key file}, see
-\k{pubkey}.)
+After the connection (and perhaps the host key check), a login prompt appears, usually for a \i{username} and a \i{password}.
+The system administrator supplies both. (For a \q{public key} or
+\q{key file} from the system administrator, see \k{pubkey}.)
 
-KiTTY++ will display a text window (the \q{\i{terminal window}} \dash it
-will have a black background unless you've changed the defaults), and
-prompt you to type your username and password into that window. (These
-prompts will include the \I{KiTTY icon}KiTTY++ icon, to distinguish them from any
-text sent by the server in the same window.)
+KiTTY++ shows a text window (the \q{\i{terminal window}}, with a black
+background unless the defaults were changed). It prompts for the
+username and the password in that window. (These prompts carry the
+\I{KiTTY icon}KiTTY++ icon, to distinguish them from any text the
+server sends in the same window.)
 
-Enter the username and the password, and the server should grant you
-access and begin your session. If you have
-\I{mistyping a password}mistyped your password, most servers will give
-you several chances to get it right.
+Enter the username and the password. The server should then grant access and
+starts the session. Most servers allow several attempts after a
+\I{mistyping a password}mistyped password.
 
-While you are typing your password, you will not usually see the
-cursor moving in the window, but KiTTY++ \e{is} registering what you
-type, and will send it when you press Return. (It works this way to
-avoid revealing the length of your password to anyone watching your
-screen.)
+While the password is typed, the cursor usually does not move in the
+window. KiTTY++ \e{does} register the keystrokes and sends them on
+Return. (This hides the length of the password from anyone watching
+the screen.)
 
-If you are using SSH, be careful not to type your username wrongly,
-because you will not have a chance to correct it after you press
-Return; many SSH servers do not permit you to make two login attempts
-using \i{different usernames}. If you type your username wrongly, you
-must close KiTTY++ and start again.
+With SSH, type the username carefully: it cannot be corrected after
+Return. Many SSH servers do not permit two login attempts with
+\i{different usernames}. After a wrong username, close KiTTY++ and
+start again.
 
-If your password is refused but you are sure you have typed it
-correctly, check that Caps Lock is not enabled. Many login servers,
-particularly Unix computers, treat upper case and lower case as
-different when checking your password; so if Caps Lock is on, your
-password will probably be refused.
+If the server refuses a correctly typed password, check that Caps Lock
+is off. Many login servers, particularly Unix computers, treat upper
+case and lower case as different in passwords. With Caps Lock on, the
+password is probably refused.
 
 \H{gs-session} After logging in
 
-After you log in to the server, what happens next is up to the
-server! Most servers will print some sort of login message and then
-present a \i{prompt}, at which you can type
-\I{commands on the server}commands which the
-server will carry out. Some servers will offer you on-line help;
-others might not. If you are in doubt about what to do next, consult
-your system administrator.
+After the login, the server controls what happens next. Most servers
+print a login message and then present a \i{prompt}. At the prompt,
+the user types \I{commands on the server}commands for the server to
+carry out. Some servers offer on-line help. Others do not. For
+questions about the server, contact its system administrator.
 
 \H{gs-logout} \ii{Logging out}
 
-When you have finished your session, you should log out by typing
-the server's own logout command. This might vary between servers; if
-in doubt, try \c{logout} or \c{exit}, or consult a manual or your
-system administrator. When the server processes your logout command,
-the KiTTY++ window should close itself automatically.
+At the end of a session, log out with the server's own logout
+command. It varies between servers. Common ones are \c{logout} and
+\c{exit}. Otherwise check the server's manual or contact its system
+administrator. When the server processes the logout command, the KiTTY++ window should close automatically.
 
-You \e{can} close a KiTTY++ session using the \i{Close button} in the
-window border, but this might confuse the server - a bit like
-hanging up a telephone unexpectedly in the middle of a conversation.
-We recommend you do not do this unless the server has stopped
-responding to you and you cannot close the window any other way.
+The \i{Close button} in the window border \e{also} closes a KiTTY++
+session. The server sees this as an unexpectedly broken connection.
+Use it only when the server has stopped responding and the window
+cannot be closed any other way.

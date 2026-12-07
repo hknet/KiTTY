@@ -1,57 +1,57 @@
-# The keyboard: what happens when you press a key
+# The keyboard: from key press to bytes
 
-A terminal has no keys. What travels to the machine at the other end is a
-sequence of **bytes**, and the whole of *Terminal → Keyboard* is about which
-bytes a key produces. Almost every "this key does nothing" report is a
-disagreement between the sequence KiTTY++ sends and the one the program at the
-other end is listening for.
+A terminal has no keys. What travels to the remote machine is a sequence of
+**bytes**. *Terminal → Keyboard* controls which bytes a key produces. Most
+"this key does nothing" reports are a mismatch between the sequence KiTTY++
+sends and the one the remote program expects.
 
-This page explains the journey, then each setting on that panel, then the
-questions people actually arrive with.
+This page describes the path of a keystroke, then each setting on that panel,
+then common problems.
 
 ---
 
-## The journey of one keystroke
+## The path of one keystroke
 
 1. **Windows** turns the physical key into a virtual key code plus modifier
-   state — and, on an international layout, may turn it into a *character*
-   first: AltGr+Q is `@` on a German keyboard before KiTTY++ sees anything.
-2. **KiTTY++** decides whether the keystroke is for *it* — a shortcut, a hotkey,
-   a menu accelerator — or for the session.
+   state. On an international layout it may turn it into a *character* first:
+   AltGr+Q is `@` on a German keyboard before KiTTY++ sees anything.
+2. **KiTTY++** decides whether the keystroke is for *itself* (a shortcut, a
+   hotkey, a menu accelerator) or for the session.
 3. If it is for the session, KiTTY++ encodes it: a printable character in the
    session's character set, or a **control sequence** for a key that has no
    character, such as F5, Home or Shift+Right.
-4. Those bytes go down the connection. The program at the far end matches them
+4. Those bytes go down the connection. The remote program matches them
    against its **terminfo** entry for `$TERM` (see *Connection → Login →
    Terminal details → Terminal-type string*, `xterm` by default).
 
-Step 3 is where the settings below live, and step 4 is why "correct" means
-"what the other end expects", not "what looks tidy".
+The settings below act in step 3. Step 4 is why "correct" means "what the
+remote end expects", not "what looks tidy".
 
 ---
 
-## The settings, one by one
+## The settings
 
-### The Backspace key — `Control-H` or `Control-? (127)`
+### The Backspace key: `Control-H` or `Control-? (127)`
 
 Which byte Backspace sends: `^H` (0x08) or DEL (0x7F). Modern Unix expects
-DEL; some embedded and older systems expect `^H`. If Backspace prints `^H`,
-`^?` or deletes the wrong way round, this is the setting — and the far end's
-`stty erase` has to agree with it.
+DEL. Some embedded and older systems expect `^H`. If Backspace prints `^H` or
+`^?`, or deletes in the wrong direction, change this setting. The remote
+`stty erase` must match it.
 
-Ctrl+Backspace always sends the *other* one, so you can produce either without
-changing the setting.
+Ctrl+Backspace always sends the *other* byte. Either byte can be produced
+without changing the setting.
 
-### The Home and End keys — `Standard` or `rxvt`
+### The Home and End keys: `Standard` or `rxvt`
 
-Two conventions for the same two keys. `Standard` sends the xterm/VT sequences;
-`rxvt` sends rxvt's shorter ones. Pick whichever your host's terminfo describes;
-if Home jumps somewhere odd in `vi` or `bash`, try the other.
+Two conventions for the same two keys. `Standard` sends the xterm/VT
+sequences. `rxvt` sends rxvt's shorter ones. Select the one the host's
+terminfo describes. If Home jumps to the wrong place in `vi` or `bash`, try
+the other.
 
 ### The Function keys and keypad
 
-The one that causes the most confusion, because the modes differ in what they
-do with **Shift** as much as in the base sequences.
+The modes differ in how they handle **Shift** as well as in the base
+sequences. This setting causes the most confusion.
 
 | Mode | F1–F4 | F5–F12 | Shift+F1…F10 |
 |---|---|---|---|
@@ -64,110 +64,110 @@ do with **Shift** as much as in the base sequences.
 | **`Xterm 216+`** | `ESCOP`…, or `ESC[1;<mod>P` when modified | `ESC[<n>;<mod>~` | **modifier encoded, not folded** |
 
 **`Xterm 216+` is the modern one.** It encodes Shift, Ctrl and Alt as a
-*modifier parameter* rather than changing the key number, which is what every
-current terminfo entry describes and what applications match against.
+*modifier parameter* instead of changing the key number. Every current
+terminfo entry describes this encoding. Applications match against it.
 
-### Shift/Ctrl/Alt with the arrow keys — `Ctrl toggles app mode` or `xterm-style bitmap`
+### Shift/Ctrl/Alt with the arrow keys: `Ctrl toggles app mode` or `xterm-style bitmap`
 
-`xterm-style bitmap` sends `ESC[1;<mod>C` style sequences, so the far end can
-distinguish Ctrl+Right from Right. `Ctrl toggles app mode` is PuTTY's older behaviour,
-where Ctrl switches the arrows between normal and application mode instead of
-being reported.
+`xterm-style bitmap` sends sequences of the form `ESC[1;<mod>C`. The remote
+end can distinguish Ctrl+Right from Right. `Ctrl toggles app mode` is PuTTY's older
+behaviour: Ctrl switches the arrows between normal and application mode
+instead of being reported.
 
-⭐ **KiTTY++ defaults to `xterm-style bitmap`**, unlike PuTTY, because that is what
-makes **Ctrl+Left/Right jump by word** in a shell — the single most missed
-behaviour when moving to a terminal that folds the modifier away.
+**KiTTY++ defaults to `xterm-style bitmap`**, unlike PuTTY. This setting makes
+**Ctrl+Left/Right jump by word** in a shell. A terminal that folds the
+modifier away loses this behaviour.
 
-### Word navigation (Left/Right arrows) — `Alt`, `Ctrl` or `Both`
+### Word navigation (Left/Right arrows): `Alt`, `Ctrl` or `Both`
 
-A KiTTY++ addition, on top of the setting above: which modifier means "move by
-word". `Both` is convenient if you switch between habits from other terminals.
+A KiTTY++ addition on top of the setting above: which modifier means "move by
+word". `Both` serves users who switch between habits from other terminals.
 
 ### Enter key sends CR LF
 
-Off by default: Enter sends CR (`\r`) alone, as terminals have since forever.
-Some line-based hosts and serial devices want CR LF; this is for them. Turning
-it on when the host does not expect it produces doubled blank lines.
+Off by default: Enter sends CR (`\r`) alone, as terminals always have. Some
+line-based hosts and serial devices expect CR LF. This setting is for them. On
+a host that does not expect it, the setting produces doubled blank lines.
 
 ### AltGr and Compose
 
-Two unrelated things with confusingly similar names:
+Two unrelated settings with similar names:
 
 - **"AltGr acts as Compose key"** is PuTTY's two-keystroke Compose feature.
 - **"Disable AltGr: right Alt acts as Alt, not as a character key"** decides
-  whether AltGr keeps composing characters (off, the default — AltGr+Q is `@` on
-  a German layout) or behaves as a plain Alt modifier (on). Turn it on only if
-  you need Alt+key combinations that your layout has stolen for characters.
+  whether AltGr keeps composing characters (off, the default: AltGr+Q is `@`
+  on a German layout) or acts as a plain Alt modifier (on). Turn it on only when needed Alt+key combinations are taken by the layout for characters.
 
-### Initial state of cursor keys / numeric keypad — `Normal`, `Application`, `NetHack`
+### Initial state of cursor keys / numeric keypad: `Normal`, `Application`, `NetHack`
 
-The *initial* state only: full-screen programs switch these themselves through
-the connection, and the setting merely sets how a session starts. `NetHack`
-maps the numeric keypad to `hjkl`-style movement.
+The *initial* state only. Full-screen programs switch these modes through the
+connection. The setting only sets how a session starts. `NetHack` maps the
+numeric keypad to `hjkl`-style movement.
 
 ---
 
-## Questions people arrive with
+## Troubleshooting
 
-**"F13–F24 do nothing."** On any keyboard made this century those keys *are*
-Shift+F1…F12 — terminfo states it outright: xterm's `kf13` is `ESC[1;2P` and
-`kf24` is `ESC[24;2~`, i.e. the ordinary function key with the Shift modifier
-encoded. Only **`Xterm 216+`** produces that. In every other mode Shift is
-folded into the key number, so Shift+F1 arrives as F11 and F13 upward simply
-cannot be expressed.
+**"F13–F24 do nothing."** On current keyboards those keys *are*
+Shift+F1…F12. terminfo defines them so: xterm's `kf13` is `ESC[1;2P` and
+`kf24` is `ESC[24;2~`, the ordinary function key with the Shift modifier
+encoded. Only **`Xterm 216+`** produces that. Every other mode folds Shift
+into the key number: Shift+F1 arrives as F11. F13 and above cannot be
+expressed.
 
-Set *The Function keys and keypad* to `Xterm 216+` for the session, or put
-`funkeys=xterm216` in the `[KiTTY]` section of `kitty.ini` to make it the
-starting mode for **new** sessions and for Default Settings. Sessions you have
-already saved keep the mode they were saved with — a keyboard that changes
-under an existing session is exactly the surprise this setting exists to avoid.
+Set *The Function keys and keypad* to `Xterm 216+` for the session. To make
+it the starting mode for **new** sessions and for Default Settings, put
+`funkeys=xterm216` in the `[KiTTY]` section of `kitty.ini`. Sessions already
+saved keep the mode they were saved with. This prevents the keyboard of an
+existing session from changing.
 
-**"Ctrl+Left/Right doesn't jump by word."** That needs the arrow keys reported
-with their modifier — see *Shift/Ctrl/Alt with the arrow keys*, which KiTTY++
-already defaults to. If it stopped working, that setting was changed, or the
-host's `$TERM` does not describe modified arrows.
+**"Ctrl+Left/Right does not jump by word."** This needs the arrow keys
+reported with their modifier: see *Shift/Ctrl/Alt with the arrow keys*, which
+KiTTY++ already defaults to. If it stopped working, that setting was changed,
+or the host's `$TERM` does not describe modified arrows.
 
 **"Backspace deletes forwards / prints ^H."** The Backspace setting and the
-host's `stty erase` disagree. Change either, not both.
+host's `stty erase` disagree. Change one of them, not both.
 
 **"A key works in PuTTY but not here, or the other way round."** Compare the
-*Terminal-type string* (*Connection → Login → Terminal details*) first: the application is matching
-terminfo for that name, so `putty` and `xterm` genuinely behave differently.
+*Terminal-type string* (*Connection → Login → Terminal details*) first. The
+application matches terminfo for that name: `putty` and `xterm` behave
+differently.
 
-**"How do I see what a key actually sends?"** Run `cat -v` on the far end and
-press it: the sequence is printed literally, `^[` being Escape. That answers the
-question in one step, and turns "it does nothing" into something reportable.
+**"How to see what a key sends."** Run `cat -v` on the remote end and press
+the key. The sequence is printed literally, `^[` being Escape. This turns "it
+does nothing" into a reportable fact.
 
 ---
 
 ## KiTTY++'s own keys
 
-Separate from everything above, KiTTY++ reserves some combinations for itself —
-shortcuts (*Application → KiTTY++ Settings → Keys & Mouse → Shortcuts*), the session launcher's global hotkeys, and the
-special-command keys. Those never reach the session; KiTTY++'s own shortcuts
-are off while far2l key events are on (below). If a host application wants a combination KiTTY++ has
-taken, the shortcut can be changed or switched off; see
-[FEATURES.md](../FEATURES.md).
+KiTTY++ reserves some combinations for itself: shortcuts (*Application →
+KiTTY++ Settings → Keys & Mouse → Shortcuts*), the session launcher's global
+hotkeys and the special-command keys. Those never reach the session.
+KiTTY++'s own shortcuts are off while far2l key events are on (below). If a
+host application needs a combination KiTTY++ has taken, change or switch off
+the shortcut: see [FEATURES.md](../FEATURES.md).
 
 **Ctrl+Shift+F** opens the scrollback search's find bar (the `search`
-shortcut). While the bar has the focus nothing typed reaches the session;
-Esc closes it. A program that wants Ctrl+Shift+F itself gets it back by
-changing or clearing the shortcut.
+shortcut). While the bar has the focus, nothing typed reaches the session.
+Esc closes it. To pass Ctrl+Shift+F to a program, change or clear the
+shortcut.
 
 **Ctrl+Tab** switches only between windows that have "Switch Terminal Windows
-using Ctrl+TAB" on (*Window → Behaviour*, off by default; `[KiTTY] ctrltab`
-must not be `no`). A window with it off keeps Ctrl+Tab for the program inside
+using Ctrl+TAB" on (*Window → Behaviour*, off by default). `[KiTTY] ctrltab`
+must not be `no`. A window with it off keeps Ctrl+Tab for the program inside
 it.
 
 ## far2l key events
 
 While far2l has its terminal extensions on, every key press and release goes
 to it with left/right Ctrl and Alt, Shift, the lock states, virtual key, scan
-code and the character the layout gives, so Ctrl+Shift+arrows and similar
+code and the character the layout gives. Ctrl+Shift+arrows and similar
 combinations work. While far2l's key events are on, KiTTY++'s own shortcuts
-are off. The title then ends in `[far2l keys]`, and a notice shows when they
-turn on and off. A window locked by Protect keeps its keys locked. A terminal
-reset ends the extensions.
+are off. The title then ends in `[far2l keys]`. A notice shows when they turn
+on and off. A window locked by Protect keeps its keys locked. A terminal reset
+ends the extensions.
 
 Alt+F9 in far2l maximises and restores the window, from the real largest size
 on its monitor.

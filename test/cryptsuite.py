@@ -3288,7 +3288,7 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
                 True, b'hostname.example.com', 1000, '')
             self.assertEqual(result, False)
             self.assertEqual(err, b'Certificate holds no host names: '
-                             b'KiTTY++, like OpenSSH 10.3, accepts it for '
+                             b'KiTTY++, like OpenSSH 10.3 and later, accepts it for '
                              b'no host ("Accept certificates without '
                              b'names" is off for its CA)')
             result, err = certified_key.check_cert(

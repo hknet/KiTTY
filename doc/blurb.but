@@ -27,6 +27,6 @@
 \cfg{pdf-filename}{kitty.pdf}
 
 KiTTY++ is a free (MIT-licensed) Windows Telnet and SSH client. This
-manual documents KiTTY++, and its companion utilities kscp, ksftp,
+manual documents KiTTY++ and its companion utilities kscp, ksftp,
 klink, kageant and kittygen.
 

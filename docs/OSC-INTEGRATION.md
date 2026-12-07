@@ -1,46 +1,46 @@
-# OSC integration: what the host side needs
+# OSC integration: host requirements
 
-KiTTY++ understands a number of OSC escape sequences that programs on the
-host send. Some work as soon as a program sends them; some need a line in the
-shell's startup file on the host. This page lists, for each one, the setting
-in KiTTY++ and what the host needs.
+KiTTY++ understands a number of OSC escape sequences sent by programs on the
+host. Some work as soon as a program sends them. Others need a line in the
+shell's startup file on the host. This page lists, for each sequence, the
+KiTTY++ setting and the host requirement.
 
 ## Overview
 
 | Feature | Sequence | KiTTY++ setting | On the host |
 |---|---|---|---|
 | Current directory for uploads | OSC 7 | **Connection > File-Transfer-Settings > Track remote directory (OSC 7 shell integration)**, off by default | The [shell snippet](#shell-integration-bash-zsh-fish-ksh-tcsh) |
-| Prompt marks | OSC 133 | **Terminal > Shell Integration > Mark failed commands (OSC 133)**, on; the jump and select keys are actions on **Application > KiTTY++ Settings > Keys & Mouse > Shortcuts** | The [shell snippet](#shell-integration-bash-zsh-fish-ksh-tcsh) |
-| Contexts: failed commands, root, switched user | OSC 3008 | **Terminal > Notifications > Notice for failed commands (OSC 3008)**, off by default; **Terminal > Shell Integration > Red frame while the host reports root (OSC 3008)** and **Tinted background as root or as a switched user (OSC 3008)**, on by default | systemd 257 or later: `run0`, `systemd-nspawn`, `systemd-vmspawn` ([below](#contexts-osc-3008)) |
+| Prompt marks | OSC 133 | **Terminal > Shell Integration > Mark failed commands (OSC 133)**, on. The jump and select keys are actions on **Application > KiTTY++ Settings > Keys & Mouse > Shortcuts** | The [shell snippet](#shell-integration-bash-zsh-fish-ksh-tcsh) |
+| Contexts: failed commands, root, switched user | OSC 3008 | **Terminal > Notifications > Notice for failed commands (OSC 3008)**, off by default. **Terminal > Shell Integration > Red frame while the host reports root (OSC 3008)** and **Tinted background as root or as a switched user (OSC 3008)**, on by default | systemd 257 or later: `run0`, `systemd-nspawn`, `systemd-vmspawn` ([below](#contexts-osc-3008)) |
 | Program status | OSC 7501 | **Terminal > Notifications** and the **Title bar & Notifications** group of **Application > KiTTY++ Settings > Terminal** | A program that reports its status ([below](#program-status-osc-7501)) |
 | Desktop notifications | OSC 9, 777, 99 | **Terminal > Notifications > Desktop notifications (OSC 9, 777, 99, 7501, 3008)** | A program that sends them: `printf`, `kitten notify` |
 | Taskbar progress | OSC 9;4 | **Terminal > Notifications > Progress and status on the taskbar button** | A program that sends it |
 | Hyperlinks | OSC 8 | **Window > Hyperlinks > Allow OSC 8 hyperlinks**, on | Programs that write them: `ls --hyperlink=auto`, Rich/Textual applications |
-| Remote clipboard | OSC 52 | **Window > Copy & Paste > Remote clipboard** | Neovim 0.10 and later has it built in; Vim needs a plugin (vim-oscyank) |
+| Remote clipboard | OSC 52 | **Window > Copy & Paste > Remote clipboard** | Neovim 0.10 and later has it built in. Vim needs a plugin (vim-oscyank) |
 | Clipboard with types, paste events | OSC 5522 | the same as OSC 52 | `kitten clipboard` |
 | File transfer through the terminal | OSC 5113 | **Connection > File-Transfer-Settings**, **Application > KiTTY++ Settings > Transfers & Tools > OSC 5113 (kitten)** | `kitten transfer` |
-| Inline images, kitty graphics | APC `_G` | **Terminal > Image Protocols > Show inline images (kitty graphics protocol)**, on | Nothing; programs: `kitten icat`, `chafa -f kitty`, `timg -pk`, pi ([below](#inline-images)) |
-| Inline images, iTerm2 | OSC 1337 `File=` | **Terminal > Image Protocols > Show inline images (iTerm2 OSC 1337)**, on | Nothing; programs: `imgcat`, `chafa -f iterm`, `timg -pi` |
-| Inline images, Sixel | DCS `q` | **Terminal > Image Protocols > Show inline images (Sixel)**, on | Nothing; programs: `chafa -f sixels`, `timg` (finds it through `CSI c`, [below](#inline-images)), img2sixel, lsix |
+| Inline images, kitty graphics | APC `_G` | **Terminal > Image Protocols > Show inline images (kitty graphics protocol)**, on | Nothing. Programs: `kitten icat`, `chafa -f kitty`, `timg -pk`, pi ([below](#inline-images)) |
+| Inline images, iTerm2 | OSC 1337 `File=` | **Terminal > Image Protocols > Show inline images (iTerm2 OSC 1337)**, on | Nothing. Programs: `imgcat`, `chafa -f iterm`, `timg -pi` |
+| Inline images, Sixel | DCS `q` | **Terminal > Image Protocols > Show inline images (Sixel)**, on | Nothing. Programs: `chafa -f sixels`, `timg` (finds it through `CSI c`, [below](#inline-images)), img2sixel, lsix |
 | True colour and terminal name | `COLORTERM`, `TERM_PROGRAM` (environment, not OSC) | **Application > KiTTY++ Settings > Terminal > Send COLORTERM and TERM_PROGRAM to the server**, on | SSH: `AcceptEnv COLORTERM TERM_PROGRAM` in `sshd_config` ([below](#colorterm-and-term_program)) |
-| What the session reports | `CSI c`, `CSI > q`, `DCS + q`, OSC 1337 `Capabilities`, `CSI ? Ps $ p` | **Terminal > Features > Report as a VT220 with this session's features (CSI c)**, on; the other answers follow the session's switches | Nothing ([below](#what-kitty-reports-about-itself)) |
+| What the session reports | `CSI c`, `CSI > q`, `DCS + q`, OSC 1337 `Capabilities`, `CSI ? Ps $ p` | **Terminal > Features > Report as a VT220 with this session's features (CSI c)**, on. The other answers follow the session's switches | Nothing ([below](#what-kitty-reports-about-itself)) |
 | Keys, cursor shape, colour, focus, synchronized output | CSI, DCS, OSC 4/10/11/12 | per feature ([below](#understood-without-anything-on-the-host)) | Nothing |
 
 Details of each feature: [FEATURES.md](../FEATURES.md). Inside tmux, GNU
-screen, zellij or dtach, most of these need more: see
+screen, zellij or dtach, most of these need more setup:
 [tmux, screen, zellij and dtach](#tmux-screen-zellij-and-dtach).
 
 ## COLORTERM and TERM_PROGRAM
 
 Each new SSH or Telnet connection sends `COLORTERM=truecolor` and
-`TERM_PROGRAM=KiTTY++`; programs read `COLORTERM` to decide on 24-bit
+`TERM_PROGRAM=KiTTY++`. Programs read `COLORTERM` to decide on 24-bit
 colour. `COLORTERM` is left out while the session's ANSI colour or 24-bit
 colour (**Window > Appearance > Colours**) is off. A session's own value
-(**Connection > Login > Environment**) wins;
-an empty value there means the variable is not sent.
+(**Connection > Login > Environment**) takes precedence. An empty value there
+means the variable is not sent.
 
-An SSH server accepts only the variables listed in `sshd_config` and drops the
-rest **silently** - the session opens, the variables are just not there.
+An SSH server accepts only the variables listed in `sshd_config`. It drops
+the rest **silently**: the session opens without the variables.
 On the host, as root:
 
 ```
@@ -49,101 +49,103 @@ AcceptEnv COLORTERM TERM_PROGRAM
 ```
 
 A file in `/etc/ssh/sshd_config.d/` needs the `.conf` ending
-(`accept-env.conf`): Debian and Ubuntu include only `*.conf` there, and
-their own `sshd_config` already accepts `COLORTERM`, so a file without the
-ending shows as `TERM_PROGRAM` alone missing. `sshd -T | grep -i acceptenv`
-shows what sshd really reads. Then reload sshd (`systemctl reload ssh` or
-`sshd`). Check from a new session: `env | grep -E 'COLORTERM|TERM_PROGRAM'`.
-The Terminal Window's Event Log lists each variable the server refused. Without access to `sshd_config`, set
-`COLORTERM=truecolor` in the shell's startup file instead.
+(`accept-env.conf`). Debian and Ubuntu include only `*.conf` there. Their own
+`sshd_config` already accepts `COLORTERM`, so a file without the ending shows
+as `TERM_PROGRAM` alone missing. `sshd -T | grep -i acceptenv` shows the
+settings sshd reads. Then reload sshd (`systemctl reload ssh` or `sshd`).
+Check from a new session: `env | grep -E 'COLORTERM|TERM_PROGRAM'`. The
+Terminal Window's Event Log lists each variable the server refused. Without
+access to `sshd_config`, set `COLORTERM=truecolor` in the shell's startup
+file instead.
 
 ## What KiTTY++ reports about itself
 
-A program on the host can query the terminal what it can do. KiTTY++ builds
-every answer from this session's settings at the time of the question, so
-it holds over SSH whatever `TERM` is set to:
+A program on the host can query the terminal for its capabilities. KiTTY++
+builds every answer from this session's settings at the time of the query.
+The answers are therefore correct over SSH, whatever `TERM` is set to:
 
 | Question | Answer |
 |---|---|
-| Device attributes, DA1 (`CSI c`) | A VT220, `ESC [ ? 62 ; ... c`, with only the attributes the session has: 1 (132 columns; not with remote resizing disabled), 2 (a printer is set), 4 (Sixel), 22 (ANSI colour), 52 (the remote clipboard may be written). **Terminal > Features > Report as a VT220 with this session's features (CSI c)** (`ReportVT220`, the first box on the panel, on by default); off, the old VT102 answer `ESC [ ? 6 c`. An answer a program set with DECSCL 50 wins. |
+| Device attributes, DA1 (`CSI c`) | A VT220, `ESC [ ? 62 ; ... c`, with only the attributes the session has: 1 (132 columns, not with remote resizing disabled), 2 (a printer is set), 4 (Sixel), 22 (ANSI colour), 52 (the remote clipboard may be written). **Terminal > Features > Report as a VT220 with this session's features (CSI c)** (`ReportVT220`, the first box on the panel, on by default). Off: the old VT102 answer `ESC [ ? 6 c`. An answer a program set with DECSCL 50 takes precedence. |
 | Terminal name, XTVERSION (`CSI > q`) | `DCS > \| KiTTY++ <version> ST` |
 | Terminfo capabilities, XTGETTCAP (`DCS + q <hex names> ST`) | One reply per name, `DCS 1 + r` with the value or `DCS 0 + r` for a name not answered. `TN` (the session's terminal type), `Co` / `colors`, true colour `RGB` / `Tc` / `setrgbf` / `setrgbb`, `Ms` (only while the remote clipboard may be written), `Sync` (only with a hold limit above 0), cursor shape `Ss` / `Se`, bracketed paste `BE` / `BD` / `PS` / `PE`, focus reports `fe` / `fd` / `kxIN` / `kxOUT` (only with focus reporting allowed). |
 | Feature tags, iTerm2's `OSC 1337 ; Capabilities` | `OSC 1337 ; Capabilities=<tags>`: true colour, clipboard, mouse, cursor shapes, UTF-8, title, bracketed paste, focus, strikethrough, synchronized output, hyperlinks, notifications, Sixel, inline images, progress, each only while its switch is on. |
-| Cell size, iTerm2's `OSC 1337 ; ReportCellSize` | `OSC 1337 ; ReportCellSize=<height>;<width>;<scale>`: the cell in points (1/96 inch on Windows) and the pixels per point (DPI / 96), whatever the switches - a query like `CSI 16 t`. |
+| Cell size, iTerm2's `OSC 1337 ; ReportCellSize` | `OSC 1337 ; ReportCellSize=<height>;<width>;<scale>`: the cell in points (1/96 inch on Windows) and the pixels per point (DPI / 96), whatever the switches (a query like `CSI 16 t`). |
 | Modes, DECRQM (`CSI ? Ps $ p`, `CSI Ps $ p`) | Every mode KiTTY++ implements: set or reset, "permanently reset" when a session setting turns it off, "not recognised" for the rest. Mode 2026 with a hold limit of 0 is "not recognised". |
 
-This is how neovim and tmux find true colour, the clipboard and synchronized
-output without `TERM=xterm-kitty`. Setting that terminal type is the worse
-way: it needs kitty's terminfo on the host and promises features KiTTY++
-does not have (see [Inline images](#inline-images)).
+neovim and tmux use these answers to find true colour, the clipboard and
+synchronized output without `TERM=xterm-kitty`. Setting that terminal type is
+the worse way: it needs kitty's terminfo on the host and promises features
+KiTTY++ does not have (see [Inline images](#inline-images)).
 
 ## Understood without anything on the host
 
-Programs use these by themselves; nothing to set up on the host.
+Programs use these sequences by themselves. The host needs no setup.
 
 | Feature | Sequence | Programs | KiTTY++ setting |
 |---|---|---|---|
-| kitty keyboard protocol | `CSI > flags u`, `CSI ? u` | pi, neovim | none; only for a program that requests it |
-| xterm modifyOtherKeys | `CSI > 4 ; 2 m` | neovim, vim | none; only for a program that requests it |
+| kitty keyboard protocol | `CSI > flags u`, `CSI ? u` | pi, neovim | none: only for a program that requests it |
+| xterm modifyOtherKeys | `CSI > 4 ; 2 m` | neovim, vim | none: only for a program that requests it |
 | Light or dark background | mode 2031, `CSI ? 996 n` | neovim | none |
 | Cursor shape | DECSCUSR, `CSI Ps SP q` | vim, neovim (bar in insert mode) | `CSI 0 SP q` gives back the session's cursor (**Window > Appearance**) |
-| Synchronized output | mode 2026; DCS `ESC P = 1 s` / `ESC P = 2 s` (tmux sends it under `TERM=xterm-kitty`); mintty's `ESC P = 1 ; N s` | neovim, tmux | **Terminal > Features > Synchronized output (mode 2026) max hold, ms** (`SyncOutputHoldMs`); 0 turns it off |
+| Synchronized output | mode 2026, DCS `ESC P = 1 s` / `ESC P = 2 s` (tmux sends it under `TERM=xterm-kitty`), mintty's `ESC P = 1 ; N s` | neovim, tmux | **Terminal > Features > Synchronized output (mode 2026) max hold, ms** (`SyncOutputHoldMs`). 0 turns it off |
 | True colour | SGR `38;2;r;g;b` and the colon form `38:2::r:g:b` (and 48) | neovim, most | none |
-| Colour queries | OSC 4, 10, 11, 12 with `?` | vim, neovim (light or dark scheme) | none; setting colours this way is not supported |
+| Colour queries | OSC 4, 10, 11, 12 with `?` | vim, neovim (light or dark scheme) | none. Setting colours this way is not supported |
 | Focus reports | DECSET 1004 | vim, tmux `focus-events`, far2l | **Terminal > Features > Disable focus reporting**, unticked for new sessions. Sessions saved by 0.85.1.12 and 0.85.1.13 stored it ticked: untick it there to get the reports. |
 
 ## Inline images
 
-Nothing to install on the host besides the program that draws: the three
-protocols travel in the terminal stream like text. How a program picks one:
+The host needs nothing besides the program that draws: the three protocols
+travel in the terminal stream like text. A program picks a protocol as
+follows:
 
-- **Sixel** is found through the device attributes (`CSI c`): KiTTY++
+- **Sixel** is found through the device attributes (`CSI c`). KiTTY++
   reports Sixel there while **Terminal > Features > Report as a VT220 with
   this session's features (CSI c)** and **Images > Show inline images
-  (Sixel)** are on (the default). With the first off, `CSI c` is
-  answered `ESC [ ? 6 c` and programs do not find Sixel; name it
-  (`chafa -f sixels`). `timg` without options uses Sixel in KiTTY++.
+  (Sixel)** are on (the default). With the first one off, the answer to
+  `CSI c` is `ESC [ ? 6 c` and programs do not find Sixel. Select it by
+  option (`chafa -f sixels`). `timg` without options uses Sixel in KiTTY++.
 - **kitty graphics and iTerm2** are found by name. Programs look for
   `TERM=xterm-kitty`, or match the terminal's name (`CSI > q`, answered
-  `KiTTY++ <version>`) against a list that does not know KiTTY++ yet. Name
-  the protocol: `timg -pk` (kitty), `timg -pi` (iTerm2), `chafa -f kitty`.
-  Setting the session's terminal type to `xterm-kitty` (**Connection >
-  Login > Terminal details > Terminal-type string**) also works, but needs
-  kitty's terminfo on the host (Debian/Ubuntu: `kitty-terminfo`) and
-  promises programs a few kitty features KiTTY++ does not have (curly and
-  coloured underlines, kitty's remote control).
+  `KiTTY++ <version>`) against a list that does not contain KiTTY++ yet.
+  Select the protocol by option: `timg -pk` (kitty), `timg -pi` (iTerm2),
+  `chafa -f kitty`. Setting the session's terminal type to `xterm-kitty`
+  (**Connection > Login > Terminal details > Terminal-type string**) also
+  works. It needs kitty's terminfo on the host (Debian/Ubuntu:
+  `kitty-terminfo`). It also promises programs a few kitty features KiTTY++
+  does not have (curly and coloured underlines, kitty's remote control).
 
 Inside tmux, pictures need passthrough (`set -g allow-passthrough on`,
 tmux 3.3 and later) and a program that wraps its sequences for tmux (chafa
-and timg do when they see tmux); tmux does not keep them on its redraws.
-Sixel inside tmux needs a tmux built with Sixel support (3.4 and later).
-Not measured here.
+and timg do when they detect tmux). tmux does not keep the pictures on its
+redraws. Sixel inside tmux needs a tmux built with Sixel support (3.4 and
+later). Not measured here.
 
 ## Shell integration (bash, zsh, fish, ksh, tcsh)
 
-One snippet per shell sends two things before every prompt (ksh and tcsh
+One snippet per shell sends two sequences before every prompt (ksh and tcsh
 send only the first):
 
 - **OSC 7**, the current directory. Drag-and-drop uploads, *Send File*,
   *Start WinSCP* and *Start FileZilla* use it when tracking is on.
 - **OSC 133**, the prompt marks: `A` (a prompt starts), `C` (a command's
-  output starts) and `D;<exit code>` (the command finished; not after an empty
-  Enter). A prompt ends a program's *working* or *blocked* status (OSC 7501).
-  The marks let **Alt+PgUp** / **Alt+PgDn** jump between prompts,
-  **Alt+Shift+PgUp** / **Alt+Shift+PgDn** between failed commands, and
-  **Alt+End** select a command's output; a failed command is marked red
-  (**Terminal > Shell Integration > Mark failed commands (OSC
-  133)**). **Alt+Home** selects the command line itself and needs the
+  output starts) and `D;<exit code>` (the command finished, not sent after an
+  empty Enter). A prompt ends a program's *working* or *blocked* status
+  (OSC 7501). With the marks, **Alt+PgUp** / **Alt+PgDn** jump between
+  prompts, **Alt+Shift+PgUp** / **Alt+Shift+PgDn** jump between failed
+  commands and **Alt+End** selects a command's output. A failed command is
+  marked red (**Terminal > Shell Integration > Mark failed commands (OSC
+  133)**). **Alt+Home** selects the command line itself. It needs the
   optional `B` mark (the start of the typed command): one more line per
   shell, below. The keys are actions on **Application > KiTTY++ Settings >
   Keys & Mouse > Shortcuts**.
 
 Many setups send OSC 7 already: Starship, several oh-my-zsh and oh-my-posh
-themes, `ble.sh`, and the `vte.sh` some Linux distributions install in
+themes, `ble.sh` and the `vte.sh` that some Linux distributions install in
 `/etc/profile.d/`. Sending it twice does no harm.
 
-Inside tmux and GNU screen the snippets wrap each sequence, which both
-need; zellij drops them either way: see
+Inside tmux and GNU screen the snippets wrap each sequence, as both need.
+zellij drops the sequences, wrapped or not. Details:
 [tmux, screen, zellij and dtach](#tmux-screen-zellij-and-dtach).
 
 ### bash: end of `~/.bashrc`
@@ -179,11 +181,11 @@ else
 fi
 ```
 
-**Optional: the command's start (`133;B`)**, which **Alt+Home** (select the
-command line) needs. It goes at the end of `PS1`, so it must come after
-anything that sets the prompt: prompt themes (Starship, oh-my-posh, `ble.sh`)
-rewrite `PS1` on every prompt and drop it. With such a theme, the mark has to
-go into the theme's own prompt string. The variable is expanded after bash has
+**Optional: the command's start (`133;B`)**, needed by **Alt+Home** (select
+the command line). It goes at the end of `PS1`, so it must come after
+anything that sets the prompt. Prompt themes (Starship, oh-my-posh, `ble.sh`)
+rewrite `PS1` on every prompt and drop it. With such a theme, put the mark
+into the theme's own prompt string. bash expands the variable after it has
 processed the backslashes in `PS1`, so the tmux and screen wrapping survives.
 
 ```bash
@@ -218,11 +220,11 @@ add-zsh-hook preexec __kpp_preexec
 add-zsh-hook precmd __kpp_precmd
 ```
 
-**Optional: the command's start (`133;B`)**, which **Alt+Home** (select the
-command line) needs. It goes at the end of `PS1`, so it must come after
-anything that sets the prompt: prompt themes (oh-my-zsh, powerlevel10k,
-Starship) rewrite `PROMPT` on every prompt and drop it. With such a theme, the
-mark has to go into the theme's own prompt string.
+**Optional: the command's start (`133;B`)**, needed by **Alt+Home** (select
+the command line). It goes at the end of `PS1`, so it must come after
+anything that sets the prompt. Prompt themes (oh-my-zsh, powerlevel10k,
+Starship) rewrite `PROMPT` on every prompt and drop it. With such a theme,
+put the mark into the theme's own prompt string.
 
 ```zsh
 # Optional: the start of the typed command (133;B), for Alt+Home. Last, after
@@ -233,8 +235,8 @@ mark has to go into the theme's own prompt string.
 ### fish: `~/.config/fish/config.fish`
 
 fish 4 sends the OSC 133 marks `A`, `C` and `D` itself, the exit code
-included; the `A` below is for older versions and does no harm twice. Older
-fish gets no output or failed-command marks.
+included. The `A` below is for older versions and does no harm twice. Older
+fish versions get no output or failed-command marks.
 
 ```fish
 # KiTTY++ shell integration: current directory (OSC 7), prompt marks (OSC 133).
@@ -253,9 +255,9 @@ function __kpp_prompt --on-event fish_prompt
 end
 ```
 
-**Optional: the command's start (`133;B`)**, which **Alt+Home** (select the
-command line) needs; fish does not send it. It goes at the end of the prompt,
-so it must come after anything that defines `fish_prompt`: prompt themes
+**Optional: the command's start (`133;B`)**, needed by **Alt+Home** (select
+the command line). fish does not send it. It goes at the end of the prompt,
+so it must come after anything that defines `fish_prompt`. Prompt themes
 (tide, Starship, oh-my-posh) replace the function and drop it.
 
 ```fish
@@ -270,7 +272,7 @@ if not functions -q __kpp_prompt_orig
 end
 ```
 
-Reconnect, or source the file, to start.
+To activate the snippet, reconnect or source the file.
 
 ### ksh (ksh93 and mksh): end of `~/.kshrc` or `~/.mkshrc`
 
@@ -314,66 +316,64 @@ endif
 - **Directories KiTTY++ refuses.** A reported directory is used only when it
   is absolute and holds no control character (a tab, a newline, ESC and the
   like). Quotes and shell characters are taken as data, never run. A refused
-  path leaves the previous directory (the home directory when there was
-  none), and the Terminal Window's Event Log gets one line with the
-  reason.
+  path keeps the previous directory (the home directory when there was
+  none). The Terminal Window's Event Log gets one line with the reason.
 - **Older snippets.** The OSC 7 snippet KiTTY++ published before
-  (`__osc7_cwd`) keeps working; it can stay or be replaced by the one above.
-- **bash older than 4.4** has no `PS0`: no output mark, and every prompt
-  reports the exit code, an empty Enter included.
-- **Prompt themes** (oh-my-zsh, powerlevel10k, Starship) do not get in the
-  way: the snippets use the prompt hook, not `PS1`. The optional `B` line is
-  the exception: it is part of `PS1`, see above.
+  (`__osc7_cwd`) keeps working. It can stay, or be replaced by the one above.
+- **bash older than 4.4** has no `PS0`: no output mark. Every prompt reports
+  the exit code, an empty Enter included.
+- **Prompt themes** (oh-my-zsh, powerlevel10k, Starship) do not interfere:
+  the snippets use the prompt hook, not `PS1`. The exception is the optional
+  `B` line, which is part of `PS1` (see above).
 
 ## Program status (OSC 7501)
 
-A program reports what it is doing: working (with a percentage or without),
+A program reports its state: working (with or without a percentage),
 blocked (waiting for a permission, an answer or a login), done, failed or
 idle. The specification is at
 <https://www.superlogical.com/rex/docs/build/program-status>.
 
-KiTTY++ shows on the window's taskbar button:
+KiTTY++ shows the state on the window's taskbar button:
 
 - **Overlay icon:** the most urgent state of all the window's reports: blocked
-  (amber), failed (red), working (blue), done (green). Done and failed go once
-  the window has been in front.
-- **Progress bar:** the percentage while working, busy without one. Yellow
-  while blocked.
+  (amber), failed (red), working (blue), done (green). Done and failed are
+  removed once the window has been in front.
+- **Progress bar:** the percentage while working, a busy bar without one.
+  Yellow while blocked.
 - **Flashing:** the button flashes when a program becomes blocked while the
   window is in the background.
 
 These follow **Progress and status on the taskbar button (OSC 9;4, 7501)**.
-OSC 9;4 uses the same bar, so whichever program reports last wins.
+OSC 9;4 uses the same bar: the last program to report determines it.
 
 **Title bar:** `(45%)`, `(working)`, `(blocked)`, `(failed)` or `(done)` after
 the title, under **Show status information in the title bar** (Application >
 KiTTY++ Settings > Terminal, on by default).
 
-**Notices:** blocked, done and failed raise a notice, "app: state" with the
-program's message below and a **Go to the window** button, when the session's
-**Terminal > Notifications** allows it: When not focused (the default)
-for a window in the background, Always in front as well, Off never. One every
-2 seconds per window; it stays for **Notices stay on screen, seconds**
-(Application > KiTTY++ Settings > Terminal, 15 by default). While the
-title bar shows no status, the first such notice also offers **Show it in the
-title**, once per installation. Each of these changes is also a line in the
-Terminal Window's Event Log.
+**Notices:** blocked, done and failed raise a notice: "app: state", the
+program's message below it and a **Go to the window** button. The session's
+**Terminal > Notifications** setting decides when: When not focused (the
+default) for a window in the background, Always also in front, Off never. At
+most one notice every 2 seconds per window. A notice stays for **Notices stay
+on screen, seconds** (Application > KiTTY++ Settings > Terminal, 15 by
+default). While the title bar shows no status, the first such notice also
+offers **Show it in the title**, once per installation. Each of these changes
+is also a line in the Terminal Window's Event Log.
 
 **Overlay:** while two or more jobs report, a panel at the top right of the
 terminal lists them, under **Show the program status overlay** (same panel, on
-by default). A job's id places it: `build/test` is drawn below `build`.
+by default). A job's id sets its place: `build/test` is drawn below `build`.
 
 *Working* and *blocked* end at the next prompt (OSC 133, see the shell
 snippets) and when the session ends. Without the snippets they stay until the
 program reports again.
 
-The one reply KiTTY++ sends is to the feature query `OSC 7501 ; ?`. It is
-answered with the same `?` while anything shows a report: the taskbar button,
-the title bar, the background notice or the session's desktop notifications.
-Nothing a program
-reports is sent back.
+KiTTY++ sends one reply only: to the feature query `OSC 7501 ; ?`. The answer
+is the same `?`, sent while anything shows a report: the taskbar button, the
+title bar, the background notice or the session's desktop notifications.
+Nothing a program reports is sent back.
 
-Try it by hand:
+Manual test:
 
 ```sh
 b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
@@ -390,12 +390,12 @@ command, `run0` taking root, a container, a virtual machine. The
 specification is at
 <https://uapi-group.org/specifications/specs/osc_context/>. systemd 257
 and later sends it from `run0`, `systemd-nspawn`, `systemd-vmspawn` and
-its shell profile script; nothing else is needed on the host.
+its shell profile script. Nothing else is needed on the host.
 
 KiTTY++ keeps the contexts a session has open, up to 32 deep. Unknown or
-malformed fields are ignored, the others kept; a field with a control
-character is ignored. Ordinary resets (`ESC c`) leave the contexts alone;
-a new connection starts with none. Nothing is sent back.
+malformed fields are ignored, the others kept. A field with a control
+character is ignored. Ordinary resets (`ESC c`) leave the contexts alone. A
+new connection starts with none. Nothing is sent back.
 
 - **Notice for failed commands (OSC 3008)** (Terminal > Notifications,
   off by default): a `command` context that ends with
@@ -404,20 +404,21 @@ a new connection starts with none. Nothing is sent back.
   session's **Terminal > Notifications**. `exit=interrupt` raises
   none.
 - **Red frame while the host reports root (OSC 3008)** (Terminal > Shell
-  Integration, on by default): the title bar and border turn dark red while the innermost
-  context runs as root: an `elevate` context without `targetuser=` (run0's
-  default), `targetuser=root`, or a shell with `user=root` (a root login);
-  a context deeper down with another `user=` ends it. Windows 11 only.
+  Integration, on by default): the title bar and border turn dark red while
+  the innermost context runs as root. That is an `elevate` context without
+  `targetuser=` (run0's default), `targetuser=root`, or a shell with
+  `user=root` (a root login). A context deeper down with another `user=`
+  ends it. Windows 11 only.
 - **Tinted background as root or as a switched user (OSC 3008)** (same
   group, on by default): in the same cases the default background shifts
-  a tenth of the way towards red; towards yellow while the innermost
-  context runs as another user through a switch - an `elevate` or
-  `chpriv` context with `targetuser=` (`run0 -u`), and the contexts
+  a tenth of the way towards red. It shifts towards yellow while the
+  innermost context runs as another user through a switch: an `elevate` or
+  `chpriv` context with `targetuser=` (`run0 -u`), plus the contexts
   further in that keep that user. A login as another user is not tinted.
-  Cells with their own colour keep it, and OSC 11 reports the configured
+  Cells with their own colour keep it. OSC 11 reports the configured
   background.
 
-Try it by hand:
+Manual test:
 
 ```sh
 printf '\033]3008;start=demo0;type=elevate;user=%s\033\\' "$USER"
@@ -429,10 +430,10 @@ printf '\033]3008;end=demo1;exit=failure;status=1\033\\'
 ## tmux, screen, zellij and dtach
 
 A multiplexer sits between the program and KiTTY++. tmux, GNU screen and
-zellij draw the screen themselves and drop most of these sequences; dtach only
-detaches and re-attaches and passes everything on unchanged. Measured with
-tmux 3.6, screen 4.09, zellij 0.44 and dtach 0.9, a program sending the plain
-sequence:
+zellij draw the screen themselves and drop most of these sequences. dtach
+only detaches and re-attaches. It passes everything on unchanged. Measured
+with tmux 3.6, screen 4.09, zellij 0.44 and dtach 0.9, with a program sending
+the plain sequence:
 
 | Sequence | tmux, defaults | tmux, the 3 lines below | screen | zellij | dtach |
 |---|---|---|---|---|---|
@@ -447,7 +448,7 @@ the multiplexer, as the shell snippets and `kpp-osc` below do. Most programs
 do not.
 
 Inline images inside tmux need `allow-passthrough on` and a program that
-wraps its sequences for tmux (chafa and timg do); Sixel needs tmux 3.4 or
+wraps its sequences for tmux (chafa and timg do). Sixel needs tmux 3.4 or
 later built with Sixel support. See [Inline images](#inline-images).
 
 ### tmux: `~/.tmux.conf`
@@ -460,35 +461,37 @@ set -as terminal-features ',xterm*:hyperlinks'   # OSC 8
 
 The last line matches the terminal type KiTTY++ sends (Connection > Login >
 Terminal details > Terminal-type string), `xterm` and `xterm-256color`
-alike. Reload with
-`tmux source-file ~/.tmux.conf`, or start a new tmux server.
+alike. Reload with `tmux source-file ~/.tmux.conf`, or start a new tmux
+server.
 
 ### screen
 
 No setting lets the plain sequences through. A wrapped sequence passes when it
-is at most about 768 bytes long; a longer one is dropped whole. That is an OSC
-52 copy of more than about 560 characters, or an OSC 7501 report with a long
+is at most about 768 bytes long. A longer one is dropped whole: an OSC 52
+copy of more than about 560 characters, or an OSC 7501 report with a long
 message. For the clipboard, notices and program status, use tmux or dtach.
 
 ### zellij
 
 Passes OSC 52 by itself. It drops the rest, wrapped or not, so neither the
-shell snippets nor `kpp-osc` get through: no current directory for uploads,
-no prompt marks, no notices, progress or program status from inside zellij.
+shell snippets nor `kpp-osc` get through. Inside zellij there is no current
+directory for uploads, no prompt marks, no notices, no progress and no
+program status.
 
 ### dtach
 
-Passes every sequence, of any length, with no setting. It keeps no screen: what
-a program sends while no window is attached is lost, a notice included, and a
-full-screen program redraws when a window attaches again (`-r winch`). For
-re-attaching per window, see [TERMINAL-REATTACH.md](TERMINAL-REATTACH.md).
+Passes every sequence, of any length, with no setting. It keeps no screen.
+Output a program sends while no window is attached is lost, a notice
+included. A full-screen program redraws when a window attaches again
+(`-r winch`). For re-attaching per window, see
+[TERMINAL-REATTACH.md](TERMINAL-REATTACH.md).
 
-### Wrapping your own signals: `kpp-osc`
+### Wrapping signals from scripts: `kpp-osc`
 
-A script of your own (a backup, a build, a long copy) can send notices,
-progress and status through tmux and screen with this helper (not through
-zellij). It writes to the
-terminal directly, so it also works from a script whose output is redirected.
+With this helper, a script (a backup, a build, a long copy) can send
+notices, progress and status through tmux and screen (not through zellij).
+The helper writes to the terminal directly, so it also works from a script
+whose output is redirected.
 
 ```sh
 #!/bin/sh
@@ -512,7 +515,7 @@ A program that writes the sequences itself, such as a coding agent, cannot be
 wrapped from the shell. Its notices, progress and status reach KiTTY++ only
 outside tmux, screen and zellij, or under dtach.
 
-## Notifications and progress, by hand
+## Sending notifications and progress manually
 
 ```sh
 printf '\033]9;Build done\007'                  # OSC 9 notice

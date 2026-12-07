@@ -4,7 +4,7 @@
 # key stops being an exception. Format: <check> <section> <key>
 #   row  - not named in its 'Sections at a glance' row (check 5)
 #   text - mentioned in neither KITTY-INI.md nor FEATURES.md (check 6)
-row Agent agentlogcolumns
+row Agent agentlogcolumns2
 row Agent agentlogexpiredays
 row Agent agentloggeometry
 row Agent agentlogkeep
@@ -13,7 +13,7 @@ row Agent agentlogpath
 row Agent blockipcadd
 row Agent blockipcremove
 row Agent helloconfirm
-row Agent keylistcolumns
+row Agent keylistcolumns2
 row Agent keylistgeometry
 row Agent loadkeysonstartup
 row Agent noticetimeout
@@ -123,7 +123,7 @@ row Shortcuts tray
 row Shortcuts viewer
 row Shortcuts visible
 row Shortcuts winscp
-text Agent agentlogcolumns
+text Agent agentlogcolumns2
 text Agent agentlogexpiredays
 text Agent agentloggeometry
 text Agent agentlogkeep
@@ -132,7 +132,7 @@ text Agent agentlogpath
 text Agent blockipcadd
 text Agent blockipcremove
 text Agent helloconfirm
-text Agent keylistcolumns
+text Agent keylistcolumns2
 text Agent keylistgeometry
 text Agent loadkeysonstartup
 text Agent noticetimeout

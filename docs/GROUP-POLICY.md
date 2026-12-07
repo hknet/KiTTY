@@ -38,6 +38,7 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 - [What users see](#what-users-see)
 - [The settings store](#the-settings-store)
 - [The machine lock for restrictacl](#the-machine-lock-for-restrictacl)
+- [Trusted agents](#trusted-agents)
 - [Verifying the applied policies](#verifying-the-applied-policies)
 - [All policies of the template](#all-policies-of-the-template)
 
@@ -169,7 +170,7 @@ Configured policies keep their values.
 ## Microsoft Intune
 
 Intune can import a custom template ("Import ADMX", in public preview at the
-time of writing). We have not tested it in a tenant. The steps follow
+time of writing). It is not tested in a tenant. The steps follow
 Microsoft's
 [Import custom ADMX and ADML administrative templates](https://learn.microsoft.com/en-us/intune/intune-service/configuration/administrative-templates-import-custom):
 
@@ -348,15 +349,21 @@ precedence: under a policy the button is greyed out.
 
 The terminal, klink, kscp and ksftp warn when a program that is not signed
 by KiTTY++'s publisher answers the SSH agent requests (`[KiTTY]
-verifyagent`). The trusted agents list names foreign agents they accept
+verifyagent`). The trusted agents list holds foreign agents they accept
 without that warning. A trusted agent writes the information record 228
 (328 for the console tools) instead of the warning 226/326.
 
 The list is read from the subkey `TrustedAgents` of three keys, in this
-order: the policy key under HKLM, the policy key under HKCU
-(`Software\Policies\kapper.net\KiTTY++\TrustedAgents`), and the machine key
-`HKLM\Software\kapper.net\KiTTY++\TrustedAgents` (64-bit view). The user's
-own store is never read for it: any program the user runs could write there.
+order:
+
+1. the policy key under HKLM:
+   `Software\Policies\kapper.net\KiTTY++\TrustedAgents`
+2. the same policy key under HKCU
+3. the machine key `HKLM\Software\kapper.net\KiTTY++\TrustedAgents`
+   (64-bit view)
+
+The user's own store is never read for it: any program the user runs could
+write there.
 
 Each REG_SZ value of the subkey is one entry. The value name is free (the
 panel uses the entry itself). The data holds four fields split by `|`:
@@ -388,11 +395,12 @@ policy replaces the values it wrote before.
 **Set it in the program:** Application > Security > Trusted Agents shows
 the agent that serves now. **Trust this agent...** stores its entry in the
 machine key, with the program's path as the value name (`agent:
-C:\Program Files\GnuPG\bin\gpg-agent.exe`). The button runs `kitty.exe -trustagent "<program>"` elevated:
-the elevated copy reads the program itself and shows the entry it stores,
-with No as the default. **Remove...** runs `kitty.exe -untrustagent
-"<entry>" ...` elevated, one argument per selected entry. Policy entries are shown with their origin and are
-removed by their policy only. Exit codes: 0 done, 1 failed, 2 declined in
+C:\Program Files\GnuPG\bin\gpg-agent.exe`). The button runs
+`kitty.exe -trustagent "<program>"` elevated: the elevated copy reads the
+program itself and shows the entry it stores, with No as the default.
+**Remove...** runs `kitty.exe -untrustagent "<entry>" ...` elevated, one
+argument per selected entry. Policy entries are shown with their origin.
+Only their policy removes them. Exit codes: 0 done, 1 failed, 2 declined in
 the confirmation, 3 the program cannot be trusted (a broken signature, or a
 file that cannot be read).
 
@@ -419,7 +427,7 @@ A refused program writes event 163 of the agent log once per kageant run.
 Every program without an entry stops working under `trusted`: Windows'
 `ssh.exe` and `ssh-add.exe`, git, WinSCP, FileZilla, scripts, the WSL
 relay. Windows' own OpenSSH binaries carry no signature of their own:
-their entry is `sha256:`, and each Windows update of OpenSSH needs a new
+their entry is `sha256:`. Each Windows update of OpenSSH needs a new
 one. Windows XP does not report the program of a pipe client: kageant
 there ignores `trusted`, serves every program, writes event 163 with the
 reason `not-on-xp` once per run and shows a notice. The template cannot

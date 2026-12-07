@@ -1,12 +1,11 @@
 # Re-attach tmux, screen, abduco or zellij per window
 
-After a connection drops, we have an option to deterministically reconnect.
-Meaning: KiTTY++ can report to the server **which terminal-window** is
-connecting, so that window lands straight back in its own tmux (or screen,
-abduco, zellij) session - every time, without typing anything.
+After a connection drops, KiTTY++ can report to the server **which terminal window** is connecting. That window
+returns to its own tmux (or screen, abduco, zellij) session every time,
+without typing anything.
 
-This page covers what to set in KiTTY++, what to set on the server, and the
-three ways to wire this together.
+This page covers the KiTTY++ settings, the server settings and the three ways
+to connect them.
 
 ## 1. The window's identity: `%KITTY_WINDOW%`
 
@@ -21,7 +20,7 @@ set to use it:
 | Window set via **Terminal Name...** or `-winname prod` | `prod` |
 
 - **The number stays with the window.** A reconnect after a drop sends the same
-  value, and after a Windows restart the Restart Manager brings the window back
+  value. After a Windows restart, the Restart Manager brings the window back
   with its number (`-winslot <n>`) or its name (`-winname <name>`).
 - **Terminal Name base** (session setting, Connection > Login > Environment)
   replaces the session name in front of the number: `mon` gives `mon`,
@@ -31,12 +30,12 @@ set to use it:
   system menu (right-click the title bar, **Window** > **Terminal Name...**) and
   in the launcher's **Open Sessions** (right-click a window's entry). A named
   window shows its name in front of the title and of its launcher entry. The
-  name is not saved; for a fixed one, start the window as
+  name is not saved. For a fixed name, start the window as
   `kitty.exe -load "db" -winname prod`, for example from a shortcut.
 
 Related values, expanded the same way: `%KITTY_SESSION%` (saved session name),
 `%KITTY_USER%`, `%KITTY_HOST%`, `%KITTY_PORT%`, `%KITTY_HWND%` (the window
-handle, hex). Those can also be set in the following way to be handed to the server.
+handle, hex). They can be passed to the server in the same ways.
 
 ## 2. Three ways to reach the server
 
@@ -83,8 +82,8 @@ if [ -n "$KITTY_WINDOW" ] && [ -z "$KITTY_ATTACHED" ] && [ -t 0 ]; then
 fi
 ```
 
-Pick the `exec` line for your multiplexer; each attaches to the session of
-that name or creates it:
+Use the `exec` line for the multiplexer in use. Each attaches to the session
+of that name or creates it:
 
 ```sh
 exec tmux new -A -s "$KITTY_WINDOW"
@@ -94,11 +93,11 @@ exec zellij attach --create "$KITTY_WINDOW"
 exec dtach -A "${XDG_RUNTIME_DIR:-/tmp}/dtach-$KITTY_WINDOW" -r winch "$SHELL"
 ```
 
-Which one decides what reaches KiTTY++ from inside it: the clipboard,
-hyperlinks, notices and the shell integration - see
+The multiplexer decides what reaches KiTTY++ from inside it: the clipboard,
+hyperlinks, notices and the shell integration. See
 [section 5](#5-osc-features-inside-the-multiplexer).
 
-- `KITTY_ATTACHED` is inherited by every shell inside the multiplexer, so those
+- `KITTY_ATTACHED` is inherited by every shell inside the multiplexer. Those
   shells do not try to attach again.
 - `-t 0` and the interactive check keep `scp`, `sftp`, `rsync` and remote
   commands away from it.
@@ -126,10 +125,10 @@ Connection > SSH > **Remote command**:
 tmux new -A -s '%KITTY_WINDOW%'
 ```
 
-The session then always opens in the multiplexer; leaving it ends the
-connection. SSH only.
+The session then always opens in the multiplexer. Leaving the multiplexer
+ends the connection. SSH only.
 
-#### How to set a command-alias
+#### How to set a command alias
 
 Not a shell alias: the remote command runs via `sh -c` (non-interactive, no
 alias expansion). Use a script:
@@ -145,7 +144,7 @@ exec tmux new -A -s "$name"
 # exec dtach -A "${XDG_RUNTIME_DIR:-/tmp}/dtach-$name" -r winch "$SHELL"
 ```
 
-Remote command (full path - `PATH` may lack `~/.local/bin`):
+Remote command (full path: `PATH` may lack `~/.local/bin`):
 
 ```
 $HOME/.local/bin/kitty-attach '%KITTY_WINDOW%'
@@ -158,48 +157,48 @@ alias ka='~/.local/bin/kitty-attach'     # ~/.bashrc, ~/.zshrc
 alias ka '~/.local/bin/kitty-attach'     # fish: ~/.config/fish/config.fish
 ```
 
-## 3. Several people, several PCs
+## 3. Several users, several PCs
 
 - **Different accounts on the server never meet.** tmux keeps one server per
-  account (`/tmp/tmux-<uid>/`), screen keeps its sockets per user: two
+  account (`/tmp/tmux-<uid>/`). screen keeps its sockets per user. Two
   accounts can both have a session called `db`.
-- **One account used from several places does meet.** Two admins logging in
-  as `root`, or you from two PCs, would both send `db`, and `tmux new -A`
-  attaches the second one to the first one's session - one screen, both
+- **One account used from several places does meet.** Two administrators
+  logged in as `root`, or one user on two PCs, both send `db`. `tmux new -A`
+  attaches the second one to the first one's session: one screen, both
   typing. Give each client its own base: **Terminal Name base**
   `%USERNAME%-db` (per Windows user) or `%COMPUTERNAME%-db` (per PC).
-- The numbering (`db-2`, `db-3`) only sees the windows on one Windows desktop;
-  it cannot keep two PCs apart. The base is what does.
+- The numbering (`db-2`, `db-3`) only sees the windows on one Windows desktop.
+  It cannot keep two PCs apart. The base does.
 
-## 4. When it does not work
+## 4. Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| `echo $KITTY_WINDOW` prints nothing | the variable is on Connection > Login > Environment and the session was saved; `sshd -T` lists `KITTY_*`; sshd was reloaded |
+| `echo $KITTY_WINDOW` prints nothing | The variable is on Connection > Login > Environment and the session was saved. `sshd -T` lists `KITTY_*`. sshd was reloaded. |
 | It prints `%KITTY_WINDOW%` literally | the build predates this feature |
-| A rename is not seen | the running shell keeps the value at login; the next connection (Restart Session, a reconnect) carries the new value |
-| Every window attaches to the same session | the same **name** was given to several windows - names are per window, use the base + numbers instead |
+| A rename is not seen | The running shell keeps the value from login. The next connection (Restart Session, a reconnect) carries the new value. |
+| Every window attaches to the same session | the same **name** was given to several windows. Names are per window: use the base + numbers instead |
 | klink / kscp / ksftp | the console tools do not fill in `%KITTY_...%` |
 
 ## 5. OSC features inside the multiplexer
 
-tmux, screen and zellij draw the screen themselves and drop most of the
+tmux, screen and zellij draw the screen themselves. They drop most of the
 sequences programs send to KiTTY++: the remote clipboard (OSC 52), hyperlinks
 (OSC 8), notices (OSC 9, 777, 99), taskbar progress and program status (OSC
-9;4, 7501), and the shell integration (OSC 7, 133). dtach passes all of them.
+9;4, 7501) and the shell integration (OSC 7, 133). dtach passes all of them.
 
 | | What to do |
 |---|---|
 | **tmux** | Three lines in `~/.tmux.conf` let the clipboard, hyperlinks and the shell integration through. Notices, progress and status pass only when the program wraps them. |
-| **screen** | Nothing plain passes. The shell integration and `kpp-osc` wrap; anything wrapped over about 768 bytes is still dropped. |
-| **zellij** | The clipboard passes; nothing else does, wrapped or not. |
+| **screen** | Nothing plain passes. The shell integration and `kpp-osc` wrap. Anything wrapped over about 768 bytes is still dropped. |
+| **zellij** | The clipboard passes. Nothing else does, wrapped or not. |
 | **dtach** | Everything passes. What arrives while no window is attached is lost. |
 | **abduco** | Not measured. |
 
 The measurements, the tmux lines, the shell snippets and the `kpp-osc` helper
-for your own scripts are in [OSC-INTEGRATION.md](OSC-INTEGRATION.md#tmux-screen-zellij-and-dtach).
-For a window per server session, with KiTTY++ doing the windows, dtach loses
-nothing on the way.
+for scripts are in [OSC-INTEGRATION.md](OSC-INTEGRATION.md#tmux-screen-zellij-and-dtach).
+For one window per server session, with KiTTY++ managing the windows, dtach
+loses nothing.
 
-The same text, with the details, is in the manual: *Terminal Name and
-%KITTY_WINDOW%*, and *Re-attaching tmux, screen, abduco or zellij*.
+The manual has the same text with the details: *Terminal Name and
+%KITTY_WINDOW%* and *Re-attaching tmux, screen, abduco or zellij*.

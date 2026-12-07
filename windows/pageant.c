@@ -2599,7 +2599,7 @@ static void prompt_add_keyfile(bool encrypted)
  * is added there.
  *
  * Geometry and column widths persist through the [Agent] settings layer
- * (keylistgeometry / keylistcolumns) rather than the AuxWinPos registry
+ * (keylistgeometry / keylistcolumns2) rather than the AuxWinPos registry
  * mechanism, so a portable install remembers them in kitty.ini instead of
  * not at all. A remembered position is clamped onto the nearest monitor's
  * work area, the same rule the terminal windows follow, so a monitor that

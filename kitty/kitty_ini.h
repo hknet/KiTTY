@@ -12,36 +12,37 @@
 char default_init_file_content[] =
 "; kitty.ini - written by KiTTY++ " BUILD_VERSION " @ " BUILD_TIME ".\n"
 ";\n\
-; This is KiTTY++'s settings file. KiTTY++ created it because there was none;\n\
-; it is yours to edit.\n\
+; KiTTY++'s settings file. KiTTY++ created it because there was none.\n\
+; Edit it as needed.\n\
 ;\n\
-; Every supported option is listed below, commented out, led by a description.\n\
-; Nothing here is in force: uncomment a line to use it. The values shown are\n\
-; the built-in defaults, so uncommenting a line unchanged does nothing today -\n\
-; but it does pin that value, where a commented line keeps following the\n\
-; default if a later KiTTY++ changes it.\n\
+; Every supported option is listed below, commented out, after its\n\
+; description. Nothing here is in force: uncomment a line to use it. The\n\
+; values shown are the built-in defaults. An uncommented line pins its\n\
+; value. A commented line follows the default, also when a later KiTTY++\n\
+; changes it.\n\
 ;\n\
-; Some settings are also held in the registry, and outside portable mode the\n\
-; registry is read first - so if an edit here seems to have no effect, that is\n\
-; usually why. See\n\
+; Some settings are also held in the registry. Outside portable mode the\n\
+; registry is read first. An edit here without effect usually has this\n\
+; cause. See\n\
 ;   https://github.com/hknet/KiTTY/blob/kitty-0.84/docs/KITTY-INI.md\n\
 \n\
 [ConfigBox]\n\
 \n\
-; applicationpanel: which leaf of the configuration box's APPLICATION tab to\n\
-;    come back to. Written by KiTTY++ when you leave that tab or close the box,\n\
-;    so the next configuration window opens where you were - among the proxies\n\
-;    if that is what you were setting up. The Session tab is not remembered:\n\
-;    it opens on the session panel, which is what most people came for.\n\
-;    This key lives in the [ConfigBox] section.\n\
-;applicationpanel=Application/Named Proxies\n\
+; applicationpanel: the leaf of the configuration box's APPLICATION tab to\n\
+;    return to. KiTTY++ writes it when the user leaves that tab or closes the\n\
+;    box. The next configuration window then opens on the same leaf (for\n\
+;    example among the proxies). The Session tab is not remembered: it opens\n\
+;    on the session panel, which most users need first.\n\
+;    This key is in the [ConfigBox] section.\n\
+;    Example: Application/Named Proxies\n\
+;applicationpanel=\n\
 \n\
 ; switchpaint: how a category switch paints the panel area. The default\n\
 ;    renders the new panel off screen and shows it in one step (no flash).\n\
-;    \"erase\" paints it the old way - erase, then every control - which\n\
-;    shows a blank flash per switch; a diagnostic, for the case that a\n\
-;    control misrenders through the off-screen path.\n\
-;switchpaint=erase\n\
+;    \"erase\" paints it the old way (erase, then every control). This shows\n\
+;    a blank flash per switch. It is a diagnostic for a control that\n\
+;    misrenders through the off-screen path.\n\
+;switchpaint=\n\
 \n\
 ; dblclick: what a double-click on a saved session does\n\
 ;    - open: load it and open it in this window (like the Open button)\n\
@@ -50,77 +51,76 @@ char default_init_file_content[] =
 ;dblclick=open\n\
 \n\
 ; defaultsettings: where the saved-session list in the config box shows\n\
-;    'Default Settings' - yes (always, the default, like stock PuTTY), no\n\
+;    'Default Settings': yes (always, the default, like stock PuTTY), no\n\
 ;    (never) or root (only at the top level of the list, not inside folders).\n\
-;    The session itself is always there either way - it is the template every\n\
-;    new session starts from - so this only decides whether you can see and\n\
-;    click it. Loading it is one way into quick connect, where you type a host\n\
-;    instead of picking a session; kitty.exe -quickconnect, the Start menu\n\
-;    entry and the launcher reach it without the row.\n\
+;    The session itself always exists: it is the template every new session\n\
+;    starts from. This setting only decides whether the row is visible and\n\
+;    clickable. Loading it is one way into quick connect, where the user types\n\
+;    a host instead of picking a session. kitty.exe -quickconnect, the Start\n\
+;    menu entry and the launcher reach quick connect without the row.\n\
 ;    Set in Application > Config Window > Session Panel.\n\
 ;    https://github.com/hknet/KiTTY/blob/kitty-0.84/FEATURES.md#quick-connect-type-a-host-instead-of-picking-a-session\n\
 ;defaultsettings=yes\n\
 \n\
 ; categoryexpand: how many levels of the config-box Category tree are expanded\n\
-;    on open. Default (unset, or all/full) = fully expanded; a number expands\n\
-;    only that deep - 1 = top categories only (stock PuTTY), 2 = one level of\n\
-;    subtrees, and so on.\n\
+;    on open. Default (unset, or all/full) = fully expanded. A number expands\n\
+;    only that deep: 1 = top categories only (stock PuTTY), 2 = one level of\n\
+;    subtrees, etc.\n\
 ;categoryexpand=all\n\
 \n\
 ; supdup, rlogin: when no, the Connection/SUPDUP or Connection/Rlogin leaf is\n\
 ;    left out of the Session tree. The leaf still shows while the session in\n\
-;    the box uses that protocol, so such a session stays editable; the protocol\n\
-;    button stays too. Default yes. Application > Config Window > Tree\n\
+;    the box uses that protocol, so such a session stays editable. The\n\
+;    protocol button stays too. Default yes. Application > Config Window > Tree\n\
 ;    Navigation has them as the \"Display SUPDUP\" / \"Display Rlogin\" checkboxes.\n\
 ;supdup=yes\n\
 ;rlogin=yes\n\
 \n\
 ; filter: with yes (the default), typing in the Saved Sessions NAME BOX narrows\n\
-;    the list below to sessions matching what you typed. no leaves the box as a\n\
-;    plain name field and the list always shows everything, like stock PuTTY.\n\
-;    Typing directly into the list is Windows' own first-letter jump and is not\n\
-;    affected either way.\n\
+;    the list below to sessions matching the typed text. no leaves the box as\n\
+;    a plain name field. The list then always shows everything, like stock\n\
+;    PuTTY. Typing directly into the list is Windows' own first-letter jump.\n\
+;    This setting does not affect it.\n\
 ;    It adds two keys, for use anywhere in the configuration box:\n\
 ;      Ctrl+F  jump to the Session panel and put the cursor in that name box,\n\
-;              with what is already there selected so you can type over it.\n\
+;              with its current text selected, ready to be typed over.\n\
 ;              It searches within the folder currently selected.\n\
-;      Ctrl+G  the same, but drops the folder filter back to the root list\n\
-;              first - \"search everywhere\", for finding a session when you\n\
-;              do not remember which folder it is in.\n\
-;    Neither loads, moves or saves anything, and neither is affected by\n\
-;    [KiTTY] shortcuts.\n\
+;      Ctrl+G  the same, but resets the folder filter to the root list\n\
+;              first (\"search everywhere\"). This finds a session whose\n\
+;              folder is not known.\n\
+;    Neither key loads, moves or saves anything. [KiTTY] shortcuts do not\n\
+;    affect them.\n\
 ;filter=yes\n\
 \n\
 ; confirmdelete: with yes (the default), deleting a saved session from the\n\
-;    configuration box's list - the Delete button, the Delete menu item, the\n\
-;    Del key - requires a confirmation (\"Delete the session ...?\") first; no\n\
-;    deletes at once. The\n\
-;    store backup before the delete is taken either way.\n\
+;    configuration box's list (the Delete button, the Delete menu item, the\n\
+;    Del key) requires a confirmation (\"Delete the session ...?\") first. no\n\
+;    deletes at once. The store backup before the delete is taken in both\n\
+;    cases.\n\
 ;    Set in Application > Config Window > Session Panel.\n\
 ;confirmdelete=yes\n\
 \n\
 ; foldernavigation: with yes, session folders become ROWS of the saved-session\n\
 ;    list instead of entries in a drop-down. Folders are listed first, then the\n\
-;    sessions at that level; double-click or Enter on a folder row steps into it\n\
-;    and a '..' row steps back out. Typing in the name box narrows folders and\n\
-;    sessions alike, and never hides '..', so a search that finds nothing still\n\
+;    sessions at that level. Double-click or Enter on a folder row steps into\n\
+;    it. A '..' row steps back out. Typing in the name box narrows folders and\n\
+;    sessions alike but never hides '..'. A search that finds nothing still\n\
 ;    shows the way back. Default no, which keeps the folder drop-down.\n\
-;    The name box carries the folder controls too, since the drop-down is gone:\n\
-;    type a name and press 'New folder' to create one, and selecting a folder\n\
-;    ROW puts its name in the box and relabels 'Save' to 'Rename' - type over it\n\
-;    and press the button to rename the folder and everything in it. While a\n\
-;    folder row is selected the box is that folder's new name, so it does not\n\
-;    narrow the list; selecting anything else, stepping in or out, or pressing\n\
-;    Ctrl+F / Ctrl+G ends the rename and searching works again.\n\
+;    Without the drop-down, the name box carries the folder controls too:\n\
+;    type a name and press 'New folder' to create one. Selecting a folder\n\
+;    ROW puts its name in the box and relabels 'Save' to 'Rename'. Type over\n\
+;    the name and press the button to rename the folder and everything in it.\n\
+;    While a folder row is selected, the box holds that folder's new name and\n\
+;    does not narrow the list. Selecting anything else, stepping in or out, or\n\
+;    pressing Ctrl+F / Ctrl+G ends the rename. Searching then works again.\n\
 ;    Ctrl+G matters more here than with the drop-down: the root shows only\n\
-;    the sessions that are in no folder, so it is what searches across every\n\
-;    folder, marking each\n\
-;    result with the folder it came from.\n\
+;    the sessions that are in no folder, so Ctrl+G is the search across every\n\
+;    folder. It marks each result with the folder it came from.\n\
 ;    Turning it on changes what the ROOT list shows: only sessions that are in\n\
 ;    no folder, rather than every session with its folder in brackets. The\n\
-;    sessions themselves are untouched either way - a folder is an attribute of\n\
-;    a session, and this setting only changes how you look at them, so you can\n\
-;    turn it off again and nothing has moved.\n\
+;    sessions themselves are not changed: a folder is an attribute of a\n\
+;    session. This setting only changes the view. Turning it off again moves\n\
+;    nothing.\n\
 ;foldernavigation=no\n\
 \n\
 ; height: the number of visible lines in the saved-sessions list\n\
@@ -129,9 +129,9 @@ char default_init_file_content[] =
 \n\
 ; loadlastsession: when yes (default), the configuration box opens pre-filled\n\
 ;    with the session used last. When no, it opens on 'Default Settings' with\n\
-;    the caret already in 'Host Name (or IP address)' - quick connect: type a\n\
-;    host, press Enter, and every connection starts from the same known\n\
-;    configuration instead of inheriting whatever was used before.\n\
+;    the caret already in 'Host Name (or IP address)'. This is quick connect:\n\
+;    type a host and press Enter. Every connection then starts from the same\n\
+;    known configuration instead of inheriting the one used before.\n\
 ;loadlastsession=yes\n\
 \n\
 ; quickserialspeed: the speed of the last quick connect to a serial line,\n\
@@ -141,47 +141,47 @@ char default_init_file_content[] =
 ;quickserialspeed=9600\n\
 \n\
 ; noexit: if yes, closing a TERMINAL window starts a fresh instance showing the\n\
-;    configuration box, so you land back in the session picker instead of at an\n\
-;    empty desktop. That includes a terminal whose connection never came up - a\n\
-;    mistyped host is when coming back is most useful. Closing the\n\
-;    configuration box itself still exits, and nothing respawns during system\n\
+;    configuration box. The user returns to the session picker instead of an\n\
+;    empty desktop. This includes a terminal whose connection never came up\n\
+;    (a mistyped host, where returning is most useful). Closing the\n\
+;    configuration box itself still exits. Nothing respawns during system\n\
 ;    shutdown or logoff.\n\
 ;noexit=no\n\
 \n\
 ; proxyselection: show the named-proxy chooser in the Session panel.\n\
-;   auto (default) = show once any named proxy is defined; yes = always;\n\
-;   no = never\n\
-;   Where you DEFINE one in the first place depends on this setting: with yes\n\
-;   the chooser is always in the Session panel and carries an Edit button next\n\
-;   to it. With auto the chooser stays hidden until a definition exists, so the\n\
-;   way in is Connection > Proxy > \"Edit named proxies...\". no hides both, and\n\
-;   nothing in the GUI can then create or edit a definition.\n\
+;   auto (default) = show once any named proxy is defined, yes = always,\n\
+;   no = never.\n\
+;   Where a named proxy can be DEFINED at all depends on this setting. With yes\n\
+;   the chooser is always in the Session panel, with an Edit button next to\n\
+;   it. With auto the chooser stays hidden until a definition exists. The\n\
+;   way in is then Connection > Proxy > \"Edit named proxies...\". no hides\n\
+;   both. Nothing in the GUI can then create or edit a definition.\n\
 ;proxyselection=auto\n\
 \n\
 ; windowheight, windowwidth: the size of the configuration window, in pixels\n\
-;    (scaled for your display DPI). Default 0 = whatever the window's own layout\n\
-;    requires. The window can also be dragged to a new size, and that writes\n\
-;    these two keys - the drag and the fields on Application > Config Window are\n\
-;    one setting, not two.\n\
+;    (scaled for the display DPI). Default 0 = the size the window's own\n\
+;    layout requires. Dragging the window to a new size also writes these two\n\
+;    keys. The drag and the fields on Application > Config Window are one\n\
+;    setting, not two.\n\
 ;windowheight=0\n\
 ;windowwidth=0\n\
 \n\
-; fixedsizewindow: with yes, the configuration window keeps the size it has -\n\
-;    no resize frame - and the two size fields on Application > Config Window\n\
-;    refuse edits (\"Lock window size\" there is this key).\n\
+; fixedsizewindow: with yes, the configuration window keeps its size (no\n\
+;    resize frame). The two size fields on Application > Config Window refuse\n\
+;    edits (\"Lock window size\" there is this key).\n\
 ;fixedsizewindow=no\n\
 \n\
 ; applicationsettings: with no, the configuration window has no Application\n\
-;    tab - none of its panels exists, and every jump to one lands on the\n\
-;    Session tab. For administrators: set it here (there is no checkbox for\n\
-;    it, on purpose) and deny users write access to this file.\n\
+;    tab. None of its panels exists. Every jump to one lands on the Session\n\
+;    tab. For administrators: set it here (there is deliberately no checkbox\n\
+;    for it) and deny users write access to this file.\n\
 ;applicationsettings=yes\n\
 \n\
 ; collapsed: the Category-tree folds the user changed by hand, as a\n\
-;    comma-separated list of paths - a bare path stays collapsed, a path\n\
-;    prefixed with + stays expanded, both beating categoryexpand's default.\n\
-;    Written by the configuration window itself; putting a fold back to the\n\
-;    default forgets it.\n\
+;    comma-separated list of paths. A bare path stays collapsed. A path\n\
+;    prefixed with + stays expanded. Both override categoryexpand's default.\n\
+;    The configuration window writes this key itself. Putting a fold back to\n\
+;    the default removes it from the list.\n\
 ;collapsed=\n\
 \n\
 \n\
@@ -189,36 +189,35 @@ char default_init_file_content[] =
 [KiTTY]\n\
 \n\
 ; antiidle: string sent to the server periodically to keep the connection alive.\n\
-;    Default (unset/empty) = disabled. \\k08 sends a backspace; pick a sequence\n\
-;    the remote ignores. How often it is sent is set by antiidledelay below.\n\
-;antiidle=\\k08\\\n\
+;    Default (unset/empty) = disabled. \\k08 sends a backspace. Pick a sequence\n\
+;    the remote ignores. antiidledelay below sets how often it is sent.\n\
+;antiidle=\n\
 \n\
 ; antiidledelay: how often that string is sent, in seconds. Default 180.\n\
-;    Values below 5 are treated as 5 and above 86400 (a day) as 86400, so\n\
-;    neither a typo nor an absurd number can turn a keepalive into a flood.\n\
-;    (Before this it was not seconds: the number was divided by 10 to count\n\
-;    ticks of a 30-second timer, so it meant about three times the value set -\n\
-;    60 gave 180 seconds. Divide a carried-over value by three to keep the\n\
-;    interval you had.)\n\
-;antiidledelay=60\n\
+;    Values below 5 are treated as 5 and above 86400 (a day) as 86400. A\n\
+;    typo or an absurd number cannot turn a keepalive into a flood.\n\
+;    (Earlier versions did not count seconds: the number was divided by 10 to\n\
+;    count ticks of a 30-second timer. It meant about three times the value\n\
+;    set: 60 gave 180 seconds. Divide a carried-over value by three to keep\n\
+;    the old interval.)\n\
+;antiidledelay=180\n\
 \n\
 ; autoreconnect: reconnect a session by itself when the link drops, retrying\n\
-;    while the network is away. This is one of the premiere features users\n\
-;    start using KiTTY++ for - a session disconnect is no longer a manual job to\n\
-;    reconnect but solved by KiTTY++ for the user. On by default; see\n\
-;    ReconnectDelay for how long it waits between attempts.\n\
+;    while the network is away. A dropped session needs no manual reconnect:\n\
+;    KiTTY++ reconnects it. On by default. ReconnectDelay sets the wait\n\
+;    between attempts.\n\
 ;autoreconnect=yes\n\
 \n\
 ; autostoresshkey: store an unknown SSH host key without a question, for every\n\
-;    session (OpenSSH's accept-new); a changed key is never accepted.\n\
+;    session (OpenSSH's accept-new). A changed key is never accepted.\n\
 ;    Default no. In the configuration window: Application > Security >\n\
 ;    Host Keys > Settings.\n\
 ;autostoresshkey=no\n\
 \n\
 ; updatehostkeys: OpenSSH's host key update (UpdateHostKeys), in every SSH\n\
-;    program. After the login a server whose key matched the store lists all\n\
-;    its host keys. A key it proves is stored, beside a stored key of its\n\
-;    type up to hostkeyspertype. A stored key it no longer offers is\n\
+;    program. After the login, a server whose key matched the store lists all\n\
+;    its host keys. A key the server proves is stored beside the stored keys\n\
+;    of its type, up to hostkeyspertype. A stored key it no longer offers is\n\
 ;    removed. Each change is a line in the Terminal Window's Event Log.\n\
 ;    yes (default): store and show a notice (kitty.exe). ask: confirm\n\
 ;    all changes of a connection first. With no answer nothing changes.\n\
@@ -233,8 +232,8 @@ char default_init_file_content[] =
 ;    Application > Security > Host Keys > Settings.\n\
 ;hostkeyspertype=2\n\
 \n\
-; bgimage: enable/disable the background image feature. (The description\n\
-;    here used to call it backgroundimage, which is not a key KiTTY++ reads.)\n\
+; bgimage: enable/disable the background image feature. (Older versions of\n\
+;    this file called it backgroundimage. KiTTY++ does not read that key.)\n\
 ;bgimage=no\n\
 \n\
 ; bcdelay: delay in MILLISECONDS between each character in every automatic\n\
@@ -244,81 +243,81 @@ char default_init_file_content[] =
 ;bcdelay=0\n\
 \n\
 ; commanddelay: delay in SECONDS between two lines of the automatic start\n\
-;    command script (Connection/Login/Command setting). 0.05 = 50 ms; minimum\n\
-;    enforced 0.005.\n\
-;commanddelay=0.05\n\
+;    command script (Connection/Login/Command setting). 0.05 = 50 ms. The\n\
+;    default and enforced minimum is 0.005.\n\
+;commanddelay=0.005\n\
 \n\
-; conf: `no` stops KiTTY++ creating and maintaining its own files - kitty.ini is\n\
-;   not auto-created, and neither the kitty.sav backup nor the portable-folder\n\
-;   backups are written. Only `no` does anything: `conf=yes` is ignored rather\n\
-;   than being a way to switch the behaviour back on. It is not remembered\n\
-;   either - drop the line and the next start behaves normally.\n\
-;   Yes, an option that means \"write no configuration file\" living IN the\n\
-;   configuration file contradicts itself. Noted - and it still does what it\n\
-;   advertises: no further writes to those files. If you want no kitty.ini at\n\
-;   all, put the value in the registry instead - a string value conf = no\n\
-;   under HKCU\\Software\\kapper.net\\KiTTY - and delete kitty.ini. Outside\n\
-;   portable mode the registry is read first, so it is honoured from there.\n\
+; conf: `no` stops KiTTY++ creating and maintaining its own files. kitty.ini\n\
+;   is not auto-created. The kitty.sav backup and the portable-folder backups\n\
+;   are not written. Only `no` has an effect: `conf=yes` is ignored and does\n\
+;   not switch the behaviour back on. The value is not remembered either:\n\
+;   remove the line and the next start behaves normally.\n\
+;   An option for \"write no configuration file\" in the configuration file\n\
+;   contradicts itself. It still works: no further writes to those files.\n\
+;   For no kitty.ini at all, put the value in the registry instead (a string\n\
+;   value conf = no under HKCU\\Software\\kapper.net\\KiTTY) and delete\n\
+;   kitty.ini. Outside portable mode the registry is read first, so the\n\
+;   value takes effect from there.\n\
 ;conf=yes\n\
 \n\
-; configdir: the directory of Proxies, Launcher and Backups, and - unless\n\
-;    sessions= is set - of the session folder Sessions with the store's\n\
-;    other files (SshHostKeys, Security, KiTTYState and the rest). Portable\n\
-;    mode uses it; by default it is the directory kitty.exe\n\
-;    sits in. A relative path is below that directory. A directory that is\n\
-;    not there is asked about at start; going on uses the default, and\n\
-;    kageant and the console tools then use the default too.\n\
-;    It does NOT move kitty.ini. This file has to be found before anything in\n\
-;    it can be read, so KiTTY++ is already holding it by the time it learns\n\
-;    where configdir points - kitty.ini stays where it was.\n\
-;    Removing the setting later does not move anything back either: your\n\
-;    sessions, host keys and stored keys stay in that directory and KiTTY++\n\
-;    stops looking there, so they simply disappear from the list. Before you\n\
-;    unset or change it, use \"Export all...\" in the configuration box (Session\n\
-;    panel), then change the setting, then \"Import all...\" - that carries\n\
-;    everything across instead of stranding it.\n\
+; configdir: the directory of Proxies, Launcher and Backups. Unless\n\
+;    sessions= is set, it also holds the session folder Sessions with the\n\
+;    store's other files (SshHostKeys, Security, KiTTYState etc.). Portable\n\
+;    mode uses it. By default it is the directory of kitty.exe. A relative\n\
+;    path is below that directory. A missing directory raises a question at\n\
+;    start. Continuing uses the default. kageant and the console tools then\n\
+;    use the default too.\n\
+;    It does NOT move kitty.ini. KiTTY++ must find this file before it can\n\
+;    read anything in it. When it reads configdir, kitty.ini is already open\n\
+;    and stays where it was.\n\
+;    Removing the setting later does not move anything back either. The\n\
+;    sessions, host keys and stored keys stay in that directory, KiTTY++\n\
+;    stops looking there and they disappear from the list. Before unsetting\n\
+;    or changing it, use \"Export all...\" in the configuration box (Session\n\
+;    panel), change the setting, then use \"Import all...\". This carries\n\
+;    everything across instead of leaving it behind.\n\
 ;configdir=\n\
 \n\
-; browsedirectory: retired - read and ignored. Classic KiTTY's switch for\n\
-;    session folders as subdirectories. A folder store keeps every session at\n\
-;    its folder path anyway - Sessions\\Linux\\web\\srv01 is the session \"srv01\"\n\
-;    in the folder Linux\\web - and lists every subdirectory.\n\
+; browsedirectory: retired, read and ignored. Classic KiTTY's switch for\n\
+;    session folders as subdirectories. A folder store always keeps every\n\
+;    session at its folder path (Sessions\\Linux\\web\\srv01 is the session\n\
+;    \"srv01\" in the folder Linux\\web) and lists every subdirectory.\n\
 ;browsedirectory=\n\
 \n\
 ; sessions: the folder store's session folder (savemode=dir). Default: the\n\
 ;    Sessions folder beside kitty.exe, or under configdir. A relative path is\n\
 ;    taken from the kitty.exe folder. The store's other files (SshHostKeys,\n\
-;    Security, KiTTYState and the rest) move with it: beside the folder when\n\
-;    it is called Sessions, else inside it. Proxies, Launcher and Backups\n\
-;    stay in configdir. Copied once from classic KiTTY's putty.conf\n\
-;    (Sessions=), see puttyconfmigrated.\n\
+;    Security, KiTTYState etc.) move with it: beside the folder when it is\n\
+;    called Sessions, else inside it. Proxies, Launcher and Backups stay in\n\
+;    configdir. Copied once from classic KiTTY's putty.conf (Sessions=).\n\
+;    See puttyconfmigrated.\n\
 ;sessions=\n\
 \n\
 ; fileextension: an ending added to every session file name in the folder\n\
-;    store, for example .ktx (a dot is put in front if missing) - old KiTTY's\n\
-;    key, read the same way. It keeps session files apart from other files in\n\
-;    the folder. The list shows the names without it; a session file without\n\
-;    it is still listed and gets it on its next save. Changing it in\n\
+;    store, for example .ktx (a missing leading dot is added). This is old\n\
+;    KiTTY's key, read the same way. It keeps session files apart from other\n\
+;    files in the folder. The list shows the names without it. A session file\n\
+;    without it is still listed and gets it on its next save. Changing it in\n\
 ;    Application > KiTTY++ Settings > Storage & Backup offers to rename the\n\
-;    existing files. Changed here by hand, the configuration window puts up a\n\
-;    question at the next start: rename the session files to it? (Yes\n\
-;    renames, No keeps the names and the question does not come back.) Also the\n\
-;    file type registered for double-clicked session files (.ktx when empty).\n\
-;    Folder store only. Written once at the first start of a folder store\n\
-;    without it: .ktx for a new store (its session folder made at that\n\
-;    start), empty (none) for an existing one. From then on this key alone\n\
+;    existing files. After a manual change here, the configuration window\n\
+;    raises a question at the next start: rename the session files to it?\n\
+;    (Yes renames. No keeps the names. The question does not return.) It\n\
+;    is also the file type registered for double-clicked session files (.ktx\n\
+;    when empty). Folder store only. Written once at the first start of a\n\
+;    folder store without it: .ktx for a new store (its session folder made at\n\
+;    that start), empty (none) for an existing one. From then on only this key\n\
 ;    decides.\n\
 ;fileextension=\n\
 \n\
-; fileextensionapplied: written by KiTTY++ - the ending the session files were\n\
-;    last renamed to, or the rename was declined for.\n\
+; fileextensionapplied: written by KiTTY++. The ending the session files were\n\
+;    last renamed to, or for which the rename was declined.\n\
 ;fileextensionapplied=\n\
 \n\
 ; urlsessions: what an ssh:// or telnet:// link opens. no (default): Default\n\
 ;    Settings with the link's host, port and user. yes: a saved session the\n\
-;    link matches - by Host Name or session name, protocol, port (22 / 23\n\
-;    when the link has none) and user; a session that stores another user\n\
-;    never matches. Several matches put up a list to choose from. The\n\
+;    link matches by Host Name or session name, protocol, port (22 / 23\n\
+;    when the link has none) and user. A session that stores another user\n\
+;    never matches. Several matches show a list to choose from. The\n\
 ;    link's user and password apply to the session found, for that\n\
 ;    connection only. Application > KiTTY++ Settings > System > Session\n\
 ;    Integration.\n\
@@ -326,8 +325,8 @@ char default_init_file_content[] =
 \n\
 ; offernewsessioncreation: after the first login to a host whose key was new, in\n\
 ;    a window with no saved session (a link, Quick Connect, a typed host), a\n\
-;    notice offers to keep the connection as a session: Save Session, Not Now,\n\
-;    Don't ask again (which writes no here). yes (default) or no.\n\
+;    notice offers to keep the connection as a session: \"Save Session\", \"Not\n\
+;    Now\", \"Don't ask again\" (writes no here). yes (default) or no.\n\
 ;    Application > KiTTY++ Settings > System > Session Integration.\n\
 ;offernewsessioncreation=yes\n\
 \n\
@@ -338,24 +337,25 @@ char default_init_file_content[] =
 ;sshhostkeys=\n\
 \n\
 ; hostkeyextension: an ending added to every host-key file name in the folder\n\
-;    store, for example .khk (a dot is put in front if missing) - old KiTTY's\n\
-;    key. Set in Application > KiTTY++ Settings > Storage & Backup, or here:\n\
-;    changed here by hand, the configuration window puts up a question at the\n\
-;    next start: rename the host-key files to it? (one question with the\n\
-;    session files'). After No, host keys under an old ending are not read.\n\
+;    store, for example .khk (a missing leading dot is added). This is old\n\
+;    KiTTY's key. Set in Application > KiTTY++ Settings > Storage & Backup,\n\
+;    or here. After a manual change here, the configuration window raises a\n\
+;    question at the next start: rename the host-key files to it? (One\n\
+;    question together with the session files' question.) After No, host keys\n\
+;    under an old ending are not read.\n\
 ;    A file arriving later without it is renamed when its host is first\n\
 ;    used. Written once at the first start of a folder store without it:\n\
 ;    .khk for a new store whose host-key folder holds no file yet, empty\n\
-;    (none) otherwise. From then on this key alone decides.\n\
+;    (none) otherwise. From then on only this key decides.\n\
 ;hostkeyextension=\n\
 \n\
-; hostkeyextensionapplied: written by KiTTY++ - the ending the host-key files\n\
-;    were last renamed to, or the rename was declined for.\n\
+; hostkeyextensionapplied: written by KiTTY++. The ending the host-key files\n\
+;    were last renamed to, or for which the rename was declined.\n\
 ;hostkeyextensionapplied=\n\
 \n\
 ; sessionsuffix, keysuffix: the names 0.85.1.13 used for fileextension and\n\
-;    hostkeyextension. Found here, each is copied into its new key (unless\n\
-;    that is set) and removed at the next start.\n\
+;    hostkeyextension. When found here, each is copied into its new key\n\
+;    (unless that is set) and removed at the next start.\n\
 ;sessionsuffix=\n\
 ;keysuffix=\n\
 \n\
@@ -363,108 +363,106 @@ char default_init_file_content[] =
 ;    keys Sessions, sessionsuffix, SshHostKeys and keysuffix have been copied\n\
 ;    into sessions, fileextension, sshhostkeys and hostkeyextension. Only a\n\
 ;    putty.conf beside the exe is read, never one in the working directory.\n\
-;    From then on only kitty.ini counts: a key edited or removed here is never\n\
-;    copied back, and putty.conf is left as it was for older copies but not\n\
-;    read any more. Not copied:\n\
-;    Jumplist, seedfile. 0.85.1.13's sessionsuffix / keysuffix in this file are\n\
-;    copied the same way and then removed.\n\
+;    From then on only kitty.ini counts. A key edited or removed here is never\n\
+;    copied back. putty.conf is left unchanged for older copies but is no\n\
+;    longer read. Not copied: Jumplist, seedfile. 0.85.1.13's sessionsuffix /\n\
+;    keysuffix in this file are copied the same way and then removed.\n\
 ;puttyconfmigrated=\n\
 \n\
-; Folders: the list of session folders, written by KiTTY++ whenever you add or\n\
-;    remove one. It is the live list, not a cache of something else, so an\n\
-;    edit here is overwritten the next time the folder set changes. Edit it\n\
-;    only to recover a folder that has gone missing from the config box.\n\
+; Folders: the list of session folders, written by KiTTY++ whenever a folder\n\
+;    is added or removed. It is the live list, not a cache. An edit here is\n\
+;    overwritten the next time the folder set changes. Edit it only to\n\
+;    recover a folder that has gone missing from the config box.\n\
 ;Folders=\n\
 \n\
-; RootFolderLabel: what the configuration box's folder selector calls the root\n\
-;    session list. That list is not \"the sessions in no folder\" - it is ALL\n\
-;    of them: picking the root switches the folder filter off, so sessions\n\
-;    filed in folders stay listed too. Which is why the built-in label reads\n\
-;    \"All sessions\". Display only - that\n\
-;    folder is always stored as \"Default\", so renaming the label changes no\n\
-;    session and no saved setting. Normally set from the config box itself:\n\
-;    select the root list, type a new name over its label, press Rename; typing\n\
-;    the built-in name back restores it. Like Folders, this is stored in\n\
-;    whichever backend your save mode uses - the registry in registry mode,\n\
-;    this file in file/dir mode.\n\
+; RootFolderLabel: the label of the root session list in the configuration\n\
+;    box's folder selector. That list is not \"the sessions in no folder\". It\n\
+;    is ALL of them: picking the root switches the folder filter off, so\n\
+;    sessions filed in folders stay listed too. The built-in label therefore\n\
+;    reads \"All sessions\". Display only: that folder is always stored as\n\
+;    \"Default\". Renaming the label changes no session and no saved setting.\n\
+;    Normally set from the config box itself: select the root list, type a\n\
+;    new name over its label and press Rename. Typing the built-in name back\n\
+;    restores it. Like Folders, it is stored in the backend of the save mode:\n\
+;    the registry in registry mode, this file in file/dir mode.\n\
 ;RootFolderLabel=All sessions (root)\n\
 \n\
 ; cryptsalt: which salt variant the LEGACY stored-password scrambling uses\n\
-;    (the pre-DPAPI scheme - see the password notes in docs/KITTY-INI.md).\n\
+;    (the pre-DPAPI scheme, see the password notes in docs/KITTY-INI.md).\n\
 ;    It is not a security control: the scheme is obfuscation with a\n\
-;    compiled-in key either way. Change it only if you know why, and be\n\
-;    aware that passwords already stored were scrambled with the previous\n\
-;    setting.\n\
-;cryptsalt=1\n\
+;    compiled-in key in both variants. Change it only for a known reason.\n\
+;    Passwords already stored were scrambled with the previous setting.\n\
+;cryptsalt=0\n\
 \n\
 ; ctrltab: allow Ctrl+Tab to switch between open KiTTY++ windows. This is the\n\
-;    master switch only - it does not turn the feature on by itself. Each\n\
+;    master switch only. It does not turn the feature on by itself. Each\n\
 ;    session also has its own \"Switch Terminal Windows using Ctrl+TAB\" box in\n\
-;    Window > Behaviour, which is off until you tick it. Ctrl+Tab switches\n\
-;    only between windows that have it on; a window with it off keeps Ctrl+Tab\n\
-;    for the program inside it. no disables the key; the box stays offered,\n\
-;    so sessions can be set up in advance. The -noctrltab command-line switch\n\
+;    Window > Behaviour, which is off until ticked. Ctrl+Tab switches only\n\
+;    between windows that have it on. A window with it off keeps Ctrl+Tab for\n\
+;    the program inside it. no disables the key. The box stays available, so\n\
+;    sessions can be set up in advance. The -noctrltab command-line switch\n\
 ;    disables the key for one window.\n\
 ;ctrltab=yes\n\
 \n\
-; debug: extra tracing in the Event Log - saved-session lookups, the automatic\n\
-;    command, key remappings, the internal editor, and the kscp / WinSCP\n\
-;    command lines actually run. The password those command lines carry is\n\
-;    blanked in the log, but the host, user, paths and switches are not, so\n\
-;    read a debug log before you send it to anyone.\n\
+; debug: extra tracing in the Event Log: saved-session lookups, the automatic\n\
+;    command, key remappings, the internal editor and the kscp / WinSCP\n\
+;    command lines as executed. The password in those command lines is\n\
+;    blanked in the log. The host, user, paths and switches are not. Read a\n\
+;    debug log before sending it to anyone.\n\
 ;    It also enables /passwd, which shows this session's password and copies\n\
-;    it to the clipboard; without debug mode that command is treated as plain\n\
-;    text and sent to the host instead. /debug turns all of this on and off at\n\
-;    runtime, so it does not have to live in this file.\n\
+;    it to the clipboard. Without debug mode that command is plain text and\n\
+;    is sent to the host instead. /debug turns all of this on and off at\n\
+;    runtime, so it does not have to be set in this file.\n\
 ;debug=no\n\
 \n\
-; downloaddir: the local folder where received files land - Get File (kscp),\n\
-;    ZModem and transfers over the session - unless the session sets its own\n\
-;    on Connection > File-Transfer-Settings. Windows environment variables\n\
-;    are expanded when the folder is used (%OneDrive%\\Downloads); the\n\
-;    setting keeps them as typed.\n\
+; downloaddir: the local folder for received files (Get File (kscp), ZModem\n\
+;    and transfers over the session), unless the session sets its own on\n\
+;    Connection > File-Transfer-Settings. Windows environment variables are\n\
+;    expanded when the folder is used (%OneDrive%\\Downloads). The setting\n\
+;    keeps them as typed.\n\
 ;downloaddir=\n\
 \n\
-; uploaddir: the local folder files are sent from - the Send File (kscp)\n\
-;    picker opens in it, and a file the far end requests over the\n\
-;    session (kitten transfer) is looked up in it - unless the session sets\n\
-;    its own on Connection > File-Transfer-Settings; unset = your Documents\n\
-;    folder. Windows environment variables are expanded, as for downloaddir.\n\
+; uploaddir: the local folder files are sent from, unless the session sets\n\
+;    its own on Connection > File-Transfer-Settings. The Send File (kscp)\n\
+;    picker opens in it. A file the far end requests over the session (kitten\n\
+;    transfer) is looked up in it. Unset = the user's Documents folder.\n\
+;    Windows environment variables are expanded, as for downloaddir.\n\
 ;uploaddir=\n\
 \n\
 ; transfernotification: a system notification (tray balloon) when a\n\
-;    transfer finishes - kscp Send File / Get File / drag-and-drop, ZModem\n\
-;    and transfers over the session (kitten transfer), both directions\n\
+;    transfer finishes: kscp Send File / Get File / drag-and-drop, ZModem\n\
+;    and transfers over the session (kitten transfer), both directions.\n\
 ;transfernotification=yes\n\
 \n\
 ; transfermaxmb: per-file size limit, in MB, for files arriving over the\n\
-;    session (kitten transfer); 0 = no limit; a session can set its own on\n\
-;    Connection > File-Transfer-Settings\n\
+;    session (kitten transfer). 0 = no limit. A session can set its own on\n\
+;    Connection > File-Transfer-Settings.\n\
 ;transfermaxmb=1024\n\
 \n\
-; transferfullpath: may the far end request a file by full local path\n\
-;    (/C:/...) over the session (kitten transfer)? no = only names inside\n\
-;    the upload folder; a session can set its own on\n\
-;    Connection > File-Transfer-Settings\n\
+; transferfullpath: whether the far end may request a file by full local\n\
+;    path (/C:/...) over the session (kitten transfer). no = only names\n\
+;    inside the upload folder. A session can set its own on\n\
+;    Connection > File-Transfer-Settings.\n\
 ;transferfullpath=no\n\
 \n\
 ; hyperlink: enable/disable the hyperlink feature\n\
 ;hyperlink=yes\n\
 \n\
 ; renderer: how the terminal window is painted. d2d (the default) paints\n\
-; with Direct2D and DirectWrite on the GPU (Windows 8.1 or newer, an older\n\
-; Windows falls back to gdi). gdi is what every Windows has. Any other value\n\
+; with Direct2D and DirectWrite on the GPU (Windows 8.1 or newer). An older\n\
+; Windows falls back to gdi. gdi works on every Windows. Any other value\n\
 ; means d2d. Text rendering differs slightly between the two. A translucent\n\
 ; window works with both:\n\
 ;    a Direct2D window that may be transparent is layered from its\n\
-;    creation; one opened opaque stays opaque, and a transparency change\n\
+;    creation. A window opened opaque stays opaque. A transparency change\n\
 ;    applies to the next window. d2dcomp (new): Direct2D as d2d, but the\n\
-;    picture is shown by a composition visual of KiTTY++'s own on a window\n\
-;    without a redirection surface, for a system whose compositor places\n\
-;    the d2d picture wrong. The window draws its own scroll bar, with the\n\
-;    failed-command and search marks inside it. Where it cannot be made the\n\
-;    window uses d2d, with a line in its Event Log. Also on the configuration\n\
-;    window, Application > KiTTY++ Settings > Terminal > Renderer.\n\
+;    picture is shown by KiTTY++'s own composition visual on a window\n\
+;    without a redirection surface. This is for a system whose compositor\n\
+;    places the d2d picture wrong. The window draws its own scroll bar, with\n\
+;    the failed-command and search marks inside it. Where the visual cannot\n\
+;    be created, the window uses d2d and writes a line to its Event Log. Also\n\
+;    on the configuration window,\n\
+;    Application > KiTTY++ Settings > Terminal > Renderer.\n\
 ;renderer=d2d\n\
 \n\
 ; d2dgdifont: yes = Direct2D draws with the font face GDI selects for the\n\
@@ -475,15 +473,14 @@ char default_init_file_content[] =
 ;d2dgdifont=no\n\
 \n\
 ; framepace: how often the window may repaint while output streams in.\n\
-;    auto (the default): one frame per display refresh, whatever the display\n\
-;    does - 60, 100, 144 Hz; a Direct2D window takes the display's own\n\
-;    ready signal for it, a GDI window paces on a timer at the refresh\n\
-;    period. With Energy Saver on, every second refresh. A number is a\n\
-;    fixed cap in milliseconds on either renderer (33 = at most 30 frames a\n\
-;    second). 0 = the fixed 20 ms cooldown PuTTY has. A minimised window\n\
-;    paints at most once a second.\n\
-;    Painting never takes more than half the time in any case, so a large\n\
-;    window on a slow machine paces itself down instead of stalling.\n\
+;    auto (the default): one frame per display refresh, at any display rate\n\
+;    (60, 100, 144 Hz). A Direct2D window uses the display's own ready\n\
+;    signal. A GDI window paces on a timer at the refresh period. With Energy\n\
+;    Saver on, every second refresh. A number is a fixed cap in milliseconds\n\
+;    on either renderer (33 = at most 30 frames a second). 0 = PuTTY's fixed\n\
+;    20 ms cooldown. A minimised window paints at most once a second.\n\
+;    Painting never takes more than half the time, so a large window on a\n\
+;    slow machine lowers its frame rate instead of stalling.\n\
 ;framepace=auto\n\
 \n\
 ; d2ddisplayrepair: what a Direct2D window does after a display mode or work\n\
@@ -501,10 +498,11 @@ char default_init_file_content[] =
 ;    entry, its shortcut, Ctrl+middle-click, a right click or a Ctrl+click on\n\
 ;    the minimize button, Send to tray on startup). auto (the default): into the\n\
 ;    launcher while one runs, else its own tray icon. own: always its own tray\n\
-;    icon. launcher: always into the launcher - hidden with no taskbar button\n\
-;    and no icon of its own, listed in the launcher's Open Sessions, which\n\
-;    brings it back; with no launcher running one is started first. Also on the\n\
-;    configuration window, Application > KiTTY++ Settings > Terminal.\n\
+;    icon. launcher: always into the launcher. The window is hidden, with no\n\
+;    taskbar button and no icon of its own. It is listed in the launcher's\n\
+;    Open Sessions, which brings it back. With no launcher running, one is\n\
+;    started first. Also on the configuration window,\n\
+;    Application > KiTTY++ Settings > Terminal.\n\
 ;traymode=auto\n\
 \n\
 ; iconfile: the file the numbered session icons come from (.exe, .dll or\n\
@@ -519,116 +517,117 @@ char default_init_file_content[] =
 ;sessionicons=no\n\
 \n\
 ; initdelay: how long KiTTY++ waits after the terminal opens before it starts\n\
-;    typing for you - the auto-command (including a \\p password step in it).\n\
-;    In seconds, fractions allowed: 0.5 is half a second. Default 2.0; a\n\
+;    typing the auto-command (including a \\p password step in it).\n\
+;    In seconds, fractions allowed: 0.5 is half a second. Default 2.0. A\n\
 ;    negative value is ignored. It also sets the delay before an\n\
-;    autosendtotray session drops itself into the tray.\n\
+;    autosendtotray session moves itself to the tray.\n\
 ;initdelay=2.0\n\
 \n\
 ; KiClassName: the Windows window-class name KiTTY++ registers, which also\n\
-;    selects which registry hive it reads/writes sessions in. Default (unset):\n\
+;    selects the registry hive it reads/writes sessions in. Default (unset):\n\
 ;    KiTTY++'s own class and hive (Software\\kapper.net\\KiTTY). Set to PuTTY to\n\
 ;    use stock PuTTY's window class AND PuTTY's hive\n\
-;    (Software\\SimonTatham\\PuTTY) - handy to share sessions with an installed\n\
-;    PuTTY, or for host tools that key off the \"PuTTY\" window class. This is NOT\n\
-;    the default; leave it unset for normal use.\n\
+;    (Software\\SimonTatham\\PuTTY). This shares sessions with an installed\n\
+;    PuTTY, or serves host tools that look for the \"PuTTY\" window class. This\n\
+;    is NOT the default. Leave it unset for normal use.\n\
 ;KiClassName=PuTTY\n\
 \n\
 ; modalerrors: show connection errors as modal pop-up boxes instead of inline\n\
-;    in the terminal (upstream cyd01/KiTTY #548). Default no - inline, so an\n\
+;    in the terminal (upstream cyd01/KiTTY #548). Default no (inline), so an\n\
 ;    error cannot trap the window behind a dialog.\n\
 ;modalerrors=no\n\
 \n\
 ; modalnewhostkeyconfirmation: how to confirm an UNKNOWN (first-seen) host key.\n\
 ;    Default yes = classic modal dialog box. no = OpenSSH-style prompt in the\n\
-;    terminal; type \"yes\" to accept and cache the key, \"once\" to connect without\n\
-;    caching it, anything else cancels.\n\
+;    terminal. Type \"yes\" to accept and cache the key, \"once\" to connect\n\
+;    without caching it. Any other answer cancels.\n\
 ;modalnewhostkeyconfirmation=yes\n\
 \n\
 ; modalchangedhostkeyconfirmation: how to handle a CHANGED host key (differs\n\
-;    from the cached one). Default yes = classic modal dialog box (you can\n\
-;    Accept to update the cache). no = in-terminal \"double opt-in\": first type\n\
-;    \"yes\" to accept the new key for this connection, then - because KiTTY++\n\
-;    cannot verify a plain SSH key's authenticity - a second prompt offers to\n\
-;    REPLACE the stored key for future connections, which requires typing the\n\
-;    exact word \"confirmed\" (a plain \"yes\" is not accepted; the prompt repeats).\n\
-;    Decline the replace and you connect this once with the old key kept\n\
-;    (prompted again next time).\n\
+;    from the cached one). Default yes = classic modal dialog box (Accept\n\
+;    updates the cache). no = in-terminal \"double opt-in\". First type \"yes\"\n\
+;    to accept the new key for this connection. KiTTY++ cannot verify a plain\n\
+;    SSH key's authenticity, so a second prompt then offers to REPLACE the\n\
+;    stored key for future connections. This requires typing the exact word\n\
+;    \"confirmed\". A plain \"yes\" is not accepted: the prompt repeats.\n\
+;    Declining the replacement connects this once and keeps the old key (the\n\
+;    prompt returns next time).\n\
 ;modalchangedhostkeyconfirmation=yes\n\
 \n\
 ; modalweakkeyconfirmation: how to confirm a weak crypto algorithm / weak cached\n\
 ;    host key (below the warning threshold). Default yes = classic modal dialog\n\
-;    box. no = OpenSSH-style prompt in the terminal; type \"yes\" to accept.\n\
-;    Note: all three of these prompts fall back to an in-terminal error + abort\n\
+;    box. no = OpenSSH-style prompt in the terminal. Type \"yes\" to accept.\n\
+;    All three of these prompts fall back to an in-terminal error + abort\n\
 ;    if they occur during an already-authenticated session (a rekey), where no\n\
 ;    inline prompt is possible.\n\
 ;modalweakkeyconfirmation=yes\n\
 \n\
-; mouseshortcuts: the two mouse chords in the terminal window -\n\
-;    Ctrl+Shift+left-click duplicates the session, Ctrl+middle-click sends the\n\
+; mouseshortcuts: the two mouse chords in the terminal window.\n\
+;    Ctrl+Shift+left-click duplicates the session. Ctrl+middle-click sends the\n\
 ;    window to the tray. Default yes.\n\
-;    Why turn them off: both chords are swallowed by KiTTY++ and never reach the\n\
-;    host, so a program in the terminal that wants them - anything using\n\
-;    xterm-style mouse reporting, and middle-click paste in particular - will\n\
-;    look broken. Ctrl+Shift+left-click is also easy to hit by accident while\n\
-;    selecting text, and it opens a whole new window when you do. Set no and\n\
-;    the mouse behaves as it does in stock PuTTY; the same two actions stay\n\
-;    available from the window menu and from their keyboard shortcuts.\n\
+;    Reason to turn them off: KiTTY++ consumes both chords. They never reach\n\
+;    the host. A program in the terminal that needs them (anything using\n\
+;    xterm-style mouse reporting, middle-click paste in particular) then\n\
+;    looks broken. Ctrl+Shift+left-click is also easy to hit by accident\n\
+;    while selecting text. It opens a whole new window. With no, the mouse\n\
+;    behaves as in stock PuTTY. The same two actions stay available from\n\
+;    the window menu and from their keyboard shortcuts.\n\
 ;    Protect mode switches them off regardless of this setting.\n\
 ;mouseshortcuts=yes\n\
 \n\
-; internaldelay: how long KiTTY++ pauses, in milliseconds, while it types for\n\
-;    you - between the lines of a multi-line send, and around each\n\
+; internaldelay: how long KiTTY++ pauses, in milliseconds, while it types\n\
+;    automatically: between the lines of a multi-line send and around each\n\
 ;    synthesised keystroke that carries Ctrl/Shift/Alt. It paces the login\n\
 ;    and automatic commands, \\n breaks in the send-text boxes, user-command\n\
 ;    menu entries and remapped keys. Default 10, minimum 1.\n\
-;    Raise it if a host drops characters out of a scripted or pasted block -\n\
-;    a slow link or a shell that echoes lazily needs more than 10 ms per\n\
+;    Raise it if a host drops characters out of a scripted or pasted block.\n\
+;    A slow link or a shell that echoes slowly needs more than 10 ms per\n\
 ;    line. It has no effect on ordinary typing or on paste.\n\
 ;internaldelay=10\n\
 \n\
 ; pastesize: warn before a large paste into the terminal. When the clipboard\n\
 ;    holds more than this many characters, KiTTY++ reports the count and the\n\
-;    limit and requires a confirmation before sending anything - and the default\n\
+;    limit and requires a confirmation before sending anything. The default\n\
 ;    answer is No, so a stray Enter cancels the paste instead of flooding the\n\
-;    shell. The default is 5120 characters - about 5 KB, the same threshold\n\
-;    Windows Terminal warns at. 0 switches the warning off entirely. It counts\n\
-;    characters rather than lines, and judges only the size: what the\n\
-;    clipboard actually contains is not examined.\n\
-;    Note this key is read from the registry first (outside portable mode), so\n\
-;    if a pastesize value ever lands there, changing the line here has no\n\
-;    effect until you delete the registry value.\n\
+;    shell. The default is 5120 characters (about 5 KB, the same threshold as\n\
+;    the Windows Terminal warning). 0 switches the warning off. It counts\n\
+;    characters rather than lines and checks only the size. The clipboard\n\
+;    content is not examined.\n\
+;    This key is read from the registry first (outside portable mode). If a\n\
+;    pastesize value exists there, changing the line here has no effect until\n\
+;    the registry value is deleted.\n\
 ;pastesize=5120\n\
 \n\
 ; proxychainmax: how many chained SSH proxies (jump hosts) a connection may use\n\
 ;    before it is refused with an error. Stops a proxy chain that loops back on\n\
-;    itself from hanging. Default 5; values below 1 are ignored.\n\
+;    itself from hanging. Default 5. Values below 1 are ignored.\n\
 ;proxychainmax=5\n\
 \n\
 ; namedproxy: how a named proxy's Host field is read when the proxy entry\n\
 ;    itself does not specify:\n\
 ;      sessionorhostname = the title of a saved session first, then a\n\
-;                          hostname (the default - what PuTTY has always\n\
-;                          done, and existing configurations may rely on it)\n\
-;      hostname          = a hostname, full stop. Guards against a jump host\n\
-;                          that happens to share a name with a saved session\n\
-;                          silently dragging that session's whole config in.\n\
+;                          hostname (the default: PuTTY's long-standing\n\
+;                          behaviour, which existing configurations may\n\
+;                          rely on)\n\
+;      hostname          = a hostname only. Prevents a jump host that shares\n\
+;                          a name with a saved session from silently pulling\n\
+;                          in that session's whole configuration.\n\
 ;    A proxy entry that specifies it overrides this.\n\
 ;namedproxy=sessionorhostname\n\
 \n\
 ; funkeys: the function-key mode a NEW session starts with (default xterm216),\n\
 ;    spelled as the Keyboard panel spells the modes: tilde, linux, xtermr6,\n\
-;    vt400, vt100p, sco, xterm216. xterm216 is the built-in default - it\n\
-;    is the only mode in which Shift+F1..F12 mean F13..F24 the way terminfo\n\
-;    and every modern host expect.\n\
+;    vt400, vt100p, sco, xterm216. xterm216 is the built-in default. It is\n\
+;    the only mode in which Shift+F1..F12 mean F13..F24, as terminfo and\n\
+;    every modern host expect.\n\
 ;funkeys=xterm216\n\
 \n\
 ; verifyagent: a signed KiTTY++ checks, before the first agent request of a\n\
 ;    terminal window or of klink/kscp/ksftp, whether the program answering it\n\
 ;    is a verified KiTTY++/kageant build. It checks again when another program\n\
 ;    answers later. It warns when it is not, or when it cannot check that\n\
-;    program. Set no if you deliberately run stock\n\
-;    Pageant, the Windows OpenSSH agent or another agent. Also a checkbox:\n\
+;    program. Set no when stock Pageant, the Windows OpenSSH agent or\n\
+;    another agent is used deliberately. Also a checkbox:\n\
 ;    Connection -> SSH -> Auth (an application-wide setting, not per session).\n\
 ;verifyagent=yes\n\
 \n\
@@ -655,44 +654,44 @@ char default_init_file_content[] =
 ;    Policy.\n\
 ;weakcrypto=prompt\n\
 \n\
-; notes: the application notification - one note this installation shows to\n\
-;    whoever starts KiTTY++. The first window every KiTTY++ process opens (the\n\
-;    terminal, the launcher, the configuration window) raises it in the small\n\
-;    notice window near the clock: no focus stolen, no timeout, and it stays\n\
-;    until it is clicked. Only one copy is on the desktop at a time, so\n\
-;    several KiTTY++ processes started together do not stack it up. Another\n\
-;    notice from the same process borrows the screen and hands it back - the\n\
-;    note returns and still waits to be clicked. Empty (the default) means\n\
-;    nothing is displayed.\n\
+; notes: the application notification. One note this installation shows to\n\
+;    every user who starts KiTTY++. The first window every KiTTY++ process\n\
+;    opens (the terminal, the launcher, the configuration window) shows it in\n\
+;    the small notice window near the clock. It takes no focus, has no\n\
+;    timeout and stays until clicked. Only one copy is on the desktop at a\n\
+;    time, so several KiTTY++ processes started together do not stack it.\n\
+;    Another notice from the same process takes the screen temporarily. The\n\
+;    note then returns and still waits to be clicked. Empty (the default)\n\
+;    means nothing is displayed.\n\
 ;    ONE line here: \\n is a line break, \\r a carriage return, \\t a tab and \\\\\n\
-;    a single backslash - no other escapes. Leading and trailing spaces are\n\
-;    kept by wrapping the whole value in double quotes. Also editable at\n\
+;    a single backslash. No other escapes. To keep leading and trailing\n\
+;    spaces, wrap the whole value in double quotes. Also editable at\n\
 ;    Application > Security > Application Notification.\n\
 ;    Outside portable mode this key is the registry value \"Notes\" under\n\
-;    KiTTY++'s own key, which is where older versions kept the note they showed\n\
-;    in a message box at every start.\n\
+;    KiTTY++'s own key. Older versions kept the note there and showed it in\n\
+;    a message box at every start.\n\
 ;notes=Company policy: no production logins from this PC.\\nAsk the service desk.\n\
 \n\
 ; notesonce: what clicking the application notification away means. no (the\n\
-;    default) takes it off this desktop and the next KiTTY++ started shows it\n\
-;    again. yes records that the note has been READ: the process that clicked\n\
-;    remembers, and so does the session launcher when one is running, so\n\
-;    nothing shows that note again for as long as either is there. Editing\n\
-;    the note makes it a different note, and it is shown again.\n\
+;    default) removes it from this desktop. The next KiTTY++ started shows it\n\
+;    again. yes records that the note has been READ. The process that\n\
+;    clicked remembers this, as does the session launcher when one is\n\
+;    running. Nothing shows that note again while either is running. An\n\
+;    edited note counts as a different note and is shown again.\n\
 ;notesonce=no\n\
 \n\
-; warnmissingfeatures: on a Windows too old for something KiTTY++ offers - dark\n\
-;    mode, Windows Hello, per-monitor DPI - one line in the terminal names what\n\
-;    is unavailable, so a feature that never happens is not mistaken for a\n\
-;    setting that will not stick. Set no once you have read it: the answer is a\n\
-;    property of the machine and will not change. The full list goes to the\n\
-;    Event Log either way. Also a checkbox: Application -> Security.\n\
+; warnmissingfeatures: on a Windows too old for a KiTTY++ feature (dark\n\
+;    mode, Windows Hello, per-monitor DPI), one line in the terminal lists\n\
+;    what is unavailable. A missing feature is then not mistaken for a\n\
+;    setting that does not stick. Set no after reading it: the answer is a\n\
+;    property of the machine and does not change. The full list goes to the\n\
+;    Event Log in both cases. Also a checkbox: Application -> Security.\n\
 ;warnmissingfeatures=yes\n\
 \n\
-; sessioneventlog: kitty.exe reports each session to the Windows Event Log -\n\
+; sessioneventlog: kitty.exe reports each session to the Windows Event Log:\n\
 ; opened, closed, host key, login, far-end requests refused (IDs 200-230,\n\
-; source KiTTY++_kitty, log KiTTY++_Session; Application log without the\n\
-; system MSI). Host names, user names and fingerprints go into the events.\n\
+; source KiTTY++_kitty, log KiTTY++_Session, or the Application log without\n\
+; the system MSI). Host names, user names and fingerprints go into the events.\n\
 ;sessioneventlog=no\n\
 ; clieventlog: the same for klink, kscp and ksftp, plus file transfers\n\
 ; (IDs 300-331, source KiTTY++_cli).\n\
@@ -702,27 +701,30 @@ char default_init_file_content[] =
 ;kittygeneventlog=no\n\
 \n\
 ; WorkplaceProxy / WorkplaceMinutes: the workplace-proxy-mode droplists'\n\
-;    remembered LAST selection (which proxy, for how long), shared between\n\
-;    the config box and the launcher menu so both offer the same thing next\n\
-;    time. KiTTY++ writes these itself - not knobs to edit by hand, and NOT\n\
-;    the mode's state: arming lives only in the running launcher.\n\
+;    remembered LAST selection (which proxy, for how long). The config box\n\
+;    and the launcher menu share it, so both offer the same choice next\n\
+;    time. KiTTY++ writes these itself. They are not meant for manual edits\n\
+;    and are NOT the mode's state: arming exists only in the running\n\
+;    launcher.\n\
 ;WorkplaceProxy=\n\
 ;WorkplaceMinutes=240\n\
 \n\
-; PSCPPath: the full path to the file-copy helper - kscp.exe, or PuTTY's\n\
-;    pscp.exe - used by drag-and-drop upload and the Send/Get file commands.\n\
-;    You do not normally set this: KiTTY++ looks for the tool at every start\n\
-;    and stores NOTHING - an empty key stays empty. It searches, in order:\n\
+; PSCPPath: the full path to the file-copy helper (kscp.exe, or PuTTY's\n\
+;    pscp.exe), used by drag-and-drop upload and the Send/Get file commands.\n\
+;    Normally not set: KiTTY++ looks for the tool at every start and stores\n\
+;    NOTHING. An empty key stays empty. The search order:\n\
 ;      1. this key, if it still points at a file that exists\n\
 ;      2. the pscpdir directory, kscp.exe first, then pscp.exe\n\
-;      3. kscp.exe beside kitty.exe - the usual answer, since kscp ships\n\
-;         with KiTTY++ and lives in the same folder\n\
+;      3. kscp.exe beside kitty.exe (the usual result: kscp ships with\n\
+;         KiTTY++ in the same folder)\n\
 ;      4. %ProgramFiles%\\PuTTY\\pscp.exe\n\
 ;      5. pscp.exe beside kitty.exe\n\
-;    A value naming a file that has gone away is dropped and the search runs\n\
-;    again, so moving KiTTY++ does not leave it pointing at nothing. Set it by\n\
-;    hand only to force a particular binary. Windows environment variables\n\
-;    are expanded when the file is used (%USERPROFILE%\\Tools\\kscp.exe).\n\
+;    A value that points at a deleted file is dropped and the search runs\n\
+;    again. After a move of KiTTY++ the key therefore never points at\n\
+;    nothing. Set it\n\
+;    manually only to force a particular binary. Windows environment\n\
+;    variables are expanded when the file is used\n\
+;    (%USERPROFILE%\\Tools\\kscp.exe).\n\
 ;PSCPPath=\n\
 \n\
 ; pscpdir: legacy fallback directory containing pscp.exe/kscp.exe\n\
@@ -732,23 +734,22 @@ char default_init_file_content[] =
 ; [TrustedHelpers]: helper programs (another kscp, PuTTY's pscp, rz, sz)\n\
 ;    allowed with Yes in the box that shows the file and its signer the\n\
 ;    first time. One line per file: its lower-case full path = its SHA-256.\n\
-;    Written by KiTTY++, folder store (savemode=dir) only; the registry store\n\
+;    Written by KiTTY++, folder store (savemode=dir) only. The registry store\n\
 ;    keeps the same list in the TrustedHelpers key. Programs that carry the\n\
-;    KiTTY++ signature, and Windows' own programs listed in a Windows\n\
-;    catalog, start at once and are not listed; a file with a broken\n\
+;    KiTTY++ signature and Windows' own programs listed in a Windows\n\
+;    catalog start at once and are not listed. A file with a broken\n\
 ;    signature is not started.\n\
 \n\
-; pscpport: the port kscp/pscp connects to for file transfer. Leave it unset\n\
-;    and the transfer follows the SESSION's port - a host on 2222 transfers on\n\
-;    2222, no second place to keep in step. * states the same thing explicitly.\n\
-;    Give a number only to pin transfers to one port regardless of the session.\n\
-;    (The old \"22\" shown here was wrong: unset has never meant 22.)\n\
+; pscpport: the port kscp/pscp connects to for file transfer. When unset,\n\
+;    the transfer follows the SESSION's port: a host on 2222 transfers on\n\
+;    2222, with no second value to keep in step. * sets the same explicitly.\n\
+;    Set a number only to pin transfers to one port regardless of the\n\
+;    session. (The old \"22\" shown here was wrong: unset has never meant 22.)\n\
 ;pscpport=*\n\
 \n\
 ; ReconnectDelay: the delay before trying to reconnect automatically\n\
-;    (in seconds)\n\
-;    - the first one; each further retry multiplies it by reconnectbackoff,\n\
-;    up to reconnectmaxdelay.\n\
+;    (in seconds). This is the first delay. Each further retry multiplies\n\
+;    it by reconnectbackoff, up to reconnectmaxdelay.\n\
 ;ReconnectDelay=5\n\
 \n\
 ; reconnectmaxdelay: the max retry timer, the longest wait between reconnect\n\
@@ -770,7 +771,7 @@ char default_init_file_content[] =
 ;    unanswered, or cancelled. nokey: nothing to log in with (no agent key,\n\
 ;    no key or certificate file, no GSSAPI on offer). loginclosed: closed\n\
 ;    during the login, nothing outstanding here. refused: the login refused.\n\
-;    other: not recognised - please report the Event Log line.\n\
+;    other: not recognised. Report the Event Log line.\n\
 ;reconnectdns=retry\n\
 ;reconnecttcp=retry\n\
 ;reconnectprelogin=3\n\
@@ -786,13 +787,13 @@ char default_init_file_content[] =
 ;    writes, deletes or creates anything in the registry hive, the folder\n\
 ;    store (sessions, host keys, Launcher, state, Security) or kitty.ini.\n\
 ;    Automatic writes (window positions, counters, jump list, update state,\n\
-;    last session) are skipped silently; one-time migrations do not run.\n\
+;    last session) are skipped silently. One-time migrations do not run.\n\
 ;    Storing actions are greyed out, or refused with one notice where nothing\n\
 ;    can be greyed (window menu Save, /commands, -importdir). Refused: master\n\
 ;    password setup, import into the store, store move, -cleanup. No backup is\n\
-;    written; with savemode=file kitty.sav is loaded but not written back.\n\
+;    written. With savemode=file, kitty.sav is loaded but not written back.\n\
 ;    A new or changed SSH host key is accepted for this connection only\n\
-;    (Connect Once); accept-new and autostoresshkey use the key and do not\n\
+;    (Connect Once). accept-new and autostoresshkey use the key and do not\n\
 ;    store it.\n\
 ;    Not covered, outside the store: the kageant autostart Run key, file\n\
 ;    associations, PATH, shortcuts, logs, exports to an outside folder,\n\
@@ -802,13 +803,13 @@ char default_init_file_content[] =
 ;readonly=no\n\
 \n\
 ; inheritdefaultsettings: a session that leaves a setting out takes it from\n\
-;    Default Settings (the top-level one) instead of the built-in default -\n\
-;    every setting, a user name and password stored there included, so stub\n\
-;    session files that name only a host are enough. Applies to stored\n\
-;    sessions, to session files opened directly (-kload, a double-click) and\n\
-;    to klink, kscp and ksftp. A session saved in KiTTY++ writes every\n\
-;    setting, so it no longer inherits after its first save - unless\n\
-;    saveonlynondefaultsettings=yes. Set in\n\
+;    Default Settings (the top-level one) instead of the built-in default.\n\
+;    This covers every setting, including a user name and password stored\n\
+;    there. Stub session files that contain only a host are therefore enough.\n\
+;    Applies to stored sessions, to session files opened directly (-kload, a\n\
+;    double-click) and to klink, kscp and ksftp. A session saved in KiTTY++\n\
+;    writes every setting, so it no longer inherits after its first save,\n\
+;    unless saveonlynondefaultsettings=yes. Set in\n\
 ;    Application > KiTTY++ Settings > Storage & Backup, which requires a\n\
 ;    confirmation.\n\
 ;    Default no: the built-in defaults, as before.\n\
@@ -818,24 +819,24 @@ char default_init_file_content[] =
 ;    writes only what differs from Default Settings. Default no.\n\
 ;saveonlynondefaultsettings=no\n\
 \n\
-; restrictacl: apply the restricted process ACL to every KiTTY++ process, so you\n\
-;    do not have to add -restrict-acl to each shortcut target. It denies other\n\
-;    processes running as you the access rights used to read or write another\n\
-;    process's memory - the same hardening as the -restrict-acl switch - and it\n\
-;    propagates to the windows KiTTY++ spawns for you (config-box Start/Open,\n\
-;    duplicate session, the launcher). kageant reads it too, so the process\n\
-;    holding your loaded private keys is covered by the same setting.\n\
-;    kittygen is not: pass it -restrict-acl if you want it hardened.\n\
-;    Off by default, because it also blocks\n\
-;    legitimate uses, notably screen readers and other accessibility tools.\n\
-;    Worth knowing before an upgrade: an in-place MSI install will NOT reopen\n\
-;    your sessions while this is on. Windows' Restart Manager cannot inspect\n\
-;    a restricted process, so the installer closes those windows and cannot\n\
-;    put them back. That is the hardening working as intended, not a fault in\n\
-;    the installer - the whole point is that other processes running as you\n\
-;    cannot reach into KiTTY++, and the Restart Manager is one of them.\n\
-;    yes is the only value that does anything: a process cannot un-restrict\n\
-;    itself, so restrictacl=no does not lift a restriction already applied by\n\
+; restrictacl: apply the restricted process ACL to every KiTTY++ process.\n\
+;    -restrict-acl is then not needed in each shortcut target. It denies\n\
+;    other processes running as the same user the access rights used to read\n\
+;    or write another process's memory (the same hardening as the\n\
+;    -restrict-acl switch). It propagates to the windows KiTTY++ spawns\n\
+;    (config-box Start/Open, duplicate session, the launcher). kageant reads\n\
+;    it too, so the process holding the loaded private keys is covered by\n\
+;    the same setting. kittygen is not: pass it -restrict-acl to harden it.\n\
+;    Off by default, because it also blocks legitimate uses, notably screen\n\
+;    readers and other accessibility tools.\n\
+;    Before an upgrade: an in-place MSI install does NOT reopen the user's\n\
+;    sessions while this is on. Windows' Restart Manager cannot inspect a\n\
+;    restricted process, so the installer closes those windows and cannot\n\
+;    restore them. This is the hardening working as intended, not an\n\
+;    installer fault: other processes running as the same user cannot reach\n\
+;    into KiTTY++. The Restart Manager is one of them.\n\
+;    Only yes has an effect: a process cannot remove its own restriction, so\n\
+;    restrictacl=no does not lift a restriction already applied by\n\
 ;    -restrict-acl. If the ACL cannot be applied, KiTTY++ reports the error and\n\
 ;    exits rather than run unprotected.\n\
 ;    Unlike most keys here, this one is never read from the user's registry,\n\
@@ -847,46 +848,46 @@ char default_init_file_content[] =
 \n\
 ; sav: base path for the registry backup (a full export of KiTTY++'s hive). Each\n\
 ;    save writes a FRESH timestamped file next to it,\n\
-;    <base>-YYYYMMDD-HHMMSS<ext>, so the filename always reflects when that copy\n\
+;    <base>-YYYYMMDD-HHMMSS<ext>, so the file name always shows when that copy\n\
 ;    was written. Default base is %APPDATA%\\KiTTY\\kittynew.sav (i.e. the files\n\
 ;    are kittynew-YYYYMMDD-HHMMSS.sav)\n\
-;    - NOT kitty.sav, so an old 0.76 KiTTY's backup is never touched. A legacy\n\
-;    value ending in kitty.sav or kitty084.sav is ignored so this default takes\n\
-;    over; uncomment with a real path to force one.\n\
+;    and NOT kitty.sav, so an old 0.76 KiTTY's backup is never touched. A\n\
+;    legacy value ending in kitty.sav or kitty084.sav is ignored and this\n\
+;    default applies. Uncomment with a real path to force one.\n\
 ;    Backups left by earlier 0.84 builds (kitty-YYYYMMDD-HHMMSS.sav, from a\n\
 ;    defect that made the default kitty.sav after all) are still READ for a\n\
-;    first-run restore; new ones are only ever written under the name above.\n\
+;    first-run restore. New ones are only written under the name above.\n\
 ;sav=\n\
 \n\
-; savbackupcount: in registry mode, how many timestamped backups to keep - the\n\
-;    newest N are kept, older ones deleted. Default 5, max 50;\n\
+; savbackupcount: in registry mode, how many timestamped backups to keep. The\n\
+;    newest N are kept, older ones deleted. Default 5, max 50.\n\
 ;    0 disables backups.\n\
 ;savbackupcount=5\n\
 \n\
 ; savemode: where sessions are stored. Precedence: a mandatory Group Policy\n\
-;    (docs/GROUP-POLICY.md), then this file - never the user's registry, since\n\
-;    the registry cannot state \"do not use the registry\".\n\
+;    (docs/GROUP-POLICY.md), then this file. Never the user's registry: the\n\
+;    registry cannot state \"do not use the registry\".\n\
 ;    Allowed values are:\n\
 ;    - registry : sessions in the Windows registry, under KiTTY++'s own hive.\n\
 ;                 The default for kitty.exe.\n\
 ;    - dir      : sessions as files in a directory tree, one file each. This\n\
-;                 is portable mode and the default for kitty_portable.exe,\n\
-;                 which writes savemode=dir here on its first start when the\n\
-;                 line is missing, so kageant and klink beside it find the\n\
-;                 same store. It also turns on the portable password\n\
-;                 protection described further down.\n\
-;    - file     : NOT a file backend, despite the name. Sessions still live\n\
-;                 in the registry exactly as in registry mode; what it adds is\n\
+;                 is portable mode and the default for kitty_portable.exe.\n\
+;                 kitty_portable.exe writes savemode=dir here on its first\n\
+;                 start when the line is missing, so kageant and klink beside\n\
+;                 it find the same store. It also turns on the portable\n\
+;                 password protection described further down.\n\
+;    - file     : NOT a file backend, despite the name. Sessions are still\n\
+;                 in the registry exactly as in registry mode. It adds\n\
 ;                 loading the .sav registry dump into that hive at startup.\n\
-;                 The dump REPLACES what is in the hive, so an existing\n\
-;                 registry store is set aside first - once - under\n\
-;                 Software\\kapper.net\\KiTTY_save. KiTTY++ reports it when it\n\
-;                 does that, and the next start WITHOUT savemode=file offers to\n\
-;                 put those sessions back.\n\
-;                 Upstream KiTTY abandoned this mode years ago and\n\
-;                 marked it unmaintained; we kept it working as it is and are\n\
-;                 not developing it further. It is not a half-finished feature\n\
-;                 waiting to land - if you want sessions in files, use dir.\n\
+;                 The dump REPLACES the hive content, so an existing\n\
+;                 registry store is first moved aside once, to\n\
+;                 Software\\kapper.net\\KiTTY_save. KiTTY++ reports this. The\n\
+;                 next start WITHOUT savemode=file offers to restore those\n\
+;                 sessions.\n\
+;                 Upstream KiTTY abandoned this mode years ago and marked\n\
+;                 it unmaintained. KiTTY++ keeps it working as it is and\n\
+;                 does not develop it further. It is not a half-finished\n\
+;                 feature. For sessions in files, use dir.\n\
 ;savemode=registry\n\
 \n\
 ; portablebackupcount: in portable dir mode, keep this many timestamped backups\n\
@@ -894,55 +895,57 @@ char default_init_file_content[] =
 ;portablebackupcount=5\n\
 \n\
 ; PortablePasswordProtection: at-rest protection for passwords saved in portable\n\
-;    (savemode=dir) session files. Only applies in portable mode; in registry\n\
+;    (savemode=dir) session files. Only applies in portable mode. In registry\n\
 ;    mode saved passwords are always protected with Windows DPAPI.\n\
 ;    Allowed values are:\n\
 ;    - master : protect saved passwords with a master password (default). Only\n\
-;               the password fields are encrypted, the rest of the session file\n\
-;               stays readable. Copy the files and know the master password to\n\
-;               use them on another machine. KiTTY++ prompts you to set the\n\
-;               master password the first time it saves a password;\n\
+;               the password fields are encrypted. The rest of the session\n\
+;               file stays readable. To use the files on another machine,\n\
+;               copy them and enter the master password. KiTTY++ prompts for\n\
+;               the master password the first time it saves a password.\n\
 ;               -masterpwfile supplies it without a prompt. While the master\n\
-;               password is locked - that prompt or the unlock cancelled, a\n\
-;               wrong one - a password typed is not saved: the one stored before\n\
-;               stays as it was, and KiTTY++ reports it. Use dpapi to choose\n\
-;               DPAPI; the setup prompt's \"Use DPAPI (this PC only)\" button\n\
-;               writes it into this kitty.ini - the choice of this PC and\n\
-;               account, not of a session folder other PCs share.\n\
+;               password is locked (that prompt or the unlock cancelled, a\n\
+;               wrong password), a typed password is not saved. The password\n\
+;               stored before stays unchanged. KiTTY++ reports it. Use\n\
+;               dpapi to choose DPAPI. The setup prompt's \"Use DPAPI (this\n\
+;               PC only)\" button writes it into this kitty.ini. It is the\n\
+;               choice of this PC and account, not of a session folder\n\
+;               other PCs share.\n\
 ;    - dpapi  : protect saved passwords with Windows DPAPI, i.e. this Windows\n\
 ;               account on this PC. No master password is created and KiTTY++\n\
-;               never prompts for one - so unattended runs need no switch at\n\
-;               all - but the passwords do NOT travel: copied to another PC or\n\
+;               never prompts for one, so unattended runs need no switch at\n\
+;               all. The passwords do NOT travel: copied to another PC or\n\
 ;               account they cannot be decrypted. Cannot be combined with\n\
 ;               -masterpwfile. If Windows cannot encrypt a password, it is\n\
 ;               not saved and KiTTY++ reports it.\n\
 ;    - legacy : store saved passwords unprotected (plain text) for explicit\n\
-;               compatibility/automation/audit setups. INSECURE - anyone who can\n\
-;               read the files gets the passwords.\n\
+;               compatibility/automation/audit setups. INSECURE: anyone who\n\
+;               can read the files gets the passwords.\n\
 ;PortablePasswordProtection=master\n\
 \n\
-; scriptbridge: may other programs drive the script engine of a terminal?\n\
-;    A program running as you sends WM_COPYDATA to a terminal window with a\n\
-;    script to play, as Tools > \"Run script file\" plays one. At \"prompt\" it can\n\
-;    also bind itself to hear when the host's prompt appears.\n\
+; scriptbridge: whether other programs may drive the script engine of a\n\
+;    terminal. A program running as the same user sends WM_COPYDATA to a\n\
+;    terminal window with a script to play, as Tools > \"Run script file\"\n\
+;    plays one. At \"prompt\" it can also register to be notified when the\n\
+;    host's prompt appears.\n\
 ;      no      - refuse all of it, noted in the Terminal Window's Event Log\n\
 ;                (default)\n\
 ;      inbound - scripts in (yes means the same)\n\
-;      prompt  - scripts in, plus one message to the window that asked each\n\
+;      prompt  - scripts in, plus one message to the requesting window each\n\
 ;                time the set pattern ends the host's output. The message\n\
 ;                holds the pattern only, never the session output.\n\
 ;    Each session takes part only with Session > Scripting > \"Accept script\n\
 ;    bridge messages for this session\" (or Tools > Accept script bridge).\n\
 ;    Messages carry the script bridge key (scriptbridgekey below, or the\n\
 ;    session's own). scriptmode=no turns the bridge off too. NOT a security\n\
-;    boundary against programs running as you.\n\
+;    boundary against programs running as the same user.\n\
 ;scriptbridge=no\n\
 \n\
 ; scriptbridgekey: the key every script bridge message must start with.\n\
 ;    Its own key, not the broadcast key (sendcmdgroup). Unset: derived from\n\
 ;    the location of this installation (\"sb-\" and 16 hex digits), the same\n\
 ;    in each of its terminals. A session's own key (Session > Scripting >\n\
-;    \"Script bridge key\") wins over it. Application > KiTTY++ Settings >\n\
+;    \"Script bridge key\") overrides it. Application > KiTTY++ Settings >\n\
 ;    Automation > Script bridge shows it, with Copy and New key.\n\
 ;scriptbridgekey=\n\
 \n\
@@ -958,151 +961,151 @@ char default_init_file_content[] =
 ;    \"Run script file\" menu entry refuses with a notice.\n\
 ;scriptmode=yes\n\
 \n\
-; sendcmdmode: may OTHER programs type into this terminal?\n\
+; sendcmdmode: whether OTHER programs may type into this terminal.\n\
 ;    /command <text> and `kitty.exe -sendcmd <text>` broadcast text to every\n\
-;    open KiTTY++ window, which then TYPES it into the session - and a trailing\n\
-;    Return means it RUNS on the remote host. That is the point of the feature\n\
-;    (send the same thing to twenty servers at once) and also its danger: the\n\
-;    twenty include whatever production session you happen to have open.\n\
-;    So it is OFF by default and each window decides for itself:\n\
+;    open KiTTY++ window, which then TYPES it into the session. A trailing\n\
+;    Return means it RUNS on the remote host. This is the purpose of the\n\
+;    feature (send the same text to twenty servers at once) and also its\n\
+;    risk: the twenty include any production session that is open.\n\
+;    It is therefore OFF by default and each window decides for itself:\n\
 ;      no   - refuse and note it in the Event Log (default)\n\
 ;      yes  - windows start armed\n\
-;    Tools > \"Accept &broadcast\" toggles the current window either way, and\n\
-;    shows which windows are armed. Refusals and acceptances are both logged,\n\
-;    because a feature that fails silently is one nobody notices is broken.\n\
-;    NOT a security boundary: any program running as you can send these\n\
-;    messages, and it could equally type into your session by other means. This\n\
-;    is about deciding when your terminals accept it, not about keeping\n\
-;    attackers out.\n\
+;    Tools > \"Accept &broadcast\" switches the current window on or off and\n\
+;    shows which windows are armed. Refusals and acceptances are both\n\
+;    logged, so a refused broadcast never fails silently.\n\
+;    NOT a security boundary: any program running as the same user can send\n\
+;    these messages. It could also type into the session by other means.\n\
+;    The setting controls when the terminals accept broadcasts. It does not\n\
+;    keep attackers out.\n\
 ;sendcmdmode=no\n\
 \n\
-; sendcmdgroup: which KiTTYs hear each other's broadcasts.\n\
-;    Generated automatically on first run and stored with your settings, so an\n\
-;    installed KiTTY++ and a portable one on a USB stick get DIFFERENT keys and\n\
-;    cannot type into each other by accident - even though both are \"KiTTY\"\n\
-;    windows on the same desktop. Windows of the same install share the key, so\n\
-;    a broadcast still reaches them all.\n\
-;    Set it by hand only to deliberately join two installs into one group, or to\n\
-;    split one install into several. Empty means \"use the generated value\".\n\
+; sendcmdgroup: which KiTTY++ windows receive each other's broadcasts.\n\
+;    Generated automatically on first run and stored with the settings. An\n\
+;    installed KiTTY++ and a portable one on a USB stick therefore get\n\
+;    DIFFERENT keys and cannot type into each other by accident, although both\n\
+;    are \"KiTTY\" windows on the same desktop. Windows of the same install\n\
+;    share the key, so a broadcast still reaches them all.\n\
+;    Set it manually only to join two installs into one group, or to split\n\
+;    one install into several. Empty means \"use the generated value\".\n\
 ;    Like sendcmdmode, this prevents ACCIDENTS, not attacks: the key travels in\n\
-;    the message and anything local could copy it.\n\
+;    the message and any local program could copy it.\n\
 ;sendcmdgroup=\n\
 \n\
 ; sendtermenv: each new SSH or Telnet connection also sends\n\
 ;    COLORTERM=truecolor and TERM_PROGRAM=KiTTY++, so programs on the host\n\
 ;    know they can use 24-bit colour. A session's own value for either\n\
-;    variable (Connection > Login > Environment) wins; an empty value there\n\
-;    means that variable is not sent. no sends only the session's variables.\n\
-;    An SSH server drops them unless its sshd_config has\n\
-;    \"AcceptEnv COLORTERM TERM_PROGRAM\"; the terminal then shows a NOTE\n\
+;    variable (Connection > Login > Environment) takes precedence. An empty\n\
+;    value there means that variable is not sent. no sends only the session's\n\
+;    variables. An SSH server drops them unless its sshd_config has\n\
+;    \"AcceptEnv COLORTERM TERM_PROGRAM\". The terminal then shows a NOTE\n\
 ;    with that line, once per host. Running sessions keep what they sent.\n\
 ;sendtermenv=yes\n\
 \n\
 ; shortcuts: enable/disable KiTTY++'s keyboard shortcuts. These are the ones\n\
-;    that work in a TERMINAL WINDOW - the [Shortcuts] section below binds\n\
-;    them, and they are what the Ctrl+Shift+letter predefined commands ride\n\
-;    on. Set no if they clash with a full-screen program inside the terminal\n\
-;    (Midnight Commander is the usual example) and the key should reach the\n\
-;    host instead.\n\
+;    that work in a TERMINAL WINDOW. The [Shortcuts] section below binds\n\
+;    them. The Ctrl+Shift+letter predefined commands depend on them. Set no\n\
+;    if they clash with a full-screen program inside the terminal (Midnight\n\
+;    Commander is the usual example) and the key should reach the host\n\
+;    instead.\n\
 ;    It does not affect the configuration box: Ctrl+F and Ctrl+G there are a\n\
-;    separate mechanism and keep working either way. Nor does it affect the\n\
+;    separate mechanism and keep working. It also does not affect the\n\
 ;    per-session global hotkey, which is registered with Windows.\n\
 ;shortcuts=yes\n\
 \n\
 ; size: append the live terminal size, e.g. [24x80] (rows x columns), to the\n\
-;    window title. Updates as you resize; hidden while maximized. Needs\n\
+;    window title. Updates on resize. Hidden while maximized. Needs\n\
 ;    wintitle=yes (the default).\n\
 ;size=no\n\
 \n\
 ; slidedelay: the GLOBAL FALLBACK for how long each background image is shown,\n\
 ;    in seconds, when the background is a folder of images. It applies to every\n\
-;    session that does not set its own interval; a session that does (the\n\
-;    \"Slideshow:\" box under Window > Appearance > Background) always wins, and\n\
-;    this value is then not consulted at all. 0 or unset means no timer - the\n\
-;    image only changes when you ask for the next one. Nothing happens unless\n\
-;    bgimage is on and the session actually has a background image.\n\
+;    session that does not set its own interval. A session's own interval (the\n\
+;    \"Slideshow:\" box under Window > Appearance > Background) always takes\n\
+;    precedence. This value is then not read. 0 or unset means no timer:\n\
+;    the image only changes when the next one is requested. Nothing happens\n\
+;    unless bgimage is on and the session has a background image.\n\
 ;slidedelay=0\n\
 \n\
 ; shrinkbitmap: better quality when a background image has to be made smaller.\n\
 ;    It applies to ONE image placement: \"Stretch+\" under Window > Appearance >\n\
-;    Background > Image placement - the placement whose whole job is fitting the\n\
-;    image to the window. Tile, Center, Stretch, Absolute and Blank ignore this\n\
-;    key. With Stretch+, and only when the image is larger than the window in\n\
-;    both directions, KiTTY++ resamples it down instead of letting Windows\n\
-;    stretch-blit it: visibly cleaner, slightly more work per repaint. On by\n\
-;    default; set no to get the plain fast stretch back.\n\
-;shrinkbitmap=no\n\
+;    Background > Image placement (the placement that fits the image to the\n\
+;    window). Tile, Center, Stretch, Absolute and Blank ignore this key. With\n\
+;    Stretch+ (only when the image is larger than the window in both\n\
+;    directions), KiTTY++ resamples it down instead of letting Windows\n\
+;    stretch-blit it. The result is visibly cleaner, with slightly more work\n\
+;    per repaint. On by default. Set no for the plain fast stretch.\n\
+;shrinkbitmap=yes\n\
 \n\
 ; sshversion: the software token of the banner KiTTY++ announces to an SSH\n\
 ;    server. Unset, the banner is the one the PuTTY base sends, e.g.\n\
-;    SSH-2.0-PuTTY_Release_0.85. Set, the banner becomes SSH-2.0-<this value>\n\
-;    exactly - some servers reject a non-standard client, and a current\n\
-;    OpenSSH string makes KiTTY++ look like a stock client, e.g.:\n\
+;    SSH-2.0-PuTTY_Release_0.85. Set, the banner becomes exactly\n\
+;    SSH-2.0-<this value>. Some servers reject a non-standard client. A\n\
+;    current OpenSSH string makes KiTTY++ look like a stock client, e.g.:\n\
 ;    Application > Security > Client Identity shows the resulting banner.\n\
 ;sshversion=OpenSSH_10.0\n\
 \n\
-; transparency: offer the window-transparency controls. On by default, and\n\
-;    offering them is not using them - every session starts fully opaque.\n\
-;    The level itself is PER SESSION, not set here. It lives in the\n\
+; transparency: offer the window-transparency controls. On by default.\n\
+;    Offering them does not apply them: every session starts fully opaque.\n\
+;    The level itself is PER SESSION, not set here. It is in the\n\
 ;    configuration box under Window > Appearance > Background, as a single\n\
-;    \"Transparency:\" box, and is also reachable live from the window menu\n\
+;    \"Transparency:\" box. It can also be changed live from the window menu\n\
 ;    (Transparency + / -) and with Ctrl+Up / Ctrl+Down.\n\
-;      0   fully opaque, and the default for a new session. The controls\n\
-;          still work, so you can dim the window and bring it back.\n\
-;      255 as see-through as it goes.\n\
-;      -1  opaque, and locked that way. Nothing will dim the window: the\n\
-;          keyboard refuses, the window menu does not even offer the\n\
-;          Transparency entries, and the /transparency command declines.\n\
-;          Pick it when an accidental Ctrl+Down must never dim this session.\n\
-;          On screen 0 and -1 look the same - neither is translucent.\n\
-;    If the panel is not in your configuration box, this key is set to no.\n\
-;    Set no and transparency is off everywhere, not merely out of reach: the\n\
-;    panel and the menu entries go, and a session that has a level saved opens\n\
-;    opaque anyway. The /transparency command cannot turn it back on either.\n\
+;      0   fully opaque. The default for a new session. The controls\n\
+;          still work, so the window can be dimmed and restored.\n\
+;      255 maximum see-through.\n\
+;      -1  opaque and locked. Nothing dims the window: the\n\
+;          keyboard refuses, the window menu does not offer the\n\
+;          Transparency entries and the /transparency command declines.\n\
+;          Use it when an accidental Ctrl+Down must never dim this session.\n\
+;          On screen 0 and -1 look the same. Neither is translucent.\n\
+;    If the panel is missing from the configuration box, this key is set to\n\
+;    no. With no, transparency is off everywhere, not only hidden: the panel\n\
+;    and the menu entries are removed. A session with a saved level opens\n\
+;    opaque. The /transparency command cannot turn it back on either.\n\
 ;    It works with renderer=d2d as well as with gdi.\n\
 ;transparency=yes\n\
 \n\
 ; showforeignsessions: also list the sessions kept by an OLDER KiTTY (the\n\
 ;    9bis hive) or by stock PuTTY, so they can be opened, edited and deleted\n\
-;    from KiTTY++'s own saved-session list. Registry save modes only - a\n\
-;    portable store has no foreign hive. Values: auto (the default), yes, or no.\n\
-;    \"auto\" shows them only while this KiTTY++ has no sessions of its own, so an\n\
-;    upgrade never opens onto an apparently empty list and the old sessions\n\
-;    retire themselves once you have your own. Set yes to keep them listed for\n\
-;    good, or no to hide them outright. The switch is in the configuration box\n\
-;    under Application > Migration; ticking it records an explicit choice,\n\
-;    which then wins over this key.\n\
+;    from KiTTY++'s own saved-session list. Registry save modes only: a\n\
+;    portable store has no foreign hive. Values: auto (the default), yes or no.\n\
+;    \"auto\" shows them only while this KiTTY++ has no sessions of its own. An\n\
+;    upgrade then never opens on an apparently empty list. The old sessions\n\
+;    disappear from the list once KiTTY++ has its own. Set yes to keep them\n\
+;    listed permanently, or no to hide them. The switch is in the\n\
+;    configuration box under Application > Migration. Ticking it records an\n\
+;    explicit choice, which then overrides this key.\n\
 ;showforeignsessions=auto\n\
 \n\
-; checkupdate: look for a newer KiTTY++ release - one switch for the whole\n\
-;    suite. The terminal looks when a session starts and shows a one-line\n\
-;    notice at the top of the terminal; the launcher looks at its start and\n\
-;    again after every 24 hours in the tray; kageant never queries the network\n\
-;    and reads, once a day, the answer those two stored. Default yes; with no\n\
-;    none of them looks or announces anything.\n\
-;    The check is asynchronous and touches the terminal only once, at the\n\
-;    clean top of a session, so a full-screen program is never corrupted by it.\n\
-;    This is an APPLICATION setting. It used to be stored in every saved\n\
-;    session as CheckUpdateStartup, which meant the answer depended on which\n\
-;    session you happened to open first; that key is now deleted whenever a\n\
-;    session is saved. The switch is in the configuration box under\n\
-;    Application > Updates, beside \"Check for updates now\".\n\
+; checkupdate: look for a newer KiTTY++ release. One switch for the whole\n\
+;    suite. The terminal checks when a session starts and shows a one-line\n\
+;    notice at the top of the terminal. The launcher checks at its start and\n\
+;    again after every 24 hours in the tray. kageant never queries the\n\
+;    network. It reads, once a day, the answer those two stored. Default yes.\n\
+;    With no, none of them checks or announces anything.\n\
+;    The check is asynchronous and writes to the terminal only once, at the\n\
+;    clean top of a session, so it never corrupts a full-screen program.\n\
+;    This is an APPLICATION setting. Older versions stored it in every saved\n\
+;    session as CheckUpdateStartup, so the result depended on the session\n\
+;    opened first. That key is now deleted whenever a session is saved. The\n\
+;    switch is in the configuration box under Application > Updates, beside\n\
+;    \"Check for updates now\".\n\
 ;checkupdate=yes\n\
 \n\
-; theme: which colours KiTTY++'s windows paint in - system, light or dark.\n\
+; theme: the colours of KiTTY++'s windows: system, light or dark.\n\
 ;    This is one setting for the whole suite: kitty, kageant and kittygen all\n\
-;    read it, so setting it once changes all of them. \"system\" follows the\n\
+;    read it, so one change applies to all of them. \"system\" follows the\n\
 ;    Windows app-colour setting and changes with it while a window is open.\n\
-;    Dark needs Windows 10 1809 or newer; on anything older every value\n\
+;    Dark needs Windows 10 1809 or newer. On anything older every value\n\
 ;    behaves as \"light\".\n\
-;    It colours the WINDOWS - the configuration box, the dialogs and the\n\
-;    message boxes. A terminal's own colours are a per-session setting and are\n\
-;    not touched by this: a dark KiTTY++ still opens whatever colours the\n\
-;    session sets.\n\
+;    It colours the WINDOWS: the configuration box, the dialogs and the\n\
+;    message boxes. A terminal's own colours are a per-session setting and\n\
+;    this key does not change them. A dark KiTTY++ still uses the colours\n\
+;    the session sets.\n\
 ;theme=system\n\
 \n\
 ; ctxtint: how strong the background tint is in a session with \"Tinted\n\
-;    background as root or as a switched user (OSC 3008)\" switched on - red\n\
+;    background as root or as a switched user (OSC 3008)\" switched on: red\n\
 ;    as root, yellow as a user switched to with run0 -u. subtle (the\n\
 ;    default) goes a tenth of the way, medium a fifth, strong three tenths.\n\
 ;    Open windows follow a change at once. Also on the configuration window,\n\
@@ -1110,7 +1113,7 @@ char default_init_file_content[] =
 ;ctxtint=subtle\n\
 \n\
 ; ctxbreadcrumbopacity: how opaque the OSC 3008 breadcrumb is, in percent\n\
-;    from 40 to 100 (70 by default) - the line that shows where the shell is\n\
+;    from 40 to 100 (70 by default). The breadcrumb shows where the shell is\n\
 ;    (\"alice@web01 > root > nginx-test\") in a session with \"Context\n\
 ;    breadcrumb in the title bar (OSC 3008)\" switched on. Open windows follow\n\
 ;    a change at once. Also on the configuration window, Application >\n\
@@ -1119,23 +1122,23 @@ char default_init_file_content[] =
 \n\
 ; ctxbreadcrumbplace: where the OSC 3008 breadcrumb goes. title (the\n\
 ;    default): over the right end of the title bar, left of the minimise,\n\
-;    maximise and close buttons; clicks pass through it to the title bar, and\n\
-;    it stays while a full-screen program uses the alternate screen. window:\n\
-;    at the top right of the terminal area, dragged with the mouse (its place\n\
+;    maximise and close buttons. Clicks pass through it to the title bar. It\n\
+;    stays while a full-screen program uses the alternate screen. window:\n\
+;    at the top right of the terminal area, movable with the mouse (its place\n\
 ;    kept per session, ContextBreadcrumbPos), the whole chain in a tooltip,\n\
 ;    hidden on the alternate screen. A window without a title bar (full\n\
-;    screen, title bar off) uses the window place either way. Set in\n\
+;    screen, title bar off) always uses the window place. Set in\n\
 ;    Application > KiTTY++ Settings > Appearance > Context breadcrumb > Place.\n\
 ;ctxbreadcrumbplace=title\n\
 \n\
 ; osc3008ctxnotice: how many seconds the OSC 3008 notice shows when a\n\
-; session switches to root (red) or to another user (yellow);\n\
+; session switches to root (red) or to another user (yellow).\n\
 ; 0 = never. 0-10, default 2.\n\
 ;osc3008ctxnotice=2\n\
 \n\
 ; osc7501notice: how many seconds the OSC 7501 notice shows when a\n\
 ; program's status switches to blocked, failed or finished, or OSC 9;4\n\
-; progress to error or paused; 0 = never. 0-10, default 2.\n\
+; progress to error or paused. 0 = never. 0-10, default 2.\n\
 ;osc7501notice=2\n\
 \n\
 ; eventlognotice: how long the Event Log badge stays at the top right of\n\
@@ -1145,20 +1148,21 @@ char default_init_file_content[] =
 ; default 5), open = until the Event Log is opened, 0 = never.\n\
 ;eventlognotice=5\n\
 \n\
-; userpasssshnosave: what happens to a login you TYPE. By default (no) the\n\
+; userpasssshnosave: what happens to a TYPED login. By default (no) the\n\
 ;    user name and password typed at a login prompt are copied into the\n\
-;    running session's settings, as if entered on its Login panel - so a\n\
-;    \"Duplicate session\" logs in with them without a prompt, and \"Change\n\
+;    running session's settings, as if entered on its Login panel. A\n\
+;    \"Duplicate session\" then logs in with them without a prompt. \"Change\n\
 ;    Settings\" > Save in the terminal window writes them into the saved\n\
-;    session (the password protected like any stored one, but stored without\n\
-;    you having asked). yes leaves the settings untouched: a duplicate prompts\n\
-;    again and a later Save writes only what the Login panel held. A password\n\
-;    stored on the Login panel on purpose is not affected and is still used.\n\
+;    session (the password is protected like any stored one, but stored\n\
+;    without an explicit request). yes leaves the settings unchanged: a\n\
+;    duplicate prompts again and a later Save writes only what the Login\n\
+;    panel held. A password stored on the Login panel deliberately is not\n\
+;    affected and is still used.\n\
 ;    Also a checkbox: Application > Security > Interactive Login.\n\
 ;userpasssshnosave=no\n\
 \n\
 ; winroll: double-click the title bar to roll the window up into the title bar\n\
-;   alone, and double-click again to restore it. Ctrl+F12 does the same (see\n\
+;   alone. Double-click again to restore it. Ctrl+F12 does the same (see\n\
 ;   [Shortcuts] rollup), as does the /winroll command.\n\
 ;winroll=yes\n\
 \n\
@@ -1174,10 +1178,10 @@ char default_init_file_content[] =
 ;FileZillaPath=\n\
 \n\
 ; rzcommand, szcommand: the full paths to the ZModem helper programs (rz.exe\n\
-;    and sz.exe from lrzsz). Where they are installed is a property of this PC,\n\
-;    so they live here rather than in each saved session; set them on\n\
+;    and sz.exe from lrzsz). Their location is a property of this PC, so they\n\
+;    are set here rather than in each saved session. Set them on\n\
 ;    Application > KiTTY++ Settings > Transfers & Tools > ZModem. Their OPTIONS\n\
-;    stay per session on Connection > ZModem; the download folder is on\n\
+;    stay per session on Connection > ZModem. The download folder is on\n\
 ;    Connection > File-Transfer-Settings. Windows environment variables are\n\
 ;    expanded when the file is used.\n\
 ;rzcommand=\n\
@@ -1190,15 +1194,15 @@ char default_init_file_content[] =
 ;    (size=yes), the (PROTECTED) / (ONTOP) / (BROADCAST) / (RESTRICTED)\n\
 ;    status markers and what a program reports (OSC 7501): (45%) /\n\
 ;    (working) / (blocked) / (failed) / (done). no = plain stock\n\
-;    titles. Unlike classic KiTTY the title text is never parsed, only\n\
-;    decorated - the old remote title-command channel stays removed.\n\
+;    titles. Unlike classic KiTTY, the title text is never parsed, only\n\
+;    decorated. The old remote title-command channel stays removed.\n\
 ;wintitle=yes\n\
 \n\
 ; noticeseconds: how long a notice of kitty.exe stays on screen, 1-600\n\
-;    seconds (default 15) - a program's status (OSC 7501), the desktop\n\
+;    seconds (default 15): a program's status (OSC 7501), the desktop\n\
 ;    notifications and KiTTY++'s own. Not a time the program on the host\n\
-;    set, nor a notice that waits for an answer. When a program's\n\
-;    status raises a notice is the session's Notifications setting.\n\
+;    set, nor a notice that waits for an answer. The session's Notifications\n\
+;    setting decides when a program's status raises a notice.\n\
 ;noticeseconds=15\n\
 \n\
 ; PsTitleHintShown: written by KiTTY++ (1) once such a notice has offered\n\
@@ -1213,9 +1217,9 @@ char default_init_file_content[] =
 \n\
 ; zmodem: enable ZModem transfers (the sz/rz commands). The switch gates both\n\
 ;   the ZModem Receive/Upload/Abort entries in the terminal's Tools menu and\n\
-;   the session settings on the Connection > ZModem panel: with it off, neither\n\
+;   the session settings on the Connection > ZModem panel. With it off, neither\n\
 ;   appears. In the configuration window the switch is on Application >\n\
-;   KiTTY++ Settings > Transfers & Tools > ZModem. On by default; set it to no\n\
+;   KiTTY++ Settings > Transfers & Tools > ZModem. On by default. Set it to no\n\
 ;   to hide both.\n\
 ;zmodem=yes\n\
 \n\
@@ -1223,313 +1227,312 @@ char default_init_file_content[] =
 \n\
 [Shortcuts]\n\
 \n\
-; This section holds two separate mechanisms that happen to share it. Both\n\
-; are edited on Application > KiTTY++ Settings > Keys & Mouse > Shortcuts (the\n\
-; actions) and its AutoText leaf (the texts): press the keys in the panel's Key\n\
-; field and Save; the panel writes the lines below in the same syntax, so the\n\
-; file stays hand-editable.\n\
+; This section holds two separate mechanisms. Both are edited on\n\
+; Application > KiTTY++ Settings > Keys & Mouse > Shortcuts (the actions) and\n\
+; its AutoText leaf (the texts): press the keys in the panel's Key field and\n\
+; Save. The panel writes the lines below in the same syntax, so the file\n\
+; stays editable by hand.\n\
 ;\n\
-; FIRST: type this text for me. Pick any key combination, and pressing it\n\
-; types a piece of text into the session instead of reaching the host. It takes\n\
-; two lines - name the combination in \"list\", then give it a line of its own\n\
-; naming what to type:\n\
+; FIRST: typed texts. A key combination types a piece of text into the\n\
+; session instead of reaching the host. It takes two lines: list the\n\
+; combination in \"list\", then give it a line of its own with the text to\n\
+; type:\n\
 ;\n\
 ;      list={F5} {CONTROL}{F6}\n\
 ;      {F5}=uptime\\n\n\
 ;      {CONTROL}{F6}=cd /var/log\\n\n\
 ;\n\
-; F5 now types \"uptime\" and presses Enter for you. \"list\" is what switches a\n\
-; key on: a {F5}= line whose key is not named in list is simply ignored, which\n\
-; is also how you park a definition without deleting it. Separate the names\n\
-; with spaces.\n\
+; F5 now types \"uptime\" and presses Enter. \"list\" switches a key on: a {F5}=\n\
+; line whose key is not in list is ignored. This also keeps a definition\n\
+; inactive without deleting it. Separate the entries with spaces.\n\
 ; In the text, \\n presses Enter, \\t is Tab, \\h is Backspace, \\p waits a second,\n\
-; \\s05 waits five, and \\\\ is a literal backslash.\n\
+; \\s05 waits five and \\\\ is a literal backslash.\n\
 ; The text is sent followed by Enter unless it already ends in \\n.\n\
-; A text ending in a backslash is sent without the Enter;\n\
-; that backslash is not typed.\n\
+; A text ending in a backslash is sent without the Enter.\n\
+; That backslash is not typed.\n\
 ;list={F5} {CONTROL}{F6}\n\
 \n\
-; SECOND: the named actions below. These are KiTTY++'s own functions - roll the\n\
-; window up, send it to the tray, print the buffer - and each line changes the\n\
-; key that triggers one. They are not text: the name on the left is the action,\n\
-; and the value on the right is the key you want for it.\n\
+; SECOND: the named actions below. These are KiTTY++'s own functions (roll the\n\
+; window up, send it to the tray, print the buffer). Each line changes the key\n\
+; that triggers one. They are not text: the name on the left is the action.\n\
+; The value on the right is the key for it.\n\
 ;\n\
 ; Write a combination as modifiers then the key, each in braces:\n\
 ; {CONTROL}{SHIFT}{F4}, {ALT}{HOME}, {CONTROL}{F5}. Modifiers are {CONTROL}\n\
-; {SHIFT} {ALT} {ALTGR} {WIN}; a plain letter or digit needs no braces\n\
-; ({CONTROL}{ALT}T). An empty value takes the key away and leaves the action\n\
-; with none; a combination KiTTY++ cannot parse falls back to the default.\n\
+; {SHIFT} {ALT} {ALTGR} {WIN}. A plain letter or digit needs no braces\n\
+; ({CONTROL}{ALT}T). An empty value removes the key and leaves the action\n\
+; with none. A combination KiTTY++ cannot parse falls back to the default.\n\
 ;\n\
 ; Each entry below states its default key. About a third state \"no default key\"\n\
-; instead: those actions are real and work, but nothing is bound to them out of\n\
-; the box, so they do nothing until you put a combination here. Most of them\n\
-; are also on the window menu, which is how they are reachable at all today.\n\
+; instead: those actions exist and work, but no key is bound to them by\n\
+; default. They have no effect until a combination is set here. Most of them\n\
+; are also on the window menu, currently the only other way to reach them.\n\
 ;\n\
-; How to write one:  {CONTROL}{SHIFT}L  {ALT}F4  {SHIFT}F12  - modifiers first,\n\
-; in braces, then the key. So:\n\
+; Syntax:  {CONTROL}{SHIFT}L  {ALT}F4  {SHIFT}F12  (modifiers first,\n\
+; in braces, then the key). Examples:\n\
 ;    openlogfile={CONTROL}{SHIFT}L      open this session's log file\n\
 ;    eventlog={CONTROL}{SHIFT}E         show the event log\n\
 ;\n\
-; Two things worth knowing before you pick a combination:\n\
-;  - Ctrl+Shift+<letter> is also where the predefined user commands live, but\n\
-;    a binding here WINS: the user-command keys are tried last, and only when\n\
-;    a command is actually defined in that slot. The cost is the other way\n\
-;    round - binding Ctrl+Shift+L here means the 12th user command can no\n\
-;    longer be reached by keyboard, only from its menu.\n\
+; Before picking a combination:\n\
+;  - Ctrl+Shift+<letter> also holds the predefined user commands, but a\n\
+;    binding here TAKES PRECEDENCE: the user-command keys are tried last\n\
+;    and only when a command is defined in that slot. The cost is on the\n\
+;    other side: binding Ctrl+Shift+L here makes the 12th user command\n\
+;    unreachable by keyboard, only from its menu.\n\
 ;  - shortcuts=no in [KiTTY] switches this whole section off.\n\
 \n\
 ; (re)send automatic command (default is SHIFT+F12)\n\
-;autocommand=\n\
+;autocommand={SHIFT}{F12}\n\
 \n\
-; Accept broadcast on/off - the same as Tools > Accept broadcast: this\n\
-;    window takes the text sent to all windows, or not.\n\
-;    No default key - it does nothing until you set one here.\n\
+; Accept broadcast on/off. The same as Tools > Accept broadcast: whether\n\
+;    this window accepts the text sent to all windows.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;broadcasttoggle=\n\
 \n\
 ; Change settings ...\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;changesettings=\n\
 \n\
 ; Clear scrollback\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;clearscrollback=\n\
 \n\
-; Clear the log file - or start a new one\n\
-;    Which of the two it does depends on the log file name in\n\
-;    Session > Logging. A fixed name (kitty.log) can only be emptied, so it is\n\
-;    emptied. A name with a time in it (kitty_&T.log) gives a different file\n\
-;    each time, so a new one is started and the old one is kept - the window\n\
-;    menu shows which it is about to do.\n\
-;    No default key - it does nothing until you set one here.\n\
+; Clear the log file, or start a new one\n\
+;    The log file name in Session > Logging decides which. A fixed name\n\
+;    (kitty.log) can only be emptied, so it is emptied. A name with a time in\n\
+;    it (kitty_&T.log) gives a different file each time, so a new one is\n\
+;    started and the old one is kept. The window menu shows which action\n\
+;    applies.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;    Example:  clearlogfile={CONTROL}{SHIFT}K\n\
 ;clearlogfile=\n\
 \n\
 ; Open the log file of this session\n\
-;    Opens the file this session is logging to, in whatever your system opens\n\
-;    .log files with. Nothing happens if the session is not logging.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    Opens the file this session is logging to, in the program the system\n\
+;    uses for .log files. Nothing happens if the session is not logging.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;    Example:  openlogfile={CONTROL}{SHIFT}L\n\
 ;openlogfile=\n\
 \n\
 ; Close and restart current session\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;closerestart=\n\
 \n\
 ; run a local command (default is CONTROL+F5)\n\
-;command=\n\
+;command={CONTROL}{F5}\n\
 \n\
 ; Copy all window buffers to clipboard\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;copyall=\n\
 \n\
 ; Open a duplicate window (with same session settings)\n\
 ;    (default is CONTROL+ALT+T)\n\
-;duplicate=\n\
+;duplicate={CONTROL}{ALT}T\n\
 \n\
 ; Search the scrollback: the find bar at the top right of the window\n\
 ;    (default is CONTROL+SHIFT+F)\n\
-;search=\n\
+;search={CONTROL}{SHIFT}F\n\
 \n\
 ; open text editor connected to the main window (default is SHIFT+F2)\n\
-;editor=\n\
+;editor={SHIFT}{F2}\n\
 \n\
 ; open text editor with clipboard content, connected to the main window\n\
 ; (default is CONTROL+SHIFT+F2)\n\
-;editorclipboard=\n\
+;editorclipboard={CONTROL}{SHIFT}{F2}\n\
 \n\
 ; Show event log\n\
-;    KiTTY++'s own record of what the connection did - not the session log.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    KiTTY++'s own record of what the connection did. Not the session log.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;    Example:  eventlog={CONTROL}{SHIFT}E\n\
 ;eventlog=\n\
 \n\
-; Export current settings - the same as Tools > Export current settings.\n\
-;    No default key - it does nothing until you set one here.\n\
+; Export current settings. The same as Tools > Export current settings.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;exportsettings=\n\
 \n\
 ; The shell's prompt marks (OSC 133, sent by the shell integration on the\n\
 ; host): jump to the previous / next failed command, the prompt at the top\n\
 ; (default is ALT+SHIFT+PRIOR / ALT+SHIFT+NEXT). In a window without marks, or\n\
 ; under a full-screen program, the key goes to the host.\n\
-;failednext=\n\
-;failedprev=\n\
+;failednext={ALT}{SHIFT}{NEXT}\n\
+;failedprev={ALT}{SHIFT}{PRIOR}\n\
 \n\
 ; Start FileZilla (default is SHIFT+F4)\n\
-;    Works only while FileZilla is found (FileZillaPath in [KiTTY]) - the same\n\
-;    condition under which the Tools menu shows the entry.\n\
-;filezilla=\n\
+;    Works only while FileZilla is found (FileZillaPath in [KiTTY]). The Tools\n\
+;    menu shows the entry under the same condition.\n\
+;filezilla={SHIFT}{F4}\n\
 \n\
 ; Switch font to black on white colors\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;fontblackandwhite=\n\
 \n\
 ; Decrease font size (default is CONTROL+NUMPAD-)\n\
-;fontdown=\n\
+;fontdown={CONTROL}{SUBTRACT}\n\
 \n\
 ; Switch font to negative colors\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;fontnegative=\n\
 \n\
 ; Font size back to the session's setting (default is CONTROL+NUMPAD0)\n\
-;fontreset=\n\
+;fontreset={CONTROL}{NUMPAD0}\n\
 \n\
 ; Increase font size (default is CONTROL+NUMPAD+)\n\
-;fontup=\n\
+;fontup={CONTROL}{ADD}\n\
 \n\
 ; Switch to full screen\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;fullscreen=\n\
 \n\
-; receive a remote file with kscp - the same as Tools > Get File (kscp): the\n\
+; receive a remote file with kscp. The same as Tools > Get File (kscp): the\n\
 ; remote path (or the file's name, with OSC 7 tracking on) must be on the\n\
-; clipboard, then a folder window opens on the download folder\n\
+; clipboard. A folder window then opens on the download folder\n\
 ; (default is CONTROL+F4)\n\
-;getfile=\n\
+;getfile={CONTROL}{F4}\n\
 \n\
-; Hyperlinks on/off - the same as Tools > Hyperlinks.\n\
-;    No default key - it does nothing until you set one here.\n\
+; Hyperlinks on/off. The same as Tools > Hyperlinks.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;hyperlinktoggle=\n\
 \n\
 ; change the background image (default is CONTROL+F11)\n\
-;imagechange=\n\
+;imagechange={CONTROL}{F11}\n\
 \n\
 ; special command box (default is CONTROL+F8)\n\
-;input=\n\
+;input={CONTROL}{F8}\n\
 \n\
 ; special command with multi-line editor (default is SHIFT+F8)\n\
-;inputm=\n\
+;inputm={SHIFT}{F8}\n\
 \n\
 ; Repeat key exchange\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;keyexchange=\n\
 \n\
 ; New session ...\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;opennew=\n\
 \n\
 ; Inherit New Session: a new configuration box carrying the current settings.\n\
-;    In quick connect (see [ConfigBox] loadlastsession) the host name comes with\n\
-;    them, selected and ready to be edited into the next machine; otherwise the\n\
-;    box opens without a host.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    In quick connect (see [ConfigBox] loadlastsession) the host name is\n\
+;    included, selected and ready to be edited into the next machine.\n\
+;    Otherwise the box opens without a host.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;opennewcurrent=\n\
 \n\
-; Paste - the same as Paste in the window menu: the clipboard into the\n\
+; Paste. The same as Paste in the window menu: the clipboard into the\n\
 ;    session.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;paste=\n\
 \n\
 ; Print current clipboard content (default is SHIFT+F7)\n\
-;print=\n\
+;print={SHIFT}{F7}\n\
 \n\
 ; Print all window buffer content (default is F7)\n\
-;printall=\n\
+;printall={F7}\n\
 \n\
 ; The shell's prompt marks (OSC 133): jump to the previous / next prompt, which\n\
 ; then stands at the top (default is ALT+PRIOR / ALT+NEXT). In a window\n\
 ; without marks, or under a full-screen program, the key goes to the host.\n\
-;promptnext=\n\
-;promptprev=\n\
+;promptnext={ALT}{NEXT}\n\
+;promptprev={ALT}{PRIOR}\n\
 \n\
 ; Protect the window, disable keyboard and mouse input (default is CONTROL+F9)\n\
-;protect=\n\
+;protect={CONTROL}{F9}\n\
 \n\
-; Restart session - the same as Restart Session in the window menu: a\n\
+; Restart session. The same as Restart Session in the window menu: a\n\
 ;    closed connection opened again. Does nothing while it is open\n\
 ;    (closerestart closes and reopens one).\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;reconnect=\n\
 \n\
 ; Reset terminal\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;resetterminal=\n\
 \n\
 ; Roll-up the window into the title bar (default is CONTROL+F12)\n\
-;rollup=\n\
+;rollup={CONTROL}{F12}\n\
 \n\
-; Run script file - the same as Tools > Run script file...: the script\n\
+; Run script file. The same as Tools > Run script file...: the script\n\
 ;    engine sends a local file line by line (Session > Scripting).\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;runscriptfile=\n\
 \n\
-; Save as new session - the same as Save as New Session... in the window\n\
+; Save as new session. The same as Save as New Session... in the window\n\
 ;    menu.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;savenewsession=\n\
 \n\
-; Accept script bridge on/off - the same as Tools > Accept script bridge.\n\
-;    No default key - it does nothing until you set one here.\n\
+; Accept script bridge on/off. The same as Tools > Accept script bridge.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;scriptbridgetoggle=\n\
 \n\
-; The shell's prompt marks (OSC 133): select, and so copy, a command line - the\n\
-; command you typed, without the prompt - of the command at the top of the\n\
+; The shell's prompt marks (OSC 133): select (and so copy) a command line (the\n\
+; typed command, without the prompt) of the command at the top of the\n\
 ; view, else the last one (default is ALT+HOME). Needs the B mark (the optional\n\
 ; line of the shell integration, or a program that sends it, such as pi).\n\
-;selectcommand=\n\
+;selectcommand={ALT}{HOME}\n\
 \n\
-; The shell's prompt marks (OSC 133): select, and so copy, a command's output -\n\
+; The shell's prompt marks (OSC 133): select (and so copy) a command's output:\n\
 ; the command at the top of the view, else the last one (default is ALT+END).\n\
-;selectoutput=\n\
+;selectoutput={ALT}{END}\n\
 \n\
-; Send a local file with kscp - the same as Tools > Send File (kscp): a file\n\
-; window opens, the file goes to the remote directory set on Connection >\n\
+; Send a local file with kscp. The same as Tools > Send File (kscp): a file\n\
+; window opens. The file goes to the remote directory set on Connection >\n\
 ; Transfers (default is CONTROL+F3)\n\
-;sendfile=\n\
+;sendfile={CONTROL}{F3}\n\
 \n\
-; Shortcuts on/off - the same as Tools > Shortcuts: the keys of this\n\
-;    section off, and on again. Its own key also works while the keys are\n\
+; Shortcuts on/off. The same as Tools > Shortcuts: the keys of this\n\
+;    section off and on again. Its own key also works while the keys are\n\
 ;    off: it switches them on.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;shortcutstoggle=\n\
 \n\
 ; Show current port forwarding definition (default is SHIFT+F6)\n\
-;showportforward=\n\
+;showportforward={SHIFT}{F6}\n\
 \n\
-; Stop script - the same as Tools > Stop script: the running script stops.\n\
-;    No default key - it does nothing until you set one here.\n\
+; Stop script. The same as Tools > Stop script: the running script stops.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;stopscript=\n\
 \n\
 ; Enable or disable logging (default is SHIFT+F5)\n\
-;switchlogmode=\n\
+;switchlogmode={SHIFT}{F5}\n\
 \n\
 ; Transparency: less (default is CONTROL+DOWN) and more (default is CONTROL+UP)\n\
-;    Both do nothing while transparency is off for the session (the\n\
+;    Neither has an effect while transparency is off for the session (the\n\
 ;    [KiTTY] transparency switch, or a level locked at -1).\n\
-;transparencydown=\n\
-;transparencyup=\n\
+;transparencydown={CONTROL}{DOWN}\n\
+;transparencyup={CONTROL}{UP}\n\
 \n\
 ; Send the window to the system tray (default is CONTROL+F6)\n\
-;tray=\n\
+;tray={CONTROL}{F6}\n\
 \n\
-; Type text file - the same as Tools > Type text file...: a local file\n\
+; Type text file. The same as Tools > Type text file...: a local file\n\
 ;    typed into the session as it is (default is CONTROL+F2). Until\n\
 ;    0.85.1.19-beta the key was script, renamed at the first start.\n\
-;typetextfile=\n\
+;typetextfile={CONTROL}{F2}\n\
 \n\
-; Check for updates - the same as Check for updates... in the window menu\n\
+; Check for updates. The same as Check for updates... in the window menu\n\
 ;    (the [KiTTY] setting checkupdate is the check at startup).\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;updatecheck=\n\
 \n\
 ; Switch to embedded image viewer (default SHIFT+F11)\n\
-;viewer=\n\
+;viewer={SHIFT}{F11}\n\
 \n\
 ; Switch to always visible (default is CONTROL+F7)\n\
-;visible=\n\
+;visible={CONTROL}{F7}\n\
 \n\
-; Terminal name - the same as Window > Terminal Name... in the window\n\
+; Terminal name. The same as Window > Terminal Name... in the window\n\
 ;    menu.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;winname=\n\
 \n\
 ; Start WinSCP (default is SHIFT+F3)\n\
-;winscp=\n\
+;winscp={SHIFT}{F3}\n\
 \n\
-; ZModem abort, receive and upload - the same as Tools > ZModem Abort,\n\
+; ZModem abort, receive and upload. The same as Tools > ZModem Abort,\n\
 ;    ZModem Receive and ZModem Upload. Each key works only while the menu\n\
 ;    offers its entry: receive needs rzcommand, upload szcommand, abort a\n\
 ;    transfer under way.\n\
-;    No default key - it does nothing until you set one here.\n\
+;    No default key. It has no effect until a key is set here.\n\
 ;zmodemabort=\n\
 ;zmodemreceive=\n\
 ;zmodemupload=\n\
@@ -1539,9 +1542,9 @@ char default_init_file_content[] =
 [Print]\n\
 \n\
 ; height: the vertical distance between printed lines, in printer device\n\
-;    units - each line is drawn at line number x this value, so it is a line\n\
-;    pitch rather than a font size. Raising it spaces the printout out;\n\
-;    lowering it packs it. The font itself is the terminal's.\n\
+;    units. Each line is drawn at line number x this value, so it is a line\n\
+;    pitch rather than a font size. Raising it spaces the printout out.\n\
+;    Lowering it packs it. The font itself is the terminal's.\n\
 ;height=100\n\
 \n\
 ; maxline: how many lines go on a page before a new one is started.\n\
@@ -1557,19 +1560,19 @@ char default_init_file_content[] =
 \n\
 ; alreadyRunCheck: what a second launcher does when one is already running.\n\
 ;    Unset (the default) the second one exits silently. yes = exit as well,\n\
-;    stated explicitly. Any other value lets it start anyway, which is only\n\
-;    useful when you deliberately want two launcher windows.\n\
-;    One case ignores this setting entirely: a launcher started to HOLD\n\
-;    workplace proxy mode. The launcher window class is shared by every\n\
-;    KiTTY++ on the machine, while workplace mode is per installation - so a\n\
-;    portable copy or a second install already in the tray owns that class,\n\
-;    and a launcher started to arm OUR install would exit here without\n\
-;    arming anything. Holding the arming therefore exempts it from the\n\
-;    check. Two launchers of the SAME install still cannot both arm: the\n\
-;    arming refuses a second holder, and that one exits like any duplicate.\n\
+;    stated explicitly. Any other value lets it start anyway. This is only\n\
+;    useful when two launcher windows are wanted deliberately.\n\
+;    One case ignores this setting: a launcher started to HOLD workplace\n\
+;    proxy mode. Every KiTTY++ on the machine shares the launcher window\n\
+;    class, but workplace mode is per installation. A portable copy or a\n\
+;    second install already in the tray owns that class. A launcher started\n\
+;    to arm THIS install would then exit here without arming anything.\n\
+;    Holding the arming therefore exempts it from the check. Two launchers\n\
+;    of the SAME install still cannot both arm: the arming refuses a second\n\
+;    holder, which exits like any duplicate.\n\
 ;alreadyRunCheck=yes\n\
 \n\
-; traydblclick: what a double click on the launcher's tray icon opens -\n\
+; traydblclick: what a double click on the launcher's tray icon opens:\n\
 ;    config\n\
 ;    (a new configuration window, the default), manage (Manage Sessions\n\
 ;    alone, as \"kitty.exe -manage\" opens it), quickconnect (Quick Connect,\n\
@@ -1577,7 +1580,7 @@ char default_init_file_content[] =
 ;    Connect Serial, as \"kitty.exe -quickconnectserial\" opens it). Read at\n\
 ;    each double click, so a running launcher follows a change at once.\n\
 ;    Set in Application > KiTTY++ Settings > Launcher. Until 0.85.1.19-beta\n\
-;    named dblclick, renamed at the first start.\n\
+;    the key was dblclick, renamed at the first start.\n\
 ;traydblclick=config\n\
 \n\
 ; trayquickserial: with yes, the launcher's tray menu carries Quick Connect\n\
@@ -1596,37 +1599,37 @@ char default_init_file_content[] =
 ;globalhotkey=Ctrl+Alt+K\n\
 \n\
 ; classname: override the Win32 window class the launcher registers and\n\
-;    looks for. Only worth setting to keep two KiTTY++ installations from\n\
+;    looks for. Set it only to stop two KiTTY++ installations from\n\
 ;    recognising each other as \"already running\".\n\
 ;classname=KiTTYLauncher\n\
 \n\
-; reload: let the launcher build its menu from the saved sessions, read into\n\
-;    memory when it starts, on Refresh, and when KiTTY++ saves, deletes or\n\
-;    imports a session. Nothing is written. On by default. Only the value no\n\
-;    turns it off: the launcher then reads its menu from a definition edited\n\
-;    by hand (the Launcher key or folder) and never writes it - new sessions\n\
-;    stay out of the menu until added by hand.\n\
+; reload: let the launcher build its menu from the saved sessions. They are\n\
+;    read into memory at launcher start, on Refresh and when KiTTY++ saves,\n\
+;    deletes or imports a session. Nothing is written. On by default. Only\n\
+;    the value no turns it off: the launcher then reads its menu from a\n\
+;    definition edited by hand (the Launcher key or folder) and never writes\n\
+;    it. New sessions stay out of the menu until added by hand.\n\
 ;reload=yes\n\
 \n\
 ; exitwithworkplace: close the launcher again when workplace proxy mode is\n\
 ; switched off (default yes). Only applies to a launcher that the mode itself\n\
-; started, by switching the mode on when none was running - a launcher you\n\
-; started yourself always keeps running, because it is also your session list\n\
-; and your hotkeys. Set no to keep the started one too.\n\
+; started, by switching the mode on when none was running. A launcher the\n\
+; user started always keeps running, because it also holds the session list\n\
+; and the hotkeys. Set no to keep the mode's launcher running too.\n\
 ;exitwithworkplace=yes\n\
 \n\
 ; proxynoticeseconds: how long the workplace proxy mode notice stays on\n\
 ; screen\n\
-; (default 15). It is a window of our own rather than a tray balloon precisely\n\
-; so that this is ours to set: Windows has ignored the requested balloon\n\
-; duration since Vista, and a balloon cannot carry the mode's colour. Until\n\
-; 0.85.1.19-beta named noticeseconds, renamed at the first start.\n\
+; (default 15). It is KiTTY++'s own window rather than a tray balloon, so\n\
+; that this duration can be set: Windows has ignored the requested balloon\n\
+; duration since Vista. A balloon also cannot carry the mode's colour. Until\n\
+; 0.85.1.19-beta the key was noticeseconds, renamed at the first start.\n\
 ;proxynoticeseconds=15\n\
 \n\
 ; unhideafter: a window hidden from the launcher's menu has no taskbar button\n\
-;    and no tray icon. When that launcher ends - killed, crashed - the window\n\
+;    and no tray icon. When that launcher ends (killed, crashed), the window\n\
 ;    shows itself again after this many seconds (default 3). 0 = never: hidden\n\
-;    windows then stay hidden until a launcher is started again, which lists\n\
+;    windows then stay hidden until a launcher is started again and lists\n\
 ;    them. Read by each terminal window at the moment it is hidden.\n\
 ;unhideafter=3\n\
 \n\
@@ -1644,58 +1647,58 @@ char default_init_file_content[] =
 ; or absent with no such layout) the registry stays authoritative and\n\
 ; these keys act as first-run defaults only.\n\
 \n\
-; askconfirmation: require confirmation for key use - a prompt before a\n\
-; loaded key signs:\n\
+; askconfirmation: require confirmation for key use (a prompt before a\n\
+; loaded key signs):\n\
 ;   yes  = every key use\n\
 ;   auto = keys that request it: their comment contains \"confirmation\"\n\
 ;          (default)\n\
-;   no   = never - also disables the per-key comment prompts (automation)\n\
+;   no   = never. Also disables the per-key comment prompts (automation)\n\
 ;askconfirmation=auto\n\
 \n\
-; messageonkeyusage: notify on key use - a notification naming the key after\n\
-;    each signature, kageant's own small window, not a tray balloon (Windows\n\
-;    suppresses those under focus assist, which for a security notification\n\
-;    is the worst way to fail). It names the key by comment and by\n\
+; messageonkeyusage: notify on key use. After each signature, a notification\n\
+;    shows the key in kageant's own small window, not a tray balloon (Windows\n\
+;    suppresses balloons under focus assist, the worst failure for a\n\
+;    security notification). It shows the key by comment and by\n\
 ;    fingerprint, since two keys can share a comment.\n\
 ; messageonkeyusage covers key USE (signatures) and, over IPC, key ADD /\n\
-; REMOVE / REMOVE-ALL naming the requesting program - a notification, never\n\
-; a prompt, so it does not break scripted ssh-add.\n\
+; REMOVE / REMOVE-ALL with the requesting program. It is a notification,\n\
+; never a prompt, so it does not break scripted ssh-add.\n\
 ;messageonkeyusage=yes\n\
 \n\
-; messageonkeyarrival: notify when startup keys become available - a\n\
-;    notification when startup keys that were not there come back on a drive\n\
-;    and can sign again. A click opens the key list. Default yes. no\n\
-;    silences only this notification: the agent log records each key that\n\
-;    comes back (event 117) either way. Settings > Agent > \"Notify when\n\
+; messageonkeyarrival: notify when startup keys become available. A\n\
+;    notification when missing startup keys return on a drive and can sign\n\
+;    again. A click opens the key list. Default yes. no silences only this\n\
+;    notification. The agent log records each returning key (event 117) in\n\
+;    both cases. Settings > Agent > \"Notify when\n\
 ;    startup keys become available\".\n\
 ;messageonkeyarrival=yes\n\
 \n\
-; noticetimeout: the notification display time - how long kageant's\n\
-; notifications stay on screen, in seconds (2-120). One knob for all of them\n\
-; (key used, key added/removed over IPC, startup keys missing). Absent =\n\
-; each notification's own default. Hovering the pointer over a notification\n\
-; holds it open regardless.\n\
-;noticetimeout=8\n\
+; noticetimeout: the notification display time: how long kageant's\n\
+; notifications stay on screen, in seconds (2-120). One setting for all of them\n\
+; (key used, key added/removed over IPC, startup keys missing). Absent or\n\
+; 0 = each notification's own default. Hovering the pointer over a\n\
+; notification holds it open regardless.\n\
+;noticetimeout=0\n\
 \n\
 \n\
 ; --- IPC access control (all default no). These restrict only requests\n\
 ; that arrive from OTHER programs over the agent protocol (WM_COPYDATA /\n\
-; the named pipe, which is also what the Windows-OpenSSH integration\n\
-; uses); the kageant window's own Add/Remove buttons are never affected.\n\
-; Signing and listing keys are always allowed; re-encrypting a key is\n\
+; the named pipe, which the Windows-OpenSSH integration also uses). The\n\
+; kageant window's own Add/Remove buttons are never affected.\n\
+; Signing and listing keys are always allowed. Re-encrypting a key is\n\
 ; allowed even with both blocks on (it only tightens a key by dropping its\n\
 ; cleartext).\n\
 ; blockipcadd / blockipcremove: block keys added by client programs, or key\n\
 ; removal (remove-all included) by client programs.\n\
 ; Both on: programs change no key. lockdownmode (both at once) is retired:\n\
-; kageant turns a lockdownmode=yes into both once and removes it.\n\
+; kageant converts a lockdownmode=yes into both once and removes it.\n\
 ;blockipcadd=no\n\
 ;blockipcremove=no\n\
 ; allowipclock: allow client programs to lock and unlock the agent\n\
-; (ssh-add -x / -X). Off by default; the tray menu's Lock agent / Unlock\n\
-; agent always works, and its Unlock also clears a program's lock.\n\
+; (ssh-add -x / -X). Off by default. The tray menu's Lock agent / Unlock\n\
+; agent always works. Its Unlock also clears a program's lock.\n\
 ;allowipclock=no\n\
-; blockforwardedchanges: block changes through agent forwarding - an add\n\
+; blockforwardedchanges: block changes through agent forwarding: an add\n\
 ; (also an encrypted PPK), a removal, a lock and an unlock from a program on\n\
 ; a server the agent is forwarded to. Listing and signing stay. Default yes.\n\
 ; Only a connection bound for forwarding is known as one: the forwarding\n\
@@ -1706,7 +1709,7 @@ char default_init_file_content[] =
 ; agent connection of programs built on PuTTY before 0.75. A legacy option:\n\
 ; kageant does not identify the program that sends one. KiTTY++'s own\n\
 ; programs use it only when the named pipe cannot be opened. A notification\n\
-; once per run. Default no: they are refused, the agent log records it (reason\n\
+; once per run. Default no: they are refused. The agent log records it (reason\n\
 ; window-messages).\n\
 ;allowwmcopydata=no\n\
 ; leavepageantwindow: kageant creates no Pageant window, so another program\n\
@@ -1735,7 +1738,7 @@ char default_init_file_content[] =
 ;    the target, 5 to 300. Then the program gets a failure. Default 60.\n\
 ;forwardsignwait=60\n\
 ; opensshpipe: kageant serves the Windows OpenSSH agent pipe\n\
-;    (\\\\.\\pipe\\openssh-ssh-agent) beside its own: ssh.exe, ssh-add and\n\
+;    (\\\\.\\pipe\\openssh-ssh-agent) beside its own. ssh.exe, ssh-add and\n\
 ;    KeePassXC's \"Use OpenSSH\" reach kageant with nothing else set. When\n\
 ;    another program holds that pipe (the Windows service OpenSSH\n\
 ;    Authentication Agent, Bitwarden, gpg-agent), a notice shows it and\n\
@@ -1745,16 +1748,17 @@ char default_init_file_content[] =
 ;    OpenSSH Authentication Agent had before kageant disabled it (its\n\
 ;    service box, Settings > Agent). Turning the service back on there\n\
 ;    restores it, manual when nothing is recorded. Written by kageant.\n\
-;opensshservicestart=manual\n\
-; extrapipe: an additional named pipe kageant serves, \\\\.\\pipe\\<name>: a\n\
-;    name that stays, unlike kageant's own pipe whose name changes with every\n\
-;    boot, for clients that take SSH_AUTH_SOCK (ssh.exe, ssh-add, scripts).\n\
+;opensshservicestart=\n\
+; extrapipe: an additional named pipe kageant serves, \\\\.\\pipe\\<name>. Its\n\
+;    name is fixed, unlike kageant's own pipe whose name changes with every\n\
+;    boot. For clients that take SSH_AUTH_SOCK (ssh.exe, ssh-add, scripts).\n\
 ;    Letters, digits, '.', '_' and '-', up to 200. Empty = none.\n\
 ;extrapipe=kageant-agent\n\
 ; setsshauthsock: yes = SSH_AUTH_SOCK of this Windows user points at that\n\
-;    pipe. Programs started afterwards see it, programs already running need\n\
-;    a restart. The value stays when kageant exits. A value someone else set\n\
-;    stays. Git for Windows' own ssh cannot use a pipe there. Default no.\n\
+;    pipe. Programs started afterwards see it. Programs already running need\n\
+;    a restart. The value stays when kageant exits. A value kageant did not\n\
+;    write stays. Git for Windows' own ssh cannot use a pipe there. Default\n\
+;    no.\n\
 ;setsshauthsock=no\n\
 ; sshauthsockvalue: the SSH_AUTH_SOCK value kageant wrote, so it changes or\n\
 ;    removes only its own. Written by kageant.\n\
@@ -1769,16 +1773,16 @@ char default_init_file_content[] =
 ; Hashed entries (|1|..., written while OpenSSH's HashKnownHosts is yes)\n\
 ; cannot be decoded: they give no host name to the agent log, the\n\
 ; confirmation or \"Checked at each login\" destinations. The rule editor's\n\
-; look-up by a host name still finds them. Turned on here instead of in\n\
+; look-up by a host name still finds them. When turned on here instead of in\n\
 ; Settings, the file gets no check and no warning about hashed entries.\n\
 ;readknownhosts=no\n\
 \n\
-; --- The agent log: what the agent did with keys - what signed or was\n\
-; refused and why, what was added or removed and by which process. One\n\
-; line per event in a capped, rotated local file; the tray's \"Agent\n\
-; log...\" window views and filters it. Called the AGENT log on purpose: a\n\
-; local file is evidence, never proof - same-user malware can delete it -\n\
-; and the name must not claim otherwise. The file is a chain: every line\n\
+; --- The agent log: what the agent did with keys (what signed or was\n\
+; refused and why, what was added or removed and by which process). One\n\
+; line per event in a capped, rotated local file. The tray's \"Agent\n\
+; log...\" window views and filters it. It is deliberately called the AGENT\n\
+; log: a local file is evidence, never proof (same-user malware can delete\n\
+; it). The name must not claim otherwise. The file is a chain: every line\n\
 ; carries seq, prev (the hash of the line before it) and sig, signed with\n\
 ; a key kageant holds in its memory only. kageant writes the anchor\n\
 ; records (event 171, start, rotation, stop, a change of these settings,\n\
@@ -1797,88 +1801,89 @@ char default_init_file_content[] =
 ;agentlogmaxkb=5120\n\
 ; agentlogkeep: number of rotated files to keep (.1 .. .N).\n\
 ;agentlogkeep=3\n\
-; agentlogexpiredays: rotated file retention - delete rotated files older\n\
+; agentlogexpiredays: rotated file retention. Delete rotated files older\n\
 ; than this many days at rotation time. 0 = never deleted. Shorter retention\n\
-; means less forensic history - this is a tradeoff, not housekeeping.\n\
+; means less forensic history. This is a tradeoff, not housekeeping.\n\
 ;agentlogexpiredays=90\n\
 ; agentlogsink: the agent log destination: file, eventlog or both. Default:\n\
 ; both when the KiTTY++_Agent event log exists (installed for all users),\n\
 ; else file.\n\
 ;agentlogsink=file\n\
 \n\
-; helloconfirm: confirm key use with Windows Hello - every key-use\n\
+; helloconfirm: confirm key use with Windows Hello. Every key-use\n\
 ; confirmation demands a Windows Hello presence check (biometrics or the\n\
-; device PIN, in Windows' own protected UI) instead of a Yes button - a\n\
-; button click can be synthesized by another program running as you; the\n\
-; Hello prompt cannot. When Hello cannot run (no Hello credential, policy, a\n\
-; remote-desktop session) the request is REFUSED, never downgraded to a\n\
-; click. A single key can demand Hello on its own via \"Confirm each use\" in\n\
-; its key details, without this global switch. Default no.\n\
+; device PIN, in Windows' own protected UI) instead of a Yes button. Another\n\
+; program running as the same user can synthesize a button click. It cannot\n\
+; synthesize the Hello prompt. When Hello cannot run (no Hello credential,\n\
+; policy, a remote-desktop session), the request is REFUSED, never\n\
+; downgraded to a click. A single key can demand Hello on its own via\n\
+; \"Confirm each use\" in its key details, without this global switch.\n\
+; Default no.\n\
 ;helloconfirm=no\n\
 \n\
-; loadkeysonstartup: load remembered keys at startup - re-add them when\n\
-;    kageant starts, added encrypted so the passphrase is required on first\n\
-;    use, not at login. Only the key FILE PATHS are remembered - never a\n\
-;    passphrase or key material - and the list below is maintained for you\n\
-;    as you add and remove keys.\n\
-;    Off by default. Was called loadonstartup; the old name is read once and\n\
-;    rewritten under this one.\n\
+; loadkeysonstartup: load remembered keys at startup. kageant re-adds them\n\
+;    when it starts, encrypted, so the passphrase is required on first use,\n\
+;    not at login. Only the key FILE PATHS are remembered, never a\n\
+;    passphrase or key material. kageant maintains the list below as keys\n\
+;    are added and removed.\n\
+;    Off by default. The old name loadonstartup is read once and rewritten\n\
+;    under this one.\n\
 ;    This is its own tray item and its own Settings checkbox, \"Load remembered\n\
 ;    keys at startup\". Starting kageant at login is a separate switch beside\n\
-;    it, and whether THAT looks ticked is decided by the autostart artifact -\n\
-;    the Run entry or Startup shortcut, checked to point at this kageant - not\n\
-;    by any setting in this file.\n\
+;    it. Whether THAT switch shows ticked depends on the autostart artifact\n\
+;    (the Run entry or Startup shortcut, checked to point at this kageant),\n\
+;    not on any setting in this file.\n\
 ;loadkeysonstartup=no\n\
 \n\
 ; startupkey1, startupkey2, ...: the remembered key files, in order. Paths\n\
-; under this install folder are stored relative to it (so they travel); a\n\
+; under this install folder are stored relative to it (so they travel). A\n\
 ; trailing \",encrypted\" loads that key deferred. kageant writes these when\n\
-; you load keys with loadkeysonstartup on - not knobs to edit by hand.\n\
+; keys are loaded with loadkeysonstartup on. Not meant for manual edits.\n\
 ;startupkey1=keys\\id_ed25519.ppk,encrypted\n\
 \n\
 ; --- Startup keys on removable media.\n\
-; retrykeys: load startup keys from newly attached drives: those not there\n\
+; retrykeys: load startup keys from newly attached drives: those missing\n\
 ; at login (they wait as \"not loaded\" rows in the key list rather than being\n\
-; dropped). Default yes - it does nothing unless a startup key is actually\n\
-; missing. A third value, ignoredriveletter, also tries each waiting key's\n\
-; stored path on the drive letter that just arrived - for sticks that come\n\
-; back as a different letter - loading only a key whose recorded fingerprint\n\
-; matches, and rewriting the stored path once it has.\n\
+; dropped). Default yes. It has no effect unless a startup key is missing.\n\
+; A third value, ignoredriveletter, also tries each waiting key's stored\n\
+; path on the drive letter that just arrived (for sticks that return with a\n\
+; different letter). It loads only a key whose recorded fingerprint\n\
+; matches. It then rewrites the stored path.\n\
 ;retrykeys=yes\n\
-; unloadonremove: unload keys when their drive is removed - when the media a\n\
+; unloadonremove: unload keys when their drive is removed. When the media a\n\
 ; key came from goes away, drop that key from the agent and put it back on\n\
-; the pending list, so it returns when the media does. Default no,\n\
+; the pending list, so it returns with the media. Default no,\n\
 ; deliberately: pulling a stick must not break an authentication that is\n\
-; running right now.\n\
+; running.\n\
 ;unloadonremove=no\n\
-; quietmissingkeys: suppress notifications for missing startup keys - skip\n\
+; quietmissingkeys: suppress notifications for missing startup keys. Skip\n\
 ; the startup notification that counts keys whose media is absent\n\
-; (expected, when they live on a stick that is not always plugged in). A key\n\
-; file that EXISTS but will not load is still reported - that is a broken\n\
+; (expected for keys on a stick that is not always plugged in). A key\n\
+; file that EXISTS but does not load is still reported: that is a broken\n\
 ; key, not an absent one.\n\
 ;quietmissingkeys=no\n\
 \n\
-; passphrasecacheseconds: the passphrase cache time - how long a typed\n\
+; passphrasecacheseconds: the passphrase cache time: how long a typed\n\
 ; passphrase is kept (encrypted in memory) to unlock further keys of a batch\n\
 ; add without retyping it.\n\
-; 0 = do not cache; capped at 300. Default 60.\n\
+; 0 = do not cache. Capped at 300. Default 60.\n\
 ;passphrasecacheseconds=60\n\
 \n\
-; hellocacheseconds: the Windows Hello cache time - how long the Windows\n\
+; hellocacheseconds: the Windows Hello cache time: how long the Windows\n\
 ; Hello key-unlock stays valid (the derived wrapping key is kept encrypted in\n\
 ; memory), so a batch of protected keys and quick successive unlocks need\n\
 ; ONE Hello gesture.\n\
-; 0 = every unlock requires a gesture; capped at 300. Default 60.\n\
+; 0 = every unlock requires a gesture. Capped at 300. Default 60.\n\
 ;hellocacheseconds=60\n\
 \n\
 ; autoencryptmode / autoencryptseconds: re-encrypt idle keys. A key\n\
 ; goes back to its encrypted state autoencryptseconds after it was decrypted\n\
 ; or last signed, whichever is later (the passphrase is required at the next\n\
-; use, then the clock restarts);\n\
-; the encrypted copy is kept in memory, no file is re-read. Only keys with\n\
+; use, then the clock restarts).\n\
+; The encrypted copy is kept in memory. No file is re-read. Only keys with\n\
 ; a passphrase take part. autoencryptmode: off = no agent timer (a key's\n\
-; own value in its key details still applies); default = keys without their\n\
-; own timeout: the time below applies to them; enforce = all keys: the time\n\
+; own value in its key details still applies). default = keys without their\n\
+; own timeout: the time below applies to them. enforce = all keys: the time\n\
 ; below applies to EVERY key and the per-key values are ignored, for a site\n\
 ; or a network whose rules demand it. autoencryptseconds: seconds, or 10m /\n\
 ; 2h / 1d, or \"use\" (or \"immediately\", the same) = right after each\n\
@@ -1887,25 +1892,25 @@ char default_init_file_content[] =
 ;autoencryptseconds=600\n\
 \n\
 ; lockwithwindows: action when Windows is locked or a remote desktop\n\
-; disconnects - keep = no action, the agent keeps working (default);\n\
-; lock = no key is offered or used until Windows unlocks; reencrypt = every\n\
-; key with a passphrase also goes back to its encrypted state, and when\n\
-; Windows unlocks the keys with a key file require their passphrase (the\n\
+; disconnects. keep = no action, the agent keeps working (default).\n\
+; lock = no key is offered or used until Windows unlocks. reencrypt = every\n\
+; key with a passphrase also goes back to its encrypted state. When\n\
+; Windows unlocks, the keys with a key file require their passphrase (the\n\
 ; others on first use).\n\
 ;lockwithwindows=keep\n\
 \n\
-; keylistgeometry / keylistcolumns: the key-list window's remembered\n\
+; keylistgeometry / keylistcolumns2: the key-list window's remembered\n\
 ; position/size and column widths. kageant writes these itself when the\n\
-; window is moved, resized or closed - not knobs to edit by hand.\n\
+; window is moved, resized or closed. Not meant for manual edits.\n\
 ;keylistgeometry=\n\
-;keylistcolumns=\n\
+;keylistcolumns2=\n\
 \n\
 ; agentloggeometry / agentlogcolumns: the agent-log window's remembered\n\
 ; position/size and column widths, written the same way. A remembered\n\
 ; position is clamped back onto a live monitor, so a display that no\n\
 ; longer exists cannot strand the window off-screen.\n\
 ;agentloggeometry=\n\
-;agentlogcolumns=\n\
+;agentlogcolumns2=\n\
 \n\
 \n\
 [FontFallback]\n\
@@ -1913,59 +1918,59 @@ char default_init_file_content[] =
 ; Font fallback: when the terminal font is missing a character (box drawing,\n\
 ; Nerd Font icons, CJK, symbols...), KiTTY++ probes a list of fallback fonts\n\
 ; and draws that character from the first font that has it. Cell widths are\n\
-; unchanged; only the glyph's source font differs. On both renderers,\n\
+; unchanged. Only the glyph's source font differs. On both renderers,\n\
 ; override below is tried first, then this list. If both miss, Windows' own\n\
-; font substitution takes over regardless of this section - GDI's own font\n\
-; linking, Direct2D's own DirectWrite system fallback - and picks from every\n\
-; font installed, so a Direct2D window and, for many common symbols and CJK\n\
-; characters, a GDI window too, show far fewer boxes than KiTTY++'s own list\n\
-; and override alone would explain. Both renderers draw fallback glyphs\n\
-; monochrome, no colour emoji. NB: section and key names in this file are\n\
-; case-sensitive.\n\
+; font substitution takes over regardless of this section (GDI's own font\n\
+; linking, Direct2D's own DirectWrite system fallback). It picks from every\n\
+; installed font. A Direct2D window therefore shows far fewer boxes than\n\
+; KiTTY++'s own list and override alone would explain. For many common\n\
+; symbols and CJK characters a GDI window does too. Both renderers draw\n\
+; fallback glyphs monochrome, no colour emoji. NB: section and key names in\n\
+; this file are case-sensitive.\n\
 \n\
-; active: master switch for KiTTY++'s OWN fallback - this section's override\n\
-; and fallback lists, on both renderers. It does not reach Windows' own font\n\
+; active: master switch for KiTTY++'s OWN fallback: this section's override\n\
+; and fallback lists, on both renderers. It does not affect Windows' own font\n\
 ; substitution, which is outside KiTTY++'s control and keeps drawing under\n\
-; both renderers regardless of this setting; active=no only means KiTTY++\n\
+; both renderers regardless of this setting. active=no only means KiTTY++\n\
 ; stops adding its own choices ahead of Windows'.\n\
 ;active=yes\n\
 \n\
 ; fallback: comma-separated list of font names to try, in order, before the\n\
 ; built-in defaults (Cascadia Mono, Cascadia Code, Segoe UI Symbol, Segoe UI\n\
 ; Emoji, Segoe UI Historic, Microsoft YaHei UI, Microsoft JhengHei UI,\n\
-; Yu Gothic UI, Malgun Gothic). Naming a built-in just promotes it. Fonts\n\
+; Yu Gothic UI, Malgun Gothic). Listing a built-in font moves it up. Fonts\n\
 ; that are not installed are skipped. Start the list with ! to REPLACE the\n\
 ; built-in defaults instead.\n\
 ;    Example:  fallback=Symbols Nerd Font Mono,JetBrains Mono\n\
 ;                 try those two first, then fall through to the built-in list\n\
 ;    Example:  fallback=!MyOnlyFont1,MyOnlyFont2\n\
 ;                 the leading ! drops the built-in list: only these two are\n\
-;                 tried, so a character neither font has stays a blank box\n\
-;    Default is empty - the built-in list above is used as it stands.\n\
+;                 tried. A character neither font has stays a blank box\n\
+;    Default is empty: the built-in list above is used unchanged.\n\
 ;fallback=\n\
 \n\
 ; override: force a Unicode range (or single codepoint, hex) to a specific\n\
 ; font regardless of probe results, ahead of the fallback= list on both\n\
-; renderers; multiple entries separated by ;. Same ranges under both\n\
-; renderers. A font that is not installed is skipped, as fallback= is.\n\
-; Does not reach plain Latin/ANSI text under GDI: GDI draws such text on a\n\
-; fast path that never consults this section; under Direct2D it does.\n\
+; renderers. Multiple entries are separated by ;. Same ranges under both\n\
+; renderers. A font that is not installed is skipped, as with fallback=.\n\
+; Does not affect plain Latin/ANSI text under GDI: GDI draws such text on a\n\
+; fast path that never reads this section. Under Direct2D it does.\n\
 ;override=E000-F8FF:Symbols Nerd Font Mono;1F600-1F64F:Segoe UI Emoji\n\
 \n\
-; log: off|error|warn|info|debug|trace - troubleshooting log for the fallback\n\
-;    probing. Written to fontfallback.log in the folder the running\n\
-;    executable sits in unless logfile names another file (see the note there\n\
-;    about that folder not always being writable). debug and trace are high\n\
-;    volume - a busy session writes megabytes.\n\
+; log: off|error|warn|info|debug|trace. Troubleshooting log for the fallback\n\
+;    probing. Written to fontfallback.log in the folder of the running\n\
+;    executable unless logfile sets another file (see the note there about\n\
+;    that folder not always being writable). debug and trace are high\n\
+;    volume: a busy session writes megabytes.\n\
 ;log=off\n\
 \n\
 ; logfile: where to write that log instead of the default. Unset, it goes to\n\
-;    fontfallback.log in the folder the running executable sits in - which is\n\
-;    read-only for a normal user under Program Files, so a per-user install or\n\
-;    a portable copy gets the file and an installed one may not. Give a full\n\
-;    path to put it somewhere writable, e.g. %USERPROFILE%\\fontfallback.log\n\
-;    spelled out (this key does not expand environment variables).\n\
-;    The file is appended to, and one previous copy is kept alongside it\n\
+;    fontfallback.log in the folder of the running executable. Under Program\n\
+;    Files that folder is read-only for a normal user. A per-user install or\n\
+;    a portable copy gets the file. An installed one may not. Set a full\n\
+;    path to a writable location, e.g. %USERPROFILE%\\fontfallback.log\n\
+;    written out (this key does not expand environment variables).\n\
+;    The file is appended to. One previous copy is kept alongside it\n\
 ;    with a .1 suffix.\n\
 ;logfile=\n\
 " ;

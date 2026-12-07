@@ -1,398 +1,353 @@
 \C{errors} Common \i{error messages}
 
-This chapter lists a number of common error messages which KiTTY++ and
-its associated tools can produce, and explains what they mean in
-more detail.
+This chapter lists common error messages of KiTTY++ and its tools and
+explains them in detail.
 
-We do not attempt to list \e{all} error messages here: there are
-many which should never occur, and some which should be
-self-explanatory. If you get an error message which is not listed in
-this chapter and which you don't understand, report it to us as a
-bug (see \k{feedback}) and we will add documentation for it.
+The list is not complete. Many messages should never occur. Others are
+self-explanatory. Report an error message that is not listed here
+and not clear as a bug (\k{feedback}). The development team then adds
+documentation for it.
 
 \H{errors-hostkey-absent} \q{The host key is not cached for this
 server}
 
-This error message occurs when KiTTY++ connects to a new SSH server.
-Every server identifies itself by means of a host key; once KiTTY++
-knows the host key for a server, it will be able to detect if a
-malicious attacker redirects your connection to another machine.
+This message appears when KiTTY++ connects to a new SSH server. Every
+server identifies itself by a host key. Once KiTTY++ knows the host
+key of a server, it detects an attacker who redirects the connection
+to another machine.
 
-If you see this message, it means that KiTTY++ has not seen this host
-key before, and has no way of knowing whether it is correct or not.
-You should attempt to verify the host key by other means, such as
-asking the machine's administrator.
+The message means that KiTTY++ has not seen this host key before and
+cannot know whether it is correct. Verify the host key by other means,
+for example with the machine's administrator.
 
-If you see this message and you know that your installation of KiTTY++
-\e{has} connected to the same server before, it may have been
-recently upgraded to SSH protocol version 2. SSH protocols 1 and 2
-use separate host keys, so when you first use \i{SSH-2} with a server
-you have only used SSH-1 with before, you will see this message
-again. You should verify the correctness of the key as before.
+If this installation of KiTTY++ \e{has} connected to the same server
+before, the server may have been upgraded to SSH protocol version 2
+recently. SSH protocols 1 and 2 use separate host keys. The first \i{SSH-2} connection to a server used only with SSH-1 before
+therefore shows this message again. Verify the key as before.
 
-See \k{gs-hostkey} for more information on host keys.
+\k{gs-hostkey} describes host keys in detail.
 
 \H{errors-hostkey-wrong} \q{WARNING - POTENTIAL SECURITY BREACH!}
 
 This message, followed by \q{The server's host key does not match
-the one KiTTY++ has cached for this server}, means that KiTTY++ has
+the one KiTTY++ has cached for this server}, means: KiTTY++ has
 connected to the SSH server before, knows what its host key
-\e{should} be, but has found a different one.
+\e{should} be and has found a different one.
 
-(If the message instead talks about a \q{certified host key}, see
-instead \k{errors-cert-mismatch}.)
+(If the message mentions a \q{certified host key}, see
+\k{errors-cert-mismatch} instead.)
 
-This may mean that a malicious attacker has replaced your server
-with a different one, or has redirected your network connection to
-their own machine. On the other hand, it may simply mean that the
-administrator of your server has accidentally changed the key while
-upgrading the SSH software; this \e{shouldn't} happen but it is
-unfortunately possible.
+An attacker may have replaced the server with a different one or
+redirected the network connection to the attacker's own machine. The
+server administrator may also have changed the key by accident while
+upgrading the SSH software. This \e{should not} happen but is possible.
 
-You should contact your server's administrator and see whether they
-expect the host key to have changed. If so, verify the new host key
-in the same way as you would if it was new.
+Contact the server administrator and check whether the host key was
+expected to change. If so, verify the new host key in the same way as
+a new one.
 
 With two stored keys of the type, accepting the new key replaces both.
 
-See \k{gs-hostkey} for more information on host keys.
+\k{gs-hostkey} describes host keys in detail.
 
 \H{errors-cert-mismatch} \q{This server presented a certified host key
 which was signed by a different certification authority ...}
 
-If you've configured KiTTY++ to trust at least one
-\I{certificate}certification authority for signing host keys (see
-\k{config-ssh-kex-cert}), then it will request the SSH server to send it
-any available certified host keys. If the server sends back a
-certified key signed by a \e{different} certification authority, KiTTY++
-will present this variant of the host key prompt, preceded by
+If KiTTY++ trusts at least one \I{certificate}certification authority
+for signing host keys (\k{config-ssh-kex-cert}), it requests any
+available certified host keys from the SSH server. If the server sends
+a certified key signed by a \e{different} certification authority,
+KiTTY++ shows this variant of the host key prompt, preceded by
 \q{WARNING - POTENTIAL SECURITY BREACH!}
 
-KiTTY++ shows the same prompt for a certificate from a CA you trust
-that it does not accept: one without names, expired, or not valid for
-the host name. The Terminal Window's Event Log has the reason, on the
-line \q{Rejected host key certificate: ...}. A certificate without names
-is \k{config-ssh-cert-nameless}.
+KiTTY++ shows the same prompt for a certificate from a trusted CA that
+it does not accept: one without names, expired, or not valid for the
+host name. The Terminal Window's Event Log shows the reason on the
+line \q{Rejected host key certificate: ...}. A certificate without
+names is covered in \k{config-ssh-cert-nameless}.
 
-One reason why this can happen is a deliberate attack. Just like an
-ordinary man-in-the-middle attack which substitutes a wrong host key,
-a particularly ambitious attacker might substitute an entire wrong
-certification authority, and hope that you connect anyway.
+One cause is a deliberate attack. Like an ordinary man-in-the-middle
+attack that substitutes a wrong host key, an attacker can substitute an
+entire wrong certification authority and hope that the user connects
+anyway.
 
-But it's also possible in some situations that this error might arise
-legitimately. For example, if your organisation's IT department has
-just rolled out a new CA key which you haven't yet entered in KiTTY++'s
-configuration, or if your CA configuration involves two overlapping
-domains, or something similar.
+The error can also have legitimate causes. Examples: the IT department
+has rolled out a new CA key that is not yet entered in the KiTTY++
+configuration, or the CA configuration has two overlapping domains.
 
-So, unfortunately, you'll have to work out what to do about it
-yourself: make an exception for this specific case, or abandon this
-connection and install a new CA key before trying again (if you're
-really sure you trust the CA), or edit your configuration in some
-other way, or just stop trying to use this server.
+The user must decide what to do. The options:
 
-If you're convinced that this particular server is legitimate even
-though the CA is not one you trust, KiTTY++ will let you cache the
-certified host key, treating it in the same way as an uncertified one.
-Then that particular certificate will be accepted for future
-connections to this specific server, even though other certificates
-signed by the same CA will still be rejected.
+\b make an exception for this specific case
+
+\b abandon this connection and install the new CA key before trying
+again (only if the CA is really trusted)
+
+\b change the configuration in some other way
+
+\b stop using this server.
+
+If this server is legitimate although its CA is not trusted, KiTTY++
+can cache the certified host key and treat it like an uncertified one.
+That certificate is then accepted for future connections to this
+server. Other certificates signed by the same CA are still rejected.
 
 \H{errors-ssh-protocol} \q{SSH protocol version 2 required by our
 configuration but remote only provides (old, insecure) SSH-1}
 
-By default, KiTTY++ only supports connecting to SSH servers that
-implement \i{SSH protocol version 2}. If you see this message, the
-server you're trying to connect to only supports the older SSH-1
-protocol.
+By default, KiTTY++ connects only to SSH servers that implement
+\i{SSH protocol version 2}. This message means that the server
+supports only the older SSH-1 protocol.
 
-If the server genuinely only supports SSH-1, then you need to either
-change the \q{SSH protocol version} setting (see \k{config-ssh-prot}),
-or use the \c{\-1} command-line option; in any case, you should not
-treat the resulting connection as secure.
+If the server really supports only SSH-1, change the \q{SSH protocol
+version} setting (\k{config-ssh-prot}) or use the \c{\-1} command-line
+option. Do not treat the resulting connection as secure.
 
-You might start seeing this message with new versions of PuTTY (from
-0.68 onwards) where you didn't before, because it used to be possible
-to configure PuTTY to automatically fall back from SSH-2 to SSH-1.
-This is no longer supported, to prevent the possibility of a downgrade
-attack.
+New versions of PuTTY (0.68 and later) can show this message where
+older ones did not. Older versions could fall back from SSH-2 to SSH-1
+automatically. This fallback was removed to prevent downgrade attacks.
 
 \H{errors-cipher-warning} \q{The first cipher supported by the server is
 ... below the configured warning threshold}
 
-This occurs when the SSH server does not offer any ciphers which you
-have configured KiTTY++ to consider strong enough. By default, KiTTY++
-puts up this warning only for \i{Blowfish}, \ii{single-DES}, and
-\i{Arcfour} encryption.
+This message appears when the SSH server offers no cipher that the
+KiTTY++ configuration rates as strong enough. By default, KiTTY++ shows
+this warning only for \i{Blowfish}, \ii{single-DES} and \i{Arcfour}
+encryption.
 
-See \k{config-ssh-encryption} for more information on this message.
+\k{config-ssh-encryption} describes this message in detail.
 
-(There are similar messages for other cryptographic primitives, such
-as host key algorithms.)
+(Similar messages exist for other cryptographic primitives, such as
+host key algorithms.)
 
 \H{errors-toomanyauth} \q{Remote side sent disconnect message type 2
 (protocol error): "Too many authentication failures for root"}
 
-This message is produced by an \i{OpenSSH} (or \i{Sun SSH}) server if it
-receives more failed authentication attempts than it is willing to
-tolerate.
+An \i{OpenSSH} (or \i{Sun SSH}) server sends this message when it
+receives more failed authentication attempts than it tolerates.
 
-This can easily happen if you are using kageant and have a
-large number of keys loaded into it, since these servers count each
-offer of a public key as an authentication attempt. OpenSSH 10.6 and
-later count refused key offers (a key offered without a signature that
-the server does not accept) separately: up to the number set by
-\c{PubkeyAuthOptions max-pk-ok:}\e{n} in \c{sshd_config} they do not count
-against \c{MaxAuthTries}, further ones do. Without a
-\c{PubkeyAuthOptions} line that number is 6. A \c{PubkeyAuthOptions} line
-without \c{max-pk-ok} sets none: every refused offer counts, as in older
-versions. This can be worked around by specifying the key that's required for the authentication in
-the KiTTY++ configuration (see \k{config-ssh-privkey}); KiTTY++ will ignore
-any other keys kageant may have, but will have kageant do the
-authentication, so that you don't have to type your passphrase.
+This happens easily with kageant and many loaded keys: these servers
+count each offer of a public key as an authentication attempt. OpenSSH
+10.6 and later count refused key offers (a key offered without a
+signature that the server does not accept) separately. Up to the
+number set by \c{PubkeyAuthOptions max-pk-ok:}\e{n} in \c{sshd_config}
+they do not count against \c{MaxAuthTries}. Further ones do. Without a
+\c{PubkeyAuthOptions} line that number is 6. A \c{PubkeyAuthOptions}
+line without \c{max-pk-ok} sets none: every refused offer counts, as in
+older versions. Workaround on the client: specify the required key in
+the KiTTY++ configuration (\k{config-ssh-privkey}). KiTTY++ then
+ignores all other keys in kageant but still lets kageant do the
+authentication. No passphrase has to be typed.
 
-On the server, this can be worked around by disabling public-key
-authentication, by raising \c{max-pk-ok} (OpenSSH 10.6 and later) or (for
-Sun SSH only) by increasing \c{MaxAuthTries} in \c{sshd_config}.
+Workarounds on the server: disable public-key authentication, raise
+\c{max-pk-ok} (OpenSSH 10.6 and later) or (Sun SSH only) increase
+\c{MaxAuthTries} in \c{sshd_config}.
 
 \H{errors-internal} \q{\ii{Internal error}}, \q{\ii{Internal fault}},
 \q{\ii{Assertion failed}}
 
-Any error beginning with the word \q{Internal} should \e{never}
-occur. If it does, there is a bug in KiTTY++ by definition; please see
-\k{feedback} and report it to us.
+An error beginning with the word \q{Internal} should \e{never} occur.
+If it does, it is a bug in KiTTY++ by definition. Report it as
+described in \k{feedback}.
 
-Similarly, any error message starting with \q{Assertion failed} is a
-bug in KiTTY++. Please report it to us, and include the exact text
-from the error message box.
+An error message starting with \q{Assertion failed} is also a bug in
+KiTTY++. Report it with the exact text from the error message box.
 
 \H{errors-cant-load-key} \q{Unable to use key file},
 \q{Couldn't load private key}, \q{Couldn't load this key}
 
-Various forms of this error are printed in the KiTTY++ terminal
-window, or written to the Terminal Window's Event Log (see
-\k{using-eventlog}) when trying public-key authentication, or shown
-by kageant when trying to load a
-private key.
+Forms of this error appear in the KiTTY++ terminal window or in the
+Terminal Window's Event Log (\k{using-eventlog}) during public-key
+authentication. kageant shows them when it loads a private key.
 
-If you see one of these messages, it often indicates that you've tried
-to load a key of an inappropriate type into KiTTY++, klink, kscp, ksftp,
-or kageant.
+These messages often mean that a key of the wrong type was loaded into
+KiTTY++, klink, kscp, ksftp or kageant.
 
-You may have tried to load an SSH-2 key in a \q{foreign}
-format (OpenSSH or \cw{ssh.com}) directly into one of the KiTTY++ tools,
-in which case you need to import it into KiTTY++'s native format
-(\c{*.PPK}) using kittygen \dash see \k{puttygen-conversions}.
+One cause: an SSH-2 key in a \q{foreign} format (OpenSSH or
+\cw{ssh.com}) loaded directly into one of the KiTTY++ tools. Import it
+into the native KiTTY++ format (\c{*.PPK}) with kittygen \dash see
+\k{puttygen-conversions}.
 
-Alternatively, you may have specified a key that's inappropriate for
-the connection you're making. The SSH-2 and the old SSH-1 protocols
-require different private key formats, and a SSH-1 key can't be used
-for a SSH-2 connection (or vice versa).
+Another cause: a key that does not fit the connection. The SSH-2 and
+the old SSH-1 protocols require different private key formats. An
+SSH-1 key cannot be used for an SSH-2 connection (or vice versa).
 
 \H{errors-refused} \q{Server refused our key},
 \q{Server refused our public key}, \q{Key refused}
 
-Various forms of this error are printed in the KiTTY++ terminal
-window, or written to the Terminal Window's Event Log (see
-\k{using-eventlog}) when trying public-key authentication.
+Forms of this error appear in the KiTTY++ terminal window or in the
+Terminal Window's Event Log (\k{using-eventlog}) during public-key
+authentication.
 
-If you see one of these messages, it means that KiTTY++ has sent a
-public key to the server and offered to authenticate with it, and
-the server has refused to accept authentication. This usually means
-that the server is not configured to accept this key to authenticate
-this user.
+These messages mean that KiTTY++ sent a public key to the server and
+offered to authenticate with it. The server refused. Usually the
+server is not configured to accept this key for this user.
 
-This is almost certainly not a problem with KiTTY++. If you see this
-type of message, the first thing you should do is check your
-\e{server} configuration carefully. Common errors include having
-the wrong permissions or ownership set on the public key or the
-user's home directory on the server. Also, read the Terminal Window's
-Event Log. The server may have sent diagnostic messages explaining
-exactly what
-problem it had with your setup.
+This is almost certainly not a KiTTY++ problem. First check the
+\e{server} configuration carefully. Common errors are wrong permissions
+or ownership on the public key or on the user's home directory on the
+server. Also read the Terminal Window's Event Log: the server may have
+sent diagnostic messages that explain the problem.
 
-\K{pubkey-gettingready} has some hints on server-side public key
-setup.
+\K{pubkey-gettingready} has hints on server-side public key setup.
 
 \H{errors-access-denied} \q{Access denied}, \q{Authentication refused}
 
-Various forms of this error are printed in the KiTTY++ terminal
-window, or written to the Terminal Window's Event Log (see
-\k{using-eventlog}) during authentication.
+Forms of this error appear in the KiTTY++ terminal window or in the
+Terminal Window's Event Log (\k{using-eventlog}) during authentication.
 
-If you see one of these messages, it means that the server has refused
-all the forms of authentication KiTTY++ has tried and it has no further
-ideas.
+These messages mean that the server refused every form of
+authentication KiTTY++ tried. KiTTY++ has no further methods.
 
-It may be worth checking the Terminal Window's Event Log for diagnostic messages from
-the server giving more detail.
+Check the Terminal Window's Event Log for diagnostic messages from the
+server with more detail.
 
-This error can be caused by buggy SSH-1 servers that fail to cope with
-the various strategies we use for camouflaging passwords in transit.
-Upgrade your server, or use the workarounds described in
-\k{config-ssh-bug-ignore1} and possibly \k{config-ssh-bug-plainpw1}.
+Buggy SSH-1 servers that cannot handle the strategies KiTTY++ uses to
+camouflage passwords in transit can also cause this error. Upgrade the
+server, or use the workarounds in \k{config-ssh-bug-ignore1} and
+possibly \k{config-ssh-bug-plainpw1}.
 
 \H{errors-no-auth} \q{No supported authentication methods available}
 
-This error indicates that KiTTY++ has run out of ways to authenticate
-you to an SSH server.  This may be because KiTTY++ has TIS or
-keyboard-interactive authentication disabled, in which case see
-\k{config-ssh-tis} and \k{config-ssh-ki}.
+This error means that KiTTY++ has no more ways to authenticate the
+user to the SSH server. A possible cause: TIS or keyboard-interactive
+authentication is disabled in KiTTY++. See \k{config-ssh-tis} and
+\k{config-ssh-ki}.
 
 \H{errors-crc} \q{Incorrect \i{MAC} received on packet} or
 \q{Incorrect \i{CRC} received on packet}
 
 This error occurs when KiTTY++ decrypts an SSH packet and its checksum
-is not correct. This probably means something has gone wrong in the
-encryption or decryption process. It's difficult to tell from this
-error message whether the problem is in the client, in the server,
-or in between.
+is wrong. Probably something went wrong in the encryption or
+decryption. The message does not show whether the problem is in the
+client, in the server or in between.
 
-In particular, if the network is corrupting data at the TCP level, it
-may only be obvious with cryptographic protocols such as SSH, which
-explicitly check the integrity of the transferred data and complain
-loudly if the checks fail. Corruption of protocols without integrity
-protection (such as HTTP) will manifest in more subtle failures (such
-as misdisplayed text or images in a web browser) which may not be
-noticed.
+If the network corrupts data at the TCP level, the corruption may only
+become visible with cryptographic protocols such as SSH. They check the
+integrity of the transferred data explicitly and fail loudly. In
+protocols without integrity protection (such as HTTP), corruption
+shows as subtle failures (such as wrongly displayed text or images in
+a web browser) that may go unnoticed.
 
-Occasionally this has been caused by server bugs. An example is the
-bug described at \k{config-ssh-bug-hmac2}, although you're very
-unlikely to encounter that one these days.
+Server bugs have occasionally caused this error. One example is the
+bug in \k{config-ssh-bug-hmac2}. That one is very rare today.
 
-In this context MAC stands for \ii{Message Authentication Code}. It's a
-cryptographic term, and it has nothing at all to do with Ethernet
-MAC (Media Access Control) addresses, or with the Apple computer.
+Here MAC stands for \ii{Message Authentication Code}. It is a
+cryptographic term. It has nothing to do with Ethernet MAC (Media
+Access Control) addresses or with the Apple computer.
 
 \H{errors-garbled} \q{Incoming packet was garbled on decryption}
 
 This error occurs when KiTTY++ decrypts an SSH packet and the
-decrypted data makes no sense. This probably means something has
-gone wrong in the encryption or decryption process. It's difficult
-to tell from this error message whether the problem is in the client,
-in the server, or in between.
+decrypted data makes no sense. Probably something went wrong in the
+encryption or decryption. The message does not show whether the
+problem is in the client, in the server or in between.
 
-If you get this error, one thing you could try would be to fiddle with
-the setting of \q{Miscomputes SSH-2 encryption keys} (see
-\k{config-ssh-bug-derivekey2}) or \q{Ignores SSH-2 maximum packet
-size} (see \k{config-ssh-bug-maxpkt2}) on the Bugs panel.
+Try changing the setting \q{Miscomputes SSH-2 encryption keys}
+(\k{config-ssh-bug-derivekey2}) or \q{Ignores SSH-2 maximum packet
+size} (\k{config-ssh-bug-maxpkt2}) on the Bugs panel.
 
 \H{errors-x11-proxy} \q{KiTTY++ X11 proxy: \e{various errors}}
 
-This family of errors are reported when KiTTY++ is doing X forwarding.
-They are sent back to the X application running on the SSH server,
-which will usually report the error to the user.
+KiTTY++ reports this family of errors during X forwarding. They are
+sent back to the X application on the SSH server. The application
+usually reports the error to the user.
 
-When KiTTY++ enables X forwarding (see \k{using-x-forwarding}) it
-creates a virtual X display running on the SSH server. This display
-requires authentication to connect to it (this is how KiTTY++ prevents
-other users on your server machine from connecting through the KiTTY++
-proxy to your real X display). KiTTY++ also sends the server the
-details it needs to enable clients to connect, and the server should
-put this mechanism in place automatically, so your X applications
-should just work.
+With X forwarding enabled (\k{using-x-forwarding}), KiTTY++ creates a
+virtual X display on the SSH server. Connections to this display
+require authentication. (This prevents other users on the server from
+connecting through the KiTTY++ proxy to the user's real X display.)
+KiTTY++ also sends the server the details that clients need to
+connect. The server sets this up automatically, so X applications
+normally work without further steps.
 
-A common reason why people see one of these messages is because they
-used SSH to log in as one user (for example \q{fred}), and then used
-the Unix \c{su} command to become another user (typically \q{root}).
-The original user, \q{fred}, has access to the X authentication data
-provided by the SSH server, and can run X applications which are
-forwarded over the SSH connection. However, the second user
-(\q{root}) does not automatically have the authentication data
-passed on to it, so attempting to run an X application as that user
-often fails with this error.
+A common cause of these messages: the user logged in over SSH as one
+user (for example \q{fred}) and then used the Unix \c{su} command to
+become another user (typically \q{root}). The original user,
+\q{fred}, has access to the X authentication data provided by the SSH
+server and can run X applications forwarded over the SSH connection.
+The second user (\q{root}) does not receive the authentication data
+automatically. Running an X application as that user therefore often
+fails with this error.
 
-If this happens, \e{it is not a problem with KiTTY++}. You need to
-arrange for your X authentication data to be passed from the user
-you logged in as to the user you used \c{su} to become. How you do
-this depends on your particular system; in fact many modern versions
-of \c{su} do it automatically.
+\e{This is not a KiTTY++ problem.} The X authentication data must be
+passed from the login user to the user switched to with \c{su}. How to
+do this depends on the system. Many modern versions of \c{su} do it
+automatically.
 
 \H{errors-connaborted} \q{Network error: Software caused connection
 abort}
 
-This is a generic error produced by the Windows network code when it
-kills an established connection for some reason. For example, it might
-happen if you pull the network cable out of the back of an
-Ethernet-connected computer, or if Windows has any other similar
-reason to believe the entire network has become unreachable.
+The Windows network code produces this generic error when it kills an
+established connection. For example, it can happen when the network
+cable is pulled out of an Ethernet-connected computer, or when Windows
+has another reason to consider the entire network unreachable.
 
-Windows also generates this error if it has given up on the machine
-at the other end of the connection ever responding to it. If the
-network between your client and server goes down and your client
-then tries to send some data, Windows will make several attempts to
-send the data and will then give up and kill the connection. In
-particular, this can occur even if you didn't type anything, if you
-are using SSH-2 and KiTTY++ attempts a key re-exchange. (See
-\k{config-ssh-kex-rekey} for more about key re-exchange.)
+Windows also produces this error when it has given up waiting for the
+machine at the other end to respond. If the network between client and
+server goes down and the client then sends data, Windows makes several
+attempts to send it. Then it gives up and kills the connection. This
+can occur even without any typing: with SSH-2, KiTTY++ may start a key
+re-exchange. (\k{config-ssh-kex-rekey} describes key re-exchange.)
 
-(It can also occur if you are using keepalives in your connection.
-Other people have reported that keepalives \e{fix} this error for
-them. See \k{config-keepalive} for a discussion of the pros and cons
-of keepalives.)
+(Keepalives in the connection can also trigger it. Other users have
+reported that keepalives \e{fix} this error. \k{config-keepalive}
+discusses the pros and cons of keepalives.)
 
-We are not aware of any reason why this error might occur that would
-represent a bug in KiTTY++. The problem is between you, your Windows
-system, your network and the remote system.
+No known cause of this error is a bug in KiTTY++. The problem lies
+between the user, the Windows system, the network and the remote
+system.
 
 \H{errors-connreset} \q{Network error: Connection reset by peer}
 
-This error occurs when the machines at each end of a network
-connection lose track of the state of the connection between them.
-For example, you might see it if your SSH server crashes, and
-manages to reboot fully before you next attempt to send data to it.
+This error occurs when the machines at the two ends of a network
+connection lose track of the state of the connection. For example, it
+appears if the SSH server crashes and reboots fully before the client
+next sends data to it.
 
-However, the most common reason to see this message is if you are
-connecting through a \i{firewall} or a \i{NAT router} which has timed the
-connection out. See \k{faq-idleout} in the FAQ for more details. You
-may be able to improve the situation by using keepalives; see
-\k{config-keepalive} for details on this.
+The most common cause is a \i{firewall} or a \i{NAT router} that has
+timed the connection out. \k{faq-idleout} in the FAQ has details.
+Keepalives may help (\k{config-keepalive}).
 
-Note that Windows can produce this error in some circumstances without
-seeing a connection reset from the server, for instance if the
-connection to the network is lost.
+Windows can produce this error in some cases without a connection
+reset from the server, for instance when the connection to the network
+is lost.
 
 \H{errors-connrefused} \q{Network error: Connection refused}
 
-This error means that the network connection KiTTY++ tried to make to
-your server was rejected by the server. Usually this happens because
-the server does not provide the service which KiTTY++ is trying to
-access.
+This error means that the server rejected the network connection
+KiTTY++ tried to make. Usually the server does not provide the service
+KiTTY++ tries to reach.
 
-Check that you are connecting with the correct protocol (SSH, Telnet,
-etc), and check that the port number is correct. If that
-fails, consult the administrator of your server.
+Check the protocol (SSH, Telnet etc.) and the port number. If both are
+correct, consult the server administrator.
 
-This error can also be caused by a firewall in between you and the
-server, which rejects the connection and sends back the same type of
-error packet as the real server would have sent.
+A firewall between client and server can also cause this error: it
+rejects the connection and sends back the same type of error packet as
+the real server would.
 
 \H{errors-conntimedout} \q{Network error: Connection timed out}
 
-This error means that the network connection KiTTY++ tried to make to
-your server received no response at all from the server. Usually
-this happens because the server machine is completely isolated from
-the network, or because it is turned off.
+This error means that the network connection KiTTY++ tried to make
+received no response at all from the server. Usually the server
+machine is cut off from the network or turned off.
 
-Check that you have correctly entered the host name or IP address of
-your server machine. If that fails, consult the administrator of
-your server.
+Check the host name or IP address of the server. If it is correct,
+consult the server administrator.
 
-\i{Unix} also generates this error when it tries to send data down a
-connection and contact with the server has been completely lost
-during a connection. (There is a delay of minutes before Unix gives
-up on receiving a reply from the server.) This can occur if you type
-things into KiTTY++ while the network is down, but it can also occur
-if KiTTY++ decides of its own accord to send data: due to a repeat key
-exchange in SSH-2 (see \k{config-ssh-kex-rekey}) or due to
-keepalives (\k{config-keepalive}).
+\i{Unix} also produces this error when it sends data down a connection
+and contact with the server has been lost completely. (Unix waits
+several minutes for a reply before it gives up.) This can occur when
+the user types into KiTTY++ while the network is down. It can also
+occur when KiTTY++ sends data on its own: for a repeat key exchange in
+SSH-2 (\k{config-ssh-kex-rekey}) or for keepalives
+(\k{config-keepalive}).
 
 \H{errors-cannotassignaddress} \q{Network error: Cannot assign requested
 address}
 
-This means that the operating system rejected the parameters of the
-network connection KiTTY++ tried to make, usually without actually
-trying to connect to anything, because they were simply invalid.
+The operating system rejected the parameters of the network connection
+KiTTY++ tried to make because they were invalid. Usually no connection
+attempt was made at all.
 
-A common way to provoke this error is to accidentally try to connect
-to port 0, which is not a valid port number.
+A common cause is a connection attempt to port 0, which is not a valid
+port number.

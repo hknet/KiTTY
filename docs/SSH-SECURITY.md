@@ -368,7 +368,7 @@ that **Valid hosts** admits, is accepted without a prompt. RSA CA
 signatures accept SHA-256 and SHA-512 by default. **Does not:** a CA with
 `*` in **Valid hosts** can pose as any server: keep it to the domains the
 CA is responsible for. A certificate without names is valid for no host,
-as in OpenSSH 10.3, unless **Accept certificates without names** is
+as in OpenSSH 10.3 and later, unless **Accept certificates without names** is
 ticked for that CA. The manual, Host Keys panel, "Configuring KiTTY++ to
 accept host certificates".
 The CA side: [SSH-CERTIFICATES.md](SSH-CERTIFICATES.md).

@@ -1,71 +1,66 @@
 \C{psftp} Using \i{ksftp} to transfer files securely
 
-\i{ksftp}, the KiTTY++ SFTP client, is a tool for \i{transferring files}
-securely between computers using an SSH connection.
+\i{ksftp}, the KiTTY++ SFTP client, is a tool for
+\i{transferring files} securely between computers over an SSH
+connection.
 
-ksftp differs from kscp in the following ways:
+ksftp differs from kscp as follows:
 
-\b kscp should work on virtually every SSH server. ksftp uses the
-new \i{SFTP} protocol, which is a feature of SSH-2 only. (kscp will also
-use this protocol if it can, but there is an SSH-1 equivalent it can
-fall back to if it cannot.)
+\b kscp should work on virtually every SSH server. ksftp uses the newer
+\i{SFTP} protocol, a feature of SSH-2 only. (kscp also uses this
+protocol where possible, but it can fall back to an SSH-1 equivalent.)
 
-\b ksftp allows you to run an interactive file transfer session,
-much like the Windows \i\c{ftp} program. You can list the contents of
-directories, browse around the file system, issue multiple \c{get}
-and \c{put} commands, and eventually log out. By contrast, kscp is
-designed to do a single file transfer operation and immediately
-terminate.
+\b ksftp runs an interactive file transfer session, much like the
+Windows \i\c{ftp} program. It lists directory contents, browses the
+file system, runs multiple \c{get} and \c{put} commands and finally
+logs out. kscp, by contrast, does a single file transfer operation and
+then terminates.
 
 \H{psftp-starting} Starting ksftp
 
-The usual way to start ksftp is from a command prompt, much like
-kscp. To do this, it will need either to be on your \i{\c{PATH}} or
-in your current directory.  To add the directory containing ksftp to
-your \c{PATH} environment variable, type into the console window:
+ksftp usually starts from a command prompt, much like kscp. It must be
+on the \i{\c{PATH}} or in the current directory. To add the directory
+containing ksftp to the \c{PATH} environment variable, type into the
+console window:
 
 \c set PATH=C:\path\to\kitty\directory;%PATH%
 
-Unlike kscp, however, ksftp has no complex command-line syntax; you
-just specify a host name and perhaps a user name:
+Unlike kscp, ksftp has no complex command-line syntax. Give a host name
+and optionally a user name:
 
 \c ksftp server.example.com
 
-or perhaps
+or
 
 \c ksftp fred@server.example.com
 
-Alternatively, if you just type \c{ksftp} on its own (or
-double-click the ksftp icon in the Windows GUI), you will see the
-ksftp prompt, and a message stating ksftp has not connected to
-any server:
+Started without arguments (\c{ksftp} alone, or a double-click on the
+ksftp icon in the Windows GUI), ksftp shows its prompt and a message
+that it is not connected to any server:
 
 \c C:\>ksftp
 \c ksftp: no hostname specified; use "open host.name" to connect
 \c ksftp>
 
-At this point you can type \c{open server.example.com} or \c{open
+Then type \c{open server.example.com} or \c{open
 fred@server.example.com} to start a session.
 
-ksftp accepts all the general command line options supported by the
-KiTTY++ tools, except the ones which make no sense in a file transfer
-utility. See \k{using-general-opts} for a description of these
-options. (The ones not supported by ksftp are clearly marked.)
+ksftp accepts all general command line options of the KiTTY++ tools,
+except those that make no sense in a file transfer utility.
+\k{using-general-opts} describes these options. (The ones ksftp does
+not support are marked.)
 
-ksftp also supports some of its own options. The following sections
-describe ksftp's specific command-line options.
+The following sections describe the options specific to ksftp.
 
 \S{psftp-option-b} \I{-b-ksftp}\c{\-b}: specify a file containing batch commands
 
-In normal operation, ksftp is an interactive program which displays
-a command line and accepts commands from the keyboard.
+In normal operation, ksftp is an interactive program: it shows a
+command line and accepts commands from the keyboard.
 
-If you need to do automated tasks with ksftp, you would probably
-prefer to \I{batch scripts in ksftp}specify a set of commands in
-advance and have them executed automatically. The \c{\-b} option
-allows you to do this. You use it with a file name containing batch
-commands. For example, you might create a file called \c{myscript.scr}
-containing lines like this:
+For automated tasks, \I{batch scripts in ksftp}a set of commands can be
+specified in advance and run automatically. The \c{\-b} option does
+this. It takes the name of a file containing batch commands. For
+example, a file \c{myscript.scr} can contain lines like these:
 
 \c cd /home/ftp/users/jeff
 \c del jam-old.tar.gz
@@ -73,22 +68,22 @@ containing lines like this:
 \c put jam.tar.gz
 \c chmod a+r jam.tar.gz
 
-and then you could run the script by typing
+Run the script with:
 
 \c ksftp user@hostname -b myscript.scr
 
-When you run a batch script in this way, ksftp will abort the script
-if any command fails to complete successfully. To change this
-behaviour, you can add the \c{\-be} option (\k{psftp-option-be}).
+In a batch script run this way, ksftp aborts the script if any command
+fails. The \c{\-be} option (\k{psftp-option-be}) changes this
+behaviour.
 
-ksftp will terminate after it finishes executing the batch script.
+ksftp terminates after it has run the batch script.
 
 \S{psftp-option-bc} \I{-bc-ksftp}\c{\-bc}: display batch commands as they are run
 
-The \c{\-bc} option alters what ksftp displays while processing a
-batch script specified with \c{\-b}. With the \c{\-bc} option, ksftp
-will display prompts and commands just as if the commands had been
-typed at the keyboard. So instead of seeing this:
+The \c{\-bc} option changes the output of ksftp while it processes a
+batch script given with \c{\-b}. With \c{\-bc}, ksftp shows prompts and
+commands as if the commands had been typed at the keyboard. Instead of
+this:
 
 \c C:\>ksftp fred@hostname -b batchfile
 \c Sent username "fred"
@@ -100,7 +95,7 @@ typed at the keyboard. So instead of seeing this:
 \c lrwxrwxrwx    1 fred     fred           24 Apr 17  2000 timber
 \c drwxrwsr-x    2 fred     fred         1024 Mar 13  2000 trn
 
-you might see this:
+the output looks like this:
 
 \c C:\>ksftp fred@hostname -bc -b batchfile
 \c Sent username "fred"
@@ -116,107 +111,96 @@ you might see this:
 
 \S{psftp-option-be} \I{-be-ksftp}\c{\-be}: continue batch processing on errors
 
-When running a batch file, this additional option causes ksftp to
-continue processing even if a command fails to complete successfully.
+With this additional option, ksftp continues to process a batch file
+even if a command fails.
 
-You might want this to happen if you wanted to delete a file and
-didn't care if it was already not present, for example.
+This is useful, for example, to delete a file that may already be
+absent.
 
 \S{psftp-usage-options-batch} \I{-batch-ksftp}\c{\-batch}: avoid
 interactive prompts
 
-If you use the \c{\-batch} option, ksftp will never give an
-interactive prompt while establishing the connection. If the
-server's host key is invalid, for example (see \k{gs-hostkey}), then
-the connection will simply be abandoned instead of prompting you for what
-to do next.
+With the \c{\-batch} option, ksftp never shows an interactive prompt
+while it establishes the connection. If, for example, the server's host
+key is invalid (\k{gs-hostkey}), the connection is abandoned without a
+prompt.
 
-This may help ksftp's behaviour when it is used in automated
-scripts: using \c{\-batch}, if something goes wrong at connection
-time, the batch job will fail rather than hang.
+This helps in automated scripts: with \c{\-batch}, a problem at
+connection time makes the batch job fail instead of hang.
 
 \S2{psftp-option-sanitise} \I{\-sanitise\-stderr}\I{\-no\-sanitise\-stderr}\c{\-no\-sanitise\-stderr}: control error message sanitisation
 
-The \c{\-no\-sanitise\-stderr} option will cause ksftp to pass through the
-server's standard-error stream literally, without stripping control
-characters from it first. This might be useful if the server were
-sending coloured error messages, but it also gives the server the
-ability to have unexpected effects on your terminal display. For more
-discussion, see \k{plink-option-sanitise}.
+The \c{\-no\-sanitise\-stderr} option makes ksftp pass the server's
+standard-error stream through literally, without stripping control
+characters first. This can be useful for coloured error messages from
+the server. It also lets the server cause unexpected effects on the
+terminal display. \k{plink-option-sanitise} discusses this in detail.
 
 \H{psftp-commands} Running ksftp
 
-Once you have started your ksftp session, you will see a \c{ksftp>}
-prompt. You can now type commands to perform file-transfer
-functions. This section lists all the available commands.
+In a ksftp session, the prompt is \c{ksftp>}. Type commands at it to
+transfer files. This section lists all available commands.
 
-Any line starting with a \cw{#} will be treated as a \i{comment}
-and ignored.
+ksftp ignores any line starting with \cw{#} as a \i{comment}.
 
 \S{psftp-quoting} \I{quoting, in ksftp}General quoting rules for ksftp commands
 
-Most ksftp commands are considered by the ksftp command interpreter
-as a sequence of words, separated by spaces. For example, the
-command \c{ren oldfilename newfilename} splits up into three words:
-\c{ren} (the command name), \c{oldfilename} (the name of the file to
-be renamed), and \c{newfilename} (the new name to give the file).
+The ksftp command interpreter splits most commands into words
+separated by spaces. For example, the command \c{ren oldfilename
+newfilename} splits into three words: \c{ren} (the command name),
+\c{oldfilename} (the file to rename) and \c{newfilename} (the new name
+for the file).
 
-Sometimes you will need to specify \I{spaces in filenames}file names
-that \e{contain} spaces. In order to do this, you can surround
-the file name with double quotes. This works equally well for
-local file names and remote file names:
+To give \I{spaces in filenames}file names that \e{contain} spaces,
+enclose the file name in double quotes. This works for local and remote
+file names:
 
 \c ksftp> get "spacey file name.txt" "save it under this name.txt"
 
-The double quotes themselves will not appear as part of the file
-names; they are removed by ksftp and their only effect is to stop
-the spaces inside them from acting as word separators.
+The double quotes are not part of the file names. ksftp removes them.
+Their only effect is that the spaces inside them do not separate words.
 
-If you need to \e{use} a double quote (on some types of remote
-system, such as Unix, you are allowed to use double quotes in file
-names), you can do this by doubling it. This works both inside and
-outside double quotes. For example, this command
+To \e{use} a double quote in a file name (some remote systems, such as
+Unix, allow it), double it. This works inside and outside double
+quotes. For example, this command
 
 \c ksftp> ren ""this"" "a file with ""quotes"" in it"
 
-will take a file whose current name is \c{"this"} (with a double
-quote character at the beginning and the end) and rename it to a
-file whose name is \c{a file with "quotes" in it}.
+renames a file whose current name is \c{"this"} (with a double quote
+character at the beginning and the end) to \c{a file with "quotes" in
+it}.
 
-(The one exception to the ksftp quoting rules is the \c{!} command,
-which passes its command line straight to Windows without splitting
-it up into words at all. See \k{psftp-cmd-pling}.)
+(The one exception to the ksftp quoting rules is the \c{!} command. It
+passes its command line directly to Windows without splitting it into
+words. See \k{psftp-cmd-pling}.)
 
 \S{psftp-wildcards} Wildcards in ksftp
 
-Several commands in ksftp support \q{\i{wildcards}} to select multiple
+Several ksftp commands accept \q{\i{wildcards}} to select multiple
 files.
 
-For \e{local} file specifications (such as the first argument to
-\c{put}), wildcard rules for the local operating system are used. For
-instance, ksftp running on Windows might require the use of \c{*.*}
-where ksftp on Unix would need \c{*}.
+\e{Local} file specifications (such as the first argument to \c{put})
+use the wildcard rules of the local operating system. For instance,
+ksftp on Windows can require \c{*.*} where ksftp on Unix needs \c{*}.
 
-For \e{remote} file specifications (such as the first argument to
-\c{get}), ksftp uses a standard wildcard syntax (similar to \i{POSIX}
-wildcards):
+\e{Remote} file specifications (such as the first argument to \c{get})
+use a standard wildcard syntax (similar to \i{POSIX} wildcards):
 
 \b \c{*} matches any sequence of characters (including a zero-length
 sequence).
 
 \b \c{?} matches exactly one character.
 
-\b \c{[abc]} matches exactly one character which can be \cw{a},
-\cw{b}, or \cw{c}.
+\b \c{[abc]} matches exactly one character: \cw{a}, \cw{b} or \cw{c}.
 
 \lcont{
 
 \c{[a-z]} matches any character in the range \cw{a} to \cw{z}.
 
-\c{[^abc]} matches a single character that is \e{not} \cw{a}, \cw{b},
+\c{[^abc]} matches a single character that is \e{not} \cw{a}, \cw{b}
 or \cw{c}.
 
-Special cases: \c{[-a]} matches a literal hyphen (\cw{-}) or \cw{a};
+Special cases: \c{[-a]} matches a literal hyphen (\cw{-}) or \cw{a}.
 \c{[^-a]} matches all other characters. \c{[a^]} matches a literal
 caret (\cw{^}) or \cw{a}.
 
@@ -225,376 +209,337 @@ caret (\cw{^}) or \cw{a}.
 \b \c{\\} (backslash) before any of the above characters (or itself)
 removes that character's special meaning.
 
-A leading period (\cw{.}) on a filename is not treated specially,
-unlike in some Unix contexts; \c{get *} will fetch all files, whether
-or not they start with a leading period.
+A leading period (\cw{.}) in a file name has no special meaning,
+unlike in some Unix contexts. \c{get *} fetches all files, with or
+without a leading period.
 
 \S{psftp-cmd-open} The \c{open} command: start a session
 
-If you started ksftp by double-clicking in the GUI, or just by
-typing \c{ksftp} at the command line, you will need to open a
-connection to an SFTP server before you can issue any other
-commands (except \c{help} and \c{quit}).
+If ksftp was started by a double-click in the GUI or as \c{ksftp}
+alone on the command line, open a connection to an SFTP server before
+any other command (except \c{help} and \c{quit}).
 
-To create a connection, type \c{open host.name}, or if you need to
-specify a user name as well you can type \c{open user@host.name}.
-You can optionally specify a port as well:
-\c{open user@host.name 22}.
+To connect, type \c{open host.name}. With a user name, type \c{open
+user@host.name}. A port is optional: \c{open user@host.name 22}.
 
-Once you have issued this command, you will not be able to issue it
-again, \e{even} if the command fails (for example, if you mistype
-the host name or the connection times out). So if the connection is
-not opened successfully, ksftp will terminate immediately.
+While a connection is open, \c{open} is refused. If the connection
+fails (for example because of a mistyped host name or a connection
+timeout), ksftp terminates immediately.
 
-\S{psftp-cmd-quit} The \c{quit} command: end your session
+\S{psftp-cmd-quit} The \c{quit} command: end the session
 
-When you have finished your session, type the command \c{quit} to
-close the connection, terminate ksftp and return to the command line
-(or just close the ksftp console window if you started it from the
-GUI).
+To end the session, type \c{quit}. It closes the connection,
+terminates ksftp and returns to the command line (or closes the ksftp
+console window if ksftp was started from the GUI).
 
-You can also use the \c{bye} and \c{exit} commands, which have
-exactly the same effect.
+The \c{bye} and \c{exit} commands have exactly the same effect.
 
-\S{psftp-cmd-close} The \c{close} command: close your connection
+\S{psftp-cmd-close} The \c{close} command: close the connection
 
-If you just want to close the network connection but keep ksftp
-running, you can use the \c{close} command. You can then use the
-\c{open} command to open a new connection.
+The \c{close} command closes the network connection and keeps ksftp
+running. The \c{open} command then opens a new connection.
 
 \S{psftp-cmd-help} The \c{help} command: get quick online help
 
-If you type \c{help}, ksftp will give a short list of the available
-commands.
+\c{help} shows a short list of the available commands.
 
-If you type \c{help} with a command name - for example, \c{help get}
-- then ksftp will give a short piece of help on that particular
-command.
+\c{help} with a command name (for example \c{help get}) shows short
+help for that command.
 
 \S{psftp-cmd-cd} The \c{cd} and \c{pwd} commands: changing the
 remote \i{working directory}
 
-ksftp maintains a notion of your \q{working directory} on the
-server. This is the default directory that other commands will
-operate on. For example, if you type \c{get filename.dat} then ksftp
-will look for \c{filename.dat} in your remote working directory on
-the server.
+ksftp keeps a \q{working directory} on the server. Other commands use
+it as their default directory. For example, \c{get filename.dat} looks
+for \c{filename.dat} in the remote working directory on the server.
 
-To change your remote working directory, use the \c{cd} command. If
-you don't provide an argument, \c{cd} will return you to your home
-directory on the server (more precisely, the remote directory you were
-in at the start of the connection).
+The \c{cd} command changes the remote working directory. Without an
+argument, \c{cd} returns to the home directory on the server (more
+precisely, the remote directory at the start of the connection).
 
-To display your current remote working directory, type \c{pwd}.
+\c{pwd} shows the current remote working directory.
 
 \S{psftp-cmd-lcd} The \c{lcd} and \c{lpwd} commands: changing the
 local \i{working directory}
 
-As well as having a working directory on the remote server, ksftp
-also has a working directory on your local machine (just like any
-other Windows process). This is the default local directory that
-other commands will operate on. For example, if you type \c{get
-filename.dat} then ksftp will save the resulting file as
-\c{filename.dat} in your local working directory.
+Besides the working directory on the remote server, ksftp also has a
+working directory on the local machine (like any other Windows
+process). Other commands use it as their default local directory. For
+example, \c{get filename.dat} saves the file as \c{filename.dat} in the
+local working directory.
 
-To change your local working directory, use the \c{lcd} command. To
-display your current local working directory, type \c{lpwd}.
+The \c{lcd} command changes the local working directory. \c{lpwd} shows
+the current local working directory.
 
 \S{psftp-cmd-get} The \c{get} command: fetch a file from the server
 
-To \i{download a file} from the server and store it on your local PC,
-you use the \c{get} command.
+Use the \c{get} command to \i{download a file} from the server to the
+local PC.
 
-In its simplest form, you just use this with a file name:
+In its simplest form it takes a file name:
 
 \c get myfile.dat
 
-If you want to store the file locally under a different name,
-specify the local file name after the remote one:
+To store the file locally under a different name, give the local file
+name after the remote one:
 
 \c get myfile.dat newname.dat
 
-This will fetch the file on the server called \c{myfile.dat}, but
-will save it to your local machine under the name \c{newname.dat}.
+This fetches the file \c{myfile.dat} from the server and saves it on
+the local machine as \c{newname.dat}.
 
-To fetch an entire directory \i{recursive}ly, you can use the \c{\-r}
-option:
+The \c{\-r} option fetches an entire directory \i{recursive}ly:
 
 \c get -r mydir
 \c get -r mydir newname
 
-(If you want to fetch a file whose name starts with a hyphen, you
-may have to use the \c{\-\-} special argument, which stops \c{get}
-from interpreting anything as a switch after it. For example,
-\cq{get \-\- \-silly\-name\-}.)
+(To fetch a file whose name starts with a hyphen, use the \c{\-\-}
+special argument: \c{get} interprets nothing after it as a switch. For
+example, \cq{get \-\- \-silly\-name\-}.)
 
 \S{psftp-cmd-put} The \c{put} command: send a file to the server
 
-To \i{upload a file} to the server from your local PC, you use the
-\c{put} command.
+Use the \c{put} command to \i{upload a file} from the local PC to the
+server.
 
-In its simplest form, you just use this with a file name:
+In its simplest form it takes a file name:
 
 \c put myfile.dat
 
-If you want to store the file remotely under a different name,
-specify the remote file name after the local one:
+To store the file remotely under a different name, give the remote
+file name after the local one:
 
 \c put myfile.dat newname.dat
 
-This will send the local file called \c{myfile.dat}, but will store
-it on the server under the name \c{newname.dat}.
+This sends the local file \c{myfile.dat} and stores it on the server as
+\c{newname.dat}.
 
-To send an entire directory \i{recursive}ly, you can use the \c{\-r}
-option:
+The \c{\-r} option sends an entire directory \i{recursive}ly:
 
 \c put -r mydir
 \c put -r mydir newname
 
-(If you want to send a file whose name starts with a hyphen, you may
-have to use the \c{\-\-} special argument, which stops \c{put} from
-interpreting anything as a switch after it. For example, \cq{put \-\-
+(To send a file whose name starts with a hyphen, use the \c{\-\-}
+special argument: \c{put} interprets nothing after it as a switch. For
+example, \cq{put \-\-
 \-silly\-name\-}.)
 
 \S{psftp-cmd-mgetput} The \c{mget} and \c{mput} commands: fetch or
 send multiple files
 
-\c{mget} works almost exactly like \c{get}, except that it allows
-you to specify more than one file to fetch at once. You can do this
-in two ways:
+\c{mget} works almost exactly like \c{get}, but fetches more than one
+file at once. There are two ways:
 
-\b by giving two or more explicit file names (\cq{mget file1.txt
+\b two or more explicit file names (\cq{mget file1.txt
 file2.txt})
 
-\b by using a wildcard (\cq{mget *.txt}).
+\b a wildcard (\cq{mget *.txt}).
 
-Every argument to \c{mget} is treated as the name of a file to fetch
-(unlike \c{get}, which will interpret at most one argument like
-that, and a second argument will be treated as an alternative name
-under which to store the retrieved file), or a \i{wildcard} expression
-matching more than one file.
+\c{mget} treats every argument as the name of a file to fetch or as a
+\i{wildcard} expression matching more than one file. (\c{get}, by
+contrast, treats at most one argument that way. A second argument is
+the alternative name for the retrieved file.)
 
-The \c{\-r} and \c{\-\-} options from \c{get} are also available with
-\c{mget}.
+The \c{\-r} and \c{\-\-} options of \c{get} also work with \c{mget}.
 
-\c{mput} is similar to \c{put}, with the same differences.
+\c{mput} relates to \c{put} in the same way.
 
 \S{psftp-cmd-regetput} The \c{reget} and \c{reput} commands:
 \i{resuming file transfers}
 
-If a file transfer fails half way through, and you end up with half
-the file stored on your disk, you can resume the file transfer using
-the \c{reget} and \c{reput} commands. These work exactly like the
-\c{get} and \c{put} commands, but they check for the presence of the
-half-written destination file and start transferring from where the
-last attempt left off.
+If a file transfer fails half way and half the file is stored on disk,
+the \c{reget} and \c{reput} commands resume the transfer. They work
+exactly like \c{get} and \c{put}, but check for the half-written
+destination file and continue where the last attempt stopped.
 
-The syntax of \c{reget} and \c{reput} is exactly the same as the
-syntax of \c{get} and \c{put}:
+\c{reget} and \c{reput} have exactly the same syntax as \c{get} and
+\c{put}:
 
 \c reget myfile.dat
 \c reget myfile.dat newname.dat
 \c reget -r mydir
 
-These commands are intended mainly for resuming interrupted transfers.
+These commands are meant mainly for resuming interrupted transfers.
 They assume that the remote file or directory structure has not
-changed in any way; if there have been changes, you may end up with
-corrupted files. In particular, the \c{\-r} option will not pick up
-changes to files or directories already transferred in full.
+changed at all. After changes, the result can be corrupted files. In
+particular, the \c{\-r} option does not pick up changes to files or
+directories already transferred in full.
 
 \S{psftp-cmd-dir} The \c{dir} command: \I{listing files}list remote files
 
-To list the files in your remote working directory, just type
-\c{dir}.
+\c{dir} lists the files in the remote working directory.
 
-You can also list the contents of a different directory by typing
-\c{dir} followed by the directory name:
+\c{dir} followed by a directory name lists the contents of that
+directory:
 
 \c dir /home/fred
 \c dir sources
 
-And you can list a subset of the contents of a directory by
-providing a wildcard:
+A wildcard lists a subset of the contents of a directory:
 
 \c dir /home/fred/*.txt
 \c dir sources/*.c
 
-The \c{ls} command works exactly the same way as \c{dir}.
+The \c{ls} command works exactly like \c{dir}.
 
 \S{psftp-cmd-chmod} The \c{chmod} command: change permissions on
 remote files
 
-\I{changing permissions on files}ksftp
-allows you to modify the file permissions on files and
-directories on the server. You do this using the \c{chmod} command,
-which works very much like the Unix \c{chmod} command.
+\I{changing permissions on files}The \c{chmod} command of ksftp
+changes the permissions of files and directories on the server. It
+works much like the Unix \c{chmod} command.
 
-The basic syntax is \c{chmod modes file}, where \c{modes} represents
-a modification to the file permissions, and \c{file} is the filename
-to modify. You can specify multiple files or wildcards. For example:
+The basic syntax is \c{chmod modes file}. \c{modes} is a change to the
+file permissions. \c{file} is the file to change. Multiple files or
+wildcards are allowed. For example:
 
 \c chmod go-rwx,u+w privatefile
 \c chmod a+r public*
 \c chmod 640 groupfile1 groupfile2
 
 The \c{modes} parameter can be a set of octal digits in the Unix
-style. (If you don't know what this means, you probably don't want
-to be using it!) Alternatively, it can be a list of permission
-modifications, separated by commas. Each modification consists of:
+style. Alternatively, it can be a list of permission changes separated
+by commas. Each change consists of:
 
-\b The people affected by the modification. This can be \c{u} (the
-owning user), \c{g} (members of the owning group), or \c{o}
-(everybody else - \q{others}), or some combination of those. It can
-also be \c{a} (\q{all}) to affect everybody at once.
+\b The users affected: \c{u} (the owning user), \c{g} (members of the
+owning group), \c{o} (everybody else: \q{others}) or a combination of
+these. \c{a} (\q{all}) affects everybody at once.
 
-\b A \c{+} or \c{\-} sign, indicating whether permissions are to be
-added or removed.
+\b A \c{+} or \c{\-} sign: add or remove permissions.
 
-\b The actual permissions being added or removed. These can be
-\I{read permission}\c{r} (permission to read the file),
-\I{write permission}\c{w} (permission to write to the file), and
-\I{execute permission}\c{x} (permission to execute the file, or in
-the case of a directory, permission to access files within the
-directory).
+\b The permissions to add or remove: \I{read permission}\c{r}
+(permission to read the file), \I{write permission}\c{w} (permission to
+write to the file) and \I{execute permission}\c{x} (permission to
+execute the file or, for a directory, permission to access files in
+the directory).
 
-So the above examples would do:
+The examples above do this:
 
-\b The first example: \c{go\-rwx} removes read, write and execute
-permissions for members of the owning group and everybody else (so
-the only permissions left are the ones for the file owner). \c{u+w}
-adds write permission for the file owner.
+\b First example: \c{go\-rwx} removes read, write and execute
+permissions for members of the owning group and everybody else (only
+the permissions of the file owner remain). \c{u+w} adds write
+permission for the file owner.
 
-\b The second example: \c{a+r} adds read permission for everybody to
-all files and directories starting with \q{public}.
+\b Second example: \c{a+r} adds read permission for everybody to all
+files and directories starting with \q{public}.
 
-In addition to all this, there are a few extra special cases for
-\i{Unix} systems. On non-Unix systems these are unlikely to be useful:
+There are also a few special cases for \i{Unix} systems. On non-Unix
+systems they are unlikely to be useful:
 
-\b You can specify \c{u+s} and \c{u\-s} to add or remove the Unix
-\i{set-user-ID bit}. This is typically only useful for special purposes;
-refer to your Unix documentation if you're not sure about it.
+\b \c{u+s} and \c{u\-s} add or remove the Unix \i{set-user-ID bit}.
+This is only for special purposes. See the Unix documentation.
 
-\b You can specify \c{g+s} and \c{g\-s} to add or remove the Unix
-\i{set-group-ID bit}. On a file, this works similarly to the set-user-ID
-bit (see your Unix documentation again); on a directory it ensures
-that files created in the directory are accessible by members of the
-group that owns the directory.
+\b \c{g+s} and \c{g\-s} add or remove the Unix \i{set-group-ID bit}.
+On a file, it works like the set-user-ID bit (see the Unix
+documentation). On a directory, it makes files created in the
+directory accessible to members of the group that owns the directory.
 
-\b You can specify \c{+t} and \c{\-t} to add or remove the Unix
-\q{\i{sticky bit}}. When applied to a directory, this means that the
-owner of a file in that directory can delete the file (whereas
-normally only the owner of the \e{directory} would be allowed to).
+\b \c{+t} and \c{\-t} add or remove the Unix \q{\i{sticky bit}}. On a
+directory, it lets the owner of a file in that directory delete the
+file (normally only the owner of the \e{directory} can).
 
 \S{psftp-cmd-del} The \c{del} command: delete remote files
 
-To \I{deleting files}delete a file on the server, type \c{del} and
-then the filename or filenames:
+To \I{deleting files}delete files on the server, type \c{del} followed
+by one or more file names:
 
 \c del oldfile.dat
 \c del file1.txt file2.txt
 \c del *.o
 
-Files will be deleted without further prompting, even if multiple files
-are specified.
+Files are deleted without further prompt, even if multiple files are
+given.
 
-\c{del} will only delete files. You cannot use it to delete
-directories; use \c{rmdir} for that.
+\c{del} deletes only files. It cannot delete directories: use
+\c{rmdir} for that.
 
-The \c{rm} command works exactly the same way as \c{del}.
+The \c{rm} command works exactly like \c{del}.
 
 \S{psftp-cmd-mkdir} The \c{mkdir} command: create remote directories
 
-To \i{create a directory} on the server, type \c{mkdir} and then the
+To \i{create a directory} on the server, type \c{mkdir} followed by the
 directory name:
 
 \c mkdir newstuff
 
-You can specify multiple directories to create at once:
+Multiple directories can be created at once:
 
 \c mkdir dir1 dir2 dir3
 
 \S{psftp-cmd-rmdir} The \c{rmdir} command: remove remote directories
 
-To \i{remove a directory} on the server, type \c{rmdir} and then the
-directory name or names:
+To \i{remove a directory} on the server, type \c{rmdir} followed by one
+or more directory names:
 
 \c rmdir oldstuff
 \c rmdir *.old ancient
 
-Directories will be deleted without further prompting, even if
-multiple directories are specified.
+Directories are deleted without further prompt, even if multiple
+directories are given.
 
-Most SFTP servers will probably refuse to remove a directory if the
-directory has anything in it, so you will need to delete the
-contents first.
+Most SFTP servers refuse to remove a directory that is not empty.
+Delete the contents first.
 
 \S{psftp-cmd-mv} The \c{mv} command: move and \i{rename remote files}
 
-To rename a single file on the server, type \c{mv}, then the current
-file name, and then the new file name:
+To rename a single file on the server, type \c{mv}, the current file
+name and the new file name:
 
 \c mv oldfile newname
 
-You can also move the file into a different directory and change the
-name:
+\c{mv} can also move the file into a different directory with a new name:
 
 \c mv oldfile dir/newname
 
-To move one or more files into an existing subdirectory, specify the
-files (using wildcards if desired), and then the destination
-directory:
+To move one or more files into an existing subdirectory, give the
+files (wildcards allowed) and then the destination directory:
 
 \c mv file dir
 \c mv file1 dir1/file2 dir2
 \c mv *.c *.h ..
 
-The \c{rename} and \c{ren} commands work exactly the same way as
-\c{mv}.
+The \c{rename} and \c{ren} commands work exactly like \c{mv}.
 
 \S{psftp-cmd-pling} The \c{!} command: run a \i{local Windows command}
 
-You can run local Windows commands using the \c{!} command. This is
-the only ksftp command that is not subject to the command quoting
-rules given in \k{psftp-quoting}. If any command line begins with
-the \c{!} character, then the rest of the line will be passed
-straight to Windows without further translation.
+The \c{!} command runs local Windows commands. It is the only ksftp
+command not subject to the quoting rules in \k{psftp-quoting}. If a
+command line begins with the \c{!} character, the rest of the line goes
+directly to Windows without further translation.
 
-For example, if you want to move an existing copy of a file out of
-the way before downloading an updated version, you might type:
+For example, to move an existing copy of a file out of the way before
+downloading an updated version:
 
 \c ksftp> !ren myfile.dat myfile.bak
 \c ksftp> get myfile.dat
 
-using the Windows \c{ren} command to rename files on your local PC.
+This uses the Windows \c{ren} command to rename files on the local PC.
 
 \H{psftp-pubkey} Using \i{public key authentication} with ksftp
 
-Like KiTTY++, ksftp can authenticate using a public key instead of a
-password. There are three ways you can do this.
+Like KiTTY++, ksftp can authenticate with a public key instead of a
+password. There are three ways.
 
-Firstly, ksftp can use KiTTY++ saved sessions in place of hostnames.
-So you might do this:
+First: ksftp accepts KiTTY++ saved sessions in place of host names.
+Steps:
 
-\b Run KiTTY++, and create a KiTTY++ saved session (see
-\k{config-saving}) which specifies your private key file (see
-\k{config-ssh-privkey}). You will probably also want to specify a
-username to log in as (see \k{config-username}).
+\b In KiTTY++, create a saved session (\k{config-saving}) that
+specifies the private key file (\k{config-ssh-privkey}). Usually also
+specify a user name to log in as (\k{config-username}).
 
-\b In ksftp, you can now use the name of the session instead of a
-hostname: type \c{ksftp sessionname}, where \c{sessionname} is
-replaced by the name of your saved session.
+\b In ksftp, use the name of the session instead of a host name: type
+\c{ksftp sessionname}, where \c{sessionname} is the name of the saved
+session.
 
-Secondly, you can supply the name of a private key file on the command
-line, with the \c{\-i} option. See \k{using-cmdline-identity} for more
-information.
+Second: give the name of a private key file on the command line with
+the \c{\-i} option. \k{using-cmdline-identity} has details.
 
-Thirdly, ksftp will attempt to authenticate using kageant if kageant
-is running (see \k{pageant}). So you would do this:
+Third: ksftp authenticates with kageant if kageant is running
+(\k{pageant}). Steps:
 
-\b Ensure kageant is running, and has your private key stored in it.
+\b Make sure kageant is running and holds the private key.
 
-\b Specify a user and host name to ksftp as normal. ksftp will
-automatically detect kageant and try to use the keys within it.
+\b Give ksftp a user and host name as normal. ksftp detects kageant
+automatically and tries the keys in it.
 
-For more general information on public-key authentication, see
-\k{pubkey}.
+\k{pubkey} describes public-key authentication in general.

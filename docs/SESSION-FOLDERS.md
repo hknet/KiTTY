@@ -16,15 +16,15 @@ Every session key with its format and default: [SESSION-FILES.md](SESSION-FILES.
 | neither | `Sessions\` beside the exe |
 
 - `kitty.exe` uses the folder store only with `savemode=dir` in its
-  `kitty.ini` (beside the exe, `%APPDATA%\KiTTY\`, or `%KITTY_INI_FILE%` - see
+  `kitty.ini` (beside the exe, `%APPDATA%\KiTTY\` or `%KITTY_INI_FILE%`: see
   [KITTY-INI.md](KITTY-INI.md)). `klink`, `kscp` and `ksftp` from the same
   folder read the same store.
-- kitty.exe creates a missing session folder; the command-line tools do not.
+- kitty.exe creates a missing session folder. The command-line tools do not.
 - **The store's other files follow the session folder.** When its last
   component is not `Sessions` (e.g. `sessions=D:\ops\mysess`), `KiTTYState`,
   `Jumplist`, `PUTTY.RND`, `SshHostKeys\`, `SshHostCAs\`, `Security\`,
   `TermEnvHint\` and `WindowPos\` are inside it. They are never listed as
-  sessions - a tool that regenerates the folder must not delete them.
+  sessions. A tool that regenerates the folder must not delete them.
   `Proxies\`, `Launcher\`, `Backups\`, `Commands\` and `Sessions_Commands\`
   stay in the configuration directory. Details: the help appendix "The folder
   store".
@@ -42,12 +42,12 @@ Sessions\
     └── core%2Fsw01.ktx         the session "core/sw01"
 ```
 
-- One file per session; each directory is a folder level, up to 24 deep.
+- One file per session. Each directory is a folder level, up to 24 deep.
   `Linux\web01` is the file `Linux\web01<suffix>`.
 - **A folder exists through its sessions.** A directory without a session file
   is not shown. To survive deletion of its last session, it needs a `.gitkeep`.
 - **Not listed:** names starting with a dot (`.git`, `.gitkeep`), directory
-  junctions and symbolic links, and files that are not session files.
+  junctions, symbolic links and files that are not session files.
 - **A session file** has a line starting with exactly `HostName` or `Protocol`
   directly followed by `=` or `\`: case-sensitive, no space before the key, no
   BOM.
@@ -55,9 +55,9 @@ Sessions\
 ## File names
 
 **Suffix.** `[KiTTY] fileextension` (Storage & Backup, "Session File
-Extension"; none by default, a dot put in front if missing) ends every session
-file name, e.g. `.ktx`, and is not shown in the list. A file without it is
-listed and gets it on its next save. Do not generate both `web01` and
+Extension") ends every session file name, e.g. `.ktx`. Default: none. A
+missing leading dot is added. The list does not show the suffix. A file
+without it is listed and gets it on its next save. Do not generate both `web01` and
 `web01.ktx`: a save is then refused.
 
 **Escaping, per path component:**
@@ -71,9 +71,9 @@ listed and gets it on its next save. Do not generate both `web01` and
 | everything else (inner spaces, `=`, `#`, `&`, non-ASCII) | as it is |
 
 - Names are in the ANSI code page, not UTF-8. A name that does not fit is
-  shown as a red row requesting a rename; such a folder is not looked into.
-- `%xx` is read in either case, other spellings too (`%20` for a space); such
-  a file is listed under its decoded name and saved in place. Two files
+  shown as a red row requesting a rename. Such a folder is not looked into.
+- `%xx` is read in either case. Other spellings are read too (`%20` for a
+  space). Such a file is listed under its decoded name and saved in place. Two files
   decoding to one session: the second is a red row. Generate exactly the form
   above.
 
@@ -88,19 +88,19 @@ UserName=admin
 
 - One `Key=value` per line, key at the line start, no spaces around `=`
   (they become part of key and value). Keys are case-sensitive. A repeated
-  key: the last value wins, a save keeps one line where the first was. Line
+  key: the last value wins. A save keeps one line where the first was. Line
   order does not matter.
-- LF or CRLF, kept per line; an added line takes the ending of the first line.
+- LF or CRLF, kept per line. An added line takes the ending of the first line.
   No BOM.
 - **Values** use the `%xx` set above without the dot and device-name rules:
-  `\` is `%5C` (`D:%5Ckeys%5Cid.ppk`), a line break `%0A`; `=` and spaces stay.
+  `\` is `%5C` (`D:%5Ckeys%5Cid.ppk`), a line break `%0A`. `=` and spaces stay.
   Non-ASCII in the ANSI code page.
 - Numbers and switches are decimal: `PortNumber=2222`, `AgentFwd=1`.
-- Old KiTTY's `Key\value\` lines are read too - do not generate them.
-- **A save keeps what a tool wrote**: keys of its own, comments, blank lines
-  and line order survive; unchanged lines stay as written (a Git diff shows
-  only changed values); a changed value is rewritten as `Key=value` in place;
-  keys KiTTY++ adds (every setting, `Folder=` among them) go to the end. An
+- Old KiTTY's `Key\value\` lines are read too. Do not generate them.
+- **A save keeps what a tool wrote.** Keys of its own, comments, blank lines
+  and line order survive. Unchanged lines stay as written (a Git diff shows
+  only changed values). A changed value is rewritten as `Key=value` in place.
+  Keys KiTTY++ adds (every setting, `Folder=` among them) go to the end. An
   unchanged password keeps its stored line.
 
 **The keys that matter:**
@@ -116,14 +116,14 @@ UserName=admin
 | `Tags` | session tags, for Manage Sessions and the launcher |
 | `SessionLockdown` | `1`: KiTTY++ refuses to save over this session until the lock is off (not for `Default Settings`) |
 
-**`Folder=` is not needed.** The directory decides the folder; `Folder=` in a
+**`Folder=` is not needed.** The directory decides the folder. `Folder=` in a
 file inside a directory is ignored and corrected on the next save. A top-level
-file with `Folder=Linux` is shown in `Linux` by its bare name - Manage
+file with `Folder=Linux` is shown in `Linux` by its bare name. Manage
 Sessions > Arrange... moves such files into their directory.
 
 **Missing keys** come from the built-in defaults, or with
 `[KiTTY] inheritdefaultsettings=yes` (Storage & Backup, "Inherit Default
-Settings") from the session `Default Settings` - the file
+Settings") from the session `Default Settings`: the file
 `Default Settings<suffix>`, with a real space. A generated session then holds
 only what differs per host.
 
@@ -158,7 +158,7 @@ f	databases
   finds its place.
 - Dot-files are never sessions: `.kittyorder` is not listed.
 
-What Manage Sessions changes. A drop, a rename, a delete and Reset Order
+**What Manage Sessions changes.** A drop, a rename, a delete and Reset Order
 (the folder's right-click menu) EDIT the file: only the lines whose meaning
 changes are touched. Comments, empty lines, the line ends, the BOM and the
 lines of names not in the folder stay byte for byte. A moved item's line
@@ -172,18 +172,18 @@ A row with a stored place carries a pin in Manage Sessions. The
 configuration window, the terminal's Saved Sessions menu, the launcher and
 kageant show the same order.
 
-## When KiTTY++ sees the changes
+## When KiTTY++ reads changes
 
 - Nothing watches the folder. `kitty.exe -load Linux\web01` always reads the
-  file; the configuration window reads the list when it opens; kageant each
-  time its tray menu opens.
+  file. The configuration window reads the list when it opens. kageant reads
+  it each time its tray menu opens.
 - The launcher's tray menu is a copy, rebuilt at its start and by Refresh,
   unless `[Launcher] reload=no`.
 
 ## The registry store
 
-The same session in the registry store (`HKCU\Software\kapper.net\KiTTY`;
-with `[KiTTY] KiClassName=PuTTY`, `HKCU\Software\SimonTatham\PuTTY`):
+The same session in the registry store (`HKCU\Software\kapper.net\KiTTY`, or
+`HKCU\Software\SimonTatham\PuTTY` with `[KiTTY] KiClassName=PuTTY`):
 
 ```
 Windows Registry Editor Version 5.00

@@ -1,4 +1,4 @@
-# KiTTY++ 0.85.1.23 — Known issues & limitations
+# KiTTY++ 0.85.1.23: Known issues and limitations
 
 Known limitations of this release:
 
@@ -21,24 +21,25 @@ Known limitations of this release:
     since KiTTY++ 0.85.1.24: entry "RSA (SHA-1, ssh-rsa)" on the Host keys
     panel`.
   - Fix for one server: in its saved session, move that entry above
-    `-- warn below here --` on the named panel and save. Every other session
-    keeps its lists. Scripts use that session (`klink -batch -load <session>`).
+    `-- warn below here --` on the panel shown in the log line and save.
+    Every other session keeps its lists. Scripts use that session
+    (`klink -batch -load <session>`).
 
 ## Functional limitations
 
 - **Workplace proxy mode lasts as long as the launcher holds it.** Logging
   off, a reboot or ending the launcher ends it, by design. It is per
-  installation (a portable and an installed copy each have their own), open
-  connections keep the proxy they connected through, and the green frame needs
-  Windows 11 - on Windows 10 the title marker `⇄ workplace proxy` shows it.
+  installation: a portable and an installed copy each have their own. Open
+  connections keep the proxy they connected through. The green frame needs
+  Windows 11. On Windows 10 the title marker `⇄ workplace proxy` shows it.
   The arming is protected against other users, not against programs
-  running as you.
+  running as the same user.
 - **A named proxy stores a user name and password, but no key or agent
   settings.** An SSH jump host that needs a specific key still needs a saved
   session for it, with the proxy pointing at that session.
-- **The update check looks at the newest release only**, a beta included, and
-  a release published since the last start is noticed one start later.
-  *Check for updates* in the system menu asks the server at once.
+- **The update check looks at the newest release only**, a beta included. A
+  release published since the last start is noticed one start later.
+  *Check for updates* in the system menu queries the server at once.
 - **far2l shared clipboard:** text travels both ways, pictures are untested.
   far2l gets the Windows clipboard only within 5 seconds of a paste from this
   window. While far2l's key events are on, KiTTY++'s own shortcuts are off
@@ -71,20 +72,21 @@ Known limitations of this release:
   (under GDI, plain Latin text never uses it). A raster primary font switches
   the fallback off. `active=no` does not switch off Windows' own fallback.
 - **The restricted process ACL cannot be undone in a running process.**
-  `restrictacl=yes` also blocks screen readers and keeps an in-place upgrade
-  from reopening your windows. kittygen needs `-restrict-acl` itself.
+  `restrictacl=yes` also blocks screen readers. It also keeps an in-place
+  upgrade from reopening the open windows. kittygen needs `-restrict-acl`
+  itself.
 - **A key on removable media is dropped when the media returns on a different
   drive letter.** Keep keys in memory (a kageant setting) and add the key
   again from the new letter.
 - **First run copies PuTTY's sessions once** (registry mode, no KiTTY++
   sessions yet). PuTTY is not changed.
 - **A bare session name held by several folders does not load**: `-load`
-  ends with an error naming them (exit code 1), a jump host fails.
+  ends with an error that lists them (exit code 1). A jump host fails.
 - **A `%` in a session name is written `%25` in a `kitty://` link.**
 - **The folder store lists only session files** (a `HostName` or `Protocol`
   setting) and never looks at dot-files and dot-folders.
 - **Folder store: classic KiTTY's putty.conf is taken over once** into
-  kitty.ini, and only from beside kitty.exe. Later edits to it have no effect.
+  kitty.ini, only from beside kitty.exe. Later edits to it have no effect.
 - **Session Lockdown does not stop a delete.** A locked session can still be
   deleted, renamed and moved. The lock blocks saving its settings only.
 - **Host-key files are renamed when `hostkeyextension` is set or changed.**
@@ -128,8 +130,8 @@ Known limitations of this release:
 - **The mid-session Change Settings list does not navigate folders.**
 - **Inline SSH security prompts are not available during a rekey**: the
   connection is closed instead.
-- **Search keeps the first 1,000,000 hits.** The counter counts on, but
-  hits after those are not marked, Up and Down do not reach them, and the
+- **Search keeps the first 1,000,000 hits.** The counter counts on. Hits
+  after those are not marked. Up and Down do not reach them. The
   last-hit key (Ctrl+Shift+Enter, Ctrl+Shift+F3) goes to the last hit kept.
 - **Re-wrap on resize is untested with fish.** That the prompt is not drawn
   twice after a resize is measured with bash 5.3 and zsh only.
@@ -138,7 +140,7 @@ Known limitations of this release:
   PuTTY or a KiTTY++ with Inherit off gets built-in defaults for the
   missing keys, not Default Settings.
 - **Under `readonly=yes` no host key is stored**: a new host key is
-  accepted for one connection, and the question comes back on the next.
+  accepted for one connection. The prompt comes back on the next.
 - **The script bridge is not RuTTY's AutoHotkey interface.** Scripts written
   for RuTTY or classic KiTTY need changes. The messages have other `dwData`
   values (5 to 8). Each one starts with the script bridge key. A program
@@ -156,7 +158,7 @@ Known limitations of this release:
 
 - **The record texts are English only.** A Windows Event Forwarding
   collector with another display language needs
-  `<Locale Language="en-US"/>` in its subscription; without it the records
+  `<Locale Language="en-US"/>` in its subscription. Without it the records
   arrive with their fields but no text.
 - **Without the system MSI the records go to the Application log, without
   their text**: no source is registered. Fields and the writer's account
@@ -164,7 +166,7 @@ Known limitations of this release:
 - **After uninstalling the system MSI, restart Windows.** Until then the
   Event Log service sends KiTTY++ records to the removed logs, not to the
   Application log. Restarting only the Event Log service is no substitute.
-- **Forwarding in a workgroup is collector-initiated Pull only**, and needs
+- **Forwarding in a workgroup is collector-initiated Pull only.** It needs
   WinRM's compatibility listener on port 80 on the source. Push needs a
   domain. Source-initiated forwarding in a domain is untested. Source and
   collector must be two machines.
@@ -183,14 +185,14 @@ Known limitations of this release:
 
 - **A Windows Hello protected key opens only with Windows Hello or its
   recovery door.** Keep the printed secret or the recovery code away from the
-  machine, and back up the `.hello` file together with the `.ppk`. pscp,
+  machine. Back up the `.hello` file together with the `.ppk`. pscp,
   psftp and WinSCP cannot open such a key: load it in kageant once.
 - **The agent-identity check works only in signed builds.** A self-built,
   unsigned KiTTY skips it.
 - **Stored passwords are DPAPI-encrypted**: safe against offline and
-  cross-user theft, not against malware running as you, and they do not move
-  to another PC. A portable master-password store moves with its `Security`
-  folder; one set to "Use DPAPI (this PC only)"
+  cross-user theft, not against malware running as the same user. They do
+  not move to another PC. A portable master-password store moves with its
+  `Security` folder. One set to "Use DPAPI (this PC only)"
   (`PortablePasswordProtection=dpapi`) does not: another PC that shares the
   session folder cannot read those passwords. **A forgotten master password
   cannot be recovered.**
@@ -201,7 +203,7 @@ Known limitations of this release:
   started.
 - **kageant lock:** `ssh-add -x` does not survive a restart of kageant.
 - **kageant's key-file check stops a swapped file, not a program running as
-  you**: the stored fingerprint is plain text.
+  the same user**: the stored fingerprint is plain text.
 - **A damaged `kageant-rules.dat` refuses every key** until new destination
   rules are saved.
 - **A session-bind signed with SHA-1 is refused** (`ssh-rsa` from an RSA
@@ -224,23 +226,24 @@ Known limitations of this release:
 - **The AI agent pages are experimental**
   ([docs/AGENTIC-USE.md](docs/AGENTIC-USE.md),
   [docs/AGENTS-GUIDE.md](docs/AGENTS-GUIDE.md)) and will change.
-- **PPK version 1 key files still log in**, with a notice; a coming release
+- **PPK version 1 key files still log in**, with a notice. A coming release
   refuses them. Convert with kittygen.
 
 ## Packaging / cosmetic
 
 - **Dark mode needs Windows 10 1809 or newer.** Session colours are per
   session and stay as set.
-- **Antivirus & UPX:** the standard ZIP holds plain signed executables. The
+- **Antivirus and UPX:** the standard ZIP holds plain signed executables. The
   `-upx.zip` and the installers carry UPX-compressed ones, which some
-  antivirus tools object to - take the standard ZIP then.
+  antivirus tools object to. Take the standard ZIP then.
 - **Version string:** binaries report `0.85.1.23-beta @ 2026-11-30`.
 - **The configuration box's Exit button has no Alt key.** Esc works.
 - **Script with `kittygen-cli.exe`, not `kittygen.exe`**: the window version
   reports an unknown switch in a dialog and waits for OK.
 - **Embedded in mRemoteNG**, dragging the pane's height can make the terminal
   wobble a few pixels until released.
-- **Silent (`/qn`) installs close and reopen your windows.** Under a machine
-  account they close without reopening (`MSIDISABLERMRESTART=1` forces that).
+- **Silent (`/qn`) installs close and reopen the user's windows.** Under a
+  machine account they close without reopening (`MSIDISABLERMRESTART=1`
+  forces that).
 - **Registry backups are UTF-16 `.reg` files** an older KiTTY cannot load.
   `reg import <file>.sav` restores them.

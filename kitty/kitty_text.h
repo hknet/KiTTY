@@ -4734,7 +4734,7 @@
  * ("Rejected host key certificate: ..."), and the certificate's info text
  * (kittygen's "Certificate info...", kittygen-cli cert-info, the host key
  * box) where its names would be */
-#define KT_CERT_NO_HOST_NAMES_REFUSED                "Certificate holds no host names: KiTTY++, like OpenSSH 10.3, " \
+#define KT_CERT_NO_HOST_NAMES_REFUSED                "Certificate holds no host names: KiTTY++, like OpenSSH 10.3 and later, " \
         "accepts it for no host (\"Accept certificates without names\" is off for its CA)"
 #define KT_CERT_INFO_WARNING_KEY                     "Warning"
 /* ssh/common.c, the host key prompt: a host certificate from a TRUSTED CA
@@ -4742,15 +4742,15 @@
  * reads "signed by a different certification authority") */
 #define KT_CERT_PROMPT_NAMELESS_FMT                  "which was signed by \"%s\", a certification authority %s " \
         "trusts for this server, but holds no server name. %s refuses such certificates, as " \
-        "OpenSSH 10.3 does, unless the authority's entry allows them: Application > Security > " \
+        "OpenSSH 10.3 and later do, unless the authority's entry allows them: Application > Security > " \
         "Certificate Authorities, \"Accept certificates without names (any host in Valid " \
         "hosts)\"."
 #define KT_CERT_PROMPT_NAMELESS_MEANS                "This means that either the server's administrator " \
         "issued a certificate without the server's name, or you have actually connected to " \
         "another computer pretending to be the server."
-#define KT_CERT_INFO_NO_HOST_NAMES                   "No host names: KiTTY++, like OpenSSH 10.3, accepts this certificate " \
+#define KT_CERT_INFO_NO_HOST_NAMES                   "No host names: KiTTY++, like OpenSSH 10.3 and later, accepts this certificate " \
         "for no host. A stolen copy would let a server pose as any host."
-#define KT_CERT_INFO_NO_USER_NAMES                   "No user names: OpenSSH 10.3 accepts this certificate for no user."
+#define KT_CERT_INFO_NO_USER_NAMES                   "No user names: OpenSSH 10.3 and later accept this certificate for no user."
 /* ssh/ca-config.c: a CA record's exception, off by default, the warning
  * line under it */
 #define KT_CA_NAMELESS_CHECKBOX                      "Accept certificates without names (any host in Valid hosts)"

@@ -457,7 +457,7 @@ SAVE_CUSTOM = {
     'protocol': [('Protocol', 'word', '@PROTOCOLS@')],
     'ping_interval': [('PingInterval', 'int', 'number, minutes'),
                       ('PingIntervalSecs', 'int',
-                       'number, seconds; added to `PingInterval`')],
+                       'number, seconds, added to `PingInterval`')],
     'ssh_cipherlist': [('Cipher', 'list', '@ciphernames@')],
     'ssh_maclist': [('MAC', 'list', '@macnames@')],
     'ssh_kexlist': [('KEX', 'list', '@kexnames@')],
@@ -480,7 +480,7 @@ SAVE_CUSTOM = {
     'bellovl_t': [('BellOverloadT', 'int', 'number, milliseconds')],
     'bellovl_s': [('BellOverloadS', 'int', 'number, milliseconds')],
     'colours': [('Colour0 ... Colour@NCOLOURS@', 'rgb',
-                 '`R,G,B`, each 0-255; one key per colour')],
+                 '`R,G,B`, each 0-255, one key per colour')],
     'wordness': [('Wordness0, Wordness32 ... Wordness224', 'list',
                   '32 comma-separated character classes each, '
                   'for characters 0-31, 32-63 ...')],
@@ -683,13 +683,13 @@ def keys(root, strict=True):
                                                     key=lambda kv: kv[1][0]):
                 pairs.append((stored, labels.get(internal) or humane(cname)))
             values = [p[0] for p in pairs]
-            fmt = '; '.join('`%d` %s' % p for p in pairs)
+            fmt = ', '.join('`%d` %s' % p for p in pairs)
             d = resolve_int(default, consts) if default else None
             default = str(mapping[d][0]) if d in mapping else default
         elif o['type'] == 'INT' and labels:
             kind = 'enum'
             values = sorted(labels)
-            fmt = '; '.join('`%d` %s' % (v, labels[v]) for v in values)
+            fmt = ', '.join('`%d` %s' % (v, labels[v]) for v in values)
             d = resolve_int(default, consts) if default else None
             default = str(d) if d is not None else default
         elif o['type'] == 'INT':
@@ -730,7 +730,7 @@ def keys(root, strict=True):
             if m and m.group(1) in tables:
                 fmt = ('comma-separated, in order of preference, from the words: ' +
                        code_list(tables[m.group(1)]) +
-                       ('; `WARN` marks the warning threshold'
+                       ('. `WARN` marks the warning threshold'
                         if m.group(1) != 'gsslibkeywords' else ''))
             for a, b in subst.items():
                 fmt = fmt.replace(a, b)
@@ -811,7 +811,7 @@ def render(root):
       'Generated from the source at build time.')
     w('')
     w('- **Values** in a session file are decimal text for numbers and '
-      'switches; text and paths use the `%xx` escaping of '
+      'switches. Text and paths use the `%xx` escaping of '
       '[SESSION-FOLDERS.md](SESSION-FOLDERS.md#file-content) (`%25` for `%`, '
       '`%5C` for `\\`). In the registry, text is `REG_SZ`, numbers and '
       'switches `REG_DWORD`.')
@@ -823,7 +823,7 @@ def render(root):
       '`Default Settings` instead.')
     w('- **What it does** is the line for the key in '
       '`tools/session-key-descriptions.txt` where it has one, else the '
-      'first sentence of the help topic of the key\'s control; `-` where '
+      'first sentence of the help topic of the key\'s control. `-` where '
       'neither exists.')
     w('')
     w('## Changed since %s' % version)

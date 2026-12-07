@@ -875,8 +875,9 @@ def hand_lists(table):
     m = re.search(r"\\k\{kitty-eventids\}\.\n(.*?)\nRefusals, failures", text, re.S)
     body = None
     if m:
-        # each paragraph without its "\b 200-299 - " block heading
-        body = re.sub(r"^\\b \d+(?:-\d+)? - ", "", m.group(1), flags=re.M)
+        # each paragraph without its "\b 200-299: " block heading (" - "
+        # before the 12-07 wording rewrite)
+        body = re.sub(r"^\\b \d+(?:-\d+)?(?::| -) ", "", m.group(1), flags=re.M)
     lists.append(("doc/kitty-config.but", body, ids - agent))
     text = PAGEANTDOC.read_text(encoding="utf-8").replace("\r\n", "\n")
     m = re.search(r"^(100 sign, .*?)\n\n", text, re.M | re.S)

@@ -44,20 +44,20 @@
 \IM{different usernames}{changes of username} login names, different
 \IM{different usernames}{changes of username} account names, different
 
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} differences between
-SSH, Telnet, Rlogin, and SUPDUP
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} protocols,
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} differences between
+SSH, Telnet, Rlogin and SUPDUP
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} protocols,
 differences between
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} SSH, differences
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} SSH, differences
 from other protocols
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} Telnet, differences
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} Telnet, differences
 from other protocols
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} Rlogin, differences
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} Rlogin, differences
 from other protocols
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} SUPDUP, differences
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} SUPDUP, differences
 from other protocols
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} selecting a protocol
-\IM{differences between SSH, Telnet, Rlogin, and SUPDUP} choosing a protocol
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} selecting a protocol
+\IM{differences between SSH, Telnet, Rlogin and SUPDUP} choosing a protocol
 
 \IM{MUD}{MUDs} MUDs
 
@@ -268,7 +268,7 @@ saved sessions from
 \IM{\-noagent} \c{\-noagent} command-line option
 \IM{\-nc} \c{\-nc} command-line option
 \IM{\-restrict\-acl} \c{\-restrict\-acl} command-line option
-\IM{\-restrict\-kitty\-acl} \c{\-restrict\-kitty\-acl} kageant command-line option
+\IM{\-restrict\-putty\-acl} \c{\-restrict\-putty\-acl} kageant command-line option
 \IM{\-loghost} \c{\-loghost} command-line option
 \IM{\-hostkey} \c{\-hostkey} command-line option
 \IM{\-sessionlog} \c{\-sessionlog} command-line option

@@ -1,263 +1,245 @@
 \A{privacy} KiTTY++ privacy considerations
 
-This appendix lists the implications of using KiTTY++ for your privacy
-and personal data.
+This appendix lists the effects of KiTTY++ on the user's privacy and
+personal data.
 
-The short summary: KiTTY++ never \q{phones home} to us, the developers;
-the only connection apart from your sessions is the optional update
-check to GitHub (\k{privacy-updatecheck}).
-It does store data on your own computer, and it does transmit data
-over the network, but in both cases, only as necessary to do its job.
-In particular, data is only transmitted over the network to the server
-you told KiTTY++ to connect to.
+Summary: KiTTY++ never \q{phones home} to its developers. The only
+connection apart from the user's sessions is the optional update check
+to GitHub (\k{privacy-updatecheck}). KiTTY++ stores data on the local
+computer and transmits data over the network, in both cases only as
+far as its job requires. Over the network, data goes only to the
+server that the user configured KiTTY++ to connect to.
 
-But if you're concerned about exactly \e{what} information is stored
-or transmitted, then here's a more detailed description.
+The sections below describe in detail \e{what} information is stored
+or transmitted.
 
 \H{privacy-local}Information that KiTTY++ stores locally
 
-When you use KiTTY++, it stores a small amount of information on your
-computer, necessary for doing its own job. This information is stored
-in the user account of the user who runs KiTTY++, so it is under your
-control: you can view it, change it, or delete it.
+KiTTY++ stores a small amount of information on the local computer,
+as far as its job requires. This information is stored in the account
+of the user who runs KiTTY++. The user controls it: it can be viewed,
+changed or deleted.
 
-If you need to delete all of this data, you can use the \c{\-cleanup}
-command-line option, as described in \k{using-cleanup}.
+To delete all of this data, use the \c{\-cleanup} command-line option
+(\k{using-cleanup}).
 
-KiTTY++ does not transmit your saved session data to any other site.
-However, you may need to be aware of the fact that it is stored on
-\e{your} computer. (For example, somebody else accessing your computer
-might be able to find a list of sites you have connected to, if you
-have saved details of them.)
+KiTTY++ does not transmit saved session data to any other site. The
+data is still stored on the local computer. (For example, another
+person with access to the computer might find a list of sites the user
+connected to, if details of them were saved.)
 
 \S{privacy-hostkeys} Host key cache
 
-If you use the SSH protocol, then KiTTY++ stores a list of the SSH
-servers you have connected to, together with their host keys.
+For the SSH protocol, KiTTY++ stores a list of the SSH servers the
+user has connected to, together with their host keys.
 
-This is known as the \q{host key cache}. It is used to detect network
-attacks, by notifying you if a server you've connected to before
-doesn't look like the same one you thought it was. (See \k{gs-hostkey}
-for a basic introduction to host keys.)
+This is the \q{host key cache}. It detects network attacks: KiTTY++
+warns when a server connected to before does not look like the same
+server. (\k{gs-hostkey} introduces host keys.)
 
-The host key cache is optional. An entry is only saved in the host key
-cache if you select the \q{Accept} action at one of the KiTTY++ suite's
-host key verification prompts. So if you want to make an SSH
-connection without KiTTY++ saving any trace of where you connected to,
-you can press \q{Connect Once} instead of \q{Accept}, which does not
-store the host key in the cache.
+The host key cache is optional. An entry is saved in the host key
+cache only when the user selects the \q{Accept} action at a host key verification prompt of the KiTTY++ suite, or without a prompt for an unknown key when \e{Accept new host keys}, \c{\-accept\-new} or \c{autostoresshkey=yes} is on. To make an SSH
+connection without KiTTY++ saving any trace of the destination, press
+\q{Connect Once} instead of \q{Accept}. It does not store the host key
+in the cache.
 
-However, if you do this, KiTTY++ can't automatically detect the host key
-changing in the future, so you should check the key fingerprint
-yourself every time you connect. \s{This is vitally important.} If you
-don't let KiTTY++ cache host keys \e{and} don't check them yourself,
-then it becomes easy for an attacker to interpose a listener between
-you and the server you're connecting to. The entire cryptographic
-system of SSH depends on making sure the host key is right.
+In that case KiTTY++ cannot detect a later change of the host key. The
+user must check the key fingerprint at every connection. \s{This is
+vitally important.} Without the cache \e{and} without manual checks,
+an attacker can easily interpose a listener between the client and the
+server. The entire cryptographic system of SSH depends on a correct
+host key.
 
-The host key cache is only used by SSH. No other protocol supported
-by KiTTY++ has any analogue of it.
+Only SSH uses the host key cache. No other protocol supported by
+KiTTY++ has an equivalent.
 
 \S{privacy-savedsessions} Saved sessions
 
-After you set up KiTTY++'s configuration for a particular network
-connection, you can choose to save it as a \q{saved session}, so that
-you can make the same connection again later without having to
-re-enter all the details.
+The KiTTY++ configuration for a network connection can be saved as a
+\q{saved session}. The same connection can then be made again later
+without entering all the details again.
 
-KiTTY++ will not do this unless you use the \q{Save} button in its
-configuration box. It never saves session configuration automatically.
+KiTTY++ saves a session only on a user action, such as the \q{Save} button in its configuration box or \q{Save as New Session...} in the System menu. It never saves session configuration
+automatically.
 
-So if you want to make an SSH connection without leaving any trace of
-where you connected to, you should not make a saved session for that
-connection. Instead, re-enter the details by hand every time you do
-it.
+To make an SSH connection without leaving any trace of the
+destination, do not make a saved session for that connection. Enter
+the details by hand every time instead.
 
 \S{privacy-jumplist} Jump list
 
-On Windows, the operating system provides a feature called a \q{jump
-list}. This is a menu that pops up from an application's icon in the
-Windows taskbar, and the application can configure entries that appear
-in it. Applications typically include menu items to re-launch recently
-used documents or configurations.
+Windows provides a \q{jump list}: a menu that pops up from an
+application's icon in the Windows taskbar. The application configures
+the entries in it. Applications typically add items to re-launch
+recently used documents or configurations.
 
-KiTTY++ updates its jump list whenever a saved session is loaded, either
-to launch it immediately or to load it within the configuration dialog
-box. So if you have a collection of saved sessions, the jump list will
-contain a record of which ones you have recently used.
+KiTTY++ updates its jump list whenever a saved session is loaded,
+either to launch it immediately or to load it into the configuration
+box. With a collection of saved sessions, the jump list therefore
+records which of them were used recently.
 
-An exception is that saved sessions are not included in the jump list
-if they are not \q{launchable}, meaning that they actually specify a
-host name or serial port to connect to. A non-launchable session can
-specify all the other configuration details (such as fonts, window
-size, keyboard setup, SSH features, etc), but leave out the hostname.
+Exception: saved sessions that are not \q{launchable} are not included
+in the jump list. A launchable session specifies a host name or serial
+port to connect to. A non-launchable session can specify all other
+configuration details (fonts, window size, keyboard setup, SSH features
+etc.) but leaves out the host name.
 
-If you want to avoid leaving any evidence of having made a particular
-connection, then make the connection without creating a launchable
-saved session for it: either make no saved session at all, or create a
-non-launchable one which sets up every detail \e{except} the
-destination host name. Then it won't appear in the jump list.
+To leave no evidence of a particular connection, make the connection
+without a launchable saved session for it. Either make no saved session
+at all, or create a non-launchable one that sets every detail
+\e{except} the destination host name. The connection then does not
+appear in the jump list.
 
-(The saved session itself would also be evidence, of course, as
-discussed in the previous section.)
+(The saved session itself is also evidence, as described in the
+previous section.)
 
 \S{privacy-logfiles} Log files
 
-KiTTY++ can be configured to save a log file of your entire session to
-the computer you run it on. By default it does not do so: the content
-of your session is not saved.
+KiTTY++ can be configured to save a log file of the entire session on
+the computer it runs on. By default it does not: the content of the
+session is not saved.
 
-See \k{config-logging} for details of the logging features. Some
-logging modes store only output sent by the server and printed in
-KiTTY++'s terminal window. Other more thorough modes also store your
-input that KiTTY++ sends \e{to} the server.
+\k{config-logging} describes the logging features. Some logging modes
+store only output sent by the server and printed in the KiTTY++
+terminal window. More thorough modes also store the user's input that
+KiTTY++ sends \e{to} the server.
 
-If the logging feature is enabled, then by default, KiTTY++ will avoid
-saving data in the log file that it knows to be sensitive, such as
-passwords. However, it cannot reliably identify \e{all} passwords. If
-you use a password for your initial login to an SSH server, KiTTY++
-knows that is a password, and will omit it from the log file. But if
-after login you type a password into an application on the server,
-then KiTTY++ will not know that \e{that} is a password, so it will
-appear in the log file, if KiTTY++ is writing a type that includes
-keyboard input.
+With logging enabled, KiTTY++ by default leaves out data it knows to
+be sensitive, such as passwords. It cannot reliably identify \e{all}
+passwords. A password for the initial login to an SSH server is known
+to KiTTY++ as a password and is left out of the log file. A password
+typed after login into an application on the server is not known to
+KiTTY++ as a password. It appears in the log file if KiTTY++ writes a
+log type that includes keyboard input.
 
 KiTTY++ can also be configured to include all passwords in its log
-files, even the ones it would normally leave out. This is intended for
-debugging purposes, for example if a server is refusing your password
-and you need to check whether the password is being sent correctly. We
-do not recommend enabling this option routinely.
+files, even those it normally leaves out. This is meant for debugging,
+for example when a server refuses a password and the user needs to check whether the password is sent correctly. The development
+team does not recommend enabling this option routinely.
 
 \S{privacy-randomseed} Random seed file
 
 KiTTY++ stores a small file of random bytes under the name
-\cq{putty.rnd}, which is reloaded the next time it is run and used to
-seed its random number generator. These bytes are meaningless and
-random, and do not contain an encrypted version of anything.
+\cq{putty.rnd}. It is reloaded at the next start and seeds the random
+number generator. These bytes are meaningless random data. They do not
+contain an encrypted version of anything.
 
 \H{privacy-network} Sending information over the network
 
 KiTTY++ is a communications tool. Its \e{purpose} is to connect to
-another computer, over a network or a serial port, and send
-information. However it only makes the network connections that its
-configuration instructs it to.
+another computer over a network or a serial port and to send
+information. It makes only the network connections that its
+configuration requests.
 
 \S{privacy-nophonehome} KiTTY++ only connects to the specified destination host
 
-No KiTTY++ tool will \q{phone home} to any site under the control of us
-(the development team), or to any other site apart from the
-destination host or proxy host in its configuration, and GitHub for
-the update check (\k{privacy-updatecheck}), and any DNS server that is
-needed to look up the IP addresses corresponding to those host names.
+No KiTTY++ tool \q{phones home} to any site controlled by the
+development team. No KiTTY++ tool connects to any site other than
+these:
 
-No information about your network sessions, and no information from
-the computer you run KiTTY++ on, is collected or recorded by the KiTTY++
-developers.
+\b the destination host or proxy host in its configuration
 
-Information you provide to KiTTY++ (via keyboard input, the command
-line, or files loaded by the file transfer tools) is sent to the
-server that KiTTY++'s configuration instructs it to connect to. It is not
-sent anywhere else.
+\b GitHub, for the update check (\k{privacy-updatecheck})
+
+\b any DNS server needed to look up the IP addresses of those host
+names.
+
+The KiTTY++ developers collect or record no information about the
+user's network sessions and no information from the computer that runs
+KiTTY++.
+
+Information given to KiTTY++ (by keyboard input, on the command line,
+or in files loaded by the file transfer tools) is sent to the server
+that the KiTTY++ configuration specifies. It is not sent anywhere else.
 
 \S{privacy-updatecheck} Update check
 
-With \q{Check for updates of KiTTY++} on (Application > Updates;
-\c{[KiTTY] checkupdate} in \c{kitty.ini}; default on), kitty.exe and the
-launcher query GitHub for the newest KiTTY++ release: kitty.exe when a
-session starts, the launcher at its start and every 24 hours. The
-request is an HTTPS GET of
+With \q{Check for updates of KiTTY++} on (Application > Updates, or \c{[KiTTY] checkupdate} in \c{kitty.ini}, default on), kitty.exe and
+the launcher query GitHub for the newest KiTTY++ release: kitty.exe
+when a session starts, the launcher at its start and every 24 hours.
+The request is an HTTPS GET of
 \c{https://api.github.com/repos/hknet/KiTTY/releases?per_page=1} with the
 user agent \c{KiTTY-UpdateCheck}, through the system proxy settings.
-GitHub sees your IP address and the time; nothing about your sessions or
-your computer is sent. If a newer release exists, KiTTY++ offers it, and
-the installer is downloaded from GitHub only after you press
-\q{Update}. kageant and the command-line tools never connect. To stop
-it, turn the option off or set \c{checkupdate=no}.
+GitHub sees the user's IP address and the time. Nothing about the
+sessions or the computer is sent. If a newer release exists, KiTTY++
+offers it. The installer is downloaded from GitHub only after the user
+presses \q{Update}. kageant and the command-line tools never connect.
+To stop the check, turn the option off or set \c{checkupdate=no}.
 
 \S{privacy-whatdata} What data is sent to the destination host
 
-When you log in to a server, KiTTY++ will send your username. If you use
-a password to authenticate to the server, KiTTY++ will send it that
-password as well.
+At login KiTTY++ sends the user name. With password authentication
+KiTTY++ also sends the password.
 
-(Therefore, the server learns what your password is during login.
-This means that if you use the same password on two servers, the
-administrator of one could find out your password and log in to your
-account on the other.)
+(The server therefore learns the password during login. If the same
+password is used on two servers, the administrator of one can learn
+the password and log in to the user's account on the other.)
 
-If you use an SSH private key to authenticate, KiTTY++ will send the
-\e{public} key, but not the private key. If you typed a passphrase to
-decrypt the private key, KiTTY++ will not send the passphrase either.
+With an SSH private key, KiTTY++ sends the \e{public} key, not the
+private key. KiTTY++ does not send the passphrase that decrypts the
+private key either.
 
-(Therefore, it is safer to use the same \e{public key} to authenticate
-to two SSH servers. Neither server gains the ability to impersonate
-you to the other server. However, if the server maintainers talked to
-each other, they would at least be able to find out that your accounts
-on the two machines were owned by the same person, if they didn't
-already know.)
+(It is therefore safer to use the same \e{public key} for two SSH
+servers. Neither server gains the ability to impersonate the user to
+the other server. If the two server administrators compare notes, they
+can at least learn that the accounts on the two machines belong to the
+same person.)
 
 When KiTTY++ prompts for a private key passphrase, a small copy of the
-KiTTY++ icon appears to the left of the prompt, to indicate that the
-prompt was genuinely from KiTTY++. (We call this a \q{trust sigil}.)
-That icon never appears next to text sent from the server. So if a
-server tries to mimic that prompt to trick you into telling it your
-private key passphrase, it won't be able to fake that trust sigil, and
-you can tell the difference.
+KiTTY++ icon appears to the left of the prompt. It shows that the
+prompt really comes from KiTTY++. (This is the \q{trust sigil}.)
+The icon never appears next to text sent from the server. A server
+that mimics the prompt to obtain the private key passphrase cannot
+fake the trust sigil. The difference is visible.
 
-If you're running kageant, and you haven't configured a specific
-public key to authenticate to this server, then KiTTY++ will try all the
-keys in kageant one after the other, sending each public key to the
-server to see if it's acceptable. This can lead to the server finding
-out about other public keys you own. However, if you configure KiTTY++
-to use a specific public key, then it will ignore all the other keys
-in kageant.
+With kageant running and no specific public key configured for the
+server, KiTTY++ tries all the keys in kageant one after the other. It
+sends each public key to the server to check whether it is accepted.
+The server can thus learn about other public keys of the user. With a
+specific public key configured, KiTTY++ ignores all other keys in
+kageant.
 
-Once you have logged in, keystrokes you type in the KiTTY++ terminal
-window, and data you paste in with the mouse, are sent to the
-destination host. That is KiTTY++'s primary job.
+After login, keystrokes typed in the KiTTY++ terminal window and data
+pasted with the mouse are sent to the destination host. That is the
+primary job of KiTTY++.
 
-The server can request KiTTY++ to send details of mouse movements in the
-terminal window, in order to implement mouse-controlled user
-interfaces on the server. If you consider this to be a privacy
-intrusion, you can turn off that terminal feature in the Features
-configuration panel (\q{Disable xterm-style mouse reporting}, as
-described in \k{config-features-mouse}).
+The server can request KiTTY++ to send mouse movements in the terminal
+window, for mouse-controlled user interfaces on the server. To prevent
+this, turn off the terminal feature in the Features configuration
+panel (\q{Disable xterm-style mouse reporting}, \k{config-features-mouse}).
 
 \H{privacy-config} Configuration
 
-The operation of a KiTTY++ network tool is controlled by its
-configuration. This configuration is obtained from:
+The configuration of a KiTTY++ network tool controls its operation. The
+configuration comes from:
 
 \b the command line used to run the tool
 
-\b settings configured in the GUI before opening a network session
+\b settings made in the GUI before opening a network session
 
 \b optionally, the contents of a saved session, if the command line
-or a GUI action instructed KiTTY++ to load one
+or a GUI action loads one
 
-\b the special saved session called \q{Default Settings}, which
-applies if no other saved session is loaded
+\b the special saved session \q{Default Settings}, which applies if no
+other saved session is loaded
 
 \b defaults built in to KiTTY++ itself.
 
-The defaults built in to KiTTY++ do not instruct it to save log files, or
-specify the name of any network site to connect to.
+The defaults built in to KiTTY++ save no log files and specify no
+network site to connect to.
 
-However, if KiTTY++ has been installed for you by somebody else, such as
-an organisation, then that organisation may have provided their own
-default configuration. In that situation you may wish to check that
-the defaults they have set are compatible with your privacy needs. For
-example, an organisation providing your KiTTY++ configuration might
-configure KiTTY++ to save log files of your sessions, even though
-KiTTY++'s own default is not to do so.
+If somebody else, such as an organisation, installed KiTTY++ for the user, that organisation may have set its own default
+configuration. In that case, check that these defaults meet the user's
+privacy needs. For example, an organisation can configure KiTTY++ to
+save log files of all sessions, although the KiTTY++ default is not to.
 
 \H{privacy-modified} Modified versions of KiTTY++
 
-KiTTY++ is free software. Its source code is available, so anyone can
-make a modified version of it. The modified version can behave
-differently from the original in any way it likes.
+KiTTY++ is free software. Its source code is available. Anyone can make
+a modified version of it. A modified version can behave differently
+from the original in any way.
 
-This list of privacy considerations only applies to the original
-version of KiTTY++, as distributed by its development team. We cannot
-make any promises about the behaviour of modified versions distributed
+These privacy considerations apply only to the original version of
+KiTTY++, as distributed by its development team. The development team
+makes no promises about the behaviour of modified versions distributed
 by other people.

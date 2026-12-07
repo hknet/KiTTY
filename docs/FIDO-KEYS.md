@@ -5,10 +5,10 @@ device and cannot be copied. Every login needs the device plugged in and a
 touch. A PIN-protected key also needs the PIN.
 
 KiTTY++ uses these keys through **kageant**: kageant holds the key. For each
-login it sends the signing request to the device through Windows. kitty.exe, klink, kscp and
-ksftp take the key from kageant like any other agent key.
+login it sends the signing request to the device through Windows.
+kitty.exe, klink, kscp and ksftp take the key from kageant like any other agent key.
 
-## What you need
+## Requirements
 
 - **Windows 10 1903 or later.** kageant reaches the device through Windows'
   security-key support (webauthn.dll). Older Windows refuses to add the key.
@@ -17,7 +17,7 @@ ksftp take the key from kageant like any other agent key.
   `ecdsa-sk`.
 - **OpenSSH 8.2 or later on the server.** Older servers do not know the key
   types `sk-ssh-ed25519@openssh.com` and `sk-ecdsa-sha2-nistp256@openssh.com`.
-- Only for OpenSSH's own tools on your PC (`ssh-keygen`, `ssh-add`):
+- Only for OpenSSH's own tools on the client PC (`ssh-keygen`, `ssh-add`):
   **OpenSSH for Windows 8.9 or later**. Check with `ssh -V`. The OpenSSH
   built into Windows 10 (8.1) is too old: install a newer one from
   github.com/PowerShell/Win32-OpenSSH. kittygen and kageant need none.
@@ -74,7 +74,7 @@ The result is two files in `%USERPROFILE%\.ssh`:
 | `id_ed25519_sk` | the key file: the public key and a key handle that identifies which of the device's keys to use. It holds **no secret**. |
 | `id_ed25519_sk.pub` | the public key, one line, for the server's `authorized_keys` |
 
-Options worth knowing:
+Options:
 
 - `-f <file>`: the key file's name, for example
   `-f %USERPROFILE%\.ssh\id_yubikey` (in PowerShell
@@ -87,7 +87,7 @@ Options worth knowing:
   touch.
 - `-t ecdsa-sk` instead of `-t ed25519-sk`: for a device without Ed25519.
 
-### Passphrase or PIN?
+### Passphrase or PIN
 
 The key file holds no secret: a copy of it is useless without the device. A
 passphrase only matters when someone has the file AND the device. The
@@ -125,8 +125,8 @@ verify-required sk-ssh-ed25519@openssh.com AAAA... you@yourpc
 
 kageant reads the key file itself: in its key list, **Add Key** and pick
 the PPK from kittygen, or `id_ed25519_sk` from ssh-keygen (the file without
-`.pub`). kageant prompts for a passphrase on the file as for any key file. With **Load remembered keys at startup** on (tray
-menu), kageant loads the key again at its next start.
+`.pub`). kageant prompts for a passphrase on the file as for any key file.
+With **Load remembered keys at startup** on (tray menu), kageant loads the key again at its next start.
 
 On the command line: `kageant.exe %USERPROFILE%\.ssh\id_ed25519_sk`.
 
@@ -147,7 +147,7 @@ ssh-add -l
 `ssh-add -l` lists the key with `(ED25519-SK)`. kageant's key list shows it
 as *Ed25519 security key* (or *NIST p256 security key*).
 
-⚠️ Without `SSH_AUTH_SOCK`, ssh-add talks to the Windows ssh-agent service,
+**Caution:** without `SSH_AUTH_SOCK`, ssh-add talks to the Windows ssh-agent service,
 not to kageant. Check it with `$env:SSH_AUTH_SOCK`: it shows
 `\\.\pipe\pageant.<user>.<hash>`.
 
@@ -177,8 +177,8 @@ session's key file to the key's `.pub` (above) to get one prompt only.
 
 ## How to use the key on another PC
 
-The secret stays on the device. The key file only identifies which of
-the device's keys to use. To log in from another PC you need both: the device and a
+The secret stays on the device. The key file only identifies which of the
+device's keys to use. A login from another PC needs both: the device and a
 copy of the key file.
 
 1. Copy the key file to the other PC: the PPK from kittygen, or
@@ -197,7 +197,7 @@ for every PC.
 Without the key file the device alone cannot log in: kageant cannot read
 keys from the device yet (resident keys, below).
 
-## When a login fails
+## Troubleshooting a failed login
 
 kageant writes the reason to its agent log as `security key: <reason>`:
 
@@ -211,12 +211,12 @@ kageant writes the reason to its agent log as `security key: <reason>`:
 When kageant refuses to add the key with *security keys require Windows 10 1903
 or later (webauthn.dll)*, this Windows has no security-key support.
 
-## Not there yet
+## Limitations
 
 - kageant's `-h` destinations on the command line take PPK key files only:
   use the PPK from kittygen there.
 - Resident keys (`ssh-keygen -O resident`, `ssh-add -K`): Windows cannot
   read the keys stored on a security key (webauthn.dll has no way to list
   them), so `ssh-keygen -K` fails on Windows. Run `ssh-keygen -K` on Linux
-  or a Mac and copy the key file it writes to Windows: kageant loads it,
+  or a Mac and copy the key file it writes to Windows. kageant loads it.
   kittygen saves it as a PPK.

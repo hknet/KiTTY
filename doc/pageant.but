@@ -1,55 +1,47 @@
 \C{pageant} Using \i{kageant} for authentication
 
-kageant is an SSH \i{authentication agent}. It holds your \i{private key}s
-in memory, already decoded, so that you can use them often
-\I{passwordless login}without needing to type a \i{passphrase}.
+kageant is an SSH \i{authentication agent}. It holds the user's
+\i{private key}s in memory, already decrypted. Sessions use them
+\I{passwordless login}without a \i{passphrase} prompt.
 
 \H{pageant-start} Getting started with kageant
 
-Before you run kageant, you need to have a private key in \c{*.\i{PPK}}
-format. See \k{pubkey} to find out how to generate and use one.
+kageant needs a private key in \c{*.\i{PPK}} format. \k{pubkey}
+describes how to generate and use one.
 
-When you run kageant, it will put an icon of a computer wearing a
-hat into the \ii{System tray}. It will then sit and do nothing, until you
-load a private key into it. (You may need to use Windows'
-\q{Show hidden icons} arrow to see the kageant icon.)
+At start, kageant puts an icon of a computer wearing a hat into the
+\ii{System tray}. It does nothing until a private key is loaded. (The
+icon can be hidden behind the Windows \q{Show hidden icons} arrow.)
 
-If you click the kageant icon with the right mouse button, you will
-see a menu. Select \q{Agent Keys & Configuration} from this menu. The kageant main
-window will appear. (You can also bring this window up by
-double-clicking on the kageant icon.)
+Right-click the kageant icon and select \q{Agent Keys & Configuration}
+to open the kageant main window. (A double-click on the icon opens it
+as well.)
 
-The kageant window contains a list box. This shows the private keys
-kageant is holding. When you start kageant, it has no keys, so the
-list box will be empty. After you add one or more keys, they will
-show up in the list box.
+The kageant window contains a list box with the private keys kageant
+holds. At start, kageant holds no keys and the list box is empty.
+Added keys appear in the list box.
 
-To add a key to kageant, press the \q{Add Key} button. kageant will
-bring up a file dialog, labelled \q{Select Private Key File}. Find
-your private key file in this dialog, and press \q{Open}.
+To add a key, press the \q{Add Key} button. kageant opens a file
+dialog, labelled \q{Select Private Key File}. Select the private key
+file and press \q{Open}.
 
-kageant will now load the private key. If the key is protected by a
-passphrase, kageant will prompt you to type the passphrase. When the
-key has been loaded, it will appear in the list in the kageant
-window.
+kageant loads the private key. For a key protected by a passphrase,
+kageant prompts for the passphrase. The loaded key appears in the list
+in the kageant window.
 
-Now start KiTTY++ and open an SSH session to a site that accepts your
-key. KiTTY++ will notice that kageant is running, retrieve the key
-automatically from kageant, and use it to authenticate. You can now
-open as many KiTTY++ sessions as you like without having to type your
-passphrase again.
+Start KiTTY++ and open an SSH session to a server that accepts the
+key. KiTTY++ detects kageant, retrieves the key from kageant and uses
+it to authenticate. Further KiTTY++ sessions need no passphrase.
 
-(KiTTY++ can be configured not to try to use kageant, but it will try
-by default. See \k{config-ssh-tryagent} and
-\k{using-cmdline-agentauth} for more information.)
+(KiTTY++ tries kageant by default. This can be turned off: see
+\k{config-ssh-tryagent} and \k{using-cmdline-agentauth}.)
 
-When you want to shut down kageant, click the right button on the
-kageant icon in the System tray, and select \q{Exit} from the menu.
-Closing the kageant main window does \e{not} shut down kageant.
+To shut down kageant, right-click the kageant icon in the System tray
+and select \q{Exit} from the menu. Closing the kageant main window does
+\e{not} shut down kageant.
 
-If you want kageant to stay running but forget all the keys it has
-acquired, right-click the key list in the main window and select
-\q{Remove All Keys}.
+To keep kageant running but remove all keys it holds, right-click the
+key list in the main window and select \q{Remove All Keys}.
 
 \S{pageant-tray-sessions} Starting sessions from the tray menu
 
@@ -64,24 +56,22 @@ is started by its full path. The menu lists up to 3584 sessions.
 
 \H{pageant-mainwin} The kageant main window
 
-The kageant main window appears when you left-click on the kageant
-system tray icon, or alternatively right-click and select \q{Agent
-Keys & Configuration} from the menu. You can use it to keep track of what keys are
-currently loaded into kageant, and to add new ones or remove the
-existing keys.
+A left-click on the kageant system tray icon opens the kageant main
+window. So does \q{Agent Keys & Configuration} in the right-click menu.
+The window shows the keys loaded into kageant. It adds and removes
+keys.
 
 \S{pageant-mainwin-keylist} The key list box
 
 The large list box in the kageant main window lists the private keys
-that are currently loaded into kageant. The list might look
-something like this:
+loaded into kageant. Example:
 
 \c Ed25519    SHA256:TddlQk20DVs4LRcAsIfDN9pInKpY06D+h4kSHwWAj4w
 \c RSA  2048  SHA256:8DFtyHm3kQihgy52nzX96qMcEVOq7/yJmmwQQhBWYFg
 
-For each key, the list box will show you:
+For each key, the list box shows:
 
-\b The type of the key. Currently, this can be
+\b The type of the key. This is one of
 \q{RSA} (an RSA key for use with the SSH-2 protocol),
 \q{DSA} (a DSA key for use with the SSH-2 protocol),
 \q{\i{NIST}} (an ECDSA key for use with the SSH-2 protocol),
@@ -93,26 +83,22 @@ or \q{SSH-1} (an RSA key for use with the old SSH-1 protocol).
 sizes. (For ECDSA \q{NIST} keys, this is indicated as \q{p256} or
 \q{p384} or \q{p521}.)
 
-\b The \I{key fingerprint}fingerprint for the public key. This should be
-the same fingerprint given by kittygen, and (hopefully) also the same
-fingerprint shown by remote utilities such as \i\c{ssh-keygen} when
-applied to your \c{authorized_keys} file.
+\b The \I{key fingerprint}fingerprint for the public key. It matches
+the fingerprint shown by kittygen. Remote utilities such as
+\i\c{ssh-keygen}, applied to the \c{authorized_keys} file, normally
+show the same fingerprint.
 
 \lcont{
-For SSH-2 keys, by default this is shown in the \q{SHA256} format. You
-can change to the older \q{MD5} format (which looks like \c{aa:bb:cc:...})
-with the \q{Fingerprint type} drop-down, but bear in mind that this
-format is less secure and should be avoided for comparison purposes
-where possible.
+For SSH-2 keys, the default format is \q{SHA256}. The \q{Fingerprint
+type} drop-down switches to the older \q{MD5} format (which looks like
+\c{aa:bb:cc:...}). MD5 is less secure: avoid it for comparisons where
+possible.
 
-If some of the keys loaded into kageant have certificates attached,
-then kageant will default to showing the fingerprint of the underlying
-key. This way, a certified and uncertified version of the same key
-will have the same fingerprint, so you can see that they match. You
-can instead use the \q{Fingerprint type} drop-down to ask for a
-different fingerprint to be shown for certified keys, which includes
-the certificate as part of the fingerprinted data. That way you can
-tell two certificates apart.
+For keys with a certificate attached, kageant shows the fingerprint of
+the underlying key by default. A certified and an uncertified version
+of the same key then show the same fingerprint, which shows that they match. The \q{Fingerprint type} drop-down also offers a fingerprint
+for certified keys that includes the certificate in the fingerprinted
+data. It distinguishes two certificates of the same key.
 }
 
 \b The comment attached to the key.
@@ -127,8 +113,8 @@ the same private key: the list shows them as one row. The column reads
 \q{certificate}, or \q{2 certificates} for two, while every one is
 valid. Amber: \q{expires in 3 days} or \q{expires today} for one that
 expires within 14 days. Red: \q{EXPIRED since <date>}, or \q{valid from
-<date>} for one that is not valid yet - servers that trust the CA refuse
-it. With several, the most urgent one comes first and \q{(+1)} counts
+<date>} for one that is not valid yet. Servers that trust the CA refuse
+such a certificate. With several, the most urgent one comes first and \q{(+1)} counts
 the others. Remove, Move up, Move down and dragging act on the key and
 every certificate of it.
 
@@ -207,8 +193,7 @@ track and for a key file without a passphrase.
 \b \q{Confirm each use:} \q{no}, \q{ask before each use} (a
 confirmation box before each signature) or \q{ask with Windows Hello}
 (a Windows Hello gesture before each signature, also while the agent
-never asks for confirmation). It applies to the
-loaded key at once. The startup entry keeps it when the startup list
+never prompts for confirmation). It applies to the loaded key at once. The startup entry keeps it when the startup list
 tracks the key. Greyed for a key not loaded.
 
 \b \q{Re-encrypt after idle:} the key's own idle time (see
@@ -246,31 +231,26 @@ F1 opens this section. F1 on \q{Destinations:} or \q{Restrict...} opens
 
 \S{pageant-mainwin-addkey} The \q{Add Key} button
 
-To add a key to kageant by reading it out of a local disk file,
-press the \q{Add Key} button in the kageant main window.
+To add a key from a local disk file, press the \q{Add Key} button in
+the kageant main window.
 
-kageant will bring up a file dialog, labelled \q{Select Private Key
-File}. Find your private key file in this dialog, and press
-\q{Open}. If you want to add more than one key at once, you can
-select multiple files using Shift-click (to select several adjacent
-files) or Ctrl-click (to select non-adjacent files).
+kageant opens a file dialog, labelled \q{Select Private Key File}.
+Select the private key file and press \q{Open}. Shift-click selects several adjacent files. Ctrl-click selects non-adjacent files.
 
-kageant will now load the private key(s). If a key is protected by a
-passphrase, kageant will prompt you to type the passphrase.
+kageant loads the private key(s). For a key protected by a passphrase,
+kageant prompts for the passphrase.
 
-(This is not the only way to add a private key to kageant. You can
-also add one from a remote system by using agent forwarding; see
-\k{pageant-forward} for details.)
+(A remote system can also add a private key to kageant through agent
+forwarding: see \k{pageant-forward}.)
 
 \S{pageant-mainwin-remkey} The \q{Remove Key} button
 
-If you need to remove a key from kageant, select that key in the
-list box, and press the \q{Remove Key} button. kageant will remove
-the key from its memory.
+To remove a key from kageant, select the key in the list box and press
+the \q{Remove Key} button. kageant removes the key from its memory.
 
-You can apply this to keys you added using the \q{Add Key} button,
-or to keys you added remotely using agent forwarding (see
-\k{pageant-forward}); it makes no difference.
+This works the same for keys added with the \q{Add Key} button and for
+keys added remotely through agent forwarding (see
+\k{pageant-forward}).
 
 \S{pageant-mainwin-settings} The \q{Settings} button
 
@@ -280,7 +260,7 @@ The \q{Settings} button opens kageant's own settings, on six pages:
 of kageant. They belong to this installation of kageant, not to any key. A
 setting a Group Policy holds is greyed.
 With \c{readonly=yes} in kitty.ini the dialog shows \q{Read-only
-(readonly=yes): changes apply until kageant exits.} - nothing is
+(readonly=yes): changes apply until kageant exits.} Nothing is
 stored, key list changes included.
 
 F1 opens the section of the page in front. On a setting with a section of
@@ -297,8 +277,8 @@ and locking (\k{pageant-settings-security}).
 
 \b \q{Log}: the agent log (\k{pageant-settings-log}).
 
-\b \q{Clients}: \q{Pipe clients} - which programs kageant serves on its
-pipes - and the programs refused since kageant started, with
+\b \q{Clients}: \q{Pipe clients} (which programs kageant serves on its
+pipes) and the programs refused since kageant started, with
 \q{Trust...} (\k{pageant-clients}). \q{Trusted Agents...} opens the
 KiTTY++ configuration window on Application > Security > Trusted Agents
 (\k{kitty-cfg-trusted-agents}).
@@ -420,8 +400,8 @@ the log on, the anchors of its chain go to the Windows Event Log with
 every destination, the file alone included (\k{pageant-logchain}).
 
 The system-wide installation creates the \c{KiTTY++_Agent} log with a
-maximum size of 20 MB; when it is full, the oldest records are
-overwritten. To change that, for example to 50 MB:
+maximum size of 20 MB. When it is full, the oldest records are
+overwritten. To change the size, for example to 50 MB:
 \c{wevtutil sl KiTTY++_Agent /ms:52428800}. Without that installation
 the records go to the Application log, whose size and retention are
 Windows' own settings.
@@ -450,13 +430,12 @@ message}, \q{key usage not confirmed by user}) and the program that
 sent it: event ID 103, a warning.
 
 On a connection whose client sent a verified session-bind, signatures,
-confirmations and refused requests carry its destination (\c{dest},
-\c{fwd}; see \k{pageant-destination}). The session-bind itself is a
+confirmations and refused requests carry its destination (\c{dest} and \c{fwd}: see \k{pageant-destination}). The session-bind itself is a
 record of kind \c{session-bind}, event ID 102.
 
 OK in the rule editor writes one record of kind \c{rules} for each key
 whose rules it changed: result \c{changed}, reason \c{gui}, kageant
-itself as the program, and the key's rules now in \c{restrict} (empty
+itself as the program and the key's rules now in \c{restrict} (empty
 when every rule was removed): event ID 116. \c{kageant -R} writes the
 same kind: result \c{removed} or \c{refused}, reason \c{cli}. A key whose rules stayed
 the same gets none. Cancel writes none. A rule set with \c{ssh-add
@@ -467,9 +446,17 @@ the same gets none. Cancel writes none. A rule set with \c{ssh-add
 \q{Verify}
 
 kageant chains the lines of its agent log file. Every line ends with
-\c{seq}, a counter over the whole log continued across runs and files,
-\c{prev}, the SHA-256 of the line before it exactly as on disk, and
-\c{sig}, the signature of the line up to that field, \c{prev} included.
+three fields:
+
+\b \c{seq}: a counter over the whole log, continued across runs and
+files.
+
+\b \c{prev}: the SHA-256 of the line before it, exactly as on disk.
+
+\b \c{sig}: the signature of the line up to that field, \c{prev}
+included.
+
+
 A changed, deleted, swapped or added line breaks the chain at that place.
 
 At its start, at each rotation, at its stop, every 15 minutes while
@@ -534,7 +521,7 @@ the \c{seq} range after the last anchor (signed, but a cut there cannot be
 seen).
 
 Exit code 0: \q{Chain intact, every record signed}. 1: \q{Chain
-BROKEN}. 2: \q{Chain NOT VERIFIED} - the Windows Event Log cannot be
+BROKEN}. 2: \q{Chain NOT VERIFIED}: the Windows Event Log cannot be
 read, a run's anchors rolled out of it, or no anchor confirms a run's
 key. Without the anchors a cut at the end of the file or a replaced file
 cannot be seen: the check ends with 2 then, never with \q{intact}. An
@@ -544,33 +531,28 @@ account on it.
 
 \H{pageant-cmdline} The kageant command line
 
-kageant can be made to do things automatically when it starts up, by
-\I{command-line arguments}specifying instructions on its command line.
-If you're starting kageant from the Windows GUI, you can arrange this
-by editing the properties of the \i{Windows shortcut} that it was
-started from.
+\I{command-line arguments}Options on the kageant command line run
+actions at startup. When kageant starts from the Windows GUI, add them
+in the properties of its \i{Windows shortcut}.
 
-If kageant is already running, invoking it again with the options
-below causes actions to be performed with the existing instance, not a
-new one.
+If kageant is already running, a second invocation with the options
+below runs the actions in the existing instance, not in a new one.
 
 \S{pageant-cmdline-loadkey} Making kageant automatically load keys
 on startup
 
-kageant can automatically load one or more private keys when it
-starts up, if you provide them on the kageant command line. Your
-command line might then look like:
+kageant loads the private keys given on its command line at startup.
+Example:
 
 \c C:\KiTTY\kageant.exe d:\main.ppk d:\secondary.ppk
 
-If the keys are stored encrypted, kageant will request the
-passphrases on startup.
+For encrypted keys, kageant prompts for the passphrases at startup.
 
-If kageant is already running, this syntax loads keys into the
+If kageant is already running, this syntax loads the keys into the
 existing kageant.
 
-You can specify the \c{\-\-encrypted} option to defer decryption of
-these keys; see \k{pageant-deferred-decryption}.
+The \c{\-\-encrypted} option defers the decryption of these keys: see
+\k{pageant-deferred-decryption}.
 
 \S{pageant-cmdline-restrict} Restricting the keys of the command line:
 \c{-h}
@@ -606,7 +588,7 @@ If kageant starts with \c{-h}, it puts the rules in force itself, in
 its rule file: they apply each time the key is loaded, from the startup
 list too, until the rule editor or \c{-R} removes them.
 
-For every key the command line adds - with \c{-h} or without - kageant
+For every key the command line adds (with \c{-h} or without), kageant
 reports the destination rules the rule file holds for it, as Key details
 lists them: \q{main: kageant applies the destination rules stored for
 this key:} and the rules on the lines below. A key without rules gets no
@@ -638,7 +620,7 @@ command line are added.
 \I{-l-kageant}\c{-l} lists every key of the running kageant and of its
 rule file, one block per key: the comment, the SHA256 fingerprint,
 \q{loaded} or \q{not loaded}, then its destination rules with the origin
-of each, as Key details lists them - or \q{any - the key is not
+of each, as Key details lists them, or \q{any - the key is not
 restricted}. Without a running kageant, \c{-l} reads the rule file itself
 and starts no agent.
 
@@ -650,8 +632,7 @@ fingerprint:
 
 Only a person at the desktop can allow it. kageant shows \q{kageant:
 remove destination rules?} with the program behind the request, the key
-and its rules, \q{No} the default - or a Windows Hello check instead,
-while \q{Confirm key use with Windows Hello} is on. Yes removes the
+and its rules, \q{No} the default. A Windows Hello check replaces this box while \q{Confirm key use with Windows Hello} is on. Yes removes the
 rules: \q{-R: removed the destination rules of d:\\main.ppk.}, exit code
 0. No, a refused Windows Hello check, another confirmation already up or
 a locked desktop keeps them: \q{-R: not confirmed: the rules stay.}, exit
@@ -668,7 +649,7 @@ and puts up the confirmation itself.
 From a command prompt or PowerShell, kageant writes its reports to that
 window: the results of \c{-h}, \c{-d}, \c{-D}, \c{-R}, \c{-l} and
 \c{-verifylog} (\k{pageant-logchain}), the destination rules of the keys
-it added, its errors, and \c{-help}.
+it added, its errors and \c{-help}.
 Its output can be redirected to a file. Started without a console (a
 shortcut, the Run box), an error shows a message box. A result shows
 nothing then (\c{-l} a message box). The exit code is 1 when an option
@@ -679,42 +660,37 @@ broken, 2 cannot verify.
 
 \S{pageant-cmdline-command} Making kageant run another program
 
-You can arrange for kageant to start another program once it has
-initialised itself and loaded any keys specified on its command
-line. This program (perhaps a KiTTY++, or a WinCVS making use of
-klink, or whatever) will then be able to use the keys kageant has
+kageant can start another program once it has initialised itself and
+loaded the keys given on its command line. This program (for example
+KiTTY++, or a WinCVS that uses klink) can use the keys kageant has
 loaded.
 
-You do this by specifying the \I{-c-kageant}\c{\-c} option followed
-by the command, like this:
+Give the \I{-c-kageant}\c{\-c} option followed by the command:
 
 \c C:\KiTTY\kageant.exe d:\main.ppk -c C:\KiTTY\kitty.exe
 
 \S{pageant-cmdline-openssh} Integrating with \i{Windows OpenSSH}
 
-Windows's own port of OpenSSH uses the same mechanism as kageant to
-talk to its SSH agent (Windows named pipes). This means that Windows
-OpenSSH can talk directly to kageant, if it knows where to find
-kageant's named pipe.
+Windows' own port of OpenSSH reaches its SSH agent through the same
+mechanism as kageant (Windows named pipes). Windows OpenSSH therefore
+talks directly to kageant once it knows the name of kageant's named
+pipe.
 
-When kageant starts up, it can optionally write out a file containing
-an OpenSSH configuration directive that shows the Windows \c{ssh.exe}
-where to find kageant. If you include this file from your Windows SSH
-configuration, then \c{ssh.exe} should automatically use kageant as
-its agent, so that you can keep your keys in one place and have both
-SSH clients able to use them.
+At startup, kageant can write a file with an OpenSSH configuration
+directive that points the Windows \c{ssh.exe} to kageant. With this
+file included in the Windows SSH configuration, \c{ssh.exe} uses
+kageant as its agent. The keys stay in one place and both SSH clients
+use them.
 
-The option is \i\c{\-\-openssh\-config}, and you follow it with a filename.
+The option is \i\c{\-\-openssh\-config}, followed by a file name.
 
-To refer to this file from your main OpenSSH configuration, you can
-use the \cq{Include} directive. For example, you might run kageant
-like this (with your own username substituted, of course):
+The \cq{Include} directive refers to this file from the main OpenSSH
+configuration. Example (with the user's own user name):
 
 \c kageant --openssh-config C:\Users\Simon\.ssh\kageant.conf
 
-and then add a directive like this to your main \cq{.ssh\\config} file
-(assuming that lives in the same directory that you just put
-\cw{kageant.conf}):
+Then add this directive to the main \cq{.ssh\\config} file (if it
+lies in the same directory as \cw{kageant.conf}):
 
 \c Include kageant.conf
 
@@ -734,18 +710,14 @@ The pipe name changes with each Windows start, so set it again in each
 new window. A pipe of a fixed name, with \cw{SSH_AUTH_SOCK} set for the
 user account, is described below (\q{Additional named pipe}).
 
-\s{Note}: this technique only works with \e{Windows's} port of
-OpenSSH, which lives at \cw{C:\\Windows\\System32\\OpenSSH\\ssh.exe}
-if you have it installed. (If not, it can be installed as a Windows
-optional feature, e.g., via Settings > Apps & features > Optional
+\s{Note}: this works only with \e{Windows'} own port of OpenSSH, at
+\cw{C:\\Windows\\System32\\OpenSSH\\ssh.exe} when installed. (It is a Windows optional feature, for example under Settings > Apps & features > Optional
 features > Add a feature > OpenSSH Client.)
 
-There are other versions of OpenSSH for Windows, notably the one that
-comes with Windows \cw{git}. Those will likely not work with the same
-configuration, because they tend to depend on Unix emulation layers
-like MinGW or MSys, so they won't speak Windows native pathname syntax
-or understand named pipes. The above instructions will only work with
-Windows's own version of OpenSSH.
+Other versions of OpenSSH for Windows, such as the one that comes with
+Windows \cw{git}, usually do not work with this configuration. They
+depend on Unix emulation layers like MinGW or MSys. They neither use
+Windows native path syntax nor understand named pipes.
 
 To use Git for Windows with keys held in kageant, let \cw{git} run
 Windows' own \cw{ssh.exe} instead of its own copy:
@@ -786,15 +758,15 @@ that \cw{git} passes a port (\c{-P}) and \c{--ipv4} / \c{--ipv6}
 
 kageant can listen on the WinSock implementation of \q{Unix-domain
 sockets}. These interoperate with the Unix-domain sockets found in the
-original Windows Subsystem for Linux (now known as WSL 1). So if you
-ask kageant to listen on one of these, then your WSL 1 processes can
-talk directly to kageant.
+original Windows Subsystem for Linux (now known as WSL 1). When
+kageant listens on such a socket, WSL 1 processes talk directly to
+kageant.
 
-To configure this, run kageant with the option \i\c{\-\-unix}, followed
-with a pathname. Then, in WSL 1, set the environment variable
-\cw{SSH_AUTH_SOCK} to point at the WSL translation of that pathname.
+To configure this, run kageant with the option \i\c{\-\-unix},
+followed by a path. In WSL 1, set the environment variable
+\cw{SSH_AUTH_SOCK} to the WSL translation of that path.
 
-For example, you might run
+Example: run
 
 \c kageant --unix C:\Users\Simon\.ssh\agent.sock
 
@@ -802,73 +774,65 @@ and in WSL 1, set the environment variable
 
 \c SSH_AUTH_SOCK=/mnt/c/Users/Simon/.ssh/agent.sock
 
-Alternatively, you can add a line to your \cw{.ssh/config} file inside
-WSL that reads
+Alternatively, add this line to the \cw{.ssh/config} file inside WSL:
 
 \c IdentityAgent /mnt/c/Users/Simon/.ssh/agent.sock
 
-although doing it like that may mean that \cw{ssh-add} commands won't
-find the agent, even though \cw{ssh} itself will.
+With this line only, \cw{ssh} finds the agent but \cw{ssh-add} may
+not.
 
-\s{Security note}: Unix-domain sockets are protected against access by
-other users by the file protections on their containing directory. So
-if your Windows machine is multiuser, make sure you create the socket
-inside a directory that other users can't access at all. (In fact,
-that's a good idea on general principles.)
+\s{Security note}: the file permissions of the containing directory
+protect a Unix-domain socket against access by other users. On a
+multi-user Windows computer, create the socket in a directory that
+other users cannot access at all. (This is good practice in any
+case.)
 
-\s{Compatibility note}: WSL 2 processes cannot talk to kageant by this
-mechanism, because WSL 2's Unix-domain sockets are managed by a
-separate Linux kernel, and not by the same kernel that WinSock talks
-to.
+\s{Compatibility note}: WSL 2 processes cannot reach kageant this way.
+A separate Linux kernel manages the Unix-domain sockets of WSL 2, not
+the kernel WinSock talks to.
 
 \S{pageant-cmdline-keylist} Starting with the key list visible
 
-Start kageant with the \i\c{\-\-keylist} option to show the main window
-as soon as it starts up.
+The \i\c{\-\-keylist} option shows the main window at startup.
 
 \S{pageant-cmdline-restrict-acl} Restricting the \i{Windows process ACL}
 
-kageant supports the same \i\c{\-restrict\-acl} option as the other
-KiTTY++ utilities to lock down the kageant process's access control;
-see \k{using-cmdline-restrict-acl} for why you might want to do this.
+kageant supports the \i\c{\-restrict\-acl} option of the other KiTTY++
+utilities. It locks down the access control of the kageant process.
+\k{using-cmdline-restrict-acl} gives the reasons.
 
-By default, if kageant is started with \c{\-restrict\-acl}, it won't
-pass this to any KiTTY++ sessions started from its System Tray submenu.
-Use \i\c{\-restrict\-kitty\-acl} to change this. (Again, see
-\k{using-cmdline-restrict-acl} for details.)
+By default, kageant started with \c{\-restrict\-acl} does not pass it
+on to KiTTY++ sessions started from its System Tray submenu.
+\i\c{\-restrict\-putty\-acl} passes it on. (See
+\k{using-cmdline-restrict-acl}.)
 
 \H{pageant-forward} Using \i{agent forwarding}
 
-Agent forwarding is a mechanism that allows applications on your SSH
-server machine to talk to the agent on your client machine.
+With agent forwarding, applications on the SSH server reach the agent
+on the client computer.
 
-Note that at present, whether agent forwarding in SSH-2 is available
-depends on your server. kageant's protocol is compatible with the
-\i{OpenSSH} server, but the \i\cw{ssh.com} server uses a different
-agent protocol, which KiTTY++ does not yet support.
+Agent forwarding in SSH-2 depends on the server. kageant's protocol is
+compatible with the \i{OpenSSH} server. The \i\cw{ssh.com} server uses
+a different agent protocol, which KiTTY++ does not support.
 
-To enable agent forwarding, first start kageant. Then set up a KiTTY++
-SSH session in which \q{Allow agent forwarding} is enabled (see
-\k{config-ssh-agentfwd}). Open the session as normal. (Alternatively,
-you can use the \c{\-A} command line option; see
-\k{using-cmdline-agent} for details.)
+To enable agent forwarding, start kageant. Set up a KiTTY++ SSH session
+with \q{Allow agent forwarding} enabled (see \k{config-ssh-agentfwd})
+and open it. (The \c{\-A} command line option does the same: see
+\k{using-cmdline-agent}.)
 
-If this has worked, your applications on the server should now have
-access to a Unix domain socket which the SSH server will forward
-back to KiTTY++, and KiTTY++ will forward on to the agent. To check that
-this has actually happened, you can try this command on Unix server
-machines:
+Applications on the server then have a Unix domain socket. The SSH
+server forwards its connections to KiTTY++, which forwards them to the
+agent. To check
+this on a Unix server:
 
 \c unixbox:~$ echo $SSH_AUTH_SOCK
 \c /tmp/ssh-XXNP18Jz/agent.28794
 \c unixbox:~$
 
-If the result line comes up blank, agent forwarding has not been
-enabled at all.
+A blank result line means that agent forwarding is not enabled.
 
-Now if you run \c{ssh} on the server and use it to connect through
-to another server that accepts one of the keys in kageant, you
-should be able to log in without a password:
+\c{ssh} on the server then logs in to another server that accepts one
+of the keys in kageant without a password:
 
 \c unixbox:~$ ssh -v otherunixbox
 \c [...]
@@ -877,15 +841,13 @@ should be able to log in without a password:
 \c debug: ssh-userauth2 successful: method publickey
 \c [...]
 
-If you enable agent forwarding on \e{that} SSH connection as well
-(see the manual for your server-side SSH client to find out how to
-do this), your authentication keys will still be available on the
-next machine you connect to - two SSH connections away from where
-they're actually stored.
+With agent forwarding enabled on \e{that} SSH connection as well (see
+the manual of the server-side SSH client), the keys are also available
+on the next server: two SSH connections away from where they are
+stored.
 
-In addition, if you have a private key on one of the SSH servers,
-you can send it all the way back to kageant using the local
-\i\c{ssh-add} command:
+A private key on one of the SSH servers can be sent back to kageant
+with the local \i\c{ssh-add} command:
 
 \c unixbox:~$ ssh-add ~/.ssh/id_rsa
 \c Need passphrase for /home/fred/.ssh/id_rsa
@@ -893,9 +855,9 @@ you can send it all the way back to kageant using the local
 \c Identity added: /home/fred/.ssh/id_rsa (/home/simon/.ssh/id_rsa)
 \c unixbox:~$
 
-and then it's available to every machine that has agent forwarding
-available (not just the ones downstream of the place you added it).
-This takes \q{Block changes through agent forwarding} turned off
+The key is then available to every computer with agent forwarding,
+not only to the ones downstream of the place it was added. This
+requires \q{Block changes through agent forwarding} turned off
 (\k{pageant-forward-changes}).
 
 \S{pageant-forward-changes} Changes through agent forwarding
@@ -910,16 +872,19 @@ in the \c{[Agent]} section of kitty.ini (default \c{yes}).
 
 A refused request answers \c{SSH_AGENT_FAILURE}, for an encrypted PPK
 (\c{add-ppk@putty.projects.tartarus.org}) \c{SSH_AGENT_EXTENSION_FAILURE}.
-The agent log records it twice: the operation's record (110, 114, 115,
-120 or 121) with result \c{blocked} and reason \c{forwarded}, and the
-refused request (103) with its reason.
+The agent log writes two records for it:
+
+\b the operation's record (110, 114, 115, 120 or 121) with result
+\c{blocked} and reason \c{forwarded}
+
+\b the refused request (103) with its reason.
 
 kageant recognises a forwarded agent only by the binding the forwarding
 client sends: \c{session-bind@openssh.com} with \c{is_forwarding} set.
 KiTTY++'s kitty.exe and klink send it, as OpenSSH's \c{ssh} does from
 version 8.9. A forwarding client that sends no binding (an older
-\c{ssh}, PuTTY) looks to kageant like a program on this computer, and
-its changes are not refused.
+\c{ssh}, PuTTY) looks to kageant like a program on this computer. Its
+changes are not refused.
 
 \S{pageant-wmcopydata} Requests by window messages (legacy)
 
@@ -934,7 +899,7 @@ kageant does not identify the program that sends a request by window
 messages: any program can hand the request's file mapping to another
 program and pose as it. Over the named pipe Windows itself reports the program. A
 request by window messages is therefore served for an unknown program:
-it never uses a key unlocked for another program, and neither the notices
+it never uses a key unlocked for another program. Neither the notices
 nor the agent log show a program. A \c{session-bind@openssh.com} over
 window messages is refused (\c{SSH_AGENT_EXTENSION_FAILURE}): every such request
 reaches the agent as the same client, so a binding would apply to the
@@ -996,7 +961,7 @@ not start beside it (exit code 3): XP cannot read which program serves
 a pipe, so the agent check judges the window's owner there. The agent
 log records both cases (\c{foreign-window}, event ID 161).
 
-Off, such a request answers \c{SSH_AGENT_FAILURE}, and the agent log
+Off, such a request answers \c{SSH_AGENT_FAILURE}. The agent log
 records the refused request (103) with reason \c{window-messages}.
 Either way a notice appears once per run. KiTTY++'s own programs use
 window messages only when the named pipe cannot be opened.
@@ -1027,7 +992,7 @@ request. A program whose process or file kageant cannot read is
 refused too.
 
 \b Windows XP does not report the program of a pipe client: there the
-setting is not offered, \c{-pipeclients trusted} is refused, and a value
+setting is not offered and \c{-pipeclients trusted} is refused. A value
 already set is not applied. kageant serves every program, writes the
 record \c{pipe-client} with the result \c{served} and the reason
 \c{not-on-xp} once per run and shows a notice.
@@ -1035,7 +1000,7 @@ record \c{pipe-client} with the result \c{served} and the reason
 Requests by window messages are not pipe clients: their own setting
 applies (\k{pageant-wmcopydata}).
 
-The setting is \c{pipeclients} (REG_SZ \c{trusted}; absent or any
+The setting is \c{pipeclients} (REG_SZ \c{trusted}. Absent or any
 other value: every program) in the machine key
 \c{HKLM\\Software\\kapper.net\\KiTTY++} or in a policy key, which wins.
 It counts for every user of the PC. kitty.ini and the user's registry
@@ -1057,8 +1022,8 @@ default. The entry uses the same forms as \q{Trust this agent}: signer,
 issuer and OriginalFilename for a signed program, the SHA-256 for an
 unsigned one. Windows' own \c{ssh.exe} and \c{ssh-add.exe} carry no
 signature of their own (their catalogue signature is not read here):
-their entry is the SHA-256, and a Windows update of OpenSSH needs a new
-one.
+their entry is the SHA-256. A Windows update of OpenSSH needs a new
+entry.
 
 The first refusal of a program in a run writes the agent log record
 \c{pipe-client} (event ID 163, a warning: the pipe, the program, its
@@ -1150,7 +1115,7 @@ programs may sign them: the two settings are independent.
 
 klink, kscp, ksftp and kitty.exe bind their agent connection to the
 server they connect to (\c{session-bind@openssh.com}). An OpenSSH
-client from version 8.9 on - the Windows \c{ssh.exe} included - does
+client from version 8.9 on (the Windows \c{ssh.exe} included) does
 the same. After the key exchange the client sends the server's host
 key, the session identifier and the server's signature over that
 identifier. kageant verifies the signature and keeps the binding for
@@ -1160,8 +1125,8 @@ signature of a DSA host key (\c{ssh-dss}). OpenSSH's agent accepts both.
 The login goes on. The connection then has no destination, so a key
 restricted to destinations is not used on it. On a bound connection:
 
-\b The key-use confirmation shows \q{Destination:} - the host name and
-the SHA256 fingerprint of the server's host key - and one \q{Forwarded
+\b The key-use confirmation shows \q{Destination:} (the host name and
+the SHA256 fingerprint of the server's host key) and one \q{Forwarded
 via:} line per agent forwarding hop.
 
 \b The agent log writes \c{dest} (the server the login is for) and
@@ -1183,8 +1148,8 @@ they connected to, right after the binding
 \c{(client)}: it is the client's word, never verified and never used
 for a decision. The port sent with it is used for one decision only: a
 port condition of an \q{All servers of a host CA} destination
-(\k{pageant-restrict-hostca}). The names the lookup finds follow when they differ from
-it, at most 5 names in all, then \c{+N} for the rest:
+(\k{pageant-restrict-hostca}). The host names from the lookup follow
+when they differ from it, at most 5 names in all, then \c{+N} for the rest:
 \c{SHA256:WCvM... monitor.example.net (client) 192.0.2.21 +1}. An
 OpenSSH client sends no name: the lookup's names stand alone. Without a
 name the fingerprint stands alone. The binding's own record is written
@@ -1192,7 +1157,7 @@ before the client's name arrives and carries the lookup's names only.
 
 A binding whose signature does not verify is refused and logged as a
 refused request with the reason. The login goes on. A connection takes
-up to 16 bindings, a session identifier once, and none after a binding
+up to 16 bindings and a session identifier once. It takes none after a binding
 for a login.
 
 A KiTTY++ login holds one agent connection: the binding first, then
@@ -1273,8 +1238,8 @@ hint to its confirmation: pattern destinations with ssh.exe need it,
 since ssh.exe stores its host keys in \c{known_hosts} only.
 
 A key without destination rules behaves as before: kageant refuses
-nothing because of the destination. A connection without a binding -
-PuTTY, older KiTTY++ versions and OpenSSH clients before 8.9 - gets the
+nothing because of the destination. A connection without a binding
+(PuTTY, older KiTTY++ versions and OpenSSH clients before 8.9) gets the
 confirmation as before. A key restricted to destinations is used only
 where its rules permit (\k{pageant-restrict}).
 
@@ -1321,8 +1286,8 @@ values, the host keys looked up as the rule editor looks them up
 
 \q{Allow agent forwarding to the other destinations} decides whether the
 key works through a forwarded agent. Example: the key has the
-destinations \c{monitor.example.net} and \c{*.example.net}. You log in
-to monitor.example.net with agent forwarding and run
+destinations \c{monitor.example.net} and \c{*.example.net}. The user
+logs in to monitor.example.net with agent forwarding and runs
 \c{ssh web01.example.net} there.
 
 \b Ticked on monitor.example.net: the key signs the login to
@@ -1337,15 +1302,15 @@ For a single hop add a destination with a via host instead:
 \c{web01.example.net} via \c{monitor.example.net}. Key details shows
 \q{forwarding} on the line of a ticked destination.
 
-The rules of a key stay in the rule file when the key is removed, and
+The rules of a key stay in the rule file when the key is removed. They
 apply again when it is loaded. kageant shows it: the notice of a key added
 by a program (\c{ssh-add}, kageant's command line, an encrypted PPK) or
 through Add Key or drag and drop ends in \q{Destination rules stored for
 main apply: web01, jump01 > web02.} (the first three destinations, then
-\c{+N}). The notice of a removal by a program, and a notice of its own
-for Remove and Remove All in the key list, read \q{The destination rules
+\c{+N}). The notice of a removal by a program and a notice of its own
+for Remove and Remove All in the key list read \q{The destination rules
 of main stay stored and apply again when it is loaded. The rule editor
-(Key details > Restrict...) removes them.} - for several keys \q{3
+(Key details > Restrict...) removes them.} For several keys: \q{3
 removed keys keep their destination rules: ...}. Both follow \q{Notify
 when a key is used}. A key loaded from the startup list at kageant's
 start gets no such notice (it would show at every Windows start): the key
@@ -1378,7 +1343,7 @@ matches, in the KiTTY++ host-key store and, while kageant reads it, in
 needs another look-up.
 
 \b \q{Checked at each login: any matching host}: at each login kageant matches the
-pattern against the names the host-key store holds for the server's host
+pattern against the host names in the host-key store for the server's host
 key (and \c{known_hosts}, while kageant reads it). A new server works
 after its first host key prompt. The editor shows the trade-off under
 the choice: a program running as this Windows user that writes the
@@ -1433,11 +1398,12 @@ the rule editor lists such a key as \q{not loaded}.
 
 Key details lists the rules under \q{Destinations:}: the count on the
 first line (\q{2 destinations - the key signs a login to these servers
-only}), then one line per destination - the host, then \q{user},
+only}), then one line per destination, each with its origin on the
+line below it. A destination line holds the host, then \q{user},
 \q{via} and \q{forwarding} where the destination has them
-(\c{web01.example.com  user deploy  via jump.example.com  forwarding}),
-a CA destination as \c{CA: }\e{name}\c{ (Valid hosts: }\e{expression}\c{)}
-- each with its origin on the line below it. A key without rules shows
+(\c{web01.example.com  user deploy  via jump.example.com  forwarding}).
+A CA destination reads
+\c{CA: }\e{name}\c{ (Valid hosts: }\e{expression}\c{)}. A key without rules shows
 \q{any - the key is not restricted}. The list
 takes the height the window grows by. The key list adds \q{restricted}
 to the key's state and draws the row in the theme's info colour (blue).
@@ -1451,13 +1417,13 @@ it:
 is refused. A connection whose binding was refused gets neither.
 
 \b On a bound connection the key is listed only when the rules permit
-the servers bound - each hop from the one before it, the first from
+the servers bound: each hop from the one before it, the first from
 this computer. A server never learns of a key that may not go to it.
 
 \b A signature needs the data of a login (a \q{publickey} request)
 for the session last bound, as the user of the rule. A key may not sign
 on a connection bound for agent forwarding. With more than one binding
-the client must name the server's host key in the request (OpenSSH
+the client must include the server's host key in the request (OpenSSH
 does).
 
 \b A host certificate is accepted for a CA key of the rule when the
@@ -1640,44 +1606,38 @@ the rule.
 
 \H{pageant-deferred-decryption} Loading keys without decrypting them
 
-You can add keys to kageant \e{without} decrypting them. The key
-file will be held in kageant's memory still encrypted, and when a
-client program first tries to use the key, kageant will display a
-dialog box prompting for the passphrase so that the key can be
-decrypted.
+kageant can hold keys \e{without} decrypting them. The key file stays
+encrypted in kageant's memory. At the first use by a client program,
+kageant shows a dialog box that prompts for the passphrase and
+decrypts the key.
 
-This works the same way whether the key is used by an instance of
-KiTTY++ running locally, or a remote client connecting to kageant
-through agent forwarding.
+This works the same for a local KiTTY++ instance and for a remote
+client that reaches kageant through agent forwarding.
 
-To add a key to kageant in this encrypted form, press the \q{Add Key
-(encrypted)} button in the kageant main window. kageant will bring up a file dialog, in
-just the same way as it would for the plain \q{Add Key} button. But it
-won't prompt for a passphrase. Instead, the key will be listed in the
-main window with \q{(encrypted)} after it.
+To add a key in this encrypted form, press the \q{Add Key
+(encrypted)} button in the kageant main window. kageant opens the same
+file dialog as for the plain \q{Add Key} button. It does not prompt
+for a passphrase. The main window lists the key with \q{(encrypted)}
+after it.
 
-To start kageant up in the first place with encrypted keys loaded into
-it, you can use the \i\c{\-\-encrypted} option on the command line. For
-example:
+To start kageant with encrypted keys loaded, use the
+\i\c{\-\-encrypted} option on the command line. Example:
 
 \c C:\KiTTY\kageant.exe --encrypted d:\main.ppk
 
-After a key has been decrypted for the first use, it remains
-decrypted, so that it can be used again. The main window will list
-the key with \q{(\i{re-encryptable})} after it. You can revert it
-to the previous state, where a passphrase is required, using the
-\q{\i{Re-encrypt}} button in the kageant main window.
+A key decrypted for its first use stays decrypted for further uses.
+The main window lists it with \q{(\i{re-encryptable})} after it. The
+\q{\i{Re-encrypt}} button in the kageant main window returns it to the
+encrypted state, where a passphrase is required.
 
-You can also \q{re-encrypt} all keys that were added encrypted:
-right-click the key list in the main window and choose \q{Re-encrypt
-All Keys}.
-(Note that this does \e{not} discard cleartext keys that were not
-previously added encrypted!)
+To \q{re-encrypt} all keys that were added encrypted, right-click the
+key list in the main window and choose \q{Re-encrypt All Keys}. (This
+does \e{not} discard cleartext keys that were not added encrypted.)
 
 Re-encrypting is done in kageant's own window only. kageant does not
 serve PuTTY's \c{reencrypt} and \c{reencrypt-all} agent extensions to
 other programs: a remote host behind a forwarded agent must not
-re-encrypt your keys. PuTTY's \c{list-extended} is not served to programs
+re-encrypt the user's keys. PuTTY's \c{list-extended} is not served to programs
 either. They read the state of a key with kageant's
 \c{key-state-v00@kapper.net}. To a program the three are unknown names.
 \c{query} does not list them. Details in
@@ -1693,122 +1653,105 @@ in front.
 A decrypted key stays usable until kageant stops. \q{Re-encrypt idle
 keys}, on the Security page of the settings, puts a key back into
 its encrypted state once the given time has passed since it was
-decrypted or last signed, whichever is later; the next use prompts for
-the passphrase and the clock starts again. kageant
-keeps the encrypted copy in memory, so nothing is read from disk and
-the key stays listed. Only keys that have a passphrase take part.
+decrypted or last signed, whichever is later. The next use prompts for
+the passphrase and the clock starts again. kageant keeps the encrypted
+copy in memory: nothing is read from disk and the key stays listed.
+Only keys that have a passphrase take part.
 
-The setting has a mode and a time. \q{Off} runs no agent timer; a key
+The setting has a mode and a time. \q{Off} runs no agent timer. A key
 can still carry its own time in its key details. \q{Keys without
 their own timeout} applies the time to every key that has no value of
-its own, and a key's own value wins for that key. \q{All keys} applies
-the time to every key and ignores the per-key
-values, for a site or a network whose rules demand it; key details
-then show the field greyed with the enforced value, and the tray tip
-reports this.
+its own. A key's own value wins for that key. \q{All keys} applies
+the time to every key and ignores the per-key values, for a site or a
+network whose rules demand it. Key details then show the field greyed
+with the enforced value. The tray tip reports this.
 
 The time is seconds, or a number with \c{m}, \c{h} or \c{d} (\c{10m},
-\c{2h}, \c{1d}), from 30 seconds to 7 days - or \c{immediately}: right
-after each signature, so every use costs the passphrase; a login that
-signs twice in one handshake then prompts twice. Both fields are combo
-boxes listing these values; any other time can be typed. The stored
-word is \c{use}, which \c{immediately} means as well. In \c{kitty.ini}
-these are \c{autoencryptmode} and \c{autoencryptseconds} in the
-\c{[Agent]} section; a key's own value travels on its startup entry.
+\c{2h}, \c{1d}), from 30 seconds to 7 days. \c{immediately} means
+right after each signature: every use costs the passphrase. A login
+that signs twice in one handshake then prompts twice. Both fields are
+combo boxes listing these values. Any other time can be typed. The
+stored word is \c{use}, which \c{immediately} means as well. In
+\c{kitty.ini} these are \c{autoencryptmode} and \c{autoencryptseconds}
+in the \c{[Agent]} section. A key's own value travels on its startup
+entry.
 
 \H{pageant-lock} Locking the agent
 
-A \i{locked agent} keeps its keys but neither offers nor uses them: a
+A \i{locked agent} keeps its keys but neither offers nor uses them. A
 client requesting the key list gets an empty one and falls back to its
-other ways of logging in, and a request to sign, add or remove a key is
-refused. The key list shows every key as \q{locked}, and the tray tip
+other ways of logging in. A request to sign, add or remove a key is
+refused. The key list shows every key as \q{locked}. The tray tip
 reads \q{agent LOCKED}. The lock is a gate, not encryption: it stops
-programs from using the agent while it lasts, and adds nothing against
-someone who can read kageant's memory.
+programs from using the agent while it lasts. It adds nothing against
+anyone who can read kageant's memory.
 
-\q{Lock agent} in the tray menu locks it; the same entry then reads
+\q{Lock agent} in the tray menu locks it. The same entry then reads
 \q{Unlock agent} and unlocks it again, whoever locked it.
 
-The lock lasts while kageant runs; a restart starts it unlocked, as
+The lock lasts while kageant runs. A restart starts it unlocked, as
 OpenSSH's agent does.
 
 \q{Action when Windows is locked}, on the Security page of the
 settings, ties the agent to the Windows session. \q{No action} (the
-default)
-leaves it alone, so a job that uses the agent keeps running while the
-screen is locked. \q{Lock the agent} locks it when Windows locks or a
-remote desktop disconnects, and unlocks it when Windows unlocks.
+default) leaves it alone: a job that uses the agent keeps running while
+the screen is locked. \q{Lock the agent} locks it when Windows locks or
+a remote desktop disconnects. It unlocks it when Windows unlocks.
 \q{Re-encrypt the keys} also puts every key that has a passphrase back
-into its encrypted state; when Windows unlocks, kageant prompts for the
-passphrase of each key it re-encrypted that has a key file to read it
-from, and the others prompt on first use. In \c{kitty.ini} this is
+into its encrypted state. When Windows unlocks, kageant prompts for the
+passphrase of each re-encrypted key that has a key file to read it
+from. The others prompt at first use. In \c{kitty.ini} this is
 \c{lockwithwindows} (\c{keep}, \c{lock} or \c{reencrypt}) in the
 \c{[Agent]} section.
 
 \c{ssh-add -x} and \c{ssh-add -X} lock and unlock the agent with a
-passphrase of the program's choosing - but only with \q{Allow locking
-the agent over IPC} ticked on the Security page (\c{allowipclock=yes})
-and, over a forwarded agent, \q{Refuse key changes from a forwarded
-agent} turned off (\k{pageant-forward-changes});
-otherwise they are refused and the agent log notes it. A program's lock
-raises a notice identifying the program, and the tray menu's \q{Unlock agent}
+passphrase of the program's choosing. Both need \q{Allow client programs to lock the agent (ssh-add -x / -X)} ticked on the Security page (\c{allowipclock=yes}).
+Over a forwarded agent they also need \q{Block changes through agent forwarding (add, remove, lock)} turned off (\k{pageant-forward-changes}). Otherwise
+they are refused and the agent log records it. A program's lock raises
+a notice that shows the program. The tray menu's \q{Unlock agent}
 clears it without the passphrase. After each wrong passphrase the next
 unlock is refused for 0.1 s per wrong passphrase so far, at most 10 s.
 After the tenth wrong passphrase programs can no longer unlock the agent,
-the right passphrase included, until \q{Unlock agent} in the tray menu; a
-notice identifies the program, and the keys stay loaded.
+the right passphrase included, until \q{Unlock agent} in the tray menu.
+A notice shows the program. The keys stay loaded.
 
 \H{pageant-security} Security considerations
 
-\I{security risk}Using kageant for public-key authentication gives you the
-convenience of being able to open multiple SSH sessions without
-having to type a passphrase every time, but also gives you the
-security benefit of never storing a decrypted private key on disk.
-Many people feel this is a good compromise between security and
+\I{security risk}With kageant, several SSH sessions use public-key authentication without a passphrase each time. A decrypted private key is
+never stored on disk. This is a compromise between security and
 convenience.
 
-It \e{is} a compromise, however. Holding your decrypted private keys
-in kageant is better than storing them in easy-to-find disk files,
-but still less secure than not storing them anywhere at all. This is
-for two reasons:
+Decrypted private keys in kageant are safer than easy-to-find disk
+files. They are less safe than keys not stored anywhere at all, for
+two reasons:
 
-\b Windows unfortunately provides no way to protect pieces of memory
-from being written to the system \i{swap file}. So if kageant is holding
-your private keys for a long period of time, it's possible that
-decrypted private key data may be written to the system swap file,
-and an attacker who gained access to your hard disk later on might
-be able to recover that data. (However, if you stored an unencrypted
-key in a disk file they would \e{certainly} be able to recover it.)
+\b Windows provides no way to protect pieces of memory from being
+written to the system \i{swap file}. While kageant holds private keys
+for a long time, decrypted private key data can be written to the swap
+file. An attacker with later access to the hard disk might recover that data. (An unencrypted key in a disk file is recoverable \e{for certain}.)
 
-\b Although, like most modern operating systems, Windows prevents
-programs from accidentally accessing one another's memory space, it
-does allow programs to access one another's memory space
-deliberately, for special purposes such as debugging. This means
-that if you allow a virus, trojan, or other malicious program on to
-your Windows system while kageant is running, it could access the
-memory of the kageant process, extract your decrypted authentication
-keys, and send them back to its master.
+\b Windows, like most modern operating systems, prevents programs from
+accessing each other's memory by accident. It allows such access on
+purpose, for debugging for example. A virus, trojan or other malicious
+program on the Windows system can therefore read the memory of the
+kageant process while it runs. It can extract the decrypted keys and
+send them to its master.
 
-Similarly, use of agent \e{forwarding} is a security improvement on
-other methods of one-touch authentication, but not perfect. Holding
-your keys in kageant on your Windows box has a security advantage
-over holding them on the remote server machine itself (either in an
-agent or just unencrypted on disk), because if the server machine
-ever sees your unencrypted private key then the sysadmin or anyone
-who cracks the machine can steal the keys and pretend to be you for
-as long as they want.
+Agent \e{forwarding} likewise improves on other methods of one-touch
+authentication but is not perfect. Keys in kageant on the Windows
+computer are safer than keys on the remote server itself (in an agent
+or unencrypted on disk). A server that sees an unencrypted private key
+lets its administrator, or anyone who breaks into it, steal the key and
+impersonate the user for as long as they want.
 
-However, the sysadmin of the server machine can always pretend to be
-you \e{on that machine}. So if you forward your agent to a server
-machine, then the sysadmin of that machine can access the forwarded
-agent connection and request signatures from any of your private keys,
-and can therefore log in to other machines as you. They can only do
-this to a limited extent - when the agent forwarding disappears they
-lose the ability - but using kageant doesn't actually \e{prevent} the
-sysadmin (or hackers) on the server from doing this.
+The administrator of a server can always impersonate the user \e{on
+that server}. With the agent forwarded to that server, its
+administrator can use the forwarded agent connection to request
+signatures from any of the user's private keys. The administrator can
+then log in to other servers as the user. This lasts only while the
+agent forwarding lasts. kageant does not \e{prevent} it.
 
-Therefore, if you don't trust the sysadmin of a server machine, you
-should \e{never} use agent forwarding to that machine. (Of course
-you also shouldn't store private keys on that machine, type
-passphrases into it, or log into other machines from it in any way
-at all; kageant is hardly unique in this respect.)
+Therefore \e{never} forward the agent to a server whose administrator
+is not trusted. (Do not store private keys on such a server, type
+passphrases into it or log in to other servers from it either. This is
+not specific to kageant.)

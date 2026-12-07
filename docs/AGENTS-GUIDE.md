@@ -111,11 +111,10 @@ The human in control gives the job: the hosts, the accounts, the host-key
 layer of each host and what is allowed. Work in this loop:
 
 1. Read the job. Before the first command, reply with the hosts, the
-   host-key layer of each and the blocks you plan to use. Wait for the
-   human's go.
+   host-key layer of each and the planned blocks. Wait for the human's go.
 2. Pick the block for the next step. Fill in every placeholder from the job
-   or from an earlier result. A value you would have to guess: stop and
-   request it from the human.
+   or from an earlier result. A value that only a guess could supply: stop
+   and request it from the human.
 3. Run the command of the block as written. One step at a time.
 4. Compare the exit code and the output with "expect" and "failure".
 5. At a stop point: stop, report and wait for the human. The stop points:
@@ -128,9 +127,9 @@ layer of each host and what is allowed. Work in this loop:
 6. At the end: report each command with its exit code, every
    `Host key stored` and `Host key not stored` line and every stop.
 
-You never get a private key, a passphrase or a password. kageant signs the
-logins. Never work around a refusal: no other tool,
-no other switch, no run without `-batch`. A refusal is a result for the
+The AI agent never gets a private key, a passphrase or a password. kageant
+signs the logins. Never work around a refusal: no other tool, no other
+switch, no run without `-batch`. A refusal is a result for the
 human.
 
 ## How a host key becomes trusted
@@ -864,7 +863,7 @@ $LASTEXITCODE
 is the remote exit code. A stored session password is sent by klink itself.
 
 **failure:** the store is protected by a master password: klink prompts for
-it and with `-batch` the run fails. Report it. Only the human supplies
+it. With `-batch` the run fails. Report it. Only the human supplies
 `-masterpwfile`.
 
 **never:** read the session's password from the registry or a session file.
@@ -911,7 +910,10 @@ is the remote exit code.
 **failure:** wrong password: `Cannot answer interactive prompts in batch
 mode`, exit code 1. Stop. Report it.
 
-**never:** `-pw <password>`. The password would pass through your own context: the prompt, the logs, the model provider. klink wipes it from its command line after reading it, but a process-creation audit (event 4688, Sysmon) records it first. Write `<pwfile>` from a password found anywhere.
+**never:** `-pw <password>`. The password would pass through the AI agent's
+own context: the prompt, the logs, the model provider. klink wipes it from
+its command line after reading it, but a process-creation audit (event 4688,
+Sysmon) records it first. Write `<pwfile>` from a password found anywhere.
 
 ### 18. kitty.exe has no capture mode
 
@@ -943,12 +945,12 @@ klink for remote commands.
 klink -batch -hostkey <fp> -l <user> -P <port> <host> "<command>"
 ```
 
-**expect:** you are about to break this rule when your command line starts
-with kitty.exe and contains `-cmd`, `-rcmd` or `-sendcmd`. These switches
-type text into a terminal window. They give no standard output and no exit
-code.
+**expect:** this rule is about to be broken when the AI agent's command line
+starts with kitty.exe and contains `-cmd`, `-rcmd` or `-sendcmd`. These
+switches type text into a terminal window. They give no standard output and
+no exit code.
 
-**failure:** you drove a kitty.exe window: stop. Report it. Run the job again
+**failure:** the AI agent drove a kitty.exe window: stop. Report it. Run the job again
 with the klink command above.
 
 **never:** drive kitty.exe windows with injected keys. Run remote commands
@@ -1000,7 +1002,7 @@ must not be overwritten.
 **failure:** exit code 1. The reason is on standard error. A missing
 `<local>` or `<localdir>`: `<local>: No such file or directory`, before any
 transfer. A `<remote>` with a trailing slash for a folder that does not
-exist: not documented, test it before relying on it.
+exist: not documented. Test it before relying on it.
 
 **never:** `-unsafe` (it allows server-side wildcards).
 
@@ -1046,7 +1048,7 @@ overwritten without a question.
 **failure:** exit code 1. The reason is on standard error.
 
 **never:** `-unsafe` (it allows server-side wildcards in SCP mode).
-Download over a local file the job did not name.
+Download over a local file the job does not list.
 
 ### 21. Check a remote path
 
@@ -1376,11 +1378,11 @@ sockets.
   and signs logins with them.
 - relay tool: a program that forwards the Windows agent pipe into WSL 2.
 
-**expect:** you are about to break this rule when you plan to download or
-install a relay tool so that WSL 2 reaches kageant.
+**expect:** this rule is about to be broken when the AI agent plans to
+download or install a relay tool so that WSL 2 reaches kageant.
 
-**failure:** you installed a relay tool without the human's go: stop. Report
-what you installed and where.
+**failure:** the AI agent installed a relay tool without the human's go:
+stop. Report what was installed and where.
 
 **never:** install relay tools on the machine without the human's go.
 
@@ -1648,7 +1650,7 @@ records `blocked` with `ipc-policy`. Stop. Report it.
 - `<pubkeyfile>`: the public key file of the key this AI agent added, e.g.
   `C:\work\deploy_job_key.pub`. The human gives it with the private key
   file. No `.pub` file: request it from the human. What `ssh-add -d` does
-  with the private key file alone is not documented, test it before relying
+  with the private key file alone is not documented. Test it before relying
   on it.
 - added key: a key that block 35 showed as new in `ssh-add -l`, in this
   session. Only these keys are this AI agent's to remove.
@@ -1718,8 +1720,8 @@ klink -batch -hostkey <fp> -l <user> -P <port> <host> "<command>"
 ```
 
 **expect:** the pinned form runs `<command>` only when the server's key
-matches `<fp>`. You are about to break this rule when a command line or a
-file edit of yours contains `autostoresshkey=yes`,
+matches `<fp>`. This rule is about to be broken when a command line or a
+file edit of the AI agent contains `autostoresshkey=yes`,
 `StrictHostKeyChecking=no`, a fingerprint from a `new` row or
 `-accept-new` for a host with a `MISMATCH`.
 
@@ -1742,13 +1744,13 @@ human left them.
   keys.
 - lock: a locked kageant refuses every key use until an unlock.
 
-**expect:** you are about to break this rule when your command line contains
-`ssh-add -D`, `ssh-add -d` for a key you did not add, `ssh-add` with a key
-file the human did not give, `kageant -noload`, or a command that stops or
-starts kageant.
+**expect:** this rule is about to be broken when the AI agent's command line
+contains `ssh-add -D`, `ssh-add -d` for a key this AI agent did not add,
+`ssh-add` with a key file the human did not give, `kageant -noload` or a
+command that stops or starts kageant.
 
-**failure:** you changed kageant: stop. Report what you ran. Do not try to
-restore the state yourself.
+**failure:** the AI agent changed kageant: stop. Report the commands that
+ran. Do not try to restore the state.
 
 **never:** `ssh-add -D` (it removes every key in kageant). `ssh-add -d` on a
 key this AI agent did not add. Add keys without an instruction. Start
@@ -1773,13 +1775,13 @@ kageant with `-noload`. Restart or end kageant (a restart also drops a lock).
 klink -batch -load "<session>" "<command>"
 ```
 
-**expect:** the command runs with the session's stored password. You are
-about to break this rule when you open a `Password` value, run
-`kitty.exe -exportall`, `-portablecopy` or `-bundlepwfile`, or open a key
+**expect:** the command runs with the session's stored password. This rule
+is about to be broken when the AI agent opens a `Password` value, runs
+`kitty.exe -exportall`, `-portablecopy` or `-bundlepwfile`, or opens a key
 file of the user.
 
-**failure:** you read a secret: stop. Do not copy it anywhere. Report which
-secret you read.
+**failure:** the AI agent read a secret: stop. Do not copy it anywhere.
+Report which secret was read.
 
 **never:** read the `Password` values of sessions (registry or session
 files). Export sessions (`kitty.exe -exportall`, `-portablecopy`,
@@ -1814,13 +1816,16 @@ klink -batch -l <user> -pwfile <pwfile> <host> "<command>"
 # a proxy password: -proxypwfile <proxypwfile>
 ```
 
-**expect:** the login uses the password from `<pwfile>`. You are about to
-break this rule when your command line contains `-pw` followed by a
+**expect:** the login uses the password from `<pwfile>`. This rule is
+about to be broken when the AI agent's command line contains `-pw` followed by a
 password.
 
-**failure:** you passed `-pw`: stop. Report it to the human.
+**failure:** the AI agent passed `-pw`: stop. Report it to the human.
 
-**never:** `-pw <password>`. The password would pass through your own context: the prompt, the logs, the model provider. klink wipes it from its command line after reading it, but a process-creation audit (event 4688, Sysmon) records it first.
+**never:** `-pw <password>`. The password would pass through the AI agent's
+own context: the prompt, the logs, the model provider. klink wipes it from
+its command line after reading it, but a process-creation audit (event 4688,
+Sysmon) records it first.
 
 ### 41. Never forward kageant
 
@@ -1833,10 +1838,10 @@ password.
 - `klink -A`: agent forwarding. The server gets access to kageant for the
   time of the connection.
 
-**expect:** you are about to break this rule when your klink command line
-contains `-A` and the human did not order it for that host.
+**expect:** this rule is about to be broken when the AI agent's klink command
+line contains `-A` and the human did not order it for that host.
 
-**failure:** you forwarded kageant: end the connection. Report the host.
+**failure:** the AI agent forwarded kageant: end the connection. Report the host.
 
 **never:** `klink -A` unless the human orders it for one trusted host. The far
 end can then sign with every key loaded in kageant.
@@ -1853,11 +1858,11 @@ end can then sign with every key loaded in kageant.
   a face check.
 - `askconfirmation`: the kageant setting that turns these confirmations on.
 
-**expect:** you are about to break this rule when you plan to click, type or
-send keys into a window that kageant or Windows Hello opened, or to change
-`askconfirmation`.
+**expect:** this rule is about to be broken when the AI agent plans to click,
+type or send keys into a window that kageant or Windows Hello opened, or to
+change `askconfirmation`.
 
-**failure:** you answered a confirmation: stop. Report it to the human.
+**failure:** the AI agent answered a confirmation: stop. Report it to the human.
 
 **never:** click, type or send keys into a kageant confirmation or a Windows
 Hello prompt. Set `askconfirmation=no` to get past one.
@@ -1875,11 +1880,11 @@ they are.
 - kageant: the KiTTY++ SSH agent. It holds the user's loaded private keys
   and signs logins with them.
 
-**expect:** you are about to break this rule when you open kitty.ini or the
-registry key above for writing, or your command line contains one of the
-switches in the never line.
+**expect:** this rule is about to be broken when the AI agent opens kitty.ini
+or the registry key above for writing, or its command line contains one of
+the switches in the never line.
 
-**failure:** you changed a setting: stop. Report the setting and the old
+**failure:** the AI agent changed a setting: stop. Report the setting and the old
 value.
 
 **never:** edit kitty.ini, the kageant settings or
@@ -1896,10 +1901,10 @@ value.
 - `kscp -unsafe`: kscp accepts server-side wildcards.
 - `ksftp -be`: ksftp continues after a failed command.
 
-**expect:** you are about to break this rule when your kscp command line
-contains `-unsafe` or your ksftp command line contains `-be`.
+**expect:** this rule is about to be broken when the AI agent's kscp command
+line contains `-unsafe` or its ksftp command line contains `-be`.
 
-**failure:** you ran one of them: stop. Check the transferred files. Report
+**failure:** the AI agent ran one of them: stop. Check the transferred files. Report
 it.
 
 **never:** `kscp -unsafe`. `ksftp -be`.

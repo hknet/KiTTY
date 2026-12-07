@@ -51,7 +51,7 @@ Contents:
 - [A. Hand the guide and a job to the AI agent](#a-hand-the-guide-and-a-job-to-the-ai-agent)
   - [block 1: Point the AI agent at its guide](#1-point-the-ai-agent-at-its-guide)
   - [block 2: Write the job](#2-write-the-job)
-- [B. Keep the SSH keys under your control](#b-keep-the-ssh-keys-under-your-control)
+- [B. Keep the SSH keys under human control](#b-keep-the-ssh-keys-under-human-control)
   - [block 3: Create a key for the AI agent](#3-create-a-key-for-the-ai-agent)
   - [block 4: Keys protected by Windows Hello](#4-keys-protected-by-windows-hello)
   - [block 5: Confirm each use of a key](#5-confirm-each-use-of-a-key)
@@ -77,9 +77,9 @@ Contents:
 ## Overview
 
 The AI agent never holds a private key or a password. kageant holds the
-keys and signs each login on your rules: which key, for which hosts, with
-which confirmation. You decide which host keys count as trusted. The
-records of kageant and of klink, kscp and ksftp show afterwards what the AI
+keys and signs each login by the human's rules: which key, for which hosts,
+with which confirmation. The human decides which host keys count as
+trusted. The records of kageant and of klink, kscp and ksftp show afterwards what the AI
 agent did.
 
 KiTTY++ covers the authentication. The rights of the AI agent on the remote
@@ -88,7 +88,7 @@ Linux servers with OpenSSH.
 
 Set up sections B to F once, before the first job:
 
-- B. Keep the SSH keys under your control: [blocks 3-10](#3-create-a-key-for-the-ai-agent).
+- B. Keep the SSH keys under human control: [blocks 3-10](#3-create-a-key-for-the-ai-agent).
 - C. Host keys: [block 11](#11-host-keys-set-up-the-three-layers).
 - D. Records: [blocks 12-15](#12-agent-log-on).
 - E. The servers: [blocks 16-18](#16-a-dedicated-remote-account).
@@ -162,7 +162,7 @@ run.
 - `<fp>`: a SHA256 fingerprint of a host key, read on the server itself
   ([block 11](#11-host-keys-set-up-the-three-layers), layer 3). Form: `SHA256:` plus 43 base64 characters.
 - layer: how a host key becomes trusted. 1: a host CA signed it ([block 11](#11-host-keys-set-up-the-three-layers)).
-  2: accept-new for a host group. 3: a fingerprint you confirmed.
+  2: accept-new for a host group. 3: a fingerprint the human confirmed.
 
 **command:**
 
@@ -194,7 +194,7 @@ line to the job. Never answer with a key, a passphrase or a password.
 **never:** `accept-new for *`. Pin a fingerprint the AI agent reports
 without reading it on the server itself ([block 11](#11-host-keys-set-up-the-three-layers)).
 
-## B. Keep the SSH keys under your control
+## B. Keep the SSH keys under human control
 
 The AI agent gets signatures, never keys. Each control below closes one way
 around that. Set up what the job needs, in this order:
@@ -379,12 +379,13 @@ kageant -h "[<host>]:<port>" <keyfile>
 
 **expect:** key details lists under `Destinations:` the count on the first
 line, then one line per destination: the host, then `user`, `via` and
-`forwarding` where the destination has them, and below each its origin
+`forwarding` where the destination has them. Below each line is its origin
 (`Set by <program path>, <date time> (host keys looked up by that program)`
-for the command line, `Set in the rule editor`). `kageant -h` exits with 0. The key list draws the key's
-row in blue. Its State column ends in `, restricted`.
+for the command line, `Set in the rule editor`). `kageant -h` exits with 0.
+The key list draws the key's row in blue. Its State column ends in
+`, restricted`.
 The rules are kept in `kageant-rules.dat` (`%APPDATA%\KiTTY`, or beside
-kitty.ini in a portable copy), encrypted for the Windows account, and apply
+kitty.ini in a portable copy), encrypted for the Windows account. They apply
 again after a restart, whichever way the key comes back. Event 110 `add`
 carries them in `restrict`. A refusal is event 104.
 kageant verifies the server's session-bind signature. A key with
@@ -393,9 +394,8 @@ the key list of a connection bound elsewhere. A key without rules behaves
 as before.
 
 **failure:** `No host key of <host> in the KiTTY++ host-key store or the
-CA store.` (with known_hosts in the list while kageant reads it): log in to
-`<host>` once yourself (or scan it, [block 7 of `AGENTS-GUIDE.md`](AGENTS-GUIDE.md#7-scan-the-servers-keys-and-compare-them-with-the-store)) to store
-its key, then look up again. `kageant -h` without a stored host key:
+CA store.` (with known_hosts in the list while kageant reads it): the human
+logs in to `<host>` once (or scans it, [block 7 of `AGENTS-GUIDE.md`](AGENTS-GUIDE.md#7-scan-the-servers-keys-and-compare-them-with-the-store)) to store its key, then looks up again. `kageant -h` without a stored host key:
 `-h: No host key found for <host> in the KiTTY++ host-key store.`, exit
 code 1, no key added. A server on a port other than 22 needs the form
 `[<host>]:<port>`. The ssh-add.exe of Windows (OpenSSH for Windows 9.5)
@@ -533,8 +533,8 @@ kageant tray menu > "Register as Windows OpenSSH agent" (default off)
 
 - `<ca-name>`: a name for the CA record, e.g. `lab-host-ca`.
 - `<id>`: the certificate's identity, e.g. `web01`.
-- `<names>`: the host names the certificate is valid for, separated by
-  commas, e.g. `web01.example.com,192.0.2.10`. List every name the AI agent
+- `<names>`: the host names that the certificate is valid for, separated
+  by commas, e.g. `web01.example.com,192.0.2.10`. List every name the AI agent
   connects by.
 - `<hostgroup>`: the hosts the AI agent may run with `-accept-new`, e.g.
   `*.lab.example.com`. A rule the AI agent keeps itself: KiTTY++ has no host

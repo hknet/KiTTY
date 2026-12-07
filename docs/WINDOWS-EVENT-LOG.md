@@ -1,21 +1,21 @@
 # KiTTY++ in the Windows Event Log
 
-KiTTY++ can write what its binaries do - sessions (SSH, telnet, raw, rlogin,
-SUPDUP, serial lines, Local programs), host keys, logins, the proxies and jump hosts a
-connection went through, every transferred file, key generation, and every
-action of the SSH agent kageant - to the Windows Event Log. Each kind of
-record has its own event ID, and each field is its own insertion string in
-the event data, so Event Viewer filters, scripts and forwarding can select on
-single fields.
+KiTTY++ can write the actions of its binaries to the Windows Event Log:
+sessions (SSH, telnet, raw, rlogin, SUPDUP, serial lines, Local programs),
+host keys, logins, the proxies and jump hosts a connection went through,
+every transferred file, key generation and every action of the SSH agent
+kageant. Each kind of record has its own event ID. Each field is its own
+insertion string in the event data, so Event Viewer filters, scripts and
+forwarding can select on single fields.
 
 The Terminal Window's Event Log (system menu > Event Log) stays in the
 window and is gone when the window closes. No setting copies it to the
 Windows Event Log. The setting sessioneventlog writes separate records
 there (200-241).
 
-The records carry host names, user names, file paths and key fingerprints,
-and the Windows account (SID) of the program that wrote them - the Event
-Viewer's *User* column.
+The records carry host names, user names, file paths, key fingerprints and
+the Windows account (SID) of the program that wrote them (the Event
+Viewer's *User* column).
 
 ## 1. What is written where
 
@@ -31,16 +31,16 @@ Both logs are in *Applications and Services Logs* in Event Viewer.
 
 **Without the system-wide MSI** (per-user MSI, portable copy) neither log
 exists and none of the sources is registered. The programs write the same
-records with the same event IDs and insertion strings regardless; Windows puts
+records with the same event IDs and insertion strings regardless. Windows puts
 the events of an unregistered source into the **Application** log, with the
 same event data.
 
 **After uninstalling the system MSI, restart Windows.** Until then the Event
 Log service keeps sending the KiTTY++ sources to the logs that are no longer
 registered (`KiTTY++_Session.evtx`, `KiTTY++_Agent.evtx` stay on disk), not to
-the Application log. Restarting only the Event Log service is no substitute:
-on Windows 11 it left the service taking no records at all until a restart of
-Windows.
+the Application log. A restart of the Event Log service alone is no
+substitute: on Windows 11 the service then accepted no records at all until
+Windows was restarted.
 
 The suite's own records (source `KiTTY++`) are no exception: 900-907 keep
 their event IDs and fields without the system MSI too. There the Event Viewer
@@ -49,9 +49,9 @@ in the order of [EVENT-IDS.md](EVENT-IDS.md). Event ID 0 (one line of text) is
 no longer written. Records of earlier versions still show their text where the
 system MSI is installed.
 
-kageant decides its default once, when it starts: with the log `KiTTY++_Agent`
-present it writes the agent log to the file **and** the Windows Event Log,
-otherwise to the file only. An explicit setting (section 2) always wins.
+kageant sets its default once, when it starts. With the log `KiTTY++_Agent`
+present, it writes the agent log to the file **and** the Windows Event Log.
+Otherwise it writes to the file only. An explicit setting (section 2) always wins.
 `Windows Event Log` or `File and Windows Event Log` without the system MSI
 writes to the Application log.
 
@@ -60,7 +60,7 @@ Windows Event Log with every destination, `File` included: to
 `KiTTY++_Agent` where it exists, else to the Application log. kageant's
 settings show this under the Log page (section 7).
 
-## 2. Turning it on
+## 2. How to enable event logging
 
 ### kitty.exe, klink/kscp/ksftp, kittygen
 
@@ -84,10 +84,10 @@ clieventlog=yes
 kittygeneventlog=yes
 ```
 
-Each program reads its switch once, when it starts; a change reaches the
-programs started after it. Outside portable mode the registry value of the same
-name under `HKCU\Software\kapper.net\KiTTY` takes precedence over `kitty.ini`,
-and the checkboxes write there - see
+Each program reads its switch once, when it starts. A change applies to the
+programs started after it. Outside portable mode the registry value of the
+same name under `HKCU\Software\kapper.net\KiTTY` takes precedence over
+`kitty.ini`. The checkboxes write to the registry value. Details:
 [KITTY-INI.md](KITTY-INI.md#when-an-edited-kittyini-appears-to-do-nothing).
 
 The button **KiTTY++ Event Viewer** in the same group opens Event Viewer on a
@@ -100,11 +100,11 @@ view of the suite's records: the sources `KiTTY++`, `KiTTY++_kitty`,
 Key list window: **Settings...** (or the tray menu's **Settings...**), page
 **Log**:
 
-- **Enable the agent log** - the agent log as a whole (`agentlog`, default `yes`).
-- **Agent log destination:** - `File`, `Windows Event Log` or `File and Windows Event Log`.
-- **Event Viewer** - Event Viewer on the source `KiTTY++_agent`, in the log
-  `KiTTY++_Agent` when it exists and in the Application log. The agent log
-  window (tray: **Agent log...**) has the same button.
+- **Enable the agent log**: the agent log as a whole (`agentlog`, default `yes`).
+- **Agent log destination:** `File`, `Windows Event Log` or `File and Windows Event Log`.
+- **Event Viewer**: opens Event Viewer on the source `KiTTY++_agent`, in the
+  log `KiTTY++_Agent` when it exists and in the Application log. The agent
+  log window (tray: **Agent log...**) has the same button.
 
 In `kitty.ini`, section `[Agent]`:
 
@@ -115,14 +115,14 @@ agentlog=yes
 agentlogsink=both
 ```
 
-`agentlogsink` - where the agent log (sink) is sent (the Settings field *Agent log destination*):
-`file`, `eventlog` or `both`.
+`agentlogsink`: the destination (sink) of the agent log (the Settings field
+*Agent log destination*): `file`, `eventlog` or `both`.
 
 Every `[Agent]` key is listed in [`kitty.ini.example`](examples/kitty.ini.example).
 
 ## 3. The logs
 
-The **system-wide MSI** creates both logs and registers the sources; the
+The **system-wide MSI** creates both logs and registers the sources. The
 per-user MSI and the portable copy create nothing.
 
 | Log | Sources | MaxSize | Retention |
@@ -140,19 +140,19 @@ wevtutil gl KiTTY++_Agent
 wevtutil gl KiTTY++_Session
 ```
 
-To change the size, for example to 50 MB (elevated prompt required):
-In order to get an elevated shell right-click the powershell icon
-and select Run as `Administrator`.
+To change the size, for example to 50 MB, run in an elevated prompt
+(right-click the PowerShell icon, select Run as `Administrator`):
 
 ```
 wevtutil sl KiTTY++_Session /ms:52428800
 ```
 
-or in Event Viewer: the log's *Properties*. Without the system MSI the records
+Or in Event Viewer: the log's *Properties*. Without the system MSI the records
 are in the Application log, whose size and retention are Windows' own settings.
 
 - **Major upgrade** of the system MSI: the size and retention found on the
-  machine are kept and will not reset to the above defaults (20 MB, overwrite).
+  machine are kept. They are not reset to the defaults above (20 MB,
+  overwrite).
 - **Uninstall** removes the registry keys of both logs under
   `HKLM\SYSTEM\CurrentControlSet\Services\EventLog`, with the sources under
   them. The `.evtx` files under `%SystemRoot%\System32\winevt\Logs` are
@@ -166,43 +166,44 @@ The IDs:
 |---|---|---|
 | 0 | `KiTTY++` | text only, no longer written: listed for the records of earlier versions |
 | 100-199 | `KiTTY++_agent` | sign (100), confirm (101), session-bind (102), refused request (103), refused by a key's destination rules (104), add (110), load at startup (111), forget a path (112), retry (113), remove (114), remove all (115), rules changed in the rule editor (116), a startup key back on a drive (117), lock (120), unlock (121), Windows Hello enrol/protect/unlock (130-132), key file warning (140), a certificate expiring, expired or not yet valid (141), re-encrypt all (150), re-encrypt one key (151), decrypt a key (152), agent start/stop (160), another program holds the Pageant window (161), a further agent pipe (162), a pipe client refused (163), a forwarding target refused or not answering in time (164), sign with a forwarded key (165), confirm a forwarded key (166), log rotation (170), log chain anchor (171), a record repeated (172) |
-| 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226), not checkable (227) or trusted (228), far-end request refused (230), file transferred (240) and failed (241) - ZModem and kitten transfers |
-| 300-399 | `KiTTY++_cli` | 300-328 as 200-228; file transferred (330) and failed (331) |
+| 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226), not checkable (227) or trusted (228), far-end request refused (230), file transferred (240) and failed (241), both for ZModem and kitten transfers |
+| 300-399 | `KiTTY++_cli` | 300-328 as 200-228. File transferred (330) and failed (331) |
 | 400-499 | `KiTTY++_kittygen` | key generated (400), private key saved (401), public key saved (402), passphrase changed (403) |
 | 900-999 | `KiTTY++` | program file refused (900), log retention (901), missing Windows features (902), session not saved (903), store access rights not set (904), program file marked red on the Applications panel (905), helper program refused, allowed or declined (906), session log not written without a desktop (907) |
 
 In every record `%1` is the kind (`session-open`, `auth-failed`, ...) and `%2`
 onwards are the fields in a fixed order. Refusals, failures and mismatches are
-Warning, 900 is Error, the rest are classified as Information.
+Warning. 900 is Error. The rest are Information.
 
 - **Transfers:** one record per file (240/241, 330/331), with `direction`
   (`put`, `get`), `local`, `remote` and `bytes`.
 - **Logins:** 221 and 321 are written for each attempt the server refuses.
-- **Proxies and jump hosts:** 210-221 and 310-321 carry `proxy` - empty for
-  the connection's own host key and login, else the proxy's type (`ssh` for a
-  jump host, `http`, `socks5`, `socks4`). 225/325 record the proxy itself:
-  type (`http`, `socks4`, `socks5`, `telnet`, `local-command`), host, port,
-  user, and `credentials` (`yes` when a user name or password went to it).
-  `for` in 220, 221, 225, 320, 321, 325: empty for the connection's own
-  login; `session` for a jump host's login and for a proxy the session went
-  through; `forward` for a port forwarding's connection, `x11` for an X11
-  forwarding's.
+- **Proxies and jump hosts:** 210-221 and 310-321 carry `proxy`. It is empty
+  for the connection's own host key and login, else the proxy's type (`ssh`
+  for a jump host, `http`, `socks5`, `socks4`). 225/325 record the proxy
+  itself: type (`http`, `socks4`, `socks5`, `telnet`, `local-command`), host,
+  port, user and `credentials` (`yes` when a user name or password went to
+  it). `for` in 220, 221, 225, 320, 321, 325 is empty for the connection's
+  own login. It is `session` for a jump host's login and for a proxy the
+  session went through. It is `forward` for the connection of a port
+  forwarding, `x11` for that of an X11 forwarding.
 - **SSH agent check (`[KiTTY] verifyagent`):** 226/326 when the program
   answering the agent requests is not signed by KiTTY++'s publisher, with
   its full path in `agent`. 227/327 when that program could not be
   inspected, with its process id in `agentpid` and Windows' error number in
   `err`. 228/328 (Information) when an entry of the trusted agents list
   matched the program instead: `trustentry` is the entry, `trustsource`
-  where it is stored (`machine-policy`, `user-policy`, `machine-key`).
+  its storage location (`machine-policy`, `user-policy`, `machine-key`).
   `transport` is `pipe`, `window` or `pipe-windowowner` (Windows XP
-  cannot read a pipe's server: the owner of the Pageant window is judged). Written before the first agent
-  request of the program, again for each other program that answers later
-  (an agent replaced during a session, a forwarded request).
-- **SSH-1:** `keytype` `rsa1`; `fp` the MD5 hash (`aa:bb:...`).
-- **Destination (kageant):** 100, 101, 103 and 104 carry `dest`, the server of
-  the client's verified session-bind (`SHA256:...`, then a host name when one
-  is found), and `fwd`, the agent forwarding hops. Both are empty without a
-  session-bind. The session-bind itself is event ID 102, kind `session-bind`.
+  cannot read a pipe's server: the owner of the Pageant window is judged).
+  The record is written before the program's first agent request. It is
+  written again for each other program that answers later (an agent
+  replaced during a session, a forwarded request).
+- **SSH-1:** `keytype` `rsa1`. `fp` is the MD5 hash (`aa:bb:...`).
+- **Destination (kageant):** 100, 101, 103 and 104 carry `dest` and `fwd`.
+  `dest` is the server of the client's verified session-bind (`SHA256:...`,
+  then a host name when one is found). `fwd` holds the agent forwarding hops.
+  Both are empty without a session-bind. The session-bind itself is event ID 102, kind `session-bind`.
 - **Restricted keys (kageant):** a request refused because of a key's
   destination rules is event ID 104, kind `restricted`, with the reason as a
   token and the key's rules in `rule`. 110 carries the rules of the key added
@@ -215,18 +216,19 @@ Warning, 900 is Error, the rest are classified as Information.
 - **The agent log's chain (kageant):** every agent record 100-172 ends with
   `seq` (its line in the chain of the agent log file), `sig` (the signature
   of that line), `ts` and `prev` (the line's time and the hash of the line
-  before it), all four empty when the file is not written. The event alone
-  gives back the signed line (section 7).
+  before it). All four are empty when the file is not written. The signed
+  line can be rebuilt from the event alone (section 7).
 - **Repeated records (kageant):** a record with the same kind and fields as
   the last one written in full, the time aside, is counted and not written.
-  Event ID 172 (`repeated`) stands for the repeats: `count`, the time of the
-  `first` and the `last` repeat, and `of`, the `seq` of the record repeated.
+  Event ID 172 (`repeated`) stands for the repeats: `count`, `first` and
+  `last` (the time of the first and the last repeat) and `of` (the `seq` of
+  the record repeated).
 
-The full list - every ID with its fields in order, and the meaning and values
-of each field - is in [EVENT-IDS.md](EVENT-IDS.md), and the same list is in
-the manual's appendix *Windows Event Log event IDs* (`kitty.chm`). Both are
-generated from one table in the source and checked on every build, so a
-change of an event ID or field shows in the history of EVENT-IDS.md.
+The full list (every ID with its fields in order, the meaning and values of
+each field) is in [EVENT-IDS.md](EVENT-IDS.md). The same list is in the
+manual's appendix *Windows Event Log event IDs* (`kitty.chm`). Both are
+generated from one table in the source and checked on every build. A change
+of an event ID or field therefore shows in the history of EVENT-IDS.md.
 
 Examples:
 
@@ -237,17 +239,17 @@ Get-WinEvent -FilterHashtable @{ LogName='KiTTY++_Agent'; Level=3 }
 Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='KiTTY++_kitty' or @Name='KiTTY++_cli' or @Name='KiTTY++_kittygen']]]"
 ```
 
-`Level=3` selects Warning. The last one is for a machine without the system
-MSI: there the sources are not registered, and `-FilterHashtable` with
+`Level=3` selects Warning. The last example is for a machine without the
+system MSI. There the sources are not registered. `-FilterHashtable` with
 `ProviderName` refuses an unregistered provider ("There is not an event
-provider ... that matches"); the XPath form selects on the name in the
+provider ... that matches"). The XPath form selects on the name in the
 record.
 
 A `Get-WinEvent` query that matches nothing ends in an error ("No events were
 found that match the specified selection criteria."), not in empty output.
 
 **Positions never change.** A field keeps its position (`%2`, `%3`, ...)
-for as long as its ID exists: positions are never reordered or reused, a new
+for as long as its ID exists. Positions are never reordered or reused. A new
 field only takes a new position at the end of its ID's list. Section 8 has
 every position of every ID. Where no message table is registered (the
 Application log, without the system MSI) that table is the mapping of the
@@ -272,9 +274,9 @@ PowerShell) adds the collecting account to Event Log Readers.
 
 ## 6. Forwarding
 
-The records are standard Windows Event Log records, so Windows Event Forwarding
-or a log shipper that reads the Windows Event Log can move them off the machine.
-KiTTY++ sends no syslog itself.
+The records are standard Windows Event Log records. Windows Event Forwarding,
+or a log shipper that reads the Windows Event Log, can move them off the
+machine. KiTTY++ sends no syslog itself.
 
 Two machines take part: the **source** (where KiTTY++ runs and writes the
 records) and the **collector** (where the records are gathered, in its log
@@ -283,9 +285,9 @@ records) and the **collector** (where the records are gathered, in its log
 
 ### 6a. Domain: source-initiated subscription [UNTESTED]
 
-The usual setup in a domain: Group Policy points the sources at the collector,
-and the sources connect to it over WinRM, HTTP port 5985, with Kerberos. Not
-tested with KiTTY++. The query of the subscription in 6b applies unchanged.
+The usual setup in a domain: Group Policy points the sources at the
+collector. The sources connect to it over WinRM, HTTP port 5985, with
+Kerberos. Not tested with KiTTY++. The query of the subscription in 6b applies unchanged.
 Setup:
 [Use Windows Event Forwarding to help with intrusion detection](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection).
 
@@ -296,31 +298,31 @@ and a second Windows 11 machine as the collector (a domain member, the source
 not in its domain).
 
 How it works: the collector connects to the source over WinRM (Windows
-Remote Management, the Windows service for remote administration over HTTP),
-logs on with a local account of the source, and pulls the records.
+Remote Management, the Windows service for remote administration over HTTP).
+It logs on with a local account of the source and pulls the records.
 
 Placeholders:
 
-- `<SourceIP>` - the source's IP address, as the collector reaches it
-- `<SourceName>` - the source's computer name (`$env:COMPUTERNAME` on the source)
-- `<ReaderUser>`, `<ReaderPassword>` - the local account on the SOURCE that
-  the collector logs on with: created on the source in step 4, handed to the
+- `<SourceIP>`: the source's IP address, as the collector reaches it
+- `<SourceName>`: the source's computer name (`$env:COMPUTERNAME` on the source)
+- `<ReaderUser>`, `<ReaderPassword>`: the local account on the SOURCE that
+  the collector logs on with. Created on the source in step 4, handed to the
   collector in step 9
-- `<IfIndex>` - the InterfaceIndex of the source's network adapter that holds
+- `<IfIndex>`: the InterfaceIndex of the source's network adapter that holds
   `<SourceIP>` (step 1)
-- `<SubscriptionFile>` - the XML of step 8, saved as a file on the
+- `<SubscriptionFile>`: the XML of step 8, saved as a file on the
   COLLECTOR, for example `C:\wef\kittypp-subscription.xml`
 
 **Every command below runs in an elevated PowerShell** (*Run as
-administrator*), on the machine named in the step.
+administrator*), on the machine given in the step heading.
 
-#### Step 1 - source: network category Private
+#### Step 1 (source): network category Private
 
-Why: Windows puts every network connection in a category - Public, Private or
+Why: Windows puts every network connection in a category: Public, Private or
 Domain. The WinRM firewall exception that step 2 enables covers Domain and
-Private only; the rule for Public stays off. A
-source whose connection is Public cannot be reached on WinRM by the collector.
-A network Windows does not recognise ("Unidentified network") is Public.
+Private only. The rule for Public stays off. The collector cannot reach a
+source on WinRM while the source's connection is Public. A network Windows
+does not recognise ("Unidentified network") is Public.
 
 See the category and the InterfaceIndex:
 
@@ -351,20 +353,20 @@ Check: `Get-NetConnectionProfile -InterfaceIndex <IfIndex>` shows the same
 block with `NetworkCategory          : Private`.
 
 Can fail: a connection still Public later shows on the collector as
-LastError 0x80338126 (connection by IP address) or 0x80338169 (by name;
-the message names the Public connection). Fix: this step.
+LastError 0x80338126 (connection by IP address) or 0x80338169 (by name, with
+the Public connection in the message). Fix: this step.
 
-#### Step 2 - source: WinRM on
+#### Step 2 (source): WinRM on
 
-Why: the collector reaches the source through WinRM. This starts the WinRM
-service (delayed automatic start), creates its listener on port 5985 and
-enables the firewall exception.
+Why: the collector reaches the source through WinRM. The command starts the
+WinRM service (delayed automatic start), creates its listener on port 5985
+and enables the firewall exception.
 
 ```
 winrm quickconfig -q
 ```
 
-On a machine where WinRM was off it prints what it changes, ending with:
+On a machine where WinRM was off, it prints the changes, ending with:
 
 ```
 WinRM service type changed successfully.
@@ -405,13 +407,13 @@ Set-WSManQuickConfig -SkipNetworkProfileCheck -Force
 ```
 
 It prints `WinRM has been updated for remote management.` and
-`WinRM firewall exception enabled.`; then the same check. Step 3 then takes its `Set-Item` form (`winrm` is the
-same VBScript).
+`WinRM firewall exception enabled.` Then run the same check. Step 3 then
+uses its `Set-Item` form (`winrm` is the same VBScript).
 
-#### Step 3 - source: WinRM's compatibility listener on port 80
+#### Step 3 (source): WinRM's compatibility listener on port 80
 
-Why: the collector pulls the records on port 80 of the source, not on 5985,
-and the subscription cannot name a port (step 8). WinRM listens on port 80
+Why: the collector pulls the records on port 80 of the source, not on 5985.
+The subscription cannot specify a port (step 8). WinRM listens on port 80
 only with its compatibility listener on.
 
 ```powershell
@@ -420,7 +422,7 @@ Enable-NetFirewallRule -Name 'WINRM-HTTP-Compat-In-TCP'
 ```
 
 `winrm set` prints the whole service configuration, with the line
-`EnableCompatibilityHttpListener = true`; `Enable-NetFirewallRule` prints
+`EnableCompatibilityHttpListener = true`. `Enable-NetFirewallRule` prints
 nothing. `WINRM-HTTP-Compat-In-TCP` is the firewall rule of the Private
 profile (`WINRM-HTTP-Compat-In-TCP-NoScope` is the Domain profile's, not
 needed here). Equivalent, without `winrm` (both print nothing):
@@ -439,7 +441,7 @@ Get-NetTCPConnection -LocalPort 80 -State Listen
 
 Expected: for `Name : WINRM-HTTP-Compat-In-TCP` the lines
 `Enabled : True` and `Profile : Private` (the `-NoScope` rule is listed too,
-with `Profile : Domain`); and a socket listening on port 80 of process 4:
+with `Profile : Domain`). A socket of process 4 listens on port 80:
 
 ```
 LocalAddress                        LocalPort RemoteAddress                       RemotePort State       AppliedSetting OwningProcess
@@ -451,14 +453,14 @@ From the collector: `Test-NetConnection <SourceIP> -Port 80` shows
 `TcpTestSucceeded : True`.
 
 Can fail: without this step the source stays at `Trying` with LastError
-0x80338126 on the collector (step 10), and no new records arrive.
+0x80338126 on the collector (step 10). No new records arrive.
 
-#### Step 4 - source: the account the collector logs on with
+#### Step 4 (source): the account the collector logs on with
 
 Why: the collector reads the logs with a local account of the source. The
 account needs read access to the logs and nothing more: membership in the
 built-in group **Event Log Readers** (section 5). Windows translates the
-group's name (German: *Ereignisprotokollleser*), so the command names it by
+group's name (German: *Ereignisprotokollleser*). The command therefore uses
 its SID, `S-1-5-32-573`, which is the same in every language.
 
 ```powershell
@@ -466,7 +468,7 @@ net user <ReaderUser> <ReaderPassword> /add
 Add-LocalGroupMember -SID S-1-5-32-573 -Member <SourceName>\<ReaderUser>
 ```
 
-`net user` prints `The command completed successfully.`;
+`net user` prints `The command completed successfully.`
 `Add-LocalGroupMember` prints nothing. Check:
 
 ```powershell
@@ -481,21 +483,21 @@ ObjectClass Name                      PrincipalSource
 User        <SourceName>\<ReaderUser> Local
 ```
 
-Can fail: with a password longer than 14 characters `net user` asks
+Can fail: with a password longer than 14 characters, `net user` prompts
 `The password entered is longer than 14 characters. Computers with Windows
 prior to Windows 2000 will not be able to use this account. Do you want to
-continue this operation? (Y/N) [Y]:`. In a script nobody answers: it ends
-with `No valid response was provided.`, and the account is not created.
-Fix: 14 characters or less, or answer the question.
+continue this operation? (Y/N) [Y]:`. In a script nobody answers. The command
+ends with `No valid response was provided.` The account is not created.
+Fix: use 14 characters or less, or answer the prompt.
 
 Event Log Readers alone is enough: membership in Administrators or Remote
 Management Users is not needed.
 
-#### Step 5 - source: KiTTY++'s event logging on
+#### Step 5 (source): KiTTY++'s event logging on
 
-Why: KiTTY++ writes to the Windows Event Log only where it is switched on (section 2).
-Off, there is nothing to forward. On the source, in `kitty.ini` (or with the
-checkboxes of section 2):
+Why: KiTTY++ writes to the Windows Event Log only where it is switched on
+(section 2). Switched off, there is nothing to forward. On the source, in
+`kitty.ini` (or with the checkboxes of section 2):
 
 ```ini
 [KiTTY]
@@ -526,13 +528,13 @@ Expected: records with `ProviderName` `KiTTY++_kitty`, `KiTTY++_cli`,
 
 Can fail:
 
-- `No events were found that match the specified selection criteria.` -
+- `No events were found that match the specified selection criteria.`:
   the switch is off, or the program was started before it was switched on.
 - `There is not an event log on the localhost computer that matches
-  "KiTTY++_Session".` - the system MSI is not installed; the records are in
+  "KiTTY++_Session".`: the system MSI is not installed. The records are in
   the Application log (6c).
 
-#### Step 6 - collector: Event Collector service on
+#### Step 6 (collector): Event Collector service on
 
 Why: the Windows Event Collector service (Wecsvc) runs the subscription.
 
@@ -540,7 +542,7 @@ Why: the Windows Event Collector service (Wecsvc) runs the subscription.
 wecutil qc /q
 ```
 
-It prints `Windows Event Collector service was configured successfully.`,
+It prints `Windows Event Collector service was configured successfully.`
 `$LASTEXITCODE` is `0`. Check:
 
 ```powershell
@@ -555,17 +557,17 @@ Status   Name               DisplayName
 Running  Wecsvc             Windows Event Collector
 ```
 
-#### Step 7 - collector: the source in TrustedHosts
+#### Step 7 (collector): the source in TrustedHosts
 
-Why: outside a domain there is no Kerberos, and the collector logs on with
-the source's account by Negotiate. The WinRM client sends such a logon only
-to hosts in its list **TrustedHosts**.
+Why: outside a domain there is no Kerberos. The collector logs on with the
+source's account by Negotiate. The WinRM client sends such a logon only to
+hosts in its list **TrustedHosts**.
 
-`WSMan:` is a PowerShell drive that holds WinRM's configuration, like a
-folder tree; it is there while the WinRM service runs. `Set-Item` on
+`WSMan:` is a PowerShell drive that holds WinRM's configuration as a folder
+tree. It exists while the WinRM service runs. `Set-Item` on
 `WSMan:\localhost\Client\TrustedHosts` adds the source's IP address to the
-WinRM client's list of hosts it may log on to without Kerberos;
-`-Concatenate` keeps the entries already there.
+WinRM client's list of hosts it may log on to without Kerberos.
+`-Concatenate` keeps the existing entries.
 
 ```powershell
 Start-Service WinRM
@@ -591,10 +593,10 @@ System.String   TrustedHosts                                   <SourceIP>
 
 Can fail: without the entry, step 10 shows a Negotiate error
 (0x8009030e, "A specified logon session does not exist") with a hint to
-add the server to TrustedHosts; with `CredentialsType` `Default` instead of
+add the server to TrustedHosts. With `CredentialsType` `Default` instead of
 `Negotiate`: 0x803380e4.
 
-#### Step 8 - collector: the subscription file
+#### Step 8 (collector): the subscription file
 
 Save as `<SubscriptionFile>`, UTF-8:
 
@@ -631,38 +633,38 @@ Save as `<SubscriptionFile>`, UTF-8:
 ```
 
 - `CollectorInitiated` and `Delivery Mode="Pull"`: the collector fetches.
-  Push (`ConfigurationMode` `MinLatency`) needs a domain: outside one it
-  fails with 0x8033813d.
-- `<Address>`: the host alone - no `http://`, no port, no `/wsman`. With a
-  port, in the tests `wecutil cs` (step 9) ended in exit 15080 and the
-  source showed 0x803380d9 (connection string format). Not reproduced on the
-  stand-in collector of the output check: there `wecutil cs` took
-  `<SourceIP>:5985` with exit 0, and the source, not reachable from it,
-  showed `LastError: 80338126`.
+  Push (`ConfigurationMode` `MinLatency`) needs a domain. Outside a domain
+  it fails with 0x8033813d.
+- `<Address>`: the host alone (no `http://`, no port, no `/wsman`). With a
+  port, in the tests `wecutil cs` (step 9) ended in exit 15080. The source
+  showed 0x803380d9 (connection string format). Not reproduced on the
+  stand-in collector of the output check: there `wecutil cs` accepted
+  `<SourceIP>:5985` with exit 0. The source, not reachable from it, showed
+  `LastError: 80338126`.
 - `<Locale Language="en-US"/>`: KiTTY++'s message texts exist in English only
   (message table language 0x0409). A collector with another display language
-  (de-AT, de-DE, ...) asks for the text in its own language, which does not
-  exist: the records still arrive, with their fields, but without their text.
+  (de-AT, de-DE, ...) requests the text in its own language, which does not
+  exist. The records still arrive with their fields, but without their text.
   Other English variants are not tested: use `en-US`.
 - `<ReadExistingEvents>true`: the records already in the logs are fetched
   too.
 
-#### Step 9 - collector: create the subscription, hand it the account
+#### Step 9 (collector): create the subscription, hand it the account
 
 ```
 wecutil cs <SubscriptionFile>
 wecutil ss KiTTYpp /cun:<SourceName>\<ReaderUser> /cup:<ReaderPassword>
 ```
 
-The first creates the subscription from the file; the second gives it the
+The first creates the subscription from the file. The second gives it the
 source's account of step 4.
 
-Check: both print nothing, `$LASTEXITCODE` is `0`. `wecutil es` lists
+Check: both print nothing. `$LASTEXITCODE` is `0`. `wecutil es` lists
 `KiTTYpp`.
 
-Can fail: exit 15080 (`Error = 0x3ae8`) - the subscription is saved but
-cannot be activated; `wecutil gr KiTTYpp` (step 10) shows why. (Met in the
-tests; not reproduced in the output check.)
+Can fail: exit 15080 (`Error = 0x3ae8`). The subscription is saved but
+cannot be activated. `wecutil gr KiTTYpp` (step 10) shows the cause. (Met in
+the tests, not reproduced in the output check.)
 
 A subscription made without `<Locale>` gets it afterwards (both print
 nothing):
@@ -672,7 +674,7 @@ wecutil ss KiTTYpp /l:en-US
 Restart-Service Wecsvc -Force
 ```
 
-#### Step 10 - collector: check
+#### Step 10 (collector): check the subscription
 
 ```
 wecutil gr KiTTYpp
@@ -712,7 +714,7 @@ Right after step 9 the source shows `RunTimeStatus: Trying` with
 			NextRetryTime: 2026-10-23T14:38:45.319
 ```
 
-A source at `Trying` is retried at `NextRetryTime` (5 minutes on);
+A source at `Trying` is retried at `NextRetryTime` (5 minutes later).
 `Restart-Service Wecsvc -Force` retries at once.
 
 The error codes met in the tests (`wecutil gr` prints `LastError` without
@@ -726,47 +728,47 @@ The error codes met in the tests (`wecutil gr` prints `LastError` without
 | 0x8033813d | push needs a domain | `Delivery Mode="Pull"`, `ConfigurationMode` `Custom` (step 8) |
 | 0x803380e4 | not Kerberos and not in a domain: HTTPS or TrustedHosts needed | `CredentialsType` `Negotiate` and TrustedHosts (step 7) |
 | 0x80338012 | cannot connect: source and collector on the same machine | two machines (6e) |
-| 32 | "The request is not supported." - `localhost` as `<Address>` | two machines (6e) |
-| 5 | "Access is denied." - `localhost` as `<Address>`, a non-administrator account in Event Log Readers (the output check's stand-in collector) | two machines (6e) |
-| exit 15080 (0x3ae8) | saved but not activated | `wecutil gr KiTTYpp` names the cause |
+| 32 | "The request is not supported.": `localhost` as `<Address>` | two machines (6e) |
+| 5 | "Access is denied.": `localhost` as `<Address>`, a non-administrator account in Event Log Readers (the output check's stand-in collector) | two machines (6e) |
+| exit 15080 (0x3ae8) | saved but not activated | `wecutil gr KiTTYpp` shows the cause |
 
 Shown verbatim in the output check (an English Windows 11 as a stand-in
 collector, the source not reachable): 80338126 and 5. The other rows are
-from the tests; their `ErrorMessage` texts were not kept.
+from the tests. Their `ErrorMessage` texts were not kept.
 
 ### 6c. KiTTY++ without the system MSI: the Application log
 
-For KiTTY++ from the portable ZIP or installed per user - without the
-system-wide MSI. There the logs `KiTTY++_Agent` and `KiTTY++_Session` do not
-exist and the records go to the source's Application log.
+For KiTTY++ from the portable ZIP or installed per user (without the
+system-wide MSI). There the logs `KiTTY++_Agent` and `KiTTY++_Session` do not
+exist. The records go to the source's Application log.
 
-Tested the same way as 6b (no MSI installed, after a restart of Windows):
-steps 1-10 unchanged, only the `<Query>` selects the KiTTY++ sources in the
-Application log:
+Tested the same way as 6b (no MSI installed, after a restart of Windows).
+Steps 1-10 are unchanged. Only the `<Query>` differs: it selects the KiTTY++
+sources in the Application log:
 
 ```xml
 <Query><![CDATA[<QueryList><Query Id="0"><Select Path="Application">*[System[Provider[@Name='KiTTY++' or @Name='KiTTY++_agent' or @Name='KiTTY++_kitty' or @Name='KiTTY++_cli' or @Name='KiTTY++_kittygen']]]</Select></Query></QueryList>]]></Query>
 ```
 
 Every record arrives with its fields and the writer's account (SID), but
-without its text: no source is registered, so the source cannot format the
+without its text. No source is registered, so the source cannot format the
 message (no `RenderingInfo`). The step 5 check reads the Application log:
 `Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='KiTTY++_kitty' or @Name='KiTTY++_cli' or @Name='KiTTY++_kittygen']]]"`.
 It lists the records under `ProviderName: KiTTY++_kitty` (and the other
-sources) with `TimeCreated` and `Id`, the `Message` column empty - the same
-missing text.
+sources) with `TimeCreated` and `Id`. The `Message` column is empty: the
+same missing text.
 
 ### 6d. What the forwarded records carry
 
-The fields as insertion strings, in the same order as on the source, and the
-Windows account (SID) of the program that wrote them.
+The fields as insertion strings in the same order as on the source, plus
+the Windows account (SID) of the program that wrote them.
 
 ### 6e. Source and collector on the same machine
 
 Never worked. `localhost` as `<Address>` is refused (LastError 32, "The
-request is not supported."; with a non-administrator account LastError 5,
-"Access is denied."); by name or address the collector got 0x80338012, with
-every credential type and group membership tried. Use two machines.
+request is not supported."). With a non-administrator account it is LastError 5 ("Access is denied."). By name or address the collector got
+0x80338012, with every credential type and group membership tried. Use two
+machines.
 
 ## 7. The agent log's chain and its anchors
 
@@ -774,46 +776,46 @@ kageant chains the lines of the agent log file: every line ends with `seq`
 (a counter over the whole log, continued across runs and files), `prev`
 (the SHA-256 of the line before it, exactly as on disk, base64) and `sig`.
 `sig` is an Ed25519 signature over the line up to its `sig` field, `prev`
-included, with a key kageant makes at its start and holds in its memory
-only. At its start, at each rotation, at a stop, every 15 minutes while
-records were written and before a change of `agentlog`, `agentlogpath` or
-`agentlogsink` takes effect, kageant writes an anchor record
-(`ev="logchain"`, event ID 171). The run's public key is the anchor's
-`logkey`. A run that has ended can never be signed again.
+included, with a key kageant creates at its start and holds in its memory
+only. kageant writes an anchor record (`ev="logchain"`, event ID 171) at
+its start, at each rotation, at a stop, every 15 minutes while records were
+written and before a change of `agentlog`, `agentlogpath` or `agentlogsink`
+takes effect. The run's public key is the anchor's `logkey`. A run that has
+ended can never be signed again.
 
-A flood of identical records costs one signature: a record with the same
+A flood of identical records costs one signature. A record with the same
 kind and fields as the last one written in full, the time aside, is
 counted, not written. The summary record `ev="repeated"` (event ID 172)
 stands for the repeats: `count`, `first` and `last` (the time of the first
 and the last repeat) and `of` (the `seq` of the record repeated). It is
 written before the next different record, a minute after the first repeat
 or before an anchor (a rotation and the stop included). It is chained and
-signed as every other record.
+signed like every other record.
 
-Every anchor also goes to the Windows Event Log (KiTTY++_Agent, source
-KiTTY++_agent) where the system MSI registered that log, else to the Windows
-Event Log (Application, source KiTTY++_agent) - with every `agentlogsink`
-setting, `file` included. Any program can add events under the source, but
-none can remove or reorder the ones written: a file cut at its end, or
-replaced as a whole, meets the anchors there.
+Every anchor also goes to the Windows Event Log, with every `agentlogsink`
+setting, `file` included: to KiTTY++_Agent (source KiTTY++_agent) where the
+system MSI registered that log, else to the Application log (source
+KiTTY++_agent). Any program can add events under the source. No program can
+remove or reorder the events already written: a file cut at its end, or
+replaced as a whole, contradicts the anchors there.
 
 `kageant -verifylog <file>` checks the file, its rotated generations and the
 anchors in this computer's logs (`-anchors <file.evtx>`: an exported log
-instead). Exit code 0 intact, 1 broken, 2 cannot verify. The **Verify**
+instead). Exit code 0: intact, 1: broken, 2: cannot verify. The **Verify**
 button of the agent log window runs the same check. The kageant manual
 lists the report lines.
 
 Limits:
 
-- The records after the last anchor are signed, but no anchor pins them: a
-  cut after the last anchor cannot be seen. The report lists their `seq`
+- The records after the last anchor are signed, but no anchor pins them. A
+  cut after the last anchor cannot be detected. The report lists their `seq`
   range.
 - Without the anchors (the Event Log cannot be read, or they rolled out) a
-  cut at the end or a replaced file cannot be seen. The check then ends
+  cut at the end or a replaced file cannot be detected. The check then ends
   with exit code 2, never with "intact".
-- An event is checked from the Windows Event Log alone (below). Which run
-  signed it shows in the anchors: the `logkey` of the run's `start` or
-  `resumed` anchor (171) whose time span holds the event.
+- An event is checked from the Windows Event Log alone (below). The anchors
+  show which run signed it: the `logkey` of the run's `start` or `resumed`
+  anchor (171) whose time span holds the event.
 - An administrator can clear the log (System log, event 104 of
   Microsoft-Windows-Eventlog) or edit an exported file. Only events already
   forwarded off the computer (section 6) are out of reach.
@@ -823,24 +825,25 @@ Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='KiTTY++
 kageant -verifylog "$env:LOCALAPPDATA\kapper.net\KiTTY\kageant.log"
 ```
 
-A line's signature covers its `prev`, so one valid signature binds every
-line of the unbroken chain before it under the same run key. `kageant
--verifylog` therefore checks the signature of the last line of each such
-stretch (the line before a break of the chain or a change of run key, and a
-file's last line). An event in the Windows Event Log that is not its line
-in the file is checked by its own signature. A stretch whose last signature does
-not fit is checked line by line, so the report names each line that does
-not fit. For a full log (20 MB, 4 files) the checks take under a second.
-Reading its events from the Windows Event Log comes on top.
-The Verify button runs on a thread of its own, so kageant goes on
-answering meanwhile.
+A line's signature covers its `prev`. One valid signature therefore binds
+every line of the unbroken chain before it under the same run key.
+`kageant -verifylog` checks the signature of the last line of each such
+stretch: the line before a break of the chain or a change of run key, plus
+a file's last line. An event in the Windows Event Log that is not its line
+in the file is checked by its own signature. A stretch whose last signature
+does not match is checked line by line, so the report lists each line that
+does not match. For a full log (20 MB, 4 files) the checks take under a
+second. Reading its events from the Windows Event Log takes additional time.
+The Verify button runs on a thread of its own, so kageant keeps answering
+requests meanwhile.
 
 `kageant -verifylog` also reads every other agent event of those logs
-(each ID of 100-172 but 171). An event that is its line in the file passes. An event signed by
-a run of another log file is that log's. An event signed by a run of this
-file whose line no file holds is reported, and so is one that differs from
-its line. An event signed by no run known, written while a run of this file
-was writing, is reported as forged or edited.
+(each ID of 100-172 except 171). An event that is its line in the file
+passes. An event signed by a run of another log file belongs to that log.
+An event signed by a run of this file whose line no file holds is reported.
+An event that differs from its line is reported too. An event signed by no
+known run, written while a run of this file was writing, is reported as
+forged or edited.
 
 ### Checking one event from the Windows Event Log alone
 
@@ -858,7 +861,7 @@ field. They are rebuilt from the event:
 4. Add ` seq="`, the value of `seq`, `" prev="`, the value of `prev`, `"`.
 5. The bytes are the result in the computer's ANSI code page (the text
    kageant wrote), with no line end. The strings hold no control
-   characters: kageant wrote each as `?`.
+   characters: kageant wrote each one as `?`.
 6. `sig` is base64 of a 64-byte Ed25519 signature of those bytes. The key
    is the `logkey` (base64, 32 bytes) of the run: the `start` or `resumed`
    anchor (171) of that log file before the event. An anchor checks the
@@ -879,13 +882,13 @@ ts=2026-11-01T10:00:00Z ev="add" fp="ssh-ed25519 255 SHA256:l9+TL7y3IbXVDDFm6grz
 
 The line in the file is the same text, then ` sig="` and the value of `%12`.
 `%12` decoded must be a valid Ed25519 signature of the line above under the
-run's `logkey`. Else the event was edited, or written by a program without
-the run's key.
+run's `logkey`. Otherwise the event was edited, or written by a program
+without the run's key.
 
 ## 8. The fields of each event ID
 
 Generated from the table in `kitty/kitty_eventids.h`. `%1` is the kind of
-every record, the fields follow from `%2` on. Positions are never reordered
+every record. The fields follow from `%2` on. Positions are never reordered
 or reused (section 4).
 
 <!-- BEGIN field tables generated by tools/check-kitty-events.py --write-appendix -->

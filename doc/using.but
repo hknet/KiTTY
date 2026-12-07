@@ -1,152 +1,129 @@
 \C{using} Using KiTTY++
 
-This chapter provides a general introduction to some more advanced
-features of KiTTY++. For extreme detail and reference purposes,
-\k{config} is likely to contain more information.
+This chapter introduces some more advanced features of KiTTY++. For
+full detail and reference, see \k{config}.
 
-\H{using-session} During your session
+\H{using-session} During a session
 
-A lot of KiTTY++'s complexity and features are in the configuration
-panel. Once you have worked your way through that and started
-a session, things should be reasonably simple after that.
-Nevertheless, there are a few more useful features available.
+Most of KiTTY++'s complexity is in the configuration dialog. After a
+session has started, a few more features are available.
 
 \S{using-selection} Copying and pasting text
 
-\I{copy and paste}Often in a KiTTY++ session you will find text on
-your terminal screen which you want to type in again. Like most
-other terminal emulators, KiTTY++ allows you to copy and paste the
-text rather than having to type it again. Also, copy and paste uses
-the \I{Windows clipboard}Windows \i{clipboard}, so that you can
-paste (for example) URLs into a web browser, or paste from a word
-processor or spreadsheet into your terminal session.
+\I{copy and paste}Like most terminal emulators, KiTTY++ can copy and
+paste text from the terminal screen, so it need not be typed again.
+Copy and paste uses the \I{Windows clipboard}Windows \i{clipboard}.
+This allows pasting (for example) URLs into a web browser, or text
+from a word processor or spreadsheet into the terminal session.
 
-By default, KiTTY++'s copy and paste works entirely with the \i{mouse}.
-(This will be familiar to people who have used \i\c{xterm} on Unix.)
-In order to copy text to the clipboard, you just click the \i{left
-mouse button} in the \i{terminal window}, and drag to
-\I{selecting text}select text. When you let go of the button, the text
-is \e{automatically} copied to the clipboard. You do not need to press
-\i{Ctrl-C} or \i{Ctrl-Ins}; in fact, if you do press Ctrl-C, KiTTY++ will
-send a Ctrl-C character down your session to the server where it will
-probably cause a process to be interrupted.
+By default, KiTTY++'s copy and paste works entirely with the \i{mouse}
+(as in \i\c{xterm} on Unix). To copy text to the clipboard, click the
+\i{left mouse button} in the \i{terminal window} and drag to
+\I{selecting text}select text. On release of the button, the text is
+\e{automatically} copied to the clipboard. \i{Ctrl-C} or \i{Ctrl-Ins}
+is not needed. Ctrl-C sends a Ctrl-C character through the session to
+the server, where it probably interrupts a process.
 
-Pasting into KiTTY++ is done using the right button (or the middle mouse
-button, if you have a \i{three-button mouse} and have set it up; see
-\k{config-mouse}). (Pressing \i{Shift-Ins}, or selecting \q{Paste}
-from the \I{right mouse button, with Ctrl}Ctrl+right-click
-\i{context menu}, have the same effect.) When
-you click the \i{right mouse button}, KiTTY++ will read whatever is in
-the Windows clipboard and paste it into your session. By default, this
-behaves \e{exactly} as if the clipboard contents had been typed at the
-keyboard; therefore, be careful of pasting formatted text into an
-editor that does automatic \i{indenting}, as you may find that the spaces
-pasted from the clipboard plus the spaces added by the editor add up
-to too many spaces and ruin the formatting. (Some remote applications
-can instruct KiTTY++ to identify text that is being pasted, to avoid this
-sort of problem; but if your application does not, there is nothing
-KiTTY++ can do to avoid this.)
+The right mouse button pastes into KiTTY++ (or the middle mouse
+button, on a \i{three-button mouse} configured for it: see
+\k{config-mouse}). \i{Shift-Ins} and \q{Paste} in the
+\I{right mouse button, with Ctrl}Ctrl+right-click \i{context menu}
+have the same effect. On a click of the \i{right mouse button},
+KiTTY++ reads the content of the Windows clipboard and pastes it into
+the session. By default, this behaves \e{exactly} as if the clipboard
+contents had been typed at the keyboard. Take care when pasting
+formatted text into an editor with automatic \i{indenting}: the spaces
+from the clipboard plus the spaces added by the editor can ruin the
+formatting. (Some remote applications can instruct KiTTY++ to mark
+pasted text, which avoids this problem. For other applications,
+KiTTY++ cannot avoid it.)
 
-If you \i{double-click} the left mouse button, KiTTY++ will
-\I{selecting words}select a whole word. If you double-click, hold
-down the second click, and drag the mouse, KiTTY++ will select a
-sequence of whole words. (You can adjust precisely what KiTTY++
-considers to be part of a word; see \k{config-charclasses}.)
-If you \e{triple}-click, or \i{triple-click} and drag, then
-KiTTY++ will \I{selecting lines}select a whole line or sequence of lines.
+A \i{double-click} with the left mouse button
+\I{selecting words}selects a whole word. A double-click with the
+second click held down, followed by a drag, selects a sequence of
+whole words. (The characters KiTTY++ treats as part of a word are
+configurable: see \k{config-charclasses}.) A \e{triple}-click, or a
+\i{triple-click} and drag, \I{selecting lines}selects a whole line or
+a sequence of lines.
 
-If you want to select a \I{rectangular selection}rectangular region
-instead of selecting to the end of each line, you can do this by
-holding down Alt when you make your selection. You can also
-configure rectangular selection to be the default, and then holding
-down Alt gives the normal behaviour instead: see
-\k{config-rectselect} for details.
+To select a \I{rectangular selection}rectangular region instead of
+selecting to the end of each line, hold down Alt while selecting.
+Rectangular selection can also be configured as the default. Alt
+then gives the normal behaviour instead: see \k{config-rectselect}.
 
-(In some Unix environments, Alt+drag is intercepted by the window
-manager. Shift+Alt+drag should work for rectangular selection as
-well, so you could try that instead.)
+(In some Unix environments, the window manager intercepts Alt+drag.
+Shift+Alt+drag also works for rectangular selection there.)
 
-If you have a \i{middle mouse button}, then you can use it to
-\I{adjusting a selection}adjust an existing selection if you
-selected something slightly wrong. (If you have configured the
-middle mouse button to paste, then the right mouse button does this
-instead.) Click the button on the screen, and you can pick up the
-nearest end of the selection and drag it to somewhere else.
+The \i{middle mouse button} \I{adjusting a selection}adjusts an
+existing selection. (With the middle mouse button configured to
+paste, the right mouse button does this instead.) Click the button on
+the screen to pick up the nearest end of the selection and drag it
+elsewhere.
 
-It's possible for the server to send a request to \I{mouse reporting}handle mouse
-clicks in the KiTTY++ window itself.  If this happens, the \i{mouse pointer}
-will turn into an arrow, and using the mouse to copy and paste will only
-work if you hold down Shift.  See \k{config-features-mouse} and
-\k{config-mouseshift} for details of this feature and how to configure
-it.
+The server can send a request to \I{mouse reporting}handle mouse
+clicks in the KiTTY++ window itself. The \i{mouse pointer} then turns
+into an arrow. Copy and paste with the mouse then works only with
+Shift held down. See \k{config-features-mouse} and
+\k{config-mouseshift} for this feature and its configuration.
 
-You can customise much of this behaviour, for instance to enable copy
-and paste from the keyboard; see \k{config-selection}.
+Much of this behaviour is configurable, for instance copy and paste
+from the keyboard: see \k{config-selection}.
 
 \S{using-scrollback} \I{scrollback}Scrolling the screen back
 
-KiTTY++ keeps track of text that has scrolled up off the top of the
-terminal. So if something appears on the screen that you want to
-read, but it scrolls too fast and it's gone by the time you try to
-look for it, you can use the \i{scrollbar} on the right side of the
-window to look back up the session \i{history} and find it again.
+KiTTY++ keeps the text that has scrolled up off the top of the
+terminal. Text that scrolled past too fast can be found again with the
+\i{scrollbar} on the right side of the window, in the session
+\i{history}.
 
-As well as using the scrollbar, you can also page the scrollback up
-and down by pressing \i{Shift-PgUp} and \i{Shift-PgDn}. You can
-scroll a line at a time using \i{Ctrl-PgUp} and \i{Ctrl-PgDn}, or
-to the top/bottom of the scrollback with \i{Ctrl-Shift-PgUp} and
-\i{Ctrl-Shift-PgDn}. These are still available if you configure the
-scrollbar to be invisible.
+\i{Shift-PgUp} and \i{Shift-PgDn} page the scrollback up and down.
+\i{Ctrl-PgUp} and \i{Ctrl-PgDn} scroll one line at a time.
+\i{Ctrl-Shift-PgUp} and \i{Ctrl-Shift-PgDn} jump to the top or bottom
+of the scrollback. These keys also work with the scrollbar hidden.
 
-By default the last 2000 lines scrolled off the top are
-preserved for you to look at. You can increase (or decrease) this
-value using the configuration box; see \k{config-scrollback}.
+By default the last 2000 lines scrolled off the top are kept. The
+configuration box changes this value: see \k{config-scrollback}.
 
 \S{using-sysmenu} The \ii{System menu}
 
-If you click the left mouse button on the icon in the top left
-corner of KiTTY++'s terminal window, or click the right mouse button
-on the title bar, you will see the standard Windows system menu
-containing items like Minimise, Move, Size and Close.
+A click with the left mouse button on the icon in the top left corner
+of KiTTY++'s terminal window, or with the right mouse button on the
+title bar, opens the standard Windows system menu. It contains items
+like Minimise, Move, Size and Close.
 
 KiTTY++'s system menu contains extra program features in addition to
 the Windows standard options. These extra menu commands are
 described below. \q{Tools} > \q{Shortcuts} switches KiTTY++'s keyboard
-shortcuts on or off for this window alone; the combinations themselves
+shortcuts on or off for this window alone. The combinations themselves
 are set on the Shortcuts panel (\k{kitty-cfg-kset-shortcuts}).
 
-(These options are also available in a \i{context menu} brought up
-by holding Ctrl and clicking with the right mouse button anywhere
-in the \I{KiTTY window}KiTTY++ window.)
+(The same options are in a \i{context menu}: hold Ctrl and click the
+right mouse button anywhere in the \I{KiTTY window}KiTTY++ window.)
 
 \S2{using-eventlog} The Terminal Window's \i{Event Log}
 
-If you choose \q{Event Log} from the system menu, a small window
-will pop up in which KiTTY++ logs significant events during the
-connection. Most of the events in the log will probably take place
-during session startup, but a few can occur at any point in the
-session, and one or two occur right at the end.
+\q{Event Log} in the system menu opens a small window in which KiTTY++
+logs significant events of the connection. Most events usually occur
+during session startup. A few can occur at any point in the session.
+One or two occur at the very end.
 
-You can use the mouse to select one or more lines of the Event Log,
-and hit the Copy button to copy them to the \i{clipboard}. If you
-are reporting a bug, it's often useful to paste the contents of the
-Event Log into your bug report.
+Select one or more lines of the Event Log with the mouse and press the
+Copy button to copy them to the \i{clipboard}. For a bug report, the
+contents of the Event Log are often useful.
 
-(The Event Log is not the same as the facility to create a log file
-of your session; that's described in \k{using-logging}.)
+(The Event Log is not the session log file: see \k{using-logging}.)
 
-This window is not the Windows Event Log, and its lines are gone when
-the window closes. What KiTTY++ writes to the Windows Event Log is in
+This window is not the Windows Event Log. Its lines are gone when the
+window closes. What KiTTY++ writes to the Windows Event Log is in
 \k{kitty-cfg-windows-eventlog}.
 
 \S2{using-specials} \ii{Special commands}
 
-Depending on the protocol used for the current session, there may be
-a submenu of \q{special commands}. These are protocol-specific
-tokens, such as a \q{break} signal, that can be sent down a
-connection in addition to normal data. Their precise effect is usually
-up to the server. Currently only Telnet, SSH, and serial connections
-have special commands.
+Depending on the protocol of the current session, the menu can have a
+submenu of \q{special commands}. These are protocol-specific tokens,
+such as a \q{break} signal, sent through a connection in addition to
+normal data. Their precise effect usually depends on the server. Only
+Telnet, SSH and serial connections have special commands.
 
 The \q{break} signal can also be invoked from the keyboard with
 \i{Ctrl-Break}.
@@ -172,38 +149,36 @@ repeat key exchanges, see \k{config-ssh-kex-rekey}.
 
 \lcont{
 Only available in SSH-2. This submenu appears only if the server has
-host keys of a type that KiTTY++ doesn't already have cached, and so
-won't consider. Selecting a key here will allow KiTTY++ to use that key
-now and in future: KiTTY++ will do a fresh key-exchange with the selected
-key, and immediately add that key to its permanent cache (relying on
-the host key used at the start of the connection to cross-certify the
-new key). That key will be used for the rest of the current session;
-it may not actually be used for future sessions, depending on your
-preferences (see \k{config-ssh-hostkey-order}).
+host keys of a type that KiTTY++ has not cached yet and therefore does
+not consider. A key selected here becomes usable now and in future:
+KiTTY++ runs a fresh key exchange with the selected key and adds that
+key to its permanent cache at once (the host key used at the start of
+the connection cross-certifies the new key). The key is used for the
+rest of the current session. Future sessions may not use it,
+depending on the preferences in \k{config-ssh-hostkey-order}.
 
-Normally, KiTTY++ will carry on using a host key it already knows for
-new sessions, even if the server starts offering key formats that
-KiTTY++ would otherwise prefer, to avoid host key prompts. As a result,
-if you've been using a server for some years, you may still be using
-an older type of key than a new user would use, due to server
-upgrades in the meantime. The SSH protocol unfortunately does not
-have organised facilities for host key migration and rollover, but
-this allows you to \I{host keys, upgrading}manually upgrade.
+Normally, KiTTY++ keeps using a known host key for new sessions, even
+if the server starts offering key formats KiTTY++ would otherwise
+prefer. This avoids host key prompts. As a result, after some years
+of server upgrades, a long-standing user may still use an older key
+type than a new user. The SSH protocol has no organised facilities
+for host key migration and rollover. This menu allows a
+\I{host keys, upgrading}manual upgrade.
 }
 
 \b \I{Break, SSH special command}Break
 
 \lcont{
-Only available in SSH-2, and only during a session. Optional
-extension; may not be supported by server. KiTTY++ requests the server's
-default break length.
+Only available in SSH-2 and only during a session. Optional
+extension: the server may not support it. KiTTY++ requests the
+server's default break length.
 }
 
 \b \I{Signal, SSH special command}Signals (SIGINT, SIGTERM etc)
 
 \lcont{
-Only available in SSH-2, and only during a session. Sends various
-POSIX signals. Not honoured by all servers.
+Only available in SSH-2 and only during a session. Sends various
+POSIX signals. Not all servers honour them.
 }
 
 The following \I{Telnet special commands}special commands are
@@ -218,8 +193,8 @@ available in Telnet:
 \b \I{Erase Character, Telnet special command}Erase Character
 
 \lcont{
-KiTTY++ can also be configured to send this when the Backspace key is
-pressed; see \k{config-telnetkey}.
+KiTTY++ can be configured to send this on the Backspace key: see
+\k{config-telnetkey}.
 }
 
 \b \I{Erase Line, Telnet special command}Erase Line
@@ -239,15 +214,13 @@ Should have no effect.
 \b \I{Interrupt Process, Telnet special command}Interrupt Process
 
 \lcont{
-KiTTY++ can also be configured to send this when Ctrl-C is typed; see
-\k{config-telnetkey}.
+KiTTY++ can be configured to send this on Ctrl-C: see \k{config-telnetkey}.
 }
 
 \b \I{Suspend Process, Telnet special command}Suspend Process
 
 \lcont{
-KiTTY++ can also be configured to send this when Ctrl-Z is typed; see
-\k{config-telnetkey}.
+KiTTY++ can be configured to send this on Ctrl-Z: see \k{config-telnetkey}.
 }
 
 \b \I{End Of Record, Telnet special command}End Of Record
@@ -259,291 +232,249 @@ With a serial connection, the only available special command is
 
 \S2{using-newsession} Starting new sessions
 
-KiTTY++'s system menu provides some shortcut ways to start new
-sessions:
+KiTTY++'s system menu offers shortcuts to start new sessions:
 
-\b Selecting \i{\q{New Session}} will start a completely new
-instance of KiTTY++, and bring up the configuration box as normal.
+\b \i{\q{New Session}} starts a completely new instance of KiTTY++
+with the configuration box as normal.
 
-\b Selecting \i{\q{Duplicate Session}} will start a session in a
-new window with precisely the same options as your current one -
-connecting to the same host using the same protocol, with all the
-same terminal settings and everything.
+\b \i{\q{Duplicate Session}} starts a session in a new window with
+exactly the options of the current one: same host, same protocol,
+same terminal settings.
 
-\b In an inactive window, selecting \i{\q{Restart Session}} will
-do the same as \q{Duplicate Session}, but in the current window.
+\b In an inactive window, \i{\q{Restart Session}} does the same as
+\q{Duplicate Session}, but in the current window.
 
-\b The \i{\q{Saved Sessions} submenu} gives you quick access to any
-sets of stored session details you have previously saved. See
-\k{config-saving} for details of how to create saved sessions.
+\b The \i{\q{Saved Sessions} submenu} gives quick access to the saved
+sessions. See \k{config-saving} for creating saved sessions.
 
-\S2{using-changesettings} \I{settings, changing}Changing your
+\S2{using-changesettings} \I{settings, changing}Changing the
 session settings
 
-If you select \i{\q{Change Settings}} from the system menu, KiTTY++ will
-display a cut-down version of its initial configuration box. This
-allows you to adjust most properties of your current session. You
-can change the terminal size, the font, the actions of various
-keypresses, the colours, and so on.
+\i{\q{Change Settings}} in the system menu opens a cut-down version
+of the initial configuration box. It adjusts most properties of the
+current session: the terminal size, the font, the actions of various
+keypresses, the colours and so on.
 
-Some of the options that are available in the main configuration box
-are not shown in the cut-down Change Settings box. These are usually
-options which don't make sense to change in the middle of a session
-(for example, you can't switch from SSH to Telnet in mid-session).
+Some options of the main configuration box are not in the cut-down
+Change Settings box. These are usually options that cannot change in
+the middle of a session (for example, a switch from SSH to Telnet).
 
-You can save the current settings to a saved session for future use
-from this dialog box. See \k{config-saving} for more on saved
-sessions.
+This dialog box can also save the current settings to a saved session
+for future use. See \k{config-saving} for saved sessions.
 
 \S2{using-copyall} \i{Copy All to Clipboard}
 
-This system menu option provides a convenient way to copy the whole
-contents of the terminal screen (up to the last nonempty line) and
-scrollback to the \i{clipboard} in one go.
+This system menu option copies the full contents of the terminal
+screen (up to the last nonempty line) and the scrollback to the
+\i{clipboard} in one step.
 
 \S2{reset-terminal} \I{scrollback, clearing}Clearing and
 \I{terminal, resetting}resetting the terminal
 
-The \i{\q{Clear Scrollback}} option on the system menu instructs KiTTY++
-to discard all the lines of text that have been kept after they
-scrolled off the top of the screen. This might be useful, for
-example, if you displayed sensitive information and wanted to make
-sure nobody could look over your shoulder and see it. (Note that
-this only prevents a casual user from using the scrollbar to view
-the information; the text is not guaranteed not to still be in
-KiTTY++'s memory.)
+The \i{\q{Clear Scrollback}} option on the system menu makes KiTTY++
+discard all lines of text kept after they scrolled off the top of the
+screen. Use it, for example, after sensitive information was
+displayed. (This only prevents viewing the information with the
+scrollbar. The text may still be in KiTTY++'s memory.)
 
 The \i{\q{Reset Terminal}} option causes a full reset of the
-\i{terminal emulation}. A VT-series terminal is a complex piece of
-software and can easily get into a state where all the text printed
-becomes unreadable. (This can happen, for example, if you
-accidentally output a binary file to your terminal.) If this
-happens, selecting Reset Terminal should sort it out.
+\i{terminal emulation}. A VT-series terminal is complex software. It
+can easily get into a state where all printed text becomes
+unreadable. (This can happen, for example, after a binary file was
+written to the terminal by accident.) Reset Terminal usually fixes that state.
 
 \S2{using-fullscreen} \ii{Full screen} mode
 
-If you find the title bar on a maximised window to be ugly or
-distracting, you can select Full Screen mode (KiTTY++: \q{Window} >
-\q{Full Screen} in the system menu) to maximise KiTTY++
-\q{even more}. When you select this, KiTTY++ will expand to fill the
-whole screen and its borders, title bar and scrollbar will
-disappear. (You can configure the scrollbar not to disappear in
-full-screen mode if you want to keep it; see \k{config-scrollback}.)
+Full Screen mode (\q{Window} > \q{Full Screen} in the system menu)
+removes the title bar of a maximised window. KiTTY++ then fills the
+full screen. Its borders, title bar and scrollbar disappear. (The
+scrollbar can be configured to stay in full-screen mode: see
+\k{config-scrollback}.)
 
-When you are in full-screen mode, you can still access the \i{system
-menu} if you click the left mouse button in the \e{extreme} top left
-corner of the screen.
+In full-screen mode, a click with the left mouse button in the
+\e{extreme} top left corner of the screen opens the \i{system menu}.
 
-\H{using-logging} Creating a \i{log file} of your \I{session
+\H{using-logging} Creating a \i{log file} of the \I{session
 log}session
 
-For some purposes you may find you want to log everything that
-appears on your screen. You can do this using the \q{Logging}
-panel in the configuration box.
+The \q{Logging} panel in the configuration box sets up a log of
+everything that appears on the screen.
 
 To begin a session log, select \q{Change Settings} from the system
-menu and go to the Logging panel. Enter a log file name, and select
-a logging mode. (You can log all session output including the
-terminal \i{control sequence}s, or you can just log the printable text.
-It depends what you want the log for.) Click \q{Apply} and your log
-will be started. Later on, you can go back to the Logging panel and
-select \q{Logging turned off completely} to stop logging; then KiTTY++
-will close the log file and you can safely read it.
+menu and open the Logging panel. Enter a log file name and select a
+logging mode. (The log can hold all session output including the
+terminal \i{control sequence}s, or the printable text only.) Click
+\q{Apply} to start the log. To stop logging, return to the Logging
+panel and select \q{None}. KiTTY++ then closes the log file, which is safe to read from that point.
 
 See \k{config-logging} for more details and options.
 
-\H{using-translation} Altering your \i{character set} configuration
+\H{using-translation} Changing the \i{character set} configuration
 
-If you find that special characters (\i{accented characters}, for
-example, or \i{line-drawing characters}) are not being displayed
-correctly in your KiTTY++ session, it may be that KiTTY++ is interpreting
-the characters sent by the server according to the wrong \e{character
-set}. There are a lot of different character sets available, and no
-good way for KiTTY++ to know which to use, so it's entirely possible
-for this to happen.
+If special characters (\i{accented characters}, for example, or
+\i{line-drawing characters}) are displayed incorrectly in the KiTTY++
+session, KiTTY++ may be interpreting the characters from the server in
+the wrong \e{character set}. There are many character sets. KiTTY++
+has no reliable way to detect which one to use.
 
-If you click \q{Change Settings} and look at the \q{Translation}
-panel, you should see a large number of character sets which you can
-select, and other related options. Now all you need is to find out
-which of them you want! (See \k{config-translation} for more
-information.)
+The \q{Translation} panel in \q{Change Settings} lists many character
+sets and related options. Select the one the server uses. (See
+\k{config-translation}.)
 
 \H{using-x-forwarding} Using \i{X11 forwarding} in SSH
 
-The SSH protocol has the ability to securely forward X Window System
-\i{graphical applications} over your encrypted SSH connection, so that
-you can run an application on the SSH server machine and have it put
-its windows up on your local machine without sending any X network
-traffic in the clear.
+SSH can securely forward X Window System \i{graphical applications}
+over the encrypted SSH connection. An application then runs on the
+SSH server machine and shows its windows on the local machine. No X
+network traffic travels in clear text.
 
-In order to use this feature, you will need an X display server for
-your Windows machine, such as Cygwin/X, X-Win32, or Exceed. This will probably
-install itself as display number 0 on your local machine; if it
-doesn't, the manual for the \i{X server} should explain what it
-does do.
+This feature needs an X display server for Windows, such as Cygwin/X,
+X-Win32 or Exceed. It probably installs itself as display number 0 on
+the local machine. Otherwise the manual of the \i{X server} documents
+the display number.
 
-You should then tick the \q{Enable X11 forwarding} box in the
-X11 panel (see \k{config-ssh-x11}) before starting your SSH
-session. The \i{\q{X display location}} box is blank by default, which
-means that KiTTY++ will try to use a sensible default such as \c{:0},
-which is the usual display location where your X server will be
-installed. If that needs changing, then change it.
+Tick the \q{Enable X11 forwarding} box in the X11 panel (see
+\k{config-ssh-x11}) before starting the SSH session. The
+\i{\q{X display location}} box is blank by default. KiTTY++ then uses
+a sensible default such as \c{:0}, the usual display location of a
+local X server. Change it if needed.
 
-Now you should be able to log in to the SSH server as normal. To
-check that X forwarding has been successfully negotiated during
-connection startup, you can check the Terminal Window's Event Log (see
-\k{using-eventlog}). It should show something like this:
+Then log in to the SSH server as normal. To check that X forwarding
+was negotiated during connection startup, check the Terminal Window's
+Event Log (see \k{using-eventlog}). It shows lines like these:
 
 \c 2001-12-05 17:22:01 Requesting X11 forwarding
 \c 2001-12-05 17:22:02 X11 forwarding enabled
 
-If the remote system is Unix or Unix-like, you should also be able
-to see that the \i{\c{DISPLAY} environment variable} has been set to
-point at display 10 or above on the SSH server machine itself:
+On a Unix or Unix-like remote system, the
+\i{\c{DISPLAY} environment variable} then points at display 10 or above
+on the SSH server machine itself:
 
 \c fred@unixbox:~$ echo $DISPLAY
 \c unixbox:10.0
 
-If this works, you should then be able to run X applications in the
-remote session and have them display their windows on your PC.
+X applications started in the remote session then display their
+windows on the local PC.
 
 For more options relating to X11 forwarding, see \k{config-ssh-x11}.
 
 \H{using-port-forwarding} Using \i{port forwarding} in SSH
 
-The SSH protocol has the ability to forward arbitrary \I{network
-connection}network (TCP) connections over your encrypted SSH
-connection, to avoid the network traffic being sent in clear. For
-example, you could use this to connect from your home computer to a
-\i{POP-3} server on a remote machine without your POP-3 password being
-visible to network sniffers.
+SSH can forward arbitrary \I{network connection}network (TCP)
+connections over the encrypted SSH connection, so the network traffic
+is not sent in clear text. For example, a home computer can connect
+to a \i{POP-3} server on a remote machine without exposing the POP-3
+password to network sniffers.
 
-In order to use port forwarding to \I{local port forwarding}connect
-from your local machine to a port on a remote server, you need to:
+To use port forwarding to \I{local port forwarding}connect from the
+local machine to a port on a remote server:
 
-\b Choose a \i{port number} on your local machine where KiTTY++ should
-listen for incoming connections. There are likely to be plenty of
-unused port numbers above 3000. (You can also use a local loopback
-address here; see below for more details.)
+\b Choose a \i{port number} on the local machine where KiTTY++ listens
+for incoming connections. Port numbers above 3000 are usually free. (A local loopback address is also possible here: see below.)
 
-\b Now, before you start your SSH connection, go to the Tunnels
-panel (see \k{config-ssh-portfwd}). Make sure the \q{Local} radio
-button is set. Enter the local port number into the \q{Source port}
-box. Enter the destination host name and port number into the
-\q{Destination} box, separated by a colon (for example,
-\c{popserver.example.com:110} to connect to a POP-3 server).
+\b Before starting the SSH connection, open the Tunnels panel (see
+\k{config-ssh-portfwd}). Set the \q{Local} radio button. Enter the
+local port number into the \q{Source port} box. Enter the destination
+host name and port number into the \q{Destination} box, separated by
+a colon (for example, \c{popserver.example.com:110} to connect to a
+POP-3 server).
 
-\b Now click the \q{Add} button. The details of your port forwarding
-should appear in the list box.
+\b Click the \q{Add} button. The port forwarding appears in the list
+box.
 
-Now start your session and log in. (Port forwarding will not be
-enabled until after you have logged in; otherwise it would be easy
-to perform completely anonymous network attacks, and gain access to
-anyone's virtual private network.) To check that KiTTY++ has set up
-the port forwarding correctly, you can look at the Terminal Window's Event Log
-(see \k{using-eventlog}). It should show something like this:
+Start the session and log in. (Port forwarding starts only after the
+login. Otherwise anonymous network attacks would be easy, with access
+to any virtual private network.) To check that KiTTY++ has set up the
+port forwarding correctly, look at the Terminal Window's Event Log
+(see \k{using-eventlog}). It shows lines like these:
 
 \c 2001-12-05 17:22:10 Local port 3110 forwarding to
 \c          popserver.example.com:110
 
-Now if you connect to the source port number on your local PC, you
-should find that it answers you exactly as if it were the service
-running on the destination machine. So in this example, you could
-then configure an e-mail client to use \c{localhost:3110} as a POP-3
-server instead of \c{popserver.example.com:110}. (Of course, the
-forwarding will stop happening when your KiTTY++ session closes down.)
+A connection to the source port on the local PC now behaves exactly as
+the service on the destination machine. In this example, an e-mail
+client can use \c{localhost:3110} as its POP-3 server instead of
+\c{popserver.example.com:110}. (The forwarding stops when the KiTTY++
+session closes.)
 
-You can also forward ports in the other direction: arrange for a
-particular port number on the \e{server} machine to be \I{remote
-port forwarding}forwarded back to your PC as a connection to a
-service on your PC or near it.
-To do this, just select the \q{Remote} radio button instead of the
-\q{Local} one. The \q{Source port} box will now specify a port
-number on the \e{server} (note that most servers will not allow you
-to use \I{privileged port}port numbers under 1024 for this purpose).
+Ports can also be forwarded in the other direction: a port number on
+the \e{server} machine is \I{remote port forwarding}forwarded back to
+the PC as a connection to a service on the PC or near it. For this,
+select the \q{Remote} radio button instead of \q{Local}. The
+\q{Source port} box then specifies a port number on the \e{server}.
+(Most servers do not allow \I{privileged port}port numbers under 1024
+for this purpose.)
 
-An alternative way to forward local connections to remote hosts is
-to use \I{dynamic port forwarding}dynamic SOCKS proxying. In this
-mode, KiTTY++ acts as a SOCKS server, which SOCKS-aware programs can
-connect to and open forwarded connections to the destination of their
-choice, so this can be an alternative to long lists of static
-forwardings. To use this mode, you will need to select the \q{Dynamic}
-radio button instead of \q{Local}, and then you should not enter
-anything into the \q{Destination} box (it will be ignored). KiTTY++ will
-then listen for SOCKS connections on the port you have specified.
-Most \i{web browsers} can be configured to connect to this SOCKS proxy
-service; also, you can forward other KiTTY++ connections through it by
-setting up the Proxy control panel (see \k{config-proxy} for details).
+Another way to forward local connections to remote hosts is
+\I{dynamic port forwarding}dynamic SOCKS proxying. In this mode,
+KiTTY++ acts as a SOCKS server. SOCKS-aware programs connect to it and
+open forwarded connections to any destination. This can replace long
+lists of static forwardings. For this mode, select the \q{Dynamic}
+radio button instead of \q{Local}. Leave the \q{Destination} box
+empty (it is ignored). KiTTY++ then listens for SOCKS connections on
+the specified port. Most \i{web browsers} can use this SOCKS proxy.
+Other KiTTY++ connections can also be forwarded through it with the
+Proxy control panel (see \k{config-proxy}).
 
-The source port for a forwarded connection usually does not accept
-connections from any machine except the \I{localhost}SSH client or
-server machine itself (for local and remote forwardings respectively).
-There are controls in the Tunnels panel to change this:
+The source port of a forwarded connection usually accepts connections
+only from the \I{localhost}SSH client or server machine itself (for
+local and remote forwardings respectively). Two controls in the
+Tunnels panel change this:
 
 \b The \q{Local ports accept connections from other hosts} option
-allows you to set up local-to-remote port forwardings (including
-dynamic port forwardings) in such a way that machines other than
-your client PC can connect to the forwarded port.
+makes local-to-remote port forwardings (including dynamic port
+forwardings) accept connections from machines other than the client
+PC.
 
-\b The \q{Remote ports do the same} option does the same thing for
-remote-to-local port forwardings (so that machines other than the
-SSH server machine can connect to the forwarded port.) Note that
-this feature is only available in the SSH-2 protocol, and not all
-SSH-2 servers honour it (in \i{OpenSSH}, for example, it's usually
-disabled by default).
+\b The \q{Remote ports do the same} option does the same for
+remote-to-local port forwardings (machines other than the SSH server
+machine can connect to the forwarded port). This feature exists only
+in the SSH-2 protocol. Not all SSH-2 servers honour it (\i{OpenSSH},
+for example, usually disables it by default).
 
-You can also specify an \i{IP address} to \I{listen address}listen
-on. Typically a Windows machine can be made to listen on any single
-IP address in the \cw{127.*.*.*} range, and all of these are
-\i{loopback address}es available only to the local machine. So if
-you forward (for example) \c{127.0.0.5:79} to a remote machine's
-\i\cw{finger} port, then you should be able to run commands such as
-\c{finger fred@127.0.0.5}.
-This can be useful if the program connecting to the forwarded port
-doesn't allow you to change the port number it uses. This feature is
-available for local-to-remote forwarded ports; SSH-1 is unable to
-support it for remote-to-local ports, while SSH-2 can support it in
-theory but servers will not necessarily cooperate.
+An \i{IP address} to \I{listen address}listen on can also be set. A
+Windows machine can typically listen on any single IP address in the
+\cw{127.*.*.*} range. All of these are \i{loopback address}es
+available only to the local machine. For example, with
+\c{127.0.0.5:79} forwarded to a remote machine's \i\cw{finger} port,
+commands such as \c{finger fred@127.0.0.5} work. This helps when the
+program that connects to the forwarded port has a fixed port number.
+This feature is available for local-to-remote forwarded ports. SSH-1
+cannot support it for remote-to-local ports. SSH-2 supports it in
+theory, but servers do not necessarily cooperate.
 
 For more options relating to port forwarding, see
 \k{config-ssh-portfwd}.
 
-If the connection you are forwarding over SSH is itself a second SSH
-connection made by another copy of KiTTY++, you might find the
-\q{logical host name} configuration option useful to warn KiTTY++ of
-which host key it should be expecting. See \k{config-loghost} for
-details of this.
+If the connection forwarded over SSH is itself a second SSH
+connection made by another copy of KiTTY++, the \q{logical host name}
+configuration option sets the host whose cached host key KiTTY++ expects. See
+\k{config-loghost}.
 
 \H{using-serial} Connecting to a local serial line
 
-KiTTY++ can connect directly to a local serial line as an alternative
-to making a network connection. In this mode, text typed into the
-KiTTY++ window will be sent straight out of your computer's serial
-port, and data received through that port will be displayed in the
-KiTTY++ window. You might use this mode, for example, if your serial
-port is connected to another computer which has a serial connection.
+KiTTY++ can connect directly to a local serial line instead of a
+network connection. In this mode, text typed into the KiTTY++ window
+goes straight out of the computer's serial port. Data received
+through that port appears in the KiTTY++ window. A typical use is a
+serial port connected to another computer with a serial connection.
 
-To make a connection of this type, simply select \q{Serial} from the
+For this connection type, select \q{Serial} in the
 \q{Connection type} radio buttons on the \q{Session} configuration
-panel (see \k{config-hostname}). The \q{Host Name} and \q{Port}
-boxes will transform into \q{Serial line} and \q{Speed}, allowing
-you to specify which serial line to use (if your computer has more
-than one) and what speed (baud rate) to use when transferring data.
-For further configuration options (data bits, stop bits, parity,
-flow control), you can use the \q{Serial} configuration panel (see
-\k{config-serial}).
+panel (see \k{config-hostname}). The \q{Host Name} and \q{Port} boxes
+change into \q{Serial line} and \q{Speed}. They set the serial line
+(on a computer with more than one) and the transfer speed (baud
+rate). Further options (data bits, stop bits, parity, flow control)
+are on the \q{Serial} configuration panel (see \k{config-serial}).
 
-After you start up KiTTY++ in serial mode, you might find that you
-have to make the first move, by sending some data out of the serial
-line in order to notify the device at the other end that someone is
-there for it to talk to. This probably depends on the device. If you
-start up a KiTTY++ serial session and nothing appears in the window,
-try pressing Return a few times and see if that helps.
+Some devices wait for data from the serial line before they respond.
+If nothing appears in the window of a new KiTTY++ serial session,
+press Return a few times.
 
-A serial line provides no well defined means for one end of the
-connection to notify the other that the connection is finished.
-Therefore, KiTTY++ in serial mode will remain connected until you
-close the window using the close button.
+A serial line has no well defined means for one end of the connection
+to signal the end of the connection to the other. KiTTY++ in serial
+mode therefore stays connected until the window is closed with the
+close button.
 
 On a serial session the window menu has a \i{\q{Serial} submenu}:
 
@@ -576,61 +507,57 @@ same two values.
 
 \H{using-rawprot} Making \i{raw TCP connections}
 
-A lot of \I{debugging Internet protocols}Internet protocols are
-composed of commands and responses in plain text. For example,
-\i{SMTP} (the protocol used to transfer e-mail), \i{NNTP} (the
-protocol used to transfer Usenet news), and \i{HTTP} (the protocol
-used to serve Web pages) all consist of commands in readable plain
-text.
+Many \I{debugging Internet protocols}Internet protocols consist of
+commands and responses in plain text. For example, \i{SMTP} (e-mail
+transfer), \i{NNTP} (Usenet news transfer) and \i{HTTP} (Web pages)
+all use commands in readable plain text.
 
-Sometimes it can be useful to connect directly to one of these
-services and speak the protocol \q{by hand}, by typing protocol
-commands and watching the responses. On Unix machines, you can do
-this using the system's \c{telnet} command to connect to the right
-port number. For example, \c{telnet mailserver.example.com 25} might
-enable you to talk directly to the SMTP service running on a mail
-server.
+For debugging, a direct connection to such a service allows typing
+protocol commands by hand and watching the responses. On Unix
+machines, the system's \c{telnet} command does this with the right
+port number. For example, \c{telnet mailserver.example.com 25}
+connects directly to the SMTP service of a mail server.
 
-Although the Unix \c{telnet} program provides this functionality,
-the protocol being used is not really Telnet. Really there is no
-actual protocol at all; the bytes sent down the connection are
-exactly the ones you type, and the bytes shown on the screen are
-exactly the ones sent by the server. Unix \c{telnet} will attempt to
-detect or guess whether the service it is talking to is a real
-Telnet service or not; KiTTY++ prefers to be told for certain.
+The Unix \c{telnet} program provides this function, but the protocol
+in use is not Telnet. There is no protocol at all: the bytes
+sent through the connection are exactly the typed ones. The bytes on
+the screen are exactly the ones from the server. Unix \c{telnet}
+tries to detect or guess whether the service is a real Telnet
+service. KiTTY++ needs an explicit setting instead.
 
-In order to make a debugging connection to a service of this type,
-select the \I{\q{Raw} protocol}\q{Raw} option from the
-\q{Connection type} controls in the \q{Session} configuration panel
-(it's in the drop-down). (See \k{config-hostname}.) You can then enter
-a host name and a port number, and make the connection.
+For a debugging connection to such a service, select the
+\I{\q{Raw} protocol}\q{Raw} option in the \q{Connection type}
+controls of the \q{Session} configuration panel (in the drop-down).
+(See \k{config-hostname}.) Then enter a host name and a port number
+and open the connection.
 
 \H{using-telnet} Connecting using the \i{Telnet} protocol
 
 KiTTY++ can use the Telnet protocol to connect to a server.
 
-Telnet was perhaps the most popular remote login protocol before SSH
-was introduced. It was general enough to be used by multiple server
-operating systems (Unix and VMS in particular), and supported many
-optional protocol extensions providing extra support for particular
-server features.
+Telnet was perhaps the most popular remote login protocol before SSH.
+Many server operating systems used it (Unix and VMS in particular).
+It supported many optional protocol extensions for particular server
+features.
 
-Unlike SSH, Telnet runs over an unsecured network connection, so it is
-a very bad idea to use it over the hostile Internet (though it is
-still used to some extent as of 2020).
+Unlike SSH, Telnet runs over an unsecured network connection. Do not
+use it over the hostile Internet (though it was still in some use as
+of 2020).
 
 \H{using-rlogin} Connecting using the \i{Rlogin} protocol
 
 KiTTY++ can use the Rlogin protocol to connect to a server.
 
-Rlogin was similar to Telnet in concept, but more focused on
-connections between Unix machines. It supported a feature for
-passwordless login, based on use of \q{privileged ports} (ports with
-numbers below 1024, which Unix traditionally does not allow users
-other than \cw{root} to allocate). Ultimately, based on the server
-trusting that the client's IP address was owned by the Unix machine it
-claimed to be, and that that machine would guard its privileged ports
-appropriately.
+Rlogin was similar to Telnet in concept but focused on connections
+between Unix machines. It supported passwordless login based on
+\q{privileged ports} (ports with numbers below 1024, which Unix
+traditionally allows only \cw{root} to allocate). This relied on two
+assumptions:
+
+\b the client's IP address belongs to the Unix machine it claims to
+be
+
+\b that machine guards its privileged ports appropriately.
 
 Like Telnet, Rlogin runs over an unsecured network connection.
 
@@ -639,32 +566,32 @@ Like Telnet, Rlogin runs over an unsecured network connection.
 KiTTY++ can use the SUPDUP protocol to connect to a server.
 
 SUPDUP is a login protocol used mainly by PDP-10 and Lisp machines
-during the period 1975-1990. Like Telnet and Rlogin, it is unsecured,
-so modern systems almost never support it.
+during the period 1975-1990. Like Telnet and Rlogin, it is unsecured.
+Modern systems almost never support it.
 
-To make a connection of this type, select \q{SUPDUP} from the
+For this connection type, select \q{SUPDUP} in the
 \q{Connection type} radio buttons on the \q{Session} panel (see
-\k{config-hostname}). For further configuration options (character
-set, more processing, scrolling), you can use the \q{SUPDUP}
-configuration panel (see \k{config-supdup}).
+\k{config-hostname}). Further options (character set, more
+processing, scrolling) are on the \q{SUPDUP} configuration panel (see
+\k{config-supdup}).
 
 In SUPDUP, terminal emulation is more integrated with the network
-protocol than in other protocols such as SSH. The SUPDUP protocol can
-thus only be used with KiTTY++ proper, not with the command-line tool
-klink.
+protocol than in other protocols such as SSH. The SUPDUP protocol
+therefore works only with KiTTY++ itself, not with the command-line
+tool klink.
 
-The SUPDUP protocol does not support changing the terminal dimensions,
-so this capability is disabled during a SUPDUP session.
+The SUPDUP protocol does not support changing the terminal
+dimensions. Resizing is disabled during a SUPDUP session.
 
-SUPDUP provides no well defined means for one end of the connection to
-notify the other that the connection is finished.  Therefore, KiTTY++ in
-SUPDUP mode will remain connected until you close the window using the
-close button.
+SUPDUP has no well defined means for one end of the connection to
+signal the end of the connection to the other. KiTTY++ in SUPDUP mode
+therefore stays connected until the window is closed with the close
+button.
 
 \H{using-local} Running a \i{local program} (\i{ConPTY})
 
 The \q{Local} connection type runs a program on this computer in the
-terminal window - \c{cmd.exe}, PowerShell, a \i{WSL} distribution -
+terminal window (\c{cmd.exe}, PowerShell, a \i{WSL} distribution)
 through the Windows pseudo-console (Windows 10 1809 or later). It is a
 saved session like any other.
 
@@ -676,7 +603,7 @@ in both. Saved as \c{Protocol=conpty}, \c{LocalCommand} and
 \c{LocalFolder}.
 
 \b Port knocking and Reconnect (Connection panel) do nothing for a Local
-session: a program that ends is not restarted on its own, a key pressed
+session: a program that ends is not restarted on its own. A key pressed
 in the ended window starts it again.
 
 \b Command line: \c{kitty.exe -conpty} runs \c{cmd.exe}.
@@ -688,35 +615,34 @@ starts the program again. When it ends, the terminal shows
 \cq{Process exited with code N}.
 
 \b The pseudo-console passes OSC 52, 7, 133, 9, 777, 7501, 3008 and
-1337. OSC 8 links gain an \c{id=}, OSC 2 arrives as OSC 0.
-Synchronized output (\c{CSI ? 2026 h}) has no effect and sixel images
+1337. OSC 8 links gain an \c{id=}. OSC 2 arrives as OSC 0.
+Synchronized output (\c{CSI ? 2026 h}) has no effect. Sixel images
 are dropped.
 
 \H{using-cmdline} The KiTTY++ command line
 
-KiTTY++ can be made to do various things without user intervention by
-supplying \i{command-line arguments} (e.g., from a \i{command prompt
-window}, or a \i{Windows shortcut}).
+\I{command-line arguments}Command-line arguments (for example from a \i{command prompt
+window} or a \i{Windows shortcut}) make KiTTY++ run various actions
+without user intervention.
 
 \S{using-cmdline-session} Starting a session from the command line
 
 \I\c{\-ssh}\I\c{\-ssh\-connection}\I\c{\-telnet}\I\c{\-rlogin}\I\c{\-supdup}\I\c{\-raw}\I\c{\-serial}These
-options allow you to bypass the configuration window and launch
-straight into a session.
+options bypass the configuration window and start a session directly.
 
 To start a connection to a server called \c{host}:
 
 \c kitty.exe [-ssh | -ssh-connection | -telnet | -rlogin |
 \c            -supdup | -raw] [user@]host
 
-If this syntax is used, settings are taken from the \i{Default Settings}
-(see \k{config-saving}); \c{user} overrides these settings if
-supplied. Also, you can specify a protocol, which will override the
-default protocol (see \k{using-cmdline-protocol}).
+With this syntax, settings are taken from the \i{Default Settings}
+(see \k{config-saving}). A given \c{user} overrides these settings. A
+given protocol overrides the default protocol (see
+\k{using-cmdline-protocol}).
 
 For telnet sessions, the following alternative syntax is supported
-(this makes KiTTY++ suitable for use as a URL handler for \i{telnet
-URLs} in \i{web browsers}):
+(it makes KiTTY++ usable as a URL handler for \i{telnet URLs} in
+\i{web browsers}):
 
 \c kitty.exe telnet://host[:port]/
 
@@ -724,79 +650,73 @@ To start a connection to a serial port, e.g. COM1:
 
 \c kitty.exe -serial com1
 
-In order to start an existing saved session called \c{sessionname},
-use the \c{\-load} option (described in \k{using-cmdline-load}).
+To start an existing saved session called \c{sessionname}, use the
+\c{\-load} option (described in \k{using-cmdline-load}).
 
 \c kitty.exe -load "session name"
 
 \S{using-cleanup} \i\c{\-cleanup}
 
-If invoked with the \c{\-cleanup} option, rather than running as
-normal, KiTTY++ will remove its \I{removing registry entries}registry
-entries and \i{random seed file} from the local machine (after
-confirming with the user). It will also attempt to remove information
-about recently launched sessions stored in the \q{jump list} on
-Windows 7 and up.
+With the \c{\-cleanup} option, KiTTY++ does not run as normal. It
+removes its \I{removing registry entries}registry entries and
+\i{random seed file} from the local machine (after a confirmation by
+the user). It also tries to remove the information about recently
+launched sessions in the \q{jump list} on Windows 7 and later.
 
-Note that on \i{multi-user systems}, \c{\-cleanup} only removes
-registry entries and files associated with the currently logged-in
-user. With \c{readonly=yes} in \c{kitty.ini} it is refused.
+On \i{multi-user systems}, \c{\-cleanup} removes only the registry
+entries and files of the currently logged-in user. With
+\c{readonly=yes} in \c{kitty.ini} it is refused.
 
 \S{using-general-opts} Standard command-line options
 
 KiTTY++ and its associated tools support a range of command-line
-options, most of which are consistent across all the tools. This
-section lists the available options in all tools. Options which are
-specific to a particular tool are covered in the chapter about that
-tool.
+options. Most of them are the same across all the tools. This section
+lists the options available in all tools. Options specific to one tool
+are covered in the chapter about that tool.
 
 \S2{using-cmdline-load} \i\c{\-load}: load a saved session
 
 \I{saved sessions, loading from command line}The \c{\-load} option
-causes KiTTY++ to load configuration details out of a saved session.
-If these details include a host name, then this option is all you
-need to make KiTTY++ start a session.
+makes KiTTY++ load the configuration of a saved session. If it
+includes a host name, this option alone starts a session.
 
-You need double quotes around the session name if it contains spaces.
+A session name with spaces needs double quotes.
 
-If you want to create a \i{Windows shortcut} to start a KiTTY++ saved
-session, this is the option you should use: your shortcut should
-call something like
+For a \i{Windows shortcut} that starts a KiTTY++ saved session, use
+this option. The shortcut calls a command line such as:
 
 \c d:\path\to\kitty.exe -load "my session"
 
 A session in a folder is loaded by its folder path,
-\c{\-load Linux\\web\\srv01}. That works in both stores, in klink, kscp
-and ksftp too. The same path works in an SSH
-jump host field and in a \c{kitty://} link. A bare name loads the one
-session of that name. When several folders hold one, \c{\-load} ends
-with an error listing them (exit code 1); a jump host of that name fails
-the connection rather than look the name up as a host. Sessions filed
-by their \c{Folder} value only keep working by their bare name.
+\c{\-load Linux\\web\\srv01}. That works in both stores and in klink,
+kscp and ksftp too. The same path works in an SSH jump host field and
+in a \c{kitty://} link. A bare name loads the one session of that
+name. When several folders hold one, \c{\-load} ends with an error
+listing them (exit code 1). A jump host of that name fails the
+connection rather than look the name up as a host. Sessions filed by
+their \c{Folder} value only keep working by their bare name.
 
 \c{kitty://} links take the path with \c{/}
 (\c{kitty://Linux/web/srv01}) and are percent-decoded: a \c{%} in a
 session name is written \c{%25} in a link.
 
-(Note that KiTTY++ itself supports an alternative form of this option,
-for backwards compatibility. If you execute \i\c{kitty @sessionname}
-it will have the same effect as \c{kitty \-load "sessionname"}. With
-the \c{@} form, no double quotes are required, and the \c{@} sign
-must be the very first thing on the command line. This form of the
-option is deprecated.)
+(KiTTY++ itself also supports an alternative form of this option, for
+backwards compatibility. \i\c{kitty @sessionname} has the same effect
+as \c{kitty \-load "sessionname"}. The \c{@} form needs no double
+quotes. The \c{@} sign must be the very first thing on the command
+line. This form of the option is deprecated.)
 
 \S2{using-cmdline-protocol} Selecting a protocol: \c{\-ssh},
 \c{\-ssh\-connection}, \c{\-telnet}, \c{\-rlogin}, \c{\-supdup},
 \c{\-raw}, \c{\-serial}
 
-To choose which protocol you want to connect with, you can use one
-of these options:
+These options select the protocol of the connection:
 
 \b \i\c{\-ssh} selects the SSH protocol.
 
 \b \i\c{\-ssh\-connection} selects the bare ssh-connection protocol.
-(This is only useful in specialised circumstances; see \k{config-psusan}
-for more information.)
+(This is only useful in specialised circumstances: see
+\k{config-psusan}.)
 
 \b \i\c{\-telnet} selects the Telnet protocol.
 
@@ -822,17 +742,14 @@ box (see \k{config-hostname}).
 
 \S2{using-cmdline-v} \i\c{\-v}: increase verbosity
 
-\I{verbose mode}Most of the KiTTY++ tools can be made to report more
-about what they are doing by supplying the \c{\-v} option. If you are
-having trouble when making a connection, or you're simply curious,
-you can turn this switch on and hope to find out more about what is
-happening.
+\I{verbose mode}With the \c{\-v} option, most KiTTY++ tools report
+more detail about their actions. Use it to diagnose connection
+problems.
 
 \S2{using-cmdline-l} \i\c{\-l}: specify a \i{login name}
 
-You can specify the user name to log in as on the remote server
-using the \c{\-l} option. For example, \c{klink login.example.com \-l
-fred}.
+The \c{\-l} option sets the user name for the login on the remote
+server. For example, \c{klink login.example.com \-l fred}.
 
 These options are equivalent to the username selection box in the
 Connection panel of the KiTTY++ configuration box (see
@@ -841,20 +758,19 @@ Connection panel of the KiTTY++ configuration box (see
 \S2{using-cmdline-portfwd} \I{-L-upper}\c{\-L}, \I{-R-upper}\c{\-R}
 and \I{-D-upper}\c{\-D}: set up \i{port forwardings}
 
-As well as setting up port forwardings in the KiTTY++ configuration
-(see \k{config-ssh-portfwd}), you can also set up forwardings on the
-command line. The command-line options work just like the ones in
-Unix \c{ssh} programs.
+Port forwardings can be set up in the KiTTY++ configuration (see
+\k{config-ssh-portfwd}) or on the command line. The command-line
+options work like the ones in Unix \c{ssh} programs.
 
 To \I{local port forwarding}forward a local port (for example 5110) to a
-remote destination (for example \cw{popserver.example.com} port 110), you
-can write something like one of these:
+remote destination (for example \cw{popserver.example.com} port 110),
+use a command line such as one of these:
 
 \c kitty -L 5110:popserver.example.com:110 -load mysession
 \c klink mysession -L 5110:popserver.example.com:110
 
 To forward a \I{remote port forwarding}remote port to a local
-destination, just use the \c{\-R} option instead of \c{\-L}:
+destination, use the \c{\-R} option instead of \c{\-L}:
 
 \c kitty -R 5023:mytelnetserver.myhouse.org:23 -load mysession
 \c klink mysession -R 5023:mytelnetserver.myhouse.org:23
@@ -865,8 +781,8 @@ tunnel, prepend it to the argument:
 \c klink -L 127.0.0.5:23:localhost:23 myhost
 
 To set up \I{dynamic port forwarding}SOCKS-based dynamic port
-forwarding on a local port, use the \c{\-D} option. For this one you
-only have to pass the port number:
+forwarding on a local port, use the \c{\-D} option. It takes only the
+port number:
 
 \c kitty -D 4096 -load mysession
 
@@ -879,100 +795,96 @@ ksftp.
 \S2{using-cmdline-m} \i\c{\-m}: \I{reading commands from a file}read
 a remote command or script from a file
 
-The \c{\-m} option performs a similar function to the \q{\ii{Remote
+The \c{\-m} option has a similar function to the \q{\ii{Remote
 command}} box in the SSH panel of the KiTTY++ configuration box (see
-\k{config-command}). However, the \c{\-m} option expects to be given
-a local file name, and it will read a command from that file.
+\k{config-command}). The \c{\-m} option takes a local file name and
+reads the command from that file.
 
-With some servers (particularly Unix systems), you can even put
-multiple lines in this file and execute more than one command in
-sequence, or a whole shell script; but this is arguably an abuse, and
-cannot be expected to work on all servers. In particular, it is known
-\e{not} to work with certain \q{embedded} servers, such as \i{Cisco}
-routers.
+With some servers (particularly Unix systems), this file can hold
+several lines: several commands in sequence, or a shell script. This
+is not guaranteed to work on all servers. In
+particular, it does \e{not} work with certain \q{embedded} servers,
+such as \i{Cisco} routers.
 
 This option is not available in the file transfer tools kscp and
 ksftp.
 
 \S2{using-cmdline-p} \I{-P-upper}\c{\-P}: specify a \i{port number}
 
-The \c{\-P} option is used to specify the port number to connect to. If
-you have a Telnet server running on port 9696 of a machine instead of
-port 23, for example:
+The \c{\-P} option sets the port number to connect to. For example,
+for a Telnet server on port 9696 instead of port 23:
 
 \c kitty -telnet -P 9696 host.name
 \c klink -telnet -P 9696 host.name
 
-(Note that this option is more useful in klink than in KiTTY++,
-because in KiTTY++ you can write \c{kitty -telnet host.name 9696} in
-any case.)
+(This option is more useful in klink than in KiTTY++. KiTTY++ also
+accepts \c{kitty -telnet host.name 9696}.)
 
 This option is equivalent to the port number control in the Session
 panel of the KiTTY++ configuration box (see \k{config-hostname}).
 
 \S2{using-cmdline-pw} \i\c{\-pwfile} and \i\c{\-pw}: specify a \i{password}
 
-A simple way to automate a remote login is to supply your password
-on the command line.
+A simple way to automate a remote login is to supply the password on
+the command line.
 
 The \c{\-pwfile} option takes a file name as an argument. The first
-line of text in that file will be used as your password.
+line of text in that file is used as the password.
 
 The \c{\-pw} option takes the password itself as an argument. This is
-\s{NOT SECURE} if anybody else uses the same computer, because the
-whole command line (including the password) is likely to show up if
+\s{NOT SECURE} on a computer shared with other users: the full
+command line (including the password) is likely to show up when
 another user lists the running processes. \c{\-pw} is retained for
-backwards compatibility only; you should use \c{\-pwfile} instead.
+backwards compatibility only. Use \c{\-pwfile} instead.
 
-Note that these options only work when you are using the SSH protocol.
-Due to fundamental limitations of Telnet, Rlogin, and SUPDUP, these
-protocols do not support automated password authentication.
+These options only work with the SSH protocol. Due to fundamental
+limitations of Telnet, Rlogin and SUPDUP, these protocols do not
+support automated password authentication.
 
-The password given this way belongs to the host you are connecting to.
-A proxy or an SSH jump host in front of it requires its own login,
-which these options do not answer; see \k{using-cmdline-proxypw}.
+The password given this way belongs to the destination host. A proxy
+or an SSH jump host in front of it requires its own login, which these
+options do not answer: see \k{using-cmdline-proxypw}.
 
 Without either option, \c{klink}, \c{kscp} and \c{ksftp} use the
-password stored in the session they loaded - by \c{\-load}, \c{@name},
-or a host argument that is a saved session's name - as \c{kitty.exe} does.
-It answers the server's password prompt once, after any key or agent;
-if the server refuses it, the tool prompts on the console (under
-\c{\-batch} it stops). The password stored in Default Settings is
-never used this way, so it cannot go to a host typed on the command
-line. A stored password the master password protects needs that master
-password first; see \k{using-cmdline-masterpwfile}.
+password stored in the session they loaded (by \c{\-load}, \c{@name}
+or a host argument that is a saved session's name), as \c{kitty.exe}
+does. It answers the server's password prompt once, after any key or
+agent. If the server refuses it, the tool prompts on the console
+(under \c{\-batch} it stops). The password stored in Default Settings
+is never used this way, so it cannot go to a host typed on the
+command line. A stored password protected by the master password
+needs that master password first: see \k{using-cmdline-masterpwfile}.
 
 \S2{using-cmdline-proxypw} \i\c{\-proxytype}, \i\c{\-proxyhost},
 \i\c{\-proxyport}, \i\c{\-proxyuser}, \i\c{\-proxypwfile}: a proxy for
 this run
 
-These options name the proxy this connection goes through, as the
-Proxy panel does for a saved session (\k{config-proxy-type}), so that a
-script - or the \c{kscp} KiTTY++ starts for Send File and Get File -
-reaches a host the way a session would without a saved session behind
-it. \c{\-proxytype} takes \c{none}, \c{socks4}, \c{socks5}, \c{http},
+These options set the proxy of this connection, as the Proxy panel
+does for a saved session (\k{config-proxy-type}). A script (or the
+\c{kscp} KiTTY++ starts for Send File and Get File) then reaches a
+host the way a session would, without a saved session behind it.
+\c{\-proxytype} takes \c{none}, \c{socks4}, \c{socks5}, \c{http},
 \c{telnet}, \c{cmd} (a local command, given with \c{\-proxycmd}) or
-\c{ssh} (an SSH jump host); \c{\-proxyhost} and \c{\-proxyport} name
-the proxy; \c{\-proxylocalhost} lets local connections go through it
-too.
+\c{ssh} (an SSH jump host). \c{\-proxyhost} and \c{\-proxyport} set
+the proxy address. \c{\-proxylocalhost} sends local connections
+through it too.
 
-\c{\-proxyuser} gives the user name and \c{\-proxypwfile} the file
-whose first line is the password for that proxy - a SOCKS or HTTP
-proxy that requires one, or the jump host. They take the place of the
-proxy user name and password stored in the session, so a jump host
-that has no stored password can be passed without a prompt. There is
-no option that takes the proxy password itself on the command line,
-for the reason given under \c{\-pw} above.
+\c{\-proxyuser} gives the user name. \c{\-proxypwfile} gives the file
+whose first line is the password for that proxy (a SOCKS or HTTP proxy
+that requires one, or the jump host). They replace the proxy user
+name and password stored in the session. A jump host without a stored
+password is then passed without a prompt. No option takes the proxy
+password itself on the command line, for the reason given under
+\c{\-pw} above.
 
 Send File and Get File hand the terminal's own connection to
-\c{kscp} this way: the session's proxy, a named proxy or workplace
-proxy mode - whatever the terminal connected through, the transfer
-goes through as well.
+\c{kscp} this way. The transfer uses the same route as the terminal:
+the session's proxy, a named proxy or workplace proxy mode.
 
-The file may hold the password as it is, or as KiTTY++ writes it in
-one of its protected forms. A line copied from a session file that is
-wrapped with the master password is read once the master password has
-been given - \c{\-masterpwfile}, or the prompt; see
+The file may hold the password in plain text or in one of the
+protected forms KiTTY++ writes. A line copied from a session file and
+wrapped with the master password is read after the master password
+has been given (\c{\-masterpwfile} or the prompt): see
 \k{using-cmdline-masterpwfile}.
 
 \S2{using-cmdline-masterpwfile} \i\c{\-masterpwfile}: the master
@@ -980,46 +892,50 @@ password of the KiTTY++ settings
 
 A folder store (\c{savemode=dir}, the portable build) can protect its
 stored passwords with a master password. When \c{kitty.exe},
-\c{klink}, \c{kscp} or \c{ksftp} meets such a password - in the
-session it loads, or in a \c{\-pwfile} or \c{\-proxypwfile} line - it
-needs that master password. Nothing protected, no prompt.
+\c{klink}, \c{kscp} or \c{ksftp} meets such a password (in the
+session it loads, or in a \c{\-pwfile} or \c{\-proxypwfile} line), it
+needs that master password. Without a protected password there is no
+prompt.
 
 \b Interactively, \c{klink}, \c{kscp} and \c{ksftp} prompt on the
-console, with no echo, before the connection opens; \c{kitty.exe}
+console, with no echo, before the connection opens. \c{kitty.exe}
 prompts in a dialog. Three wrong answers end the run.
 
 \b \c{\-masterpwfile} \e{file} takes it from the first line of a file,
-for scripts and shortcuts - in \c{kitty.exe}, \c{kitty_portable.exe}
-and the three console tools alike. Its place on the command line does
-not matter: it is read before any other option, \c{\-load} included.
+for scripts and shortcuts. This works in \c{kitty.exe},
+\c{kitty_portable.exe} and the three console tools alike. Its place on
+the command line does not matter: it is read before any other option,
+\c{\-load} included.
 
-\b The file must be readable by you alone, in every program that takes
-it: its owner is you, Administrators or SYSTEM, and no other account or
-group may read it - the check Windows OpenSSH makes on a private key. A
-file on a drive without file permissions (FAT or exFAT, e.g. a USB
-stick) is refused: anyone can read it there, and a password should not
-travel with the files it protects - so a master-password file kept on
-the stick beside a portable KiTTY++ no longer works. The refusal shows
-who can read the file and the fix, e.g.
+\b The file must be readable by the current user alone, in every
+program that takes it. Its owner is the current user, Administrators
+or SYSTEM. No other account or group may read it. This is the check
+Windows OpenSSH makes on a private key. A file on a drive without file
+permissions (FAT or exFAT, for example a USB stick) is refused: anyone
+can read it there. A password must not travel with the files it
+protects. A master-password file kept on the stick beside a portable
+KiTTY++ therefore no longer works. The refusal shows who can read the
+file and the fix, for example
 \c{icacls "file" /inheritance:r /grant:r "%USERNAME%":R}.
 
 \b \c{\-masterpwfile -} takes the first line of standard input, so
 \c{echo %SECRET% | kscp -masterpwfile - ...} needs no file. Only that
-line is taken; \c{klink} still sends the rest of standard input to the
+line is taken. \c{klink} still sends the rest of standard input to the
 server. On a console the console tools prompt, as above. \c{kitty.exe}
-has a standard input only when one is piped to it; otherwise it
-refuses \c{-} and its dialog is the way.
+has a standard input only when one is piped to it. Otherwise it
+refuses \c{-}. Use its dialog instead.
 
-\b Under \c{\-batch}, or when standard input is not a console, there
-nobody can answer a prompt: without \c{\-masterpwfile} a console tool
-stops with a message. A wrong master password from \c{\-masterpwfile} stops it too;
-\c{kitty.exe} then goes on without the stored password, and the login
-prompts for one.
+\b Under \c{\-batch}, or when standard input is not a console, nobody
+can answer a prompt. Without \c{\-masterpwfile} a console tool stops
+with a message. A wrong master password from \c{\-masterpwfile} stops
+it too. \c{kitty.exe} then continues without the stored password. The
+login then prompts for one.
 
 A master password in a file, an environment variable or a script is
-readable by anything that runs as you. Tools that KiTTY++ starts
-itself (Send File, Get File) never need it: the terminal hands over the
-session's password, protected for your Windows account.
+readable by any process that runs under the same account. Tools that
+KiTTY++ starts itself (Send File, Get File) never need it: the
+terminal hands over the session's password, protected for the user's
+Windows account.
 \c{\-masterpwfile} cannot be combined with
 \c{PortablePasswordProtection=dpapi}, a store that has no master
 password.
@@ -1027,9 +943,8 @@ password.
 \S2{using-cmdline-agentauth} \i\c{\-agent} and \i\c{\-noagent}:
 control use of kageant for authentication
 
-The \c{\-agent} option turns on SSH authentication using kageant, and
-\c{\-noagent} turns it off. These options are only meaningful if you
-are using SSH.
+The \c{\-agent} option turns on SSH authentication with kageant.
+\c{\-noagent} turns it off. These options apply to SSH only.
 
 See \k{pageant} for general information on \i{kageant}.
 
@@ -1040,13 +955,12 @@ the Auth panel of the KiTTY++ configuration box (see
 \S2{using-cmdline-agent} \I{-A-upper}\c{\-A} and \i\c{\-a}: control \i{agent
 forwarding}
 
-The \c{\-A} option turns on SSH agent forwarding, and \c{\-a} turns it
-off. These options are only meaningful if you are using SSH.
+The \c{\-A} option turns on SSH agent forwarding. \c{\-a} turns it
+off. These options apply to SSH only.
 
-See \k{pageant} for general information on \i{kageant}, and
-\k{pageant-forward} for information on agent forwarding. Note that
-there is a security risk involved with enabling this option; see
-\k{pageant-security} for details.
+See \k{pageant} for general information on \i{kageant} and
+\k{pageant-forward} for agent forwarding. Enabling this option carries
+a security risk: see \k{pageant-security}.
 
 These options are equivalent to the agent forwarding checkbox in the
 Auth panel of the KiTTY++ configuration box (see \k{config-ssh-agentfwd}).
@@ -1057,8 +971,8 @@ ksftp.
 \S2{using-cmdline-x11} \I{-X-upper}\c{\-X} and \i\c{\-x}: control \i{X11
 forwarding}
 
-The \c{\-X} option turns on X11 forwarding in SSH, and \c{\-x} turns
-it off. These options are only meaningful if you are using SSH.
+The \c{\-X} option turns on X11 forwarding in SSH. \c{\-x} turns it
+off. These options apply to SSH only.
 
 For information on X11 forwarding, see \k{using-x-forwarding}.
 
@@ -1071,17 +985,17 @@ ksftp.
 \S2{using-cmdline-pty} \i\c{\-t} and \I{-T-upper}\c{\-T}: control
 \i{pseudo-terminal allocation}
 
-The \c{\-t} option ensures KiTTY++ attempts to allocate a
-pseudo-terminal at the server, and \c{\-T} stops it from allocating
-one. These options are only meaningful if you are using SSH.
+The \c{\-t} option makes KiTTY++ request a pseudo-terminal at the
+server. \c{\-T} stops it from requesting one. These options apply to
+SSH only.
 
 These options are equivalent to the \q{Don't allocate a
 pseudo-terminal} checkbox in the SSH panel of the KiTTY++
 configuration box (see \k{config-ssh-pty}).
 
 Without \c{\-t}, \c{klink} requests no pseudo-terminal when its
-standard input is not a console - a pipe or a file - as \c{ssh} does,
-whatever the session's checkbox is set to. Over a pseudo-terminal the server
+standard input is not a console (a pipe or a file), as \c{ssh} does,
+regardless of the session's checkbox. Over a pseudo-terminal the server
 does not pass the end of that input on, so a remote command that reads
 it would wait for ever. \c{\-v} reports the decision. A command given on
 the command line requests none anyway.
@@ -1092,13 +1006,13 @@ ksftp.
 \S2{using-cmdline-noshell} \I{-N-upper}\c{\-N}: suppress starting a
 \I{suppressing remote shell}shell or command
 
-The \c{\-N} option prevents KiTTY++ from attempting to start a shell or
-command on the remote server. You might want to use this option if
-you are only using the SSH connection for port forwarding, and your
-user account on the server does not have the ability to run a shell.
+The \c{\-N} option stops KiTTY++ from starting a shell or command on
+the remote server. Use it when the SSH connection serves port
+forwarding only, for example with a server account that cannot run a
+shell.
 
-This feature is only available in SSH protocol version 2 (since the
-version 1 protocol assumes you will always want to run a shell).
+This feature is only available in SSH protocol version 2 (the version
+1 protocol always runs a shell).
 
 This option is equivalent to the \q{Don't start a shell or command
 at all} checkbox in the SSH panel of the KiTTY++ configuration box
@@ -1110,52 +1024,44 @@ ksftp.
 \S2{using-cmdline-ncmode} \i\c{\-nc}: make a \i{remote network
 connection} in place of a remote shell or command
 
-The \c{\-nc} option prevents klink (or KiTTY++) from attempting to
-start a shell or command on the remote server. Instead, it will
-instruct the remote server to open a network connection to a host
-name and port number specified by you, and treat that network
-connection as if it were the main session.
+The \c{\-nc} option stops klink (or KiTTY++) from starting a shell or
+command on the remote server. Instead, the remote server opens a
+network connection to the given host name and port number. That
+network connection then serves as the main session.
 
-You specify a host and port as an argument to the \c{\-nc} option,
-with a colon separating the host name from the port number, like
-this:
+The argument of the \c{\-nc} option is a host and a port, separated
+by a colon:
 
 \c klink host1.example.com -nc host2.example.com:1234
 
-This can be useful if you're trying to make a connection to a target
-host which you can only reach by SSH forwarding through a proxy host.
-One way to do this would be to have an existing SSH connection to the
-proxy host, with a port forwarding, but if you prefer to have the
-connection started on demand as needed, then this approach can also
-work.
+This helps with a target host that is reachable only by SSH
+forwarding through a proxy host. An existing SSH connection to the
+proxy host with a port forwarding also works. This option starts the
+connection on demand instead.
 
-However, this does depend on the program \e{using} the proxy being
-able to run a subprocess in place of making a network connection.
-KiTTY++ itself can do this using the \q{Local} proxy type, but there's a
-built-in more flexible way using the \q{SSH} proxy type. (See
-\k{config-proxy-type} for a description of both.) So this feature is
-probably most useful with another client program as the end user.
+This requires that the program \e{using} the proxy can run a
+subprocess instead of making a network connection. KiTTY++ itself can
+do this with the \q{Local} proxy type. The built-in \q{SSH} proxy type
+is more flexible. (See \k{config-proxy-type} for both.) This feature is therefore probably most useful for other client programs.
 
-This feature is only available in SSH protocol version 2 (since the
-version 1 protocol assumes you will always want to run a shell). It
-is not available in the file transfer tools kscp and ksftp. It is
-available in KiTTY++ itself, although it is unlikely to be very useful
-in any tool other than klink. Also, \c{\-nc} uses the same server
-functionality as port forwarding, so it will not work if your server
+This feature is only available in SSH protocol version 2 (the version
+1 protocol always runs a shell). It is not available in the file
+transfer tools kscp and ksftp. It is available in KiTTY++ itself but
+rarely useful in any tool other than klink. \c{\-nc} uses the same
+server function as port forwarding. It fails on servers where the
 administrator has disabled port forwarding.
 
-(The option is named \c{\-nc} after the Unix program
+(The option \c{\-nc} takes its name from the Unix program
 \W{https://en.wikipedia.org/wiki/Netcat}\c{nc}, short for \q{netcat}.
-The command \cq{klink host1 -nc host2:port} is very similar in
-functionality to \cq{klink host1 nc host2 port}, which invokes
-\c{nc} on the server and instructs it to connect to the specified
-destination. However, klink's built-in \c{\-nc} option does not
-depend on the \c{nc} program being installed on the server.)
+The command \cq{klink host1 -nc host2:port} works much like
+\cq{klink host1 nc host2 port}, which runs \c{nc} on the server and
+instructs it to connect to the specified destination. klink's built-in
+\c{\-nc} option does not need the \c{nc} program on the server.)
 
 \S2{using-cmdline-compress} \I{-C-upper}\c{\-C}: enable \i{compression}
 
 The \c{\-C} option enables compression of the data sent across the
-network. This option is only meaningful if you are using SSH.
+network. This option applies to SSH only.
 
 This option is equivalent to the \q{Enable compression} checkbox in
 the SSH panel of the KiTTY++ configuration box (see
@@ -1165,10 +1071,10 @@ the SSH panel of the KiTTY++ configuration box (see
 protocol version}
 
 The \c{\-1} and \c{\-2} options force KiTTY++ to use version \I{SSH-1}1
-or version \I{SSH-2}2 of the SSH protocol. These options are only
-meaningful if you are using SSH.
+or version \I{SSH-2}2 of the SSH protocol. These options apply to SSH
+only.
 
-These options are equivalent to selecting the SSH protocol version in
+These options are equivalent to the SSH protocol version setting in
 the SSH panel of the KiTTY++ configuration box (see \k{config-ssh-prot}).
 
 \S2{using-cmdline-ipversion} \i\c{\-4} and \i\c{\-6}: specify an
@@ -1178,19 +1084,19 @@ The \c{\-4} and \c{\-6} options force KiTTY++ to use the older Internet
 protocol \i{IPv4} or the newer \i{IPv6} for most outgoing
 connections.
 
-These options are equivalent to selecting your preferred Internet
-protocol version as \q{IPv4} or \q{IPv6} in the Connection panel of
-the KiTTY++ configuration box (see \k{config-address-family}).
+These options are equivalent to the Internet protocol version setting
+\q{IPv4} or \q{IPv6} in the Connection panel of the KiTTY++
+configuration box (see \k{config-address-family}).
 
 \S2{using-cmdline-identity} \i\c{\-i}: specify an SSH \i{private key}
 
-The \c{\-i} option allows you to specify the name of a private key
-file in \c{*.\i{PPK}} format which KiTTY++ will use to authenticate with the
-server. This option is only meaningful if you are using SSH.
+The \c{\-i} option sets a private key file in \c{*.\i{PPK}} format for
+KiTTY++ to authenticate with the server. This option applies to SSH
+only.
 
-If you are using kageant, you can also specify a \e{public} key file
-(in RFC 4716 or OpenSSH format) to identify a specific key file to use.
-(This won't work if you're not running kageant, of course.)
+With kageant, the option can also take a \e{public} key file (in
+RFC 4716 or OpenSSH format) to select a specific key held by kageant.
+(This requires a running kageant.)
 
 For general information on \i{public-key authentication}, see
 \k{pubkey}.
@@ -1201,12 +1107,11 @@ authentication} box in the Auth panel of the KiTTY++ configuration box
 
 \S2{using-cmdline-cert} \i\c{\-cert}: specify an SSH \i{certificate}
 
-The \c{\-cert} option allows you to specify the name of a certificate
-file containing a signed version of your public key. If you specify
-this option, KiTTY++ will present that certificate in place of the plain
-public key, whenever it tries to authenticate with a key that matches.
-(This applies whether the key is stored in kageant or loaded directly
-from a file by KiTTY++.)
+The \c{\-cert} option sets a certificate file that contains a signed
+version of the user's public key. With this option, KiTTY++ presents
+that certificate in place of the plain public key whenever it
+authenticates with a matching key. (This applies to keys stored in
+kageant and to keys KiTTY++ loads directly from a file.)
 
 This option is equivalent to the \q{Certificate to use with the
 private key} box in the Auth panel of the KiTTY++ configuration box (see
@@ -1215,39 +1120,36 @@ private key} box in the Auth panel of the KiTTY++ configuration box (see
 \S2{using-cmdline-no-trivial-auth} \i\c{\-no\-trivial\-auth}: disconnect
 if SSH authentication succeeds trivially
 
-This option causes KiTTY++ to abandon an SSH session if the server
-accepts authentication without ever having requested any kind of
-password or signature or token.
+With this option, KiTTY++ abandons an SSH session if the server
+accepts authentication without requesting any password, signature or
+token.
 
-See \k{config-ssh-notrivialauth} for why you might want this.
+See \k{config-ssh-notrivialauth} for the reasons.
 
 \S2{using-cmdline-loghost} \i\c{\-loghost}: specify a \i{logical host
 name}
 
 This option overrides KiTTY++'s normal SSH \I{host key cache}host key
-caching policy by giving it the name of the host you expect your
-connection to end up at (in cases where this differs from the location
-KiTTY++ thinks it's connecting to). It can be a plain host name, or a
-host name followed by a colon and a port number. See
-\k{config-loghost} for more detail on this.
+caching policy. It sets the host where the connection is expected to
+end up (where this differs from the address KiTTY++ connects to). It
+can be a plain host name, or a host name followed by a colon and a
+port number. See \k{config-loghost}.
 
 \S2{using-cmdline-hostkey} \i\c{\-hostkey}: \I{manually configuring
 host keys}manually specify an expected host key
 
 This option overrides KiTTY++'s normal SSH \I{host key cache}host key
-caching policy by specifying exactly what host key to expect, which
-can be useful if the normal automatic host key store in the Registry
-is unavailable. The argument to this option should be either a host key
-fingerprint, or an SSH-2 public key blob. See
-\k{config-ssh-kex-manual-hostkeys} for more information.
+caching policy. It sets exactly which host key to expect. This helps
+when the normal automatic host key store in the Registry is
+unavailable. The argument is either a host key fingerprint or an SSH-2
+public key blob. See \k{config-ssh-kex-manual-hostkeys}.
 
-You can specify this option more than once if you want to configure
-more than one key to be accepted.
+Repeat this option to accept more than one key.
 
 \S2{using-cmdline-accept-new} \i\c{\-accept-new}: store a new host
 key without a prompt
 
-An unknown SSH host key is stored without the question. kitty.exe
+An unknown SSH host key is stored without a prompt. kitty.exe
 records it in the Terminal Window's Event Log. klink, kscp and ksftp
 write it to standard error. A
 changed key is never accepted this way. With \c{readonly=yes} the key
@@ -1274,7 +1176,7 @@ repeated. Any other key ends the connection. The store is not
 consulted. A saved jump session's own manual host keys count too.
 
 \b \c{\-proxy-accept-new} stores an unknown key of the jump host without
-the question, as \c{\-accept-new} does for the host itself
+a prompt, as \c{\-accept-new} does for the host itself
 (\k{using-cmdline-accept-new}). A changed key is never accepted this
 way.
 
@@ -1286,18 +1188,16 @@ the host only (\k{plink-option-scan}).
 
 \S2{using-cmdline-pgpfp} \i\c{\-pgpfp}: display \i{PGP key fingerprint}s
 
-This option causes the KiTTY++ tools not to run as normal, but instead
-to display the fingerprints of the PuTTY PGP Master Keys. They are
-shown for historic reasons only and prove nothing about a KiTTY++
-file. \k{pgpkeys} describes how to verify a KiTTY++ download.
+With this option, the KiTTY++ tools do not run as normal. They display
+the fingerprints of the PuTTY PGP Master Keys instead. These are shown
+for historic reasons only and prove nothing about a KiTTY++ file. \k{pgpkeys} describes how to verify a KiTTY++ download.
 
 \S2{using-cmdline-sercfg} \i\c{\-sercfg}: specify serial port
 \i{configuration}
 
-This option specifies the configuration parameters for the serial
-port (baud rate, stop bits etc). Its argument is interpreted as a
-comma-separated list of configuration options, which can be as
-follows:
+This option sets the configuration parameters of the serial port
+(baud rate, stop bits etc). Its argument is a comma-separated list of
+configuration options:
 
 \b Any single digit from 5 to 9 sets the number of data bits.
 
@@ -1318,11 +1218,11 @@ For example, \cq{\-sercfg 19200,8,n,1,N} denotes a baud rate of
 \S2{using-cmdline-sshlog} \i\c{\-sessionlog}, \i\c{\-sshlog},
 \i\c{\-sshrawlog}: enable session logging
 
-These options cause the KiTTY++ network tools to write out a \i{log
-file}. Each of them expects a file name as an argument, e.g.
-\cq{\-sshlog kitty.log} causes an SSH packet log to be written to a
-file called \cq{kitty.log}. The three different options select
-different logging modes, all available from the GUI too:
+These options make the KiTTY++ network tools write a \i{log file}.
+Each takes a file name as an argument. For example,
+\cq{\-sshlog kitty.log} writes an SSH packet log to the file
+\cq{kitty.log}. The three options select different logging modes,
+all also available in the GUI:
 
 \b \c{\-sessionlog} selects \q{All session output} logging mode.
 
@@ -1335,30 +1235,28 @@ For more information on logging configuration, see \k{config-logging}.
 \S2{using-cmdline-logfileexists} \i\c{\-logoverwrite}, \i\c{\-logappend}:
 control behaviour with existing log file
 
-If logging has been enabled (in the saved configuration, or by another
-command-line option), and the specified log file already exists, these
-options set what the KiTTY++ network tools do so that they don't
-have to prompt the user. See \k{config-logfileexists} for details.
+With logging enabled (in the saved configuration or by another
+command-line option) and an existing log file, these options set the
+action of the KiTTY++ network tools without a prompt to the user. See
+\k{config-logfileexists}.
 
 \S2{using-cmdline-proxycmd} \i\c{\-proxycmd}: specify a local proxy
 command
 
-This option enables KiTTY++'s mode for running a \I{Local proxy}command
-on the local machine and using it as a proxy for the network
-connection. It expects a shell command string as an argument.
+This option makes KiTTY++ run a \I{Local proxy}command on the local
+machine and use it as a proxy for the network connection. It takes a
+shell command string as an argument.
 
-See \k{config-proxy-type} for more information on this, and on other
-proxy settings. In particular, note that since the special sequences
-described there are understood in the argument string, literal
-backslashes must be doubled (if you want \c{\\} in your command, you
-must put \c{\\\\} on the command line).
+See \k{config-proxy-type} for this and other proxy settings. The
+argument string understands the special sequences described there.
+Literal backslashes must therefore be doubled (for \c{\\} in the
+command, put \c{\\\\} on the command line).
 
 \S2{using-cmdline-preconnectcommand} \i\c{\-preconnectcommand}:
 run a command before making a network connection
 
-This option specifies an external command to run just before opening
-the main network connection. See \k{config-preconn-hook} for more
-details.
+This option sets an external command to run just before the main
+network connection opens. See \k{config-preconn-hook}.
 
 \S2{using-cmdline-knock} \i\c{\-knock}: port knocking before the
 connection
@@ -1371,114 +1269,102 @@ connection opens, in the form of the Connection panel's field
 enable/disable connection sharing
 
 These options control whether SSH connection sharing is attempted.
-See \k{config-ssh-sharing} for more information about SSH connection
-sharing. These options are equivalent to the \q{Share SSH connections
-if possible} checkbox in the GUI configuration.
+See \k{config-ssh-sharing} for SSH connection sharing. These options
+are equivalent to the \q{Share SSH connections if possible} checkbox
+in the GUI configuration.
 
-With \c{\-share}, a KiTTY++ tool will check to see if there's an
-existing \q{upstream} for this host. If there is, then the new session
-will connect via that upstream. If there isn't, the new session will
-\e{become} an upstream for future connections (unless \c{\-share}
-has been given as an option to the file transfer tools, kscp and ksftp,
-which never act as upstreams).
+With \c{\-share}, a KiTTY++ tool checks for an existing \q{upstream}
+for this host. If there is one, the new session connects via that
+upstream. Otherwise the new session \e{becomes} an upstream for future
+connections (except in the file transfer tools kscp and ksftp, which
+never act as upstreams).
 
-With \c{\-noshare}, this connection will not participate in connection
-sharing (either as an upstream or a downstream).
+With \c{\-noshare}, this connection does not take part in connection
+sharing (neither as an upstream nor as a downstream).
 
 (This option is only meaningful with the SSH-2 protocol.)
 
 \S2{using-cmdline-restrict-acl} \i\c{\-restrict\-acl}: restrict the
 \i{Windows process ACL}
 
-This option (on Windows only) causes KiTTY++ (or another KiTTY++ tool) to
-try to lock down the operating system's access control on its own
-process. If this succeeds, it should present an extra obstacle to
-malware that has managed to run under the same user id as the KiTTY++
-process, by preventing it from attaching to KiTTY++ using the same
-interfaces debuggers use and either reading sensitive information out
-of its memory or hijacking its network session.
+With this option (Windows only), KiTTY++ (or another KiTTY++ tool)
+tries to lock down the operating system's access control on its own
+process. On success, this is an extra obstacle to malware that runs
+under the same user id as the KiTTY++ process: such malware cannot
+attach to KiTTY++ through the debugger interfaces to read sensitive
+information from its memory or to hijack its network session.
 
-This option is not enabled by default, because this form of
-interaction between Windows programs has many legitimate uses,
-including accessibility software such as screen readers. Also, it
-cannot provide full security against this class of attack in any case,
-because KiTTY++ can only lock down its own ACL \e{after} it has started
-up, and malware could still get in if it attacks the process between
-startup and lockdown. So it trades away noticeable convenience, and
-delivers less real security than you might want. However, if you do
-want to make that tradeoff anyway, the option is available.
+This option is off by default. This form of interaction between
+Windows programs has many legitimate uses, including accessibility
+software such as screen readers. It also cannot give full security
+against this class of attack: KiTTY++ can lock down its own ACL only
+\e{after} startup. Malware can still attack the process between
+startup and lockdown. The option costs noticeable convenience for
+limited real security. It is available for those who accept that
+tradeoff.
 
-A KiTTY++ process started with \c{\-restrict\-acl} will pass that on to
-any processes started with Duplicate Session, New Session etc.
-(However, if you're invoking KiTTY++ tools explicitly, for instance as a
-proxy command, you'll need to arrange to pass them the
-\c{\-restrict\-acl} option yourself, if that's what you want.)
+A KiTTY++ process started with \c{\-restrict\-acl} passes it on to
+processes started with Duplicate Session, New Session etc. (KiTTY++
+tools started explicitly, for instance as a proxy command, need the
+\c{\-restrict\-acl} option on their own command line.)
 
-If kageant is started with the \c{\-restrict\-acl} option, and you use
-it to launch a KiTTY++ session from its \ii{System Tray} submenu, then
-kageant will \e{not} default to starting the KiTTY++ subprocess with a
-restricted ACL. This is because KiTTY++ is more likely to suffer reduced
-functionality as a result of restricted ACLs (e.g. screen reader
-software will have a greater need to interact with it), whereas
-kageant stores the more critical information (hence benefits more from
-the extra protection), so it's reasonable to want to run kageant but
-not KiTTY++ with the ACL restrictions. You can force kageant to start
-subsidiary KiTTY++ processes with a restricted ACL if you also pass the
-\i\c{\-restrict\-kitty\-acl} option.
+If kageant runs with the \c{\-restrict\-acl} option and starts a
+KiTTY++ session from its \ii{System Tray} submenu, kageant does
+\e{not} start the KiTTY++ subprocess with a restricted ACL by
+default. KiTTY++ is more likely to lose functionality under restricted
+ACLs (for example, screen reader software needs to interact with it).
+kageant holds the more critical information and benefits more from
+the extra protection. Running kageant with the ACL restrictions and
+KiTTY++ without them is therefore a reasonable setup. To make kageant
+start KiTTY++ subprocesses with a restricted ACL as well, also pass
+the \i\c{\-restrict\-putty\-acl} option.
 
 \S2{using-cmdline-host-ca} \i{\c{\-host\-ca}}: launch the
 \I{certificate}host CA configuration
 
-If you start KiTTY++ with the \c{\-host\-ca} option, it will not launch a
-session at all. Instead, it will just display the configuration dialog
-box for host certification authorities, as described in
-\k{config-ssh-kex-cert}. When you dismiss that dialog box, KiTTY++ will
-terminate.
+With the \c{\-host\-ca} option, KiTTY++ starts no session. It only
+displays the configuration dialog box for host certification
+authorities, as described in \k{config-ssh-kex-cert}. KiTTY++
+terminates when that dialog box closes.
 
 \S2{using-cmdline-legacy-stdio-prompts} \i{\c{\-legacy\-stdio\-prompts}}:
 handle Windows console prompts like older versions of KiTTY
 
-This option applies to all of kscp, ksftp and klink on Windows: all
-the tools in the KiTTY++ suite that run in a Windows console and make
-SSH connections.
+This option applies to kscp, ksftp and klink on Windows: all the
+tools in the KiTTY++ suite that run in a Windows console and make SSH
+connections.
 
 These tools use the Windows console to prompt for various information:
-usernames, passwords, answers to questions about host keys, and so on.
+usernames, passwords, answers to host key questions and so on.
 
-In current versions of KiTTY++, these prompts work by direct access to
-the Windows console. This means that even if you redirect the standard
-input or output of the tool, prompts will \e{still} be sent to the
-console (and not where you've redirected your output), and the user's
-responses will be read from the console (and not from where you've
-redirected your input).
+In current versions of KiTTY++, these prompts access the Windows
+console directly. With the standard input or output of the tool
+redirected, prompts \e{still} go to the console (not to the redirected
+output). The user's responses are read from the console (not from the
+redirected input).
 
-Another advantage of reading directly from the Windows console is that
-the tools can read input as \i{Unicode}. So this also allows you to
-enter usernames and passwords that contain characters not in the
-Windows system's default character set.
+Reading directly from the Windows console has another advantage: the
+tools read input as \i{Unicode}. Usernames and passwords can then
+contain characters outside the Windows system's default character
+set.
 
 In versions of the PuTTY tools up to and including 0.81, the prompts
-used the tool's ordinary I/O handles, so prompt output and user
-responses could be redirected.
+used the tool's ordinary I/O handles. Prompt output and user responses
+could be redirected.
 
-We think the new behaviour is more likely to be useful. For example,
-if you have a local command that generates output, and you want to
-pipe that output into a command running remotely via klink, you can
-run a command line such as
+The new behaviour is usually more useful. For example, the output of
+a local command can be piped into a command run remotely via klink:
 
 \c local_command | klink hostname remote_command
 
-and the data piped into the remote command will be the same whether or
-not klink has to stop to prompt for a password. With the old behaviour
-you would have had to include the password in klink's input, which is
-more awkward.
+The data piped into the remote command is the same whether or not
+klink stops to prompt for a password. With the old behaviour, the
+password had to be part of klink's input, which is more awkward.
 
-However, we recognise that people may have customised complicated
-workflows around the old behaviour. So if you need to switch back to
-it, you can do so by specifying \c{\-legacy\-stdio\-prompts} on the
-command-line.
+Existing workflows may depend on the old behaviour. To switch back to
+it, specify \c{\-legacy\-stdio\-prompts} on the command line.
 
-To fully revert to the previous behaviour, you'd also need to specify
+A full return to the previous behaviour also needs
 \c{\-legacy\-charset\-handling} (see the next section). (Even without
 that option, prompt handling with \c{\-legacy\-stdio\-prompts} may not be
 fully Unicode-clean.)
@@ -1486,36 +1372,32 @@ fully Unicode-clean.)
 \S2{using-cmdline-legacy-charset-handling} \i{\c{\-legacy\-charset\-handling}}:
 handle character set in prompts like older versions of KiTTY
 
-This option applies to KiTTY++ (on all platforms), and also to all of
-kscp, ksftp and klink on Windows.
+This option applies to KiTTY++ (on all platforms) and to kscp, ksftp
+and klink on Windows.
 
-In current versions of KiTTY++, when you are prompted in the terminal
-window for things like SSH usernames and passwords, the responses you
-type are interpreted as \i{Unicode}, and transmitted to the server as
-such, even if the terminal is otherwise configured to use a different
-character encoding (see \k{config-charset}). Similarly, the same
-prompts from the Windows console tools will unconditionally interpret
-their input as Unicode.
+In current versions of KiTTY++, responses typed at terminal window
+prompts (such as SSH usernames and passwords) are interpreted as
+\i{Unicode} and sent to the server as such. This applies even when the
+terminal uses a different character encoding otherwise (see
+\k{config-charset}). The same prompts in the Windows console tools
+always interpret their input as Unicode.
 
-This behaviour is in line with the SSH standards; it allows things
-like usernames to use the full character set of the user's native
-language, and ensures that different keystrokes you type for your
-password are actually treated distinctly.
+This behaviour follows the SSH standards. Usernames can use the full
+character set of the user's native language. Different keystrokes in
+a password are treated as distinct.
 
-However, if you are used to the behaviour of the PuTTY tools up to
-version 0.81, this could cause a previously working username and/or
-password not to work as you expected. For instance, if you had set a
-password including some \i{accented characters}, this change in
-behaviour could cause the same keystrokes you've always entered to
-start sending a different sequence of bytes to the server, denying you
-access (and you wouldn't even be able to see the difference, since the
-password is not shown when you type it).
+A username or password that worked with the PuTTY tools up to
+version 0.81 may fail now. For instance, with
+a password that contains \i{accented characters}, the same keystrokes
+can now send a different sequence of bytes to the server. Access is
+then denied. The difference is not visible, because the password is
+not shown while typing.
 
-\c{\-legacy\-charset\-handling} reverts the KiTTY++ tools' behaviour to how
-it was previously: what you type at these prompts will be interpreted
-according to the \q{Remote character set} (for KiTTY++) or Windows'
-default character set (for the Windows console tools).
+\c{\-legacy\-charset\-handling} restores the previous behaviour of the
+KiTTY++ tools: input at these prompts is interpreted according to the
+\q{Remote character set} (for KiTTY++) or Windows' default character
+set (for the Windows console tools).
 
-(For example, this could allow you to log in to change your password
-to make using this option unnecessary in future. But if you're doing
-that, make sure the terminal is configured as UTF-8!)
+(For example, this allows a login to change the password, so that the
+option is no longer needed. For that, configure the terminal as
+UTF-8.)

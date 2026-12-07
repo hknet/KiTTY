@@ -212,9 +212,7 @@ fingerprint prompt, no stale cached key.
 
 Sign every host key **with its names** (`-n`). A host certificate signed
 without `-n` holds no names. OpenSSH up to 10.2 accepted it for every host.
-OpenSSH 10.3 accepts it for no host
-([release notes](https://openssh.org/txt/release-10.3)). KiTTY++ follows
-OpenSSH 10.3 in kitty.exe, klink, kscp, ksftp and in kageant's destination
+OpenSSH 10.3 and later accept it for no host ([release notes](https://openssh.org/txt/release-10.3)). KiTTY++ follows OpenSSH 10.3 and later in kitty.exe, klink, kscp, ksftp and in kageant's destination
 rules. A CA can issue such a certificate by mistake. A stolen one lets one
 server pose as any host in the CA's **Valid hosts**.
 
@@ -222,7 +220,7 @@ Result for such a server: the host key prompt for a certificate no trusted
 CA signed (*WARNING - POTENTIAL SECURITY BREACH!*), unless its key is
 already cached. `-batch` refuses the connection. The Terminal Window's Event
 Log shows the reason: `Rejected host key certificate: Certificate holds no
-host names: KiTTY++, like OpenSSH 10.3, accepts it for no host ("Accept
+host names: KiTTY++, like OpenSSH 10.3 and later, accepts it for no host ("Accept
 certificates without names" is off for its CA)`.
 
 Fix: sign the host keys again with their names, as above

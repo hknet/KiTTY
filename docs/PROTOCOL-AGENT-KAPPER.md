@@ -106,11 +106,11 @@ its agent log (event 103, reason `session-bind-host: ...`) when:
 - the host is neither a host name nor an IP address: a host name as RFC
   1123 defines it (labels of letters, digits and `-` separated by dots,
   1 to 63 characters each, no `-` at either end of a label, at most 253
-  characters, one trailing dot allowed; an international name only as its
+  characters, one trailing dot allowed, an international name only as its
   A-label `xn--...`), or an IPv6 address in its text form (RFC 4291, in
   brackets or not, with an optional `%zone`, RFC 6874). An IPv4 address
-  is a host name of digits and dots. Anything else - `_`, a space, a
-  control character, any byte from 0x80 up - is refused,
+  is a host name of digits and dots. Anything else (`_`, a space, a
+  control character, any byte from 0x80 up) is refused,
 - the port is 0 or above 65535,
 - the message is short or has data after the port.
 
@@ -120,22 +120,22 @@ a login: the host name and port the session connected to (the name its
 host key is stored under). A session with a logical host name for its
 host key sends that name. A name that is no host name or IP address (as
 above) is not sent at all: the binding then carries no name. On a
-forwarded agent connection kitty.exe and
-klink send it right after the binding for forwarding, with the name of
-the server whose forwarded connection it is. A failure answer is not
+forwarded agent connection kitty.exe and klink send it right after the
+binding for forwarding, with the name of the server whose forwarded
+connection it is. A failure answer is not
 shown. Its answer on a forwarded connection never reaches the server.
 
-**Display.** kageant shows the name first, marked ` (client)`, then the
-names its own lookup finds for the host key (the KiTTY++ host-key store,
-and OpenSSH's `known_hosts` only while kageant's setting "Read the
-OpenSSH known_hosts file" is on - a name from it marked
-` (known_hosts)`) that differ from it, at most 5 names in all, then `+N`
-for the rest:
+**Display.** kageant shows the name first, marked ` (client)`. Then follow
+the host names found by kageant's own lookup for the host key that differ
+from it, at most 5 names in all, then `+N` for the rest. The lookup reads the KiTTY++
+host-key store. It also reads OpenSSH's `known_hosts`, only while kageant's
+setting "Read the OpenSSH known_hosts file" is on (a name from it is marked
+` (known_hosts)`). Example:
 
     dest="SHA256:WCvM... monitor.example.net (client) 192.0.2.21 +1"
 
 The same text is in `dest=` and `fwd=` of the agent log, the Windows
-Event Log records that carry those fields, and the confirmation's
+Event Log records that carry those fields and the confirmation's
 **Destination:** and **Forwarded via:** lines. The binding's own record
 (event 102) is written before the name arrives: it shows the lookup's
 names only. Without the extension (OpenSSH's ssh.exe) only the lookup's
@@ -149,11 +149,10 @@ destination is checked against it. A port condition therefore holds
 against a mistake, not against a client that sends a false port. Without
 the extension a port condition is never met, unless the destination is
 set to "Ignore the port for clients that send none" (the port conditions
-are then dropped from the expression). Every other check - the
-destination rules, the signature over the session id - stays on the host
+are then dropped from the expression). Every other check (the
+destination rules, the signature over the session id) stays on the host
 key the binding verified. The name is shown so the reader recognises the
-server. It is
-marked `(client)` so it is not taken for a verified fact. Only host-name
+server. It is marked `(client)` so it is not taken for a verified fact. Only host-name
 characters are taken because the name reaches the agent log, the Windows
 Event Log, the confirmation and the Windows Hello prompt: a look-alike or
 right-to-left character could make it read as another, trusted server.
@@ -234,7 +233,7 @@ key the agent holds without rules (`kageant -l`).
                 destination, its origin on an indented line below,
                 CR LF between the lines; empty for a key without rules
 
-Only kageant's own command line (`kageant -l`) may ask: the program file
+Only kageant's own command line (`kageant -l`) may send it: the program file
 of the requesting process, by the process id Windows reports for the
 pipe, must be kageant's own (the same file, through a junction or an 8.3
 name too). A request by window messages carries no such process id. A
@@ -275,7 +274,7 @@ session) is answer 1. The agent log records 1 and 0 as event 116, result
 connection with a binding for forwarding, for data that does not decode
 or while the rule file is damaged.
 
-**Security.** The rules name the user's servers: a program behind a
+**Security.** The rules list the user's servers: a program behind a
 forwarded agent gets neither extension. A program on this computer reads
 the list as it reads the key list. A removal takes the person at the
 desktop: a program alone cannot lift a key's rules.
