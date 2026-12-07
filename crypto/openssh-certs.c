@@ -136,6 +136,32 @@ static const unsigned mldsa_pub_fmt[] = { MLDSA_pub };
 static const unsigned mldsa_base_ossh_fmt[] = { MLDSA_pub, MLDSA_priv };
 static const unsigned mldsa_cert_ossh_fmt[] = { MLDSA_priv };
 
+/* KiTTY: FIDO security keys (crypto/sk-keys.c). The public part carries
+ * the application. The private part after a certificate is application,
+ * flags, key handle, reserved - the flags one byte, not an SSH string
+ * (BLOB_BYTE). sk-ecdsa writes no public copy there, sk-ed25519 repeats
+ * the point (OpenSSH ssh-ecdsa-sk.c / ssh-ed25519-sk.c
+ * serialize_private, sshkey.c sshkey_serialize_private_sk). */
+#define BLOB_BYTE 0x8000u      /* one raw byte, not a string */
+#define BLOB_ID(x) ((x) & ~BLOB_BYTE)
+enum { SKEC_curve, SKEC_point, SKEC_app, SKEC_flags, SKEC_handle,
+       SKEC_reserved };
+static const unsigned skecdsa_pub_fmt[] = {
+    SKEC_curve, SKEC_point, SKEC_app };
+static const unsigned skecdsa_base_ossh_fmt[] = {
+    SKEC_curve, SKEC_point, SKEC_app, SKEC_flags | BLOB_BYTE, SKEC_handle,
+    SKEC_reserved };
+static const unsigned skecdsa_cert_ossh_fmt[] = {
+    SKEC_app, SKEC_flags | BLOB_BYTE, SKEC_handle, SKEC_reserved };
+enum { SKED_point, SKED_app, SKED_flags, SKED_handle, SKED_reserved };
+static const unsigned sked25519_pub_fmt[] = { SKED_point, SKED_app };
+static const unsigned sked25519_base_ossh_fmt[] = {
+    SKED_point, SKED_app, SKED_flags | BLOB_BYTE, SKED_handle,
+    SKED_reserved };
+static const unsigned sked25519_cert_ossh_fmt[] = {
+    SKED_point, SKED_app, SKED_flags | BLOB_BYTE, SKED_handle,
+    SKED_reserved };
+
 /*
  * Routines to transform one kind of blob into another based on those
  * foo_fmt integer arrays.
@@ -159,8 +185,8 @@ static inline bool blobtrans_read(BlobTransformer *bt, BinarySource *src,
 {
     size_t nparts = bt->nparts;
     for (size_t i = 0; i < blob.len; i++)
-        if (nparts < blob.fmt[i]+1)
-            nparts = blob.fmt[i]+1;
+        if (nparts < BLOB_ID(blob.fmt[i])+1)
+            nparts = BLOB_ID(blob.fmt[i])+1;
 
     if (nparts > bt->nparts) {
         bt->parts = sresize(bt->parts, nparts, ptrlen);
@@ -169,8 +195,11 @@ static inline bool blobtrans_read(BlobTransformer *bt, BinarySource *src,
     }
 
     for (size_t i = 0; i < blob.len; i++) {
-        size_t j = blob.fmt[i];
-        ptrlen part = get_string(src);
+        size_t j = BLOB_ID(blob.fmt[i]);
+        ptrlen part = (blob.fmt[i] & BLOB_BYTE) ? get_data(src, 1) :
+            get_string(src);
+        if (get_err(src))
+            return false;      /* KiTTY: short data, fail closed */
         if (bt->parts[j].ptr) {
             /*
              * If the same string appears in both the public blob and
@@ -193,9 +222,12 @@ static inline void blobtrans_write(BlobTransformer *bt, BinarySink *bs,
 {
     for (size_t i = 0; i < blob.len; i++) {
         assert(i < bt->nparts);
-        ptrlen part = bt->parts[blob.fmt[i]];
+        ptrlen part = bt->parts[BLOB_ID(blob.fmt[i])];
         assert(part.ptr);
-        put_stringpl(bs, part);
+        if (blob.fmt[i] & BLOB_BYTE)
+            put_datapl(bs, part);
+        else
+            put_stringpl(bs, part);
     }
 }
 
@@ -252,15 +284,16 @@ static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
 
 /*
  * KiTTY: certificate types whose names do not follow the pattern above,
- * with each name spelled out: X(name, cert algorithm id, cert key id,
- * base key id, fmt).
+ * with each name spelled out: X(name, base key alg, cert algorithm id,
+ * cert key id, base key id, fmt).
  *
- * Ed448: NOT an OpenSSH type. OpenSSH has no Ed448 at all, so it has no
- * Ed448 certificate. The name ssh-ed448-cert-v01@openssh.com was made up
- * by the AsyncSSH library (Python), after the pattern of OpenSSH's own
- * names, although @openssh.com is OpenSSH's name space. We follow
- * AsyncSSH, the only implementation there is to test against. Should
- * OpenSSH ever define Ed448 certificates, its name or layout may differ.
+ * Ed448: the key is standard (ssh-ed448, RFC 8709). Its certificate, in
+ * OpenSSH's format, is ssh-ed448-cert in the IETF draft "SSH Certificate
+ * Format" (draft-ietf-sshm-cert-03, 2.1.4, CycloneSSH's name) and
+ * ssh-ed448-cert-v01@openssh.com in the AsyncSSH library (Python) - not
+ * OpenSSH's, although @openssh.com is OpenSSH's name space: OpenSSH has
+ * no Ed448. Both names are accepted (ssh_ecdsa_ed448_ietf below). Tested
+ * against AsyncSSH.
  *
  * ML-DSA: OpenSSH's own names (10.6 and later), without the
  * "-v01@openssh.com" suffix. In OpenSSH 10.4 and 10.5 the ML-DSA-44 key
@@ -269,25 +302,44 @@ static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
  * (10.5p1 ssh-mldsa-eddsa.c:486/498). Long-term-support distributions
  * keep those releases, so their servers' certificates are accepted too.
  */
+/* X(name, base key alg, cert alg id, cert key id, base key id, fmt) */
 #define KITTY_KEYALG_LIST(X)                                            \
-    X(ssh_ecdsa_ed448, "ssh-ed448-cert-v01@openssh.com",                \
+    X(ssh_ecdsa_ed448, ssh_ecdsa_ed448,                                 \
+      "ssh-ed448-cert-v01@openssh.com",                                 \
       "ssh-ed448-cert-v01@openssh.com", "ssh-ed448", eddsa)             \
-    X(ssh_mldsa44_ed25519, "ssh-mldsa44-ed25519-cert",                  \
+    X(ssh_ecdsa_ed448_ietf, ssh_ecdsa_ed448, "ssh-ed448-cert",          \
+      "ssh-ed448-cert", "ssh-ed448", eddsa)                             \
+    X(ssh_mldsa44_ed25519, ssh_mldsa44_ed25519,                         \
+      "ssh-mldsa44-ed25519-cert",                                       \
       "ssh-mldsa44-ed25519-cert", "ssh-mldsa44-ed25519", mldsa)         \
-    X(ssh_mldsa87_p384, "ssh-mldsa87-p384-cert",                        \
+    X(ssh_mldsa87_p384, ssh_mldsa87_p384, "ssh-mldsa87-p384-cert",      \
       "ssh-mldsa87-p384-cert", "ssh-mldsa87-p384", mldsa)               \
-    X(ssh_mldsa44_ed25519_openssh,                                      \
+    X(ssh_mldsa44_ed25519_openssh, ssh_mldsa44_ed25519_openssh,         \
       "ssh-mldsa44-ed25519-cert-v01@openssh.com",                       \
       "ssh-mldsa44-ed25519-cert-v01@openssh.com",                       \
       "ssh-mldsa44-ed25519@openssh.com", mldsa)                         \
+    /* FIDO security keys: user certificates only (no sk host keys) */  \
+    X(ssh_sk_ed25519, ssh_sk_ed25519,                                   \
+      "sk-ssh-ed25519-cert-v01@openssh.com",                            \
+      "sk-ssh-ed25519-cert-v01@openssh.com",                            \
+      "sk-ssh-ed25519@openssh.com", sked25519)                          \
+    X(ssh_sk_ecdsa_nistp256, ssh_sk_ecdsa_nistp256,                     \
+      "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",                    \
+      "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",                    \
+      "sk-ecdsa-sha2-nistp256@openssh.com", skecdsa)                    \
+    X(ssh_sk_ecdsa_nistp384, ssh_sk_ecdsa_nistp384,                     \
+      "sk-ecdsa-sha2-nistp384-cert-v01@openssh.com",                    \
+      "sk-ecdsa-sha2-nistp384-cert-v01@openssh.com",                    \
+      "sk-ecdsa-sha2-nistp384@openssh.com", skecdsa)                    \
     /* end of list */
 
 #define KEYALG_DEF(name, ssh_alg_id_prefix, ssh_key_id_prefix, fmt_prefix) \
-    KEYALG_DEF_FULL(name, ssh_alg_id_prefix "-cert-v01@openssh.com",    \
+    KEYALG_DEF_FULL(name, name,                                         \
+                    ssh_alg_id_prefix "-cert-v01@openssh.com",          \
                     ssh_key_id_prefix "-cert-v01@openssh.com",          \
                     ssh_key_id_prefix, fmt_prefix)
-#define KEYALG_DEF_FULL(name, cert_alg_id, cert_key_id, base_key_id,    \
-                        fmt_prefix)                                     \
+#define KEYALG_DEF_FULL(name, base, cert_alg_id, cert_key_id,           \
+                        base_key_id, fmt_prefix)                        \
     static const struct opensshcert_extra opensshcert_##name##_extra = { \
         .pub_fmt = { .fmt = fmt_prefix ## _pub_fmt,                     \
                      .len = lenof(fmt_prefix ## _pub_fmt) },            \
@@ -328,7 +380,7 @@ static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
         .cache_id = "opensshcert-" base_key_id,                         \
         .extra = &opensshcert_##name##_extra,                           \
         .is_certificate = true,                                         \
-        .base_alg = &name,                                              \
+        .base_alg = &base,                                              \
     };
 KEYALG_LIST(KEYALG_DEF)
 KITTY_KEYALG_LIST(KEYALG_DEF_FULL)
@@ -336,7 +388,7 @@ KITTY_KEYALG_LIST(KEYALG_DEF_FULL)
 #undef KEYALG_DEF_FULL
 
 #define KEYALG_LIST_ENTRY(name, algid, keyid, fmt) &opensshcert_##name,
-#define KITTY_KEYALG_LIST_ENTRY(name, algid, keyid, baseid, fmt)        \
+#define KITTY_KEYALG_LIST_ENTRY(name, base, algid, keyid, baseid, fmt)  \
     &opensshcert_##name,
 static const ssh_keyalg *const opensshcert_all_keyalgs[] = {
     KEYALG_LIST(KEYALG_LIST_ENTRY)
@@ -358,8 +410,10 @@ static strbuf *get_base_public_blob(BinarySource *src,
      * src ends up in the right position to read the remaining
      * certificate fields. */
     BLOBTRANS_DECLARE(bt);
-    blobtrans_read(bt, src, extra->pub_fmt);
-    blobtrans_write(bt, BinarySink_UPCAST(basepub), extra->pub_fmt);
+    /* KiTTY: a short certificate stops the read with src's error set
+     * (the caller checks it). Nothing to write then. */
+    if (blobtrans_read(bt, src, extra->pub_fmt))
+        blobtrans_write(bt, BinarySink_UPCAST(basepub), extra->pub_fmt);
     blobtrans_clear(bt);
 
     return basepub;
@@ -472,15 +526,18 @@ static ssh_key *opensshcert_new_priv_openssh(
     bool success = blobtrans_read(bt, pubsrc, extra->pub_fmt) &&
         blobtrans_read(bt, src, extra->cert_ossh_fmt);
 
-    blobtrans_write(bt, BinarySink_UPCAST(baseossh), extra->base_ossh_fmt);
-    blobtrans_clear(bt);
-
+    /* KiTTY: write only after both reads succeeded - a mismatch (an
+     * application after the certificate other than the one in it) stops
+     * the read with parts unset, which the write asserts on */
     if (!success) {
+        blobtrans_clear(bt);
         ssh_key_free(&ck->sshk);
         strbuf_free(basepub);
         strbuf_free(baseossh);
         return NULL;
     }
+    blobtrans_write(bt, BinarySink_UPCAST(baseossh), extra->base_ossh_fmt);
+    blobtrans_clear(bt);
 
     strbuf_free(basepub);
 
@@ -615,8 +672,8 @@ static void opensshcert_openssh_blob(ssh_key *key, BinarySink *bs)
     BinarySource_BARE_INIT_PL(basesrc, ptrlen_from_strbuf(baseossh));
 
     BLOBTRANS_DECLARE(bt);
-    blobtrans_read(bt, basesrc, extra->base_ossh_fmt);
-    blobtrans_write(bt, bs, extra->cert_ossh_fmt);
+    if (blobtrans_read(bt, basesrc, extra->base_ossh_fmt))  /* our own */
+        blobtrans_write(bt, bs, extra->cert_ossh_fmt);
     blobtrans_clear(bt);
 
     strbuf_free(baseossh);
@@ -984,6 +1041,10 @@ static const char *opensshcert_alternate_ssh_id(const ssh_keyalg *self,
 {
     const char *base_id = ssh_keyalg_alternate_ssh_id(self->base_alg, flags);
 
+    /* KiTTY: several names can share a base key (Ed448: the AsyncSSH and
+     * the IETF draft name) - a key keeps its own */
+    if (!strcmp(base_id, self->base_alg->ssh_id))
+        return self->ssh_id;
     for (size_t i = 0; i < lenof(opensshcert_all_keyalgs); i++) {
         const ssh_keyalg *alg_i = opensshcert_all_keyalgs[i];
         if (!strcmp(base_id, alg_i->base_alg->ssh_id))
@@ -1009,6 +1070,8 @@ static bool opensshcert_variable_size(const ssh_keyalg *self)
 static const ssh_keyalg *opensshcert_related_alg(const ssh_keyalg *self,
                                                  const ssh_keyalg *base)
 {
+    if (base == self->base_alg)        /* KiTTY: see alternate_ssh_id */
+        return self;
     for (size_t i = 0; i < lenof(opensshcert_all_keyalgs); i++) {
         const ssh_keyalg *alg_i = opensshcert_all_keyalgs[i];
         if (base == alg_i->base_alg)

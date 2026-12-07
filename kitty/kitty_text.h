@@ -2124,6 +2124,8 @@
 #define KT_SK_CANCELLED                              "cancelled or timed out"
 #define KT_SK_NOT_THIS_DEVICE                        "key not found on the inserted security key"
 #define KT_SK_WINDOWS_ERROR                          "Windows refused the request: %s (0x%08lX)"
+/* kitty_sk_make given a key type that is not a FIDO type (a program error) */
+#define KT_SK_NOT_SK_TYPE                            "not a security key type"
 #define KT_CAP_LAUNCHER                              "KiTTY++ Launcher"
 #define KT_CAP_LAUNCHER_HOTKEY                       "KiTTY++ Launcher hotkey"
 #define KT_CAP_SESSION_IMPORT                        KT_MIG_BOX_TITLE  /* the Migration panel's box carries the same title */
@@ -4246,6 +4248,7 @@
 #define KT_KGEN_SK_TYPE                              "Security key &type:"   /* y: Printout */
 #define KT_KGEN_SK_ED25519                           "Ed25519"
 #define KT_KGEN_SK_P256                              "NIST p256"
+#define KT_KGEN_SK_P384                              "NIST p384"
 #define KT_KGEN_SK_UV                                "PIN required (verify-required)"
 #define KT_KGEN_SK_WAITING                           "Waiting for the security key..."
 #define KT_KGEN_SK_FAILED                            "Security key: %s"

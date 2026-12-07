@@ -67,6 +67,7 @@ BEGIN_ENUM_TYPE(keyalg)
     ENUM_VALUE("p384-cert", &opensshcert_ssh_ecdsa_nistp384)
     ENUM_VALUE("p521-cert", &opensshcert_ssh_ecdsa_nistp521)
     ENUM_VALUE("ed448-cert", &opensshcert_ssh_ecdsa_ed448)
+    ENUM_VALUE("ed448_ietf-cert", &opensshcert_ssh_ecdsa_ed448_ietf)
     ENUM_VALUE("mldsa44_ed25519-cert", &opensshcert_ssh_mldsa44_ed25519)
     ENUM_VALUE("mldsa87_p384-cert", &opensshcert_ssh_mldsa87_p384)
     ENUM_VALUE("mldsa44_ed25519_openssh-cert",

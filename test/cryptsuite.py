@@ -20,6 +20,7 @@ from eccref import *
 from testcrypt import *
 from ssh import *
 from ca import CertType, make_signature_preimage, sign_cert_via_testcrypt
+import ca as ca_module   # KiTTY: KITTY_CERT_NAMES, the Ed448 IETF name
 
 assert sys.version_info[:2] >= (3,0), "This is Python 3 code"
 
@@ -3365,8 +3366,9 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
 
         # KiTTY: certificates for Ed448 and the composite ML-DSA keys. The
         # Ed448 certificate is NOT an OpenSSH type (OpenSSH has no Ed448):
-        # its name ssh-ed448-cert-v01@openssh.com comes from the AsyncSSH
-        # library, which we follow for the tests. Each
+        # it runs twice, as ssh-ed448-cert-v01@openssh.com (the AsyncSSH
+        # library's name) and as ssh-ed448-cert (ed448_ietf: the IETF
+        # draft-ietf-sshm-cert name, CycloneSSH's). Each
         # type is certified by a CA of its own type and by an Ed25519 CA,
         # and certifies an Ed25519 key in turn. The full validation runs
         # once per type. The certified key's OpenSSH blob (agent form)
@@ -3397,6 +3399,7 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
         with random_prng('kitty cert test'):
             kitty_types = [
                 ('ed448', ed448_key(b'ca448'), ed448_key(b'leaf448')),
+                ('ed448_ietf', ed448_key(b'ca448'), ed448_key(b'leaf448')),
                 ('mldsa44_ed25519', mldsa_generate('mldsa44_ed25519'),
                  mldsa_generate('mldsa44_ed25519')),
                 ('mldsa87_p384', mldsa_generate('mldsa87_p384'),
@@ -3407,6 +3410,10 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
             ]
         for alg, own_ca, leaf in kitty_types:
             rnd = alg.startswith('mldsa')
+            if alg == 'ed448_ietf':
+                ca_module.KITTY_CERT_NAMES[b'ssh-ed448'] = b'ssh-ed448-cert'
+            else:
+                ca_module.KITTY_CERT_NAMES.pop(b'ssh-ed448', None)
             with self.subTest(alg=alg), random_prng('kitty cert ' + alg):
                 ca_key, base_key = own_ca, leaf
                 per_base_keytype_tests(alg, run_validation_tests=True,
@@ -3441,13 +3448,20 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
                 # the public point (as Ed25519), ML-DSA does not
                 rest = ossh[4 + len(cert_pub):]
                 n = struct.unpack('>I', rest[:4])[0]
-                if alg == 'ed448':
+                if alg.startswith('ed448'):
                     self.assertEqual(n, 57)          # the public point
                 else:
                     self.assertEqual(4 + n, len(rest))  # the private string
                 result, err = reloaded.check_cert(
                     True, b'host.example.com', 1000, '')
                 self.assertEqual(result, True)
+                # the name in the certificate is the one it was made with
+                self.assertEqual(
+                    ssh_decode_string(cert_pub, True)[0],
+                    b'ssh-ed448-cert' if alg == 'ed448_ietf' else
+                    ca_module.cert_name(ssh_decode_string(
+                        leaf.public_blob(), True)[0]))
+        ca_module.KITTY_CERT_NAMES.pop(b'ssh-ed448', None)
 
     def testAESGCMBlockBoundaries(self):
         # For standard AES-GCM test vectors, see the separate tests in

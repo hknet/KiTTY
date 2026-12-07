@@ -14,9 +14,13 @@ kitty.exe, klink, kscp and ksftp take the key from kageant like any other agent 
   security-key support (webauthn.dll). Older Windows refuses to add the key.
 - **A FIDO2 security key.** `ed25519-sk` needs a device that supports
   Ed25519 (YubiKey 5 firmware 5.2.3 or later). Every FIDO2 key supports
-  `ecdsa-sk`.
+  `ecdsa-sk` (NIST p256). `ecdsa384-sk` (NIST p384) needs a device that
+  supports ES384.
 - **OpenSSH 8.2 or later on the server.** Older servers do not know the key
   types `sk-ssh-ed25519@openssh.com` and `sk-ecdsa-sha2-nistp256@openssh.com`.
+  `sk-ecdsa-sha2-nistp384@openssh.com` needs an OpenSSH after 10.6p2, the
+  current release (December 2026), which refuses it. Only OpenSSH's
+  development version has it so far.
 - Only for OpenSSH's own tools on the client PC (`ssh-keygen`, `ssh-add`):
   **OpenSSH for Windows 8.9 or later**. Check with `ssh -V`. The OpenSSH
   built into Windows 10 (8.1) is too old: install a newer one from
@@ -30,8 +34,8 @@ the device's PIN if it has one, then touch the device.
 ### With kittygen
 
 1. Under **Parameters**, pick **FIDO**.
-2. **Security key type:** *Ed25519*, or *NIST p256* for a device without
-   Ed25519.
+2. **Security key type:** *Ed25519*, *NIST p256* for a device without
+   Ed25519, or *NIST p384* for a device with ES384.
 3. Tick **PIN required (verify-required)** for the PIN at every login.
 4. **Generate**, then the PIN and the touch in Windows' prompt.
 5. Change **Key comment**: the name the key shows in kageant's key list and
@@ -54,6 +58,8 @@ The first line generates the key (a PPK). The second one prints the line for
 the server's `authorized_keys`. Options:
 
 - `-t ecdsa-sk` instead of `-t ed25519-sk`: for a device without Ed25519.
+  `-t ecdsa256-sk` is the same (KiTTY++ only).
+- `-t ecdsa384-sk`: NIST p384, for a device with ES384.
 - `--verify-required`: every login requires the device's PIN as well as the
   touch.
 - `-O private-openssh-new -o <file>`: the key file in OpenSSH's format, for
@@ -145,7 +151,8 @@ ssh-add -l
 ```
 
 `ssh-add -l` lists the key with `(ED25519-SK)`. kageant's key list shows it
-as *Ed25519 security key* (or *NIST p256 security key*).
+as *Ed25519 security key* (or *NIST p256 security key*, *NIST p384
+security key*).
 
 **Caution:** without `SSH_AUTH_SOCK`, ssh-add talks to the Windows ssh-agent service,
 not to kageant. Check it with `$env:SSH_AUTH_SOCK`: it shows
@@ -174,6 +181,20 @@ is the confirmation.
 With several security keys in kageant, the client offers them one after
 another: Windows prompts once for each key until one is accepted. Set the
 session's key file to the key's `.pub` (above) to get one prompt only.
+
+## Certificates
+
+A CA certifies a security key as any other key:
+`ssh-keygen -s <CA key> -I <ID> -n <user> id_ed25519_sk.pub` writes
+`id_ed25519_sk-cert.pub`. The types are
+`sk-ssh-ed25519-cert-v01@openssh.com`,
+`sk-ecdsa-sha2-nistp256-cert-v01@openssh.com` and
+`sk-ecdsa-sha2-nistp384-cert-v01@openssh.com` (an OpenSSH after 10.6p2,
+as the key). `ssh-add id_ed25519_sk` adds the certificate next to the key file
+with it. kageant lists it as *Ed25519 security key cert* and signs through
+the device: each login needs the touch, as with the key itself. KiTTY++
+takes certificates of security keys as user certificates only, not as host
+keys.
 
 ## How to use the key on another PC
 

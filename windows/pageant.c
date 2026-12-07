@@ -127,29 +127,31 @@ static HWND traywindow;
 /* KiTTY: a FIDO security key signs on the device, through webauthn.dll
  * (crypto/sk-keys.c requests it. kitty_hello.c calls Windows). */
 static const char *kageant_sk_sign(ptrlen application, ptrlen key_handle,
-                                   unsigned key_flags, bool ecdsa,
+                                   unsigned key_flags, const ssh_keyalg *alg,
                                    ptrlen data, SkAssertion *out)
 {
-    (void)ecdsa;
+    (void)alg;      /* the device knows the key's algorithm by its handle */
     return kitty_sk_assert(traywindow, application, key_handle, key_flags,
                            data, out);
 }
 
 #ifdef KITTY_TEST_BUILD_LABEL
-/* Test builds: KITTY_TEST_SK_SOFTKEY=<an unencrypted Ed25519 PPK file>
- * stands in for the device - that key signs what a security key
- * would, so a real sshd can check a whole login.
+/* Test builds: KITTY_TEST_SK_SOFTKEY=<an unencrypted Ed25519, ECDSA P-256
+ * or P-384 PPK file> stands in for the device - that key signs what a
+ * security key of the matching type would (ECDSA as DER, as a device
+ * answers), so a real sshd can check a whole login.
  * KITTY_TEST_SK_TIMEOUT_MS shortens Windows' wait for a device
  * (a sign with no device ends in seconds). */
 static ssh2_userkey *kageant_sk_softkey;
 static const char *kageant_sk_soft_sign(ptrlen application, ptrlen key_handle,
-                                        unsigned key_flags, bool ecdsa,
+                                        unsigned key_flags,
+                                        const ssh_keyalg *alg,
                                         ptrlen data, SkAssertion *out)
 {
     unsigned char h[32];
     (void)key_handle;
-    if (ecdsa)
-        return "the test stand-in signs Ed25519 only";
+    if (ssh_sk_base_alg(alg) != ssh_key_alg(kageant_sk_softkey->key))
+        return "the test stand-in holds a key of another type";
     hash_simple(&ssh_sha256, application, h);
     put_data(out->auth_data, h, 32);
     put_byte(out->auth_data, SSH_SK_USER_PRESENCE_REQD |
@@ -164,7 +166,24 @@ static const char *kageant_sk_soft_sign(ptrlen application, ptrlen key_handle,
     BinarySource src[1];
     BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(bsig));
     get_string(src);
-    put_datapl(out->signature, get_string(src));
+    ptrlen inner = get_string(src);
+    if (alg == &ssh_sk_ed25519) {
+        put_datapl(out->signature, inner);
+    } else {
+        /* SSH mpint r, s -> DER SEQUENCE { INTEGER r, INTEGER s }: an
+         * mpint's bytes are a minimal positive DER integer's */
+        BinarySource is[1];
+        BinarySource_BARE_INIT_PL(is, inner);
+        ptrlen r = get_string(is), s = get_string(is);
+        put_byte(out->signature, 0x30);
+        put_byte(out->signature, (unsigned char)(4 + r.len + s.len));
+        put_byte(out->signature, 0x02);
+        put_byte(out->signature, (unsigned char)r.len);
+        put_datapl(out->signature, r);
+        put_byte(out->signature, 0x02);
+        put_byte(out->signature, (unsigned char)s.len);
+        put_datapl(out->signature, s);
+    }
     strbuf_free(bsig);
     strbuf_free(msg);
     return NULL;
@@ -182,7 +201,9 @@ static void kageant_sk_test_doors(void)
         ssh2_userkey *uk = ppk_load_f(fn, "", &err);
         filename_free(fn);
         if (uk && uk != SSH2_WRONG_PASSPHRASE && uk->key &&
-            ssh_key_alg(uk->key) == &ssh_ecdsa_ed25519) {
+            (ssh_key_alg(uk->key) == &ssh_ecdsa_ed25519 ||
+             ssh_key_alg(uk->key) == &ssh_ecdsa_nistp256 ||
+             ssh_key_alg(uk->key) == &ssh_ecdsa_nistp384)) {
             kageant_sk_softkey = uk;
             sk_assert_provider = kageant_sk_soft_sign;
         }

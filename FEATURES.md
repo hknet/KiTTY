@@ -807,8 +807,11 @@ A binding whose signature does not verify is refused and logged as a refused req
 ### kageant: FIDO security keys
 
 kageant holds security keys made with `ssh-keygen -t ed25519-sk` or
-`-t ecdsa-sk`. `ssh-add id_ed25519_sk` adds one. The key list shows it as
-*Ed25519 security key* or *NIST p256 security key*. The secret stays on the
+`-t ecdsa-sk`, also NIST p384 security keys
+(`sk-ecdsa-sha2-nistp384@openssh.com`, for a server with an OpenSSH after
+10.6p2, the current release). `ssh-add id_ed25519_sk` adds one, with its
+certificate if there is one. The key list shows it as *Ed25519 security
+key*, *NIST p256 security key* or *NIST p384 security key*. The secret stays on the
 device. For each signature kageant sends the request to the device through
 Windows' security-key support (webauthn.dll, Windows 10 1903 or later).
 Windows shows its prompt for the touch. A key made with
@@ -822,12 +825,13 @@ startup keys take it, so the key is back after a restart. kageant prompts for
 a passphrase on the file as for any key file.
 
 kittygen creates such a key on the device: Parameters > **FIDO**, the type
-(Ed25519 or NIST p256) and **PIN required (verify-required)**, then
+(Ed25519, NIST p256 or NIST p384) and **PIN required (verify-required)**, then
 Generate. Windows prompts for the touch and the PIN. Save private key
 writes a PPK, which kageant loads like any key file. Conversions > Export
 OpenSSH key writes the file for `ssh-add` and OpenSSH. The file holds no
 secret: a passphrase only keeps a copy of the file from being used with the
-device. On the command line: `kittygen-cli -t ed25519-sk` (or `ecdsa-sk`),
+device. On the command line: `kittygen-cli -t ed25519-sk` (or `ecdsa-sk`,
+`ecdsa384-sk`),
 `--verify-required` for the PIN.
 
 **[Full how-to →](docs/FIDO-KEYS.md)**: creating the key, the server side,

@@ -66,8 +66,10 @@ struct kexinit_algorithm_list {
     X(HK_MLDSA87_P384, ssh_mldsa87_p384)                        \
     X(HK_MLDSA44_ED25519_OPENSSH, ssh_mldsa44_ed25519_openssh)  \
     X(HK_ED25519, opensshcert_ssh_ecdsa_ed25519)                \
-    /* KiTTY: Ed448 certificates - not OpenSSH: named by the */ \
-    /* AsyncSSH library (crypto/openssh-certs.c) */             \
+    /* KiTTY: Ed448 certificates - not OpenSSH: the IETF */     \
+    /* draft's name first, then the AsyncSSH library's */       \
+    /* (crypto/openssh-certs.c) */                              \
+    X(HK_ED448, opensshcert_ssh_ecdsa_ed448_ietf)               \
     X(HK_ED448, opensshcert_ssh_ecdsa_ed448)                    \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp384)                 \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp521)                 \

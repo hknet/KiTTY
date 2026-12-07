@@ -61,9 +61,12 @@ of the configuration directory in [portable mode](KITTY-PORTABLE.md).
 | Key type | Certificate name | Defined by |
 |---|---|---|
 | Ed25519, ECDSA, RSA, DSA | `<key type>-cert-v01@openssh.com` | OpenSSH |
+| FIDO Ed25519, FIDO ECDSA P-256 | `sk-ssh-ed25519-cert-v01@openssh.com`, `sk-ecdsa-sha2-nistp256-cert-v01@openssh.com` (user certificates only) | OpenSSH |
+| FIDO ECDSA P-384 | `sk-ecdsa-sha2-nistp384-cert-v01@openssh.com` (user certificates only) | OpenSSH's development version (in no release yet) |
 | ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519-cert` | OpenSSH 10.6 |
 | ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519-cert-v01@openssh.com` (host certificates only) | OpenSSH 10.4 and 10.5 |
 | ML-DSA-87 + ECDSA P-384 | `ssh-mldsa87-p384-cert` | OpenSSH's development version (in no release yet) |
+| Ed448 | `ssh-ed448-cert` | the IETF draft draft-ietf-sshm-cert, CycloneSSH |
 | Ed448 | `ssh-ed448-cert-v01@openssh.com` | the AsyncSSH library (Python), **not OpenSSH** |
 
 The ML-DSA and Ed448 certificates are new in 0.85.1.24: host certificates,
@@ -78,13 +81,13 @@ of that name, so a user certificate of that type is not supported. These
 releases enable ML-DSA in none of their default lists: on the server,
 `HostKeyAlgorithms` and `CASignatureAlgorithms` must list it.
 
-OpenSSH has no Ed448. It neither makes nor reads Ed448 certificates. The
-name `ssh-ed448-cert-v01@openssh.com` ends in `@openssh.com`, but it is
-AsyncSSH's name, formed after OpenSSH's names for the other types. KiTTY++
-follows AsyncSSH. Ed448 certificates come from AsyncSSH
-(`generate_host_certificate`, `generate_user_certificate`). A server that
-accepts them runs AsyncSSH. The tests check them against AsyncSSH
-([SSH-SECURITY.md](SSH-SECURITY.md) section 6).
+Ed448 keys are standard: `ssh-ed448`, RFC 8709. Their certificate is
+named `ssh-ed448-cert` in the IETF draft "SSH Certificate Format"
+(draft-ietf-sshm-cert, not yet an RFC), the name CycloneSSH uses. The
+AsyncSSH library (Python) uses `ssh-ed448-cert-v01@openssh.com` for the
+same format. That name ends in `@openssh.com` but is not OpenSSH's, as
+OpenSSH has no Ed448. KiTTY++ accepts both names. The tests check Ed448
+certificates against AsyncSSH ([SSH-SECURITY.md](SSH-SECURITY.md) section 6).
 
 ## How to certify a key
 

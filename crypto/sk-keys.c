@@ -1,9 +1,9 @@
 /*
  * sk-keys.c - KiTTY: FIDO security keys in SSH (OpenSSH's
- * sk-ssh-ed25519@openssh.com and sk-ecdsa-sha2-nistp256@openssh.com,
- * PROTOCOL.u2f).
+ * sk-ssh-ed25519@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com and
+ * sk-ecdsa-sha2-nistp384@openssh.com, PROTOCOL.u2f).
  *
- * Such a key is an ordinary Ed25519 or NIST p256 public key plus an
+ * Such a key is an ordinary Ed25519, NIST p256 or p384 public key plus an
  * application string ("ssh:"); the "private key" holds no secret, only
  * the flags and the key handle the device needs to find its own secret.
  * The device signs
@@ -23,10 +23,19 @@
 #include "ssh.h"
 #include "putty.h"
 
+/* One FIDO key type: everything that differs between them. A new type is
+ * one more of these and one more ssh_keyalg below. */
 struct sk_extra {
     const ssh_keyalg *base;     /* the plain key type of the same curve */
     bool ecdsa;
     const char *desc;
+    int cose_alg;               /* requested from the device: -8 EdDSA, -7 ES256,
+                                 * -35 ES384 (COSE, RFC 9053) */
+    int cose_crv;               /* its public key's curve: 6 Ed25519,
+                                 * 1 P-256, 2 P-384 */
+    size_t coord_len;           /* bytes per coordinate of that key */
+    const char *curve;          /* ECDSA: the curve name in the key blob */
+    int bits;
 };
 
 typedef struct sk_key {
@@ -53,14 +62,38 @@ static void sk_set_error(const char *text)
     sk_last_error = text ? dupstr(text) : NULL;
 }
 
+static ssh_key *sk_new_pub(const ssh_keyalg *alg, ptrlen data);
+
+/* Every FIDO type shares this file's functions, so the constructor
+ * separates them from every other key type. */
 bool ssh_keyalg_is_sk(const ssh_keyalg *alg)
 {
-    return alg == &ssh_sk_ed25519 || alg == &ssh_sk_ecdsa_nistp256;
+    return alg && alg->new_pub == sk_new_pub;
+}
+
+/* A FIDO type, or a certificate of one (agent and signing decisions treat
+ * both alike: the device signs). */
+bool ssh_keyalg_is_sk_based(const ssh_keyalg *alg)
+{
+    return ssh_keyalg_is_sk(alg) ||
+        (alg && alg->is_certificate && ssh_keyalg_is_sk(alg->base_alg));
 }
 
 static const struct sk_extra *sk_extra_of(const ssh_keyalg *alg)
 {
     return (const struct sk_extra *)alg->extra;
+}
+
+int ssh_sk_cose_alg(const ssh_keyalg *alg)
+{
+    return ssh_keyalg_is_sk(alg) ? sk_extra_of(alg)->cose_alg : 0;
+}
+
+/* The plain key type a security key type signs with (Ed25519, P-256,
+ * P-384), or NULL. */
+const ssh_keyalg *ssh_sk_base_alg(const ssh_keyalg *alg)
+{
+    return ssh_keyalg_is_sk(alg) ? sk_extra_of(alg)->base : NULL;
 }
 
 /*
@@ -308,12 +341,13 @@ static bool sk_verify(ssh_key *key, ptrlen sig, ptrlen data)
 }
 
 /* One DER INTEGER, minimal and positive: its content bytes are already an
- * SSH mpint's (RFC 4251 5). */
-static bool sk_der_integer(BinarySource *src, ptrlen *out)
+ * SSH mpint's (RFC 4251 5). At most coord_len + 1 bytes: the curve's size
+ * plus the zero byte that keeps a high first bit positive. */
+static bool sk_der_integer(BinarySource *src, size_t coord_len, ptrlen *out)
 {
     unsigned char tag = get_byte(src);
     unsigned char len = get_byte(src);
-    if (get_err(src) || tag != 0x02 || len == 0 || len > 33)
+    if (get_err(src) || tag != 0x02 || len == 0 || len > coord_len + 1)
         return false;
     *out = get_data(src, len);
     if (get_err(src) || (((const unsigned char *)out->ptr)[0] & 0x80))
@@ -321,17 +355,19 @@ static bool sk_der_integer(BinarySource *src, ptrlen *out)
     return true;
 }
 
-static bool sk_der_to_mpints(ptrlen der, BinarySink *bs)
+/* DER SEQUENCE { r, s }. The one-byte length form is enough: P-384 needs
+ * at most 2 + 49 + 2 + 49 = 102 bytes, below 128. */
+static bool sk_der_to_mpints(ptrlen der, size_t coord_len, BinarySink *bs)
 {
     BinarySource src[1];
     BinarySource_BARE_INIT_PL(src, der);
     unsigned char tag = get_byte(src);
     unsigned char len = get_byte(src);
     ptrlen r, s;
-    if (get_err(src) || tag != 0x30 || len != get_avail(src))
+    if (get_err(src) || tag != 0x30 || len >= 0x80 || len != get_avail(src))
         return false;
-    if (!sk_der_integer(src, &r) || !sk_der_integer(src, &s) ||
-        get_avail(src))
+    if (!sk_der_integer(src, coord_len, &r) ||
+        !sk_der_integer(src, coord_len, &s) || get_avail(src))
         return false;
     put_stringpl(bs, r);
     put_stringpl(bs, s);
@@ -365,7 +401,8 @@ const char *sk_signature_from_assertion(const ssh_keyalg *alg,
 
     strbuf *inner = strbuf_new();
     if (extra->ecdsa) {
-        if (!sk_der_to_mpints(dev_sig, BinarySink_UPCAST(inner))) {
+        if (!sk_der_to_mpints(dev_sig, extra->coord_len,
+                              BinarySink_UPCAST(inner))) {
             strbuf_free(inner);
             return "malformed signature from the security key";
         }
@@ -494,9 +531,9 @@ ssh_key *sk_key_from_registration(const ssh_keyalg *alg, ptrlen application,
     /* after the type string: OpenSSH's private form (sk_new_priv_openssh) */
     strbuf *priv = strbuf_new();
     if (extra->ecdsa) {
-        /* EC2, ES256, P-256 */
-        if (kty != 2 || calg != -7 || crv != 1 || x.len != 32 ||
-            y.len != 32) {
+        /* EC2 (kty 2), the type's algorithm, curve and coordinate size */
+        if (kty != 2 || calg != extra->cose_alg || crv != extra->cose_crv ||
+            x.len != extra->coord_len || y.len != extra->coord_len) {
             strbuf_free(priv);
             return NULL;
         }
@@ -504,11 +541,12 @@ ssh_key *sk_key_from_registration(const ssh_keyalg *alg, ptrlen application,
         put_byte(point, 0x04);
         put_datapl(point, x);
         put_datapl(point, y);
-        put_stringz(priv, "nistp256");
+        put_stringz(priv, extra->curve);
         put_stringsb(priv, point);
     } else {
-        /* OKP, EdDSA, Ed25519 */
-        if (kty != 1 || calg != -8 || crv != 6 || x.len != 32) {
+        /* OKP (kty 1), EdDSA, Ed25519 */
+        if (kty != 1 || calg != extra->cose_alg || crv != extra->cose_crv ||
+            x.len != extra->coord_len) {
             strbuf_free(priv);
             return NULL;
         }
@@ -530,7 +568,6 @@ ssh_key *sk_key_from_registration(const ssh_keyalg *alg, ptrlen application,
 static void sk_sign(ssh_key *key, ptrlen data, unsigned flags, BinarySink *bs)
 {
     sk_key *sk = container_of(key, sk_key, sshk);
-    const struct sk_extra *extra = sk_extra_of(sk->sshk.vt);
     (void)flags;
 
     if (!sk->key_handle) {
@@ -547,7 +584,7 @@ static void sk_sign(ssh_key *key, ptrlen data, unsigned flags, BinarySink *bs)
     as.signature = strbuf_new();
     const char *err = sk_assert_provider(
         ptrlen_from_strbuf(sk->application),
-        ptrlen_from_strbuf(sk->key_handle), sk->flags, extra->ecdsa,
+        ptrlen_from_strbuf(sk->key_handle), sk->flags, sk->sshk.vt,
         data, &as);
     if (!err)
         err = sk_signature_from_assertion(
@@ -562,7 +599,7 @@ static void sk_sign(ssh_key *key, ptrlen data, unsigned flags, BinarySink *bs)
 static int sk_pubkey_bits(const ssh_keyalg *alg, ptrlen blob)
 {
     (void)blob;
-    return sk_extra_of(alg)->ecdsa ? 256 : 255;
+    return sk_extra_of(alg)->bits;
 }
 
 static char *sk_alg_desc(const ssh_keyalg *alg)
@@ -571,7 +608,10 @@ static char *sk_alg_desc(const ssh_keyalg *alg)
 }
 
 static const struct sk_extra sk_extra_ed25519 = {
-    &ssh_ecdsa_ed25519, false, "Ed25519 security key",
+    .base = &ssh_ecdsa_ed25519, .ecdsa = false,
+    .desc = "Ed25519 security key",
+    .cose_alg = -8, .cose_crv = 6, .coord_len = 32, .curve = NULL,
+    .bits = 255,
 };
 const ssh_keyalg ssh_sk_ed25519 = {
     .new_pub = sk_new_pub,
@@ -599,7 +639,10 @@ const ssh_keyalg ssh_sk_ed25519 = {
 };
 
 static const struct sk_extra sk_extra_nistp256 = {
-    &ssh_ecdsa_nistp256, true, "NIST p256 security key",
+    .base = &ssh_ecdsa_nistp256, .ecdsa = true,
+    .desc = "NIST p256 security key",
+    .cose_alg = -7, .cose_crv = 1, .coord_len = 32, .curve = "nistp256",
+    .bits = 256,
 };
 const ssh_keyalg ssh_sk_ecdsa_nistp256 = {
     .new_pub = sk_new_pub,
@@ -624,4 +667,39 @@ const ssh_keyalg ssh_sk_ecdsa_nistp256 = {
     .ssh_id = "sk-ecdsa-sha2-nistp256@openssh.com",
     .cache_id = "sk-ecdsa-sha2-nistp256@openssh.com",
     .extra = &sk_extra_nistp256,
+};
+
+/* ES384 (OpenSSH 67e5abf85, after 10.6p2). The device still signs
+ * SHA-256 hashes of the application and the data (CTAP2). The ECDSA
+ * signature over that is SHA-384, which the P-384 base key's verify uses
+ * (PROTOCOL.u2f). */
+static const struct sk_extra sk_extra_nistp384 = {
+    .base = &ssh_ecdsa_nistp384, .ecdsa = true,
+    .desc = "NIST p384 security key",
+    .cose_alg = -35, .cose_crv = 2, .coord_len = 48, .curve = "nistp384",
+    .bits = 384,
+};
+const ssh_keyalg ssh_sk_ecdsa_nistp384 = {
+    .new_pub = sk_new_pub,
+    .new_priv = sk_new_priv,
+    .new_priv_openssh = sk_new_priv_openssh,
+    .freekey = sk_freekey,
+    .invalid = sk_invalid,
+    .sign = sk_sign,
+    .verify = sk_verify,
+    .public_blob = sk_public_blob,
+    .private_blob = sk_private_blob,
+    .openssh_blob = sk_openssh_blob,
+    .has_private = sk_has_private,
+    .cache_str = sk_cache_str,
+    .components = sk_components,
+    .base_key = nullkey_base_key,
+    .pubkey_bits = sk_pubkey_bits,
+    .supported_flags = nullkey_supported_flags,
+    .alternate_ssh_id = nullkey_alternate_ssh_id,
+    .alg_desc = sk_alg_desc,
+    .variable_size = nullkey_variable_size_no,
+    .ssh_id = "sk-ecdsa-sha2-nistp384@openssh.com",
+    .cache_id = "sk-ecdsa-sha2-nistp384@openssh.com",
+    .extra = &sk_extra_nistp384,
 };

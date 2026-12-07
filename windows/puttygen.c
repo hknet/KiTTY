@@ -2192,7 +2192,7 @@ static char *kg_wev_fp(struct MainDlgState *state)
 static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state)
 {
     bool sk = state->key_exists && state->ssh2 && state->ssh2key.key &&
-              ssh_keyalg_is_sk(ssh_key_alg(state->ssh2key.key));
+              ssh_keyalg_is_sk_based(ssh_key_alg(state->ssh2key.key));
     if (sk) {
         CheckDlgButton(hwnd, IDC_HELLOPROTECT, BST_UNCHECKED);
         EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT), false);
@@ -2203,12 +2203,28 @@ static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state)
     kg_hello_sync(hwnd);
 }
 
+/* The security key types the "Security key type" drop-down offers, in its
+ * order: entry, key type, bits (event 400), default comment (strftime). */
+static const struct kg_sk_type {
+    const char *label;
+    const ssh_keyalg *alg;
+    const char *bits;
+    const char *comment;
+} kg_sk_types[] = {
+    { KT_KGEN_SK_ED25519, &ssh_sk_ed25519, "255", "ed25519-sk-key-%Y%m%d" },
+    { KT_KGEN_SK_P256, &ssh_sk_ecdsa_nistp256, "256", "ecdsa-sk-key-%Y%m%d" },
+    { KT_KGEN_SK_P384, &ssh_sk_ecdsa_nistp384, "384",
+      "ecdsa384-sk-key-%Y%m%d" },
+};
+
 static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
 {
-    bool ecdsa = SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_GETCURSEL,
-                                    0, 0) == 1;
+    LRESULT sel = SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_GETCURSEL, 0, 0);
+    const struct kg_sk_type *t =
+        &kg_sk_types[(sel >= 0 && sel < (LRESULT)lenof(kg_sk_types)) ?
+                     sel : 0];
     bool uv = IsDlgButtonChecked(hwnd, IDC_SKUV) == BST_CHECKED;
-    const ssh_keyalg *alg = ecdsa ? &ssh_sk_ecdsa_nistp256 : &ssh_sk_ed25519;
+    const ssh_keyalg *alg = t->alg;
     ptrlen app = PTRLEN_LITERAL("ssh:");       /* as ssh-keygen */
     unsigned char flags = SSH_SK_USER_PRESENCE_REQD |
         (uv ? SSH_SK_USER_VERIFICATION_REQD : 0);
@@ -2220,7 +2236,7 @@ static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
     SetDlgItemText(hwnd, IDC_GENERATING, KT_KGEN_SK_WAITING);
     ShowWindow(GetDlgItem(hwnd, IDC_PROGRESS), SW_HIDE);
     state->generation_thread_exists = true;    /* Generate stays idle */
-    err = kitty_sk_make(hwnd, ecdsa, uv, app, ad, id);
+    err = kitty_sk_make(hwnd, alg, uv, app, ad, id);
     state->generation_thread_exists = false;
     if (!err)
         key = sk_key_from_registration(alg, app, flags,
@@ -2241,8 +2257,7 @@ static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
     uk->comment = snewn(30, char);
     {
         struct tm tm = ltime();
-        strftime(uk->comment, 30, ecdsa ? "ecdsa-sk-key-%Y%m%d" :
-                 "ed25519-sk-key-%Y%m%d", &tm);
+        strftime(uk->comment, 30, t->comment, &tm);
     }
     update_ui_after_load(hwnd, state, "", SSH_KEYTYPE_SSH2, NULL, uk);
     sfree(state->loaded_path);
@@ -2257,7 +2272,7 @@ static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
         const char *v[5];
         v[0] = "kittygen";
         v[1] = alg->ssh_id;
-        v[2] = ecdsa ? "256" : "255";
+        v[2] = t->bits;
         v[3] = fp;
         v[4] = *state->commentptr;
         kitty_wev_report(KITTY_EVO_KEY_GENERATED, 0,
@@ -2559,10 +2574,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 staticddl(&cp2, KT_KGEN_SK_TYPE, IDC_SKTYPESTATIC,
                           IDC_SKTYPE, 45);
                 SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_RESETCONTENT, 0, 0);
-                SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_ADDSTRING, 0,
-                                   (LPARAM)KT_KGEN_SK_ED25519);
-                SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_ADDSTRING, 0,
-                                   (LPARAM)KT_KGEN_SK_P256);
+                for (size_t i = 0; i < lenof(kg_sk_types); i++)
+                    SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_ADDSTRING, 0,
+                                       (LPARAM)kg_sk_types[i].label);
                 SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_SETCURSEL, 0, 0);
                 cp3 = cp;
                 cp3.xoff = cp.xoff + cp.width * 58 / 100;
@@ -3018,7 +3032,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 /* KiTTY: a FIDO security key's file holds no secret (the
                  * device keeps it): no warning for an empty passphrase */
                 bool sk_key = state->ssh2 && state->ssh2key.key &&
-                    ssh_keyalg_is_sk(ssh_key_alg(state->ssh2key.key));
+                    ssh_keyalg_is_sk_based(ssh_key_alg(state->ssh2key.key));
                 if (!*passphrase && !sk_key) {
                     int ret;
                     ret = MessageBox(hwnd,

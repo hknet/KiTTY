@@ -2271,11 +2271,39 @@ int kitty_hello_enrol_auto(HWND owner, const char *container,
  * Windows hashes it, so the device signs authenticatorData ||
  * SHA256(data) - what PROTOCOL.u2f requires. No extensions are requested,
  * so authenticatorData stays 37 bytes (sk-keys.c checks it). API version
- * 1 is enough: the options are passed at their version-1 layout.
+ * 1 is enough. A newer one gets the security-key hint (below).
  */
 
 #define KHW_ATTACHMENT_CROSS_PLATFORM  2
 #define KHW_UV_DISCOURAGED             3
+
+/* Security key only: Windows would otherwise offer a chooser - security
+ * key, phone (hybrid), Windows Hello - before its prompt. Two settings
+ * prevent it. The key to sign with goes in the allow list
+ * with the transports of a security key (USB, NFC, BLE, not hybrid, not
+ * internal): GetAssertion options version 4, which API version 1 has.
+ * And from API version 8 on, the hint "security-key" (options version 8
+ * of both calls). Older Windows gets what it can read. */
+#define KHW_TRANSPORT_USB              0x00000001
+#define KHW_TRANSPORT_NFC              0x00000002
+#define KHW_TRANSPORT_BLE              0x00000004
+#define KHW_SK_TRANSPORTS (KHW_TRANSPORT_USB | KHW_TRANSPORT_NFC | \
+                           KHW_TRANSPORT_BLE)
+#define KHW_SK_HINT_API_VERSION        8
+static LPCWSTR khw_sk_hints[] = { L"security-key" };
+
+typedef struct KHW_CREDENTIAL_EX {
+    DWORD dwVersion;                   /* 1 */
+    DWORD cbId;
+    PBYTE pbId;
+    LPCWSTR pwszCredentialType;
+    DWORD dwTransports;                /* 0 = no restriction */
+} KHW_CREDENTIAL_EX;
+
+typedef struct KHW_CREDENTIAL_LIST {
+    DWORD cCredentials;
+    KHW_CREDENTIAL_EX **ppCredentials;
+} KHW_CREDENTIAL_LIST;
 
 /* Windows' wait for the device is not always bounded by the timeout it
  * is given (the Sandbox: no prompt at all, the call never returned), so
@@ -2293,6 +2321,7 @@ typedef struct khw_sk_api {
     pWebAuthNGetErrorName_t ErrorName;       /* optional */
     pWebAuthNGetCancellationId_t GetCancellationId;      /* optional */
     pWebAuthNCancelCurrentOperation_t CancelOperation;   /* optional */
+    DWORD version;                   /* WebAuthn API version, 0 unknown */
 } khw_sk_api;
 
 static khw_sk_api *khw_sk_load(void)
@@ -2326,6 +2355,12 @@ static khw_sk_api *khw_sk_load(void)
                 kitty_api_from(dll, "webauthn.dll",
                                "WebAuthNCancelCurrentOperation",
                                KITTY_API_OPTIONAL, KT_CAP_SK_KEYS);
+            pWebAuthNGetApiVersionNumber_t ver =
+                (pWebAuthNGetApiVersionNumber_t)
+                kitty_api_from(dll, "webauthn.dll",
+                               "WebAuthNGetApiVersionNumber",
+                               KITTY_API_OPTIONAL, KT_CAP_SK_KEYS);
+            api.version = ver ? ver() : 0;
         }
         api.state = (api.GetAssertion && api.FreeAssertion) ? 1 : -1;
     }
@@ -2348,7 +2383,7 @@ struct khw_sk_job {
     LONG refs;
     khw_sk_api *api;
     bool make;
-    LONG cose_alg;       /* make: -8 EdDSA, -7 ES256 */
+    LONG cose_alg;       /* make: ssh_sk_cose_alg() of the key type */
     HWND owner;
     wchar_t *rp_id;
     unsigned char *handle, *data;
@@ -2364,6 +2399,10 @@ struct khw_sk_job {
     HANDLE done;         /* set by the worker when Windows returns */
     DWORD cancel_after;  /* ms before the first cancel */
 };
+
+/* What the last request told Windows (the test builds' trace): one
+ * request runs at a time. */
+static DWORD khw_sk_last_opts, khw_sk_last_hints, khw_sk_last_transports;
 
 /* How long the caller waits for Windows after the first cancel before it
  * answers without the worker. */
@@ -2450,6 +2489,14 @@ static HRESULT khw_sk_make_call(struct khw_sk_job *a, KHW_CLIENT_DATA *cd)
     opts.bRequireResidentKey = FALSE;
     opts.dwUserVerificationRequirement = a->uv;
     opts.dwAttestationConveyancePreference = KHW_ATTESTATION_NONE;
+    if (a->api->version >= KHW_SK_HINT_API_VERSION) {
+        opts.dwVersion = 8;                      /* v8: credential hints */
+        opts.cCredentialHints = lenof(khw_sk_hints);
+        opts.ppwszCredentialHints = khw_sk_hints;
+    }
+    khw_sk_last_opts = opts.dwVersion;
+    khw_sk_last_hints = opts.cCredentialHints;
+    khw_sk_last_transports = 0;
 
     hr = a->api->MakeCredential(a->owner, &rp, &user, &algs, cd, &opts,
                                 &att);
@@ -2479,15 +2526,36 @@ static HRESULT khw_sk_assert_call(struct khw_sk_job *a, KHW_CLIENT_DATA *cd)
     cred.pbId = a->handle;
     cred.pwszCredentialType = L"public-key";
 
+    /* the same key with a security key's transports (see above) */
+    KHW_CREDENTIAL_EX credx, *credxp = &credx;
+    KHW_CREDENTIAL_LIST allow;
+    memset(&credx, 0, sizeof(credx));
+    credx.dwVersion = 1;
+    credx.cbId = cred.cbId;
+    credx.pbId = cred.pbId;
+    credx.pwszCredentialType = cred.pwszCredentialType;
+    credx.dwTransports = KHW_SK_TRANSPORTS;
+    allow.cCredentials = 1;
+    allow.ppCredentials = &credxp;
+
     memset(&opts, 0, sizeof(opts));
-    opts.dwVersion = a->have_cancel ? 3 : 1;     /* 3: pCancellationId */
+    opts.dwVersion = 4;          /* 3: pCancellationId, 4: the allow list */
     opts.dwTimeoutMilliseconds = (DWORD)kitty_sk_timeout_ms;
     if (a->have_cancel)
         opts.pCancellationId = &a->cancel_id;
-    opts.CredentialList.cCredentials = 1;
+    opts.CredentialList.cCredentials = 1;        /* ignored beside v4's */
     opts.CredentialList.pCredentials = &cred;
+    opts.pAllowCredentialList = &allow;
     opts.dwAuthenticatorAttachment = KHW_ATTACHMENT_CROSS_PLATFORM;
     opts.dwUserVerificationRequirement = a->uv;
+    if (a->api->version >= KHW_SK_HINT_API_VERSION) {
+        opts.dwVersion = 8;                      /* v8: credential hints */
+        opts.cCredentialHints = lenof(khw_sk_hints);
+        opts.ppwszCredentialHints = khw_sk_hints;
+    }
+    khw_sk_last_opts = opts.dwVersion;
+    khw_sk_last_hints = opts.cCredentialHints;
+    khw_sk_last_transports = credx.dwTransports;
 
     hr = a->api->GetAssertion(a->owner, a->rp_id, cd, &opts, &asrt);
     if (SUCCEEDED(hr) && asrt) {
@@ -2643,13 +2711,48 @@ const char *kitty_sk_assert(HWND owner, ptrlen application,
                        (key_flags & SSH_SK_USER_VERIFICATION_REQD) != 0);
     a->handle = khw_memdup(key_handle.ptr, key_handle.len);
     a->handlelen = key_handle.len;
-    return khw_sk_run(a, owner, false, out->auth_data, out->signature, &hr);
+    const char *err = khw_sk_run(a, owner, false, out->auth_data,
+                                 out->signature, &hr);
+#ifdef KITTY_TEST_BUILD_LABEL
+    /* Test builds: KITTY_TEST_SK_TRACE=<file> appends the request and the
+     * device's answer as hex, one "name hex" line each, to check a real
+     * device's signature outside the program. */
+    {
+        const char *tp = getenv("KITTY_TEST_SK_TRACE");
+        FILE *tf = (tp && *tp) ? fopen(tp, "a") : NULL;
+        if (tf) {
+            const struct { const char *n; const void *p; size_t l; } f[] = {
+                { "app", application.ptr, application.len },
+                { "handle", key_handle.ptr, key_handle.len },
+                { "data", data.ptr, data.len },
+                { "authdata", out->auth_data->u, out->auth_data->len },
+                { "sig", out->signature->u, out->signature->len },
+            };
+            fprintf(tf, "assert %s\n", err ? err : "ok");
+            fprintf(tf, "opts version %lu hints %lu transports 0x%lx"
+                    " api %lu\n", (unsigned long)khw_sk_last_opts,
+                    (unsigned long)khw_sk_last_hints,
+                    (unsigned long)khw_sk_last_transports,
+                    (unsigned long)api->version);
+            for (size_t i = 0; i < lenof(f); i++) {
+                fprintf(tf, "%s ", f[i].n);
+                for (size_t j = 0; j < f[i].l; j++)
+                    fprintf(tf, "%02x", ((const unsigned char *)f[i].p)[j]);
+                fputc('\n', tf);
+            }
+            fclose(tf);
+        }
+    }
+#endif
+    return err;
 }
 
 #ifdef KITTY_TEST_BUILD_LABEL
 /* The registration a device would return, made from the stand-in key's
- * public point (Ed25519 only). */
-static const char *khw_sk_make_softkey(const char *path, bool ecdsa, bool uv,
+ * public point: an Ed25519, P-256 or P-384 key for the sk type of the
+ * same curve. */
+static const char *khw_sk_make_softkey(const char *path,
+                                       const ssh_keyalg *alg, bool uv,
                                        ptrlen app, strbuf *auth_data,
                                        strbuf *cred_id)
 {
@@ -2660,15 +2763,17 @@ static const char *khw_sk_make_softkey(const char *path, bool ecdsa, bool uv,
     ssh2_userkey *uk = ppk_load_f(fn, "", &err);
     filename_free(fn);
     if (!uk || uk == SSH2_WRONG_PASSPHRASE || !uk->key ||
-        ssh_key_alg(uk->key) != &ssh_ecdsa_ed25519 || ecdsa) {
+        ssh_key_alg(uk->key) != ssh_sk_base_alg(alg)) {
         if (uk && uk != SSH2_WRONG_PASSPHRASE) {
             if (uk->key)
                 ssh_key_free(uk->key);
             sfree(uk->comment);
             sfree(uk);
         }
-        return "the test stand-in makes Ed25519 keys only";
+        return "the test stand-in holds a key of another type";
     }
+    bool ecdsa = alg != &ssh_sk_ed25519;
+    bool p384 = alg == &ssh_sk_ecdsa_nistp384;
     strbuf *pub = strbuf_new();
     ssh_key_public_blob(uk->key, BinarySink_UPCAST(pub));
     ssh_key_free(uk->key);
@@ -2677,7 +2782,17 @@ static const char *khw_sk_make_softkey(const char *path, bool ecdsa, bool uv,
     BinarySource src[1];
     BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(pub));
     get_string(src);
-    ptrlen x = get_string(src);
+    ptrlen x = get_string(src), y = PTRLEN_LITERAL("");
+    if (ecdsa) {
+        ptrlen point = get_string(src);          /* 04 || x || y */
+        size_t clen = p384 ? 48 : 32;
+        if (point.len != 1 + 2 * clen) {
+            strbuf_free(pub);
+            return "the test stand-in's key does not read";
+        }
+        x = make_ptrlen((const char *)point.ptr + 1, clen);
+        y = make_ptrlen((const char *)point.ptr + 1 + clen, clen);
+    }
     hash_simple(&ssh_sha256, app, h);
     put_data(auth_data, h, 32);
     put_byte(auth_data, 0x41 | (uv ? 0x04 : 0));   /* UP, AT (, UV) */
@@ -2685,21 +2800,41 @@ static const char *khw_sk_make_softkey(const char *path, bool ecdsa, bool uv,
     put_padding(auth_data, 16, 0);                 /* AAGUID */
     put_uint16(auth_data, sizeof(handle) - 1);
     put_data(auth_data, handle, sizeof(handle) - 1);
-    /* COSE key { 1: 1 (OKP), 3: -8 (EdDSA), -1: 6 (Ed25519), -2: x } */
-    put_byte(auth_data, 0xA4);
-    put_byte(auth_data, 0x01); put_byte(auth_data, 0x01);
-    put_byte(auth_data, 0x03); put_byte(auth_data, 0x27);
-    put_byte(auth_data, 0x20); put_byte(auth_data, 0x06);
-    put_byte(auth_data, 0x21); put_byte(auth_data, 0x58);
-    put_byte(auth_data, (unsigned char)x.len);
-    put_datapl(auth_data, x);
+    if (ecdsa) {
+        /* COSE key { 1: 2 (EC2), 3: -7 (ES256) / -35 (ES384),
+         *            -1: 1 (P-256) / 2 (P-384), -2: x, -3: y } */
+        put_byte(auth_data, 0xA5);
+        put_byte(auth_data, 0x01); put_byte(auth_data, 0x02);
+        put_byte(auth_data, 0x03);
+        if (p384) {
+            put_byte(auth_data, 0x38); put_byte(auth_data, 0x22);
+        } else {
+            put_byte(auth_data, 0x26);
+        }
+        put_byte(auth_data, 0x20); put_byte(auth_data, p384 ? 0x02 : 0x01);
+        put_byte(auth_data, 0x21); put_byte(auth_data, 0x58);
+        put_byte(auth_data, (unsigned char)x.len);
+        put_datapl(auth_data, x);
+        put_byte(auth_data, 0x22); put_byte(auth_data, 0x58);
+        put_byte(auth_data, (unsigned char)y.len);
+        put_datapl(auth_data, y);
+    } else {
+        /* COSE key { 1: 1 (OKP), 3: -8 (EdDSA), -1: 6 (Ed25519), -2: x } */
+        put_byte(auth_data, 0xA4);
+        put_byte(auth_data, 0x01); put_byte(auth_data, 0x01);
+        put_byte(auth_data, 0x03); put_byte(auth_data, 0x27);
+        put_byte(auth_data, 0x20); put_byte(auth_data, 0x06);
+        put_byte(auth_data, 0x21); put_byte(auth_data, 0x58);
+        put_byte(auth_data, (unsigned char)x.len);
+        put_datapl(auth_data, x);
+    }
     put_data(cred_id, handle, sizeof(handle) - 1);
     strbuf_free(pub);
     return NULL;
 }
 #endif
 
-const char *kitty_sk_make(HWND owner, bool ecdsa, bool uv,
+const char *kitty_sk_make(HWND owner, const ssh_keyalg *alg, bool uv,
                           ptrlen application, strbuf *auth_data,
                           strbuf *cred_id)
 {
@@ -2710,15 +2845,21 @@ const char *kitty_sk_make(HWND owner, bool ecdsa, bool uv,
     const char *err = NULL;
     HRESULT hr = E_FAIL;
     int i;
+    /* the COSE algorithm the type requests from the device (sk-keys.c) */
+    int cose_alg = ssh_sk_cose_alg(alg);
+
+    if (!cose_alg)
+        return KT_SK_NOT_SK_TYPE;
 
 #ifdef KITTY_TEST_BUILD_LABEL
-    /* Test builds: KITTY_TEST_SK_SOFTKEY=<an unencrypted Ed25519 PPK file>
-     * stands in for the device, as in kageant: its public key becomes the
-     * new key's, so the kageant of the same test signs for it. */
+    /* Test builds: KITTY_TEST_SK_SOFTKEY=<an unencrypted Ed25519, P-256 or
+     * P-384 PPK file> stands in for the device, as in kageant: its public
+     * key becomes the new key's, so the kageant of the same test signs for
+     * it. */
     {
         const char *p = getenv("KITTY_TEST_SK_SOFTKEY");
         if (p && *p)
-            return khw_sk_make_softkey(p, ecdsa, uv, application, auth_data,
+            return khw_sk_make_softkey(p, alg, uv, application, auth_data,
                                        cred_id);
     }
 #endif
@@ -2734,10 +2875,25 @@ const char *kitty_sk_make(HWND owner, bool ecdsa, bool uv,
         struct khw_sk_job *a = khw_sk_job_new(
             api, application, make_ptrlen(challenge, sizeof(challenge)), uv);
         a->make = true;
-        a->cose_alg = ecdsa ? -7 : -8;
+        a->cose_alg = cose_alg;
         err = khw_sk_run(a, owner, i == 1, auth_data, cred_id, &hr);
         if (hr != RPC_E_WRONG_THREAD)
             break;
     }
+#ifdef KITTY_TEST_BUILD_LABEL
+    {   /* the trace of kitty_sk_assert, for a new key */
+        const char *tp = getenv("KITTY_TEST_SK_TRACE");
+        FILE *tf = (tp && *tp) ? fopen(tp, "a") : NULL;
+        if (tf) {
+            fprintf(tf, "make %s\n", err ? err : "ok");
+            fprintf(tf, "opts version %lu hints %lu transports 0x%lx"
+                    " api %lu\n", (unsigned long)khw_sk_last_opts,
+                    (unsigned long)khw_sk_last_hints,
+                    (unsigned long)khw_sk_last_transports,
+                    (unsigned long)api->version);
+            fclose(tf);
+        }
+    }
+#endif
     return err;
 }

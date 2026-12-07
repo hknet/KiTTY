@@ -307,13 +307,13 @@ for the classical types, `ssh-mldsa44-ed25519-cert` and
 Long-term-support distributions keep 10.4 and 10.5. A CA key of those
 releases (`ssh-mldsa44-ed25519@openssh.com`) is accepted too.
 
-Ed448 certificates use the name `ssh-ed448-cert-v01@openssh.com`. That
-name is NOT OpenSSH's: OpenSSH has no Ed448 keys and no Ed448
-certificates. The name comes from the AsyncSSH library (Python), which
-formed it after OpenSSH's names for the other types. KiTTY++ uses
-AsyncSSH's name and layout so that the two work together. The tests
-check Ed448 certificates against AsyncSSH, not against OpenSSH
-(section 6).
+Ed448 keys are standard: `ssh-ed448`, RFC 8709. Their certificate is
+named `ssh-ed448-cert` in the IETF draft "SSH Certificate Format"
+(draft-ietf-sshm-cert, not yet an RFC), the name CycloneSSH uses. The
+AsyncSSH library (Python) uses `ssh-ed448-cert-v01@openssh.com` for the
+same format. That name ends in `@openssh.com` but is not OpenSSH's, as
+OpenSSH has no Ed448. KiTTY++ accepts both names. The tests check Ed448
+certificates against AsyncSSH (section 6).
 
 The certificate forms are offered only when a CA of
 the CA store covers the host by its **Valid hosts**. The default order:
@@ -513,7 +513,7 @@ User key types:
 | ECDSA | `ecdsa-sha2-nistp256/384/521` | use P-384 or P-521 (kittygen's default type: P-384) |
 | RSA | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` | 3072 bits or more (kittygen's default: 3072, warning below 3072). See below |
 | DSA | `ssh-dss` | SHA-1 signature: do not use |
-| FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com` | through kageant, Windows 10 1903 or later |
+| FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com`, `sk-ecdsa-sha2-nistp384@openssh.com` | through kageant, Windows 10 1903 or later. P-384: a device with ES384, a server with an OpenSSH after 10.6p2 (the current release) |
 | ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519` | post-quantum and classical signature together (OpenSSH 10.6). Since 0.85.1.24: generate in kittygen, import from OpenSSH, login. See [MLDSA.md](MLDSA.md) |
 | ML-DSA-87 + ECDSA P-384 | `ssh-mldsa87-p384` | the same with ML-DSA-87. Not in OpenSSH 10.6p2 (the current release), in OpenSSH's development version |
 
@@ -549,7 +549,9 @@ Further sources for the curve choice:
   fallback (section 10.2). U2F keys support P-256 only. WebAuthn Level 3
   (section 5.4) recommends EdDSA, ES256 and RS256. RFC 9964 assigns COSE
   identifiers to ML-DSA.
-- OpenSSH 10.6p2: FIDO key types only for Ed25519 and ECDSA P-256. RSA
+- OpenSSH 10.6p2: FIDO key types only for Ed25519 and ECDSA P-256.
+  OpenSSH's development version adds ECDSA P-384
+  (`sk-ecdsa-sha2-nistp384@openssh.com`). RSA
   default 3072 bits since 8.0. ssh-keygen made DSA keys of 1024 bits only.
   DSA removed in 10.0.
 
@@ -581,8 +583,10 @@ Limits in practice:
   today. Ed25519 and `rsa-sha2` keys work with nearly every server but are
   not on that list.
 - No post-quantum SSH signature is an RFC yet.
-- FIDO keys: OpenSSH supports only Ed25519 and P-256. Many security keys
-  offer only P-256 for FIDO. A FIDO key cannot follow the P-384 advice.
+- FIDO keys: OpenSSH 10.6p2 supports only Ed25519 and P-256. P-384
+  (`ecdsa384-sk`) needs a device with ES384 and a server with an OpenSSH
+  after 10.6p2, the current release. Many security keys offer only P-256
+  for FIDO.
 - Every classical key ends with the classical signatures: NIST disallows
   them after 2035, BSI recommends them until the end of 2035. A larger key
   does not move that date. A signature is checked at login only: a
@@ -837,14 +841,14 @@ marks work that is not in a release.
 | Host key types | `ssh-dss` not supported, `ssh-rsa` (SHA-1) not in the defaults | `ssh-rsa` an entry of its own below the line, `ssh-dss` below the line (new sessions) | matches |
 | `ssh-mldsa44-ed25519` | host key, user key, certificate, CA | host key, user key, certificate and CA since 0.85.1.24 | matches |
 | `ssh-mldsa87-p384` | not supported | host key, user key, certificate and CA since 0.85.1.24 | differs |
-| Ed448 certificates | not supported (OpenSSH has no Ed448) | `ssh-ed448-cert-v01@openssh.com` since 0.85.1.24, the name of the AsyncSSH library, not of OpenSSH | differs |
+| Ed448 certificates | not supported (OpenSSH has no Ed448) | `ssh-ed448-cert` (IETF draft draft-ietf-sshm-cert) and `ssh-ed448-cert-v01@openssh.com` (the AsyncSSH library's name) since 0.85.1.24 | differs |
 | Ciphers | ChaCha20, AES-GCM, AES-CTR only | AES-CBC an entry of its own below the line, 3DES below the line (new sessions) | matches |
 | MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a warning line, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
 | `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
 | `session-bind@openssh.com`, destination rules | ssh-agent | kageant | matches |
 | Agent forwarding names | RFC 9987 `agent-req` / `agent-connect` when the server announces `agent-forward` | the same | matches |
-| FIDO keys | `sk-` user keys and host keys, resident keys | user keys through kageant only, no `sk-` host keys, no resident keys on Windows | differs |
+| FIDO keys | `sk-` user keys and host keys, resident keys | user keys and their certificates through kageant only, no `sk-` host keys, no resident keys on Windows | differs |
 
 A changed default order reaches new sessions only: ML-KEM first, DSA
 and 3DES below the line. An entry split off in 0.85.1.24 (the SHA-1 key

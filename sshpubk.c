@@ -562,6 +562,7 @@ const ssh_keyalg *const all_keyalgs[] = {
     &ssh_ecdsa_ed448,
     &ssh_sk_ed25519,          /* KiTTY: FIDO security keys */
     &ssh_sk_ecdsa_nistp256,
+    &ssh_sk_ecdsa_nistp384,
     &opensshcert_ssh_dsa,
     &opensshcert_ssh_rsa,
     &opensshcert_ssh_rsa_sha256,
@@ -573,8 +574,12 @@ const ssh_keyalg *const all_keyalgs[] = {
     &ssh_mldsa44_ed25519,     /* KiTTY: composite ML-DSA keys */
     &ssh_mldsa87_p384,
     &opensshcert_ssh_ecdsa_ed448,     /* KiTTY: certificates for Ed448 */
+    &opensshcert_ssh_ecdsa_ed448_ietf,
     &opensshcert_ssh_mldsa44_ed25519, /* and the composite ML-DSA keys */
     &opensshcert_ssh_mldsa87_p384,
+    &opensshcert_ssh_sk_ed25519,      /* KiTTY: FIDO user certificates */
+    &opensshcert_ssh_sk_ecdsa_nistp256,
+    &opensshcert_ssh_sk_ecdsa_nistp384,
 };
 const size_t n_keyalgs = lenof(all_keyalgs);
 

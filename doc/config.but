@@ -2894,9 +2894,11 @@ OpenSSH 10.6, \c{ssh-mldsa44-ed25519-cert} and
 \c{ssh-mldsa87-p384-cert}. The OpenSSH 10.4/10.5 entry covers
 \c{ssh-mldsa44-ed25519-cert-v01@openssh.com}, the name of those
 releases, which long-term-support distributions keep. The
-Ed448 certificate name \c{ssh-ed448-cert-v01@openssh.com} is not
-OpenSSH's: OpenSSH has no Ed448. The name comes from the AsyncSSH
-library, which KiTTY++ follows.
+Ed448 key is standard (\c{ssh-ed448}, RFC 8709). Its certificate is
+\c{ssh-ed448-cert} in the IETF draft draft-ietf-sshm-cert (the name
+CycloneSSH uses) and \c{ssh-ed448-cert-v01@openssh.com} in the
+AsyncSSH library, which is not OpenSSH's name: OpenSSH has no Ed448.
+KiTTY++ accepts both.
 
 If KiTTY++ already has one or more host keys stored for the server,
 by default it prefers one of those, even if the server has a key type

@@ -1792,7 +1792,8 @@ static void signop_coroutine(PageantAsyncOp *pao)
      * except in the Pageant GUI, and returns nonzero unless confirmation is
      * required and the user refused. A security key requires its own touch
      * (and PIN): that is the confirmation, no box before it. */
-    if (kageant_confirm_hook && !ssh_keyalg_is_sk(ssh_key_alg(sign_key))) {
+    if (kageant_confirm_hook &&
+        !ssh_keyalg_is_sk_based(ssh_key_alg(sign_key))) {
         /*
          * The confirm box is modal and pumps the message loop, so another
          * agent request - including one that deletes this key - can be served
@@ -3126,7 +3127,7 @@ static PageantAsyncOp *pageant_make_op(
         }
         /* KiTTY: a security key this agent could never sign with (no
          * webauthn.dll: Windows before 10 1903) is refused, not held */
-        if (ssh_keyalg_is_sk(alg) && !sk_assert_provider) {
+        if (ssh_keyalg_is_sk_based(alg) && !sk_assert_provider) {
             fail("security keys require Windows 10 1903 or later "
                  "(webauthn.dll)");
             goto add2_cleanup;
@@ -3175,7 +3176,7 @@ static PageantAsyncOp *pageant_make_op(
                     ptrlen prov = get_string(msg);
                     if (get_err(msg))
                         break;        /* reported below */
-                    if (!ssh_keyalg_is_sk(alg)) {
+                    if (!ssh_keyalg_is_sk_based(alg)) {
                         fail("sk-provider constraint on a key that is not a "
                              "security key");
                         goto add2_cleanup;
@@ -5089,7 +5090,7 @@ bool pageant_sk_keyfile_pub(const Filename *fn, BinarySink *blob)
         const ssh_keyalg *alg;
         BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(b));
         alg = find_pubkey_alg_len(get_string(src));
-        ok = alg && ssh_keyalg_is_sk(alg);
+        ok = alg && ssh_keyalg_is_sk_based(alg);
     }
     if (ok && blob)
         put_datapl(blob, ptrlen_from_strbuf(b));
@@ -5110,7 +5111,7 @@ bool pageant_keyfile_is_sk(const Filename *fn)
     if (ppk_loadpub_f(fn, &algname, BinarySink_UPCAST(pub), NULL, NULL) &&
         algname) {
         const ssh_keyalg *alg = find_pubkey_alg(algname);
-        sk = alg && ssh_keyalg_is_sk(alg);
+        sk = alg && ssh_keyalg_is_sk_based(alg);
     }
     sfree(algname);
     strbuf_free(pub);
@@ -5347,7 +5348,7 @@ int pageant_add_keyfile(Filename *filename, const char *passphrase,
              * as its public half promised. */
             skey = import_ssh2(filename, type, (char *)this_passphrase,
                                &error);
-            if (skey && !ssh_keyalg_is_sk(ssh_key_alg(skey->key))) {
+            if (skey && !ssh_keyalg_is_sk_based(ssh_key_alg(skey->key))) {
                 sfree(skey->comment);
                 ssh_key_free(skey->key);
                 sfree(skey);

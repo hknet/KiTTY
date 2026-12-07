@@ -29,6 +29,29 @@
 #include "kitty/kitty_inikeys.h"   /* KiTTY: KI_KITTYGENEVENTLOG */
 #include "kitty/kitty_testdoor_settings.h"   /* KiTTY: KITTY_TEST_SETTINGS_DUMP, test builds */
 int kitty_inifile_registry_authoritative(void);   /* kitty/kitty_inifile.c */
+
+/* KiTTY: the FIDO key types -t makes on the device: the -t word (OpenSSH's
+ * ssh-keygen words, plus ecdsa256-sk: KiTTY++ only, the same key as
+ * ecdsa-sk), key type, bits, default comment (strftime). */
+static const struct cmdgen_sk_type {
+    const char *word;
+    const ssh_keyalg *alg;
+    int bits;
+    const char *comment;
+} cmdgen_sk_types[] = {
+    { "ed25519-sk", &ssh_sk_ed25519, 255, "ed25519-sk-key-%Y%m%d" },
+    { "ecdsa-sk", &ssh_sk_ecdsa_nistp256, 256, "ecdsa-sk-key-%Y%m%d" },
+    { "ecdsa256-sk", &ssh_sk_ecdsa_nistp256, 256, "ecdsa-sk-key-%Y%m%d" },
+    { "ecdsa384-sk", &ssh_sk_ecdsa_nistp384, 384, "ecdsa384-sk-key-%Y%m%d" },
+};
+
+static const struct cmdgen_sk_type *cmdgen_sk_type_by_word(const char *w)
+{
+    for (size_t i = 0; i < lenof(cmdgen_sk_types); i++)
+        if (!strcmp(w, cmdgen_sk_types[i].word))
+            return &cmdgen_sk_types[i];
+    return NULL;
+}
 #endif
 
 
@@ -192,6 +215,8 @@ void help(void)
            "           mldsa44-ed25519, mldsa87-p384  ML-DSA composite keys, no -b\n"
 #ifdef _WINDOWS
            "           ed25519-sk, ecdsa-sk           FIDO security key, made on the device\n"
+           "           ecdsa256-sk                    same as ecdsa-sk (NIST p256), KiTTY++ only\n"
+           "           ecdsa384-sk                    FIDO security key, NIST p384\n"
 #endif
            "  -b    specify number of bits when generating key\n"
            "  -C    change or specify key comment\n"
@@ -353,9 +378,12 @@ int main(int argc, char **argv)
     Filename *infilename = NULL, *outfilename = NULL;
     LoadedFile *infile_lf = NULL;
     BinarySource *infile_bs = NULL;
-    enum { NOKEYGEN, RSA1, RSA2, DSA, ECDSA, EDDSA, SKED, SKEC,
+    enum { NOKEYGEN, RSA1, RSA2, DSA, ECDSA, EDDSA, SK,
            MLDSA44, MLDSA87 } keytype = NOKEYGEN;
     bool sk_uv = false;          /* KiTTY: --verify-required */
+#ifdef _WINDOWS
+    const struct cmdgen_sk_type *sk_type = NULL;   /* KiTTY: keytype SK */
+#endif
     char *outfile = NULL, *outfiletmp = NULL;
     enum { PRIVATE, PUBLIC, PUBLICO, FP, OPENSSH_AUTO,
            OPENSSH_NEW, SSHCOM, TEXT, CERTINFO } outtype = PRIVATE;
@@ -772,10 +800,9 @@ int main(int argc, char **argv)
                         else if (!strcmp(p, "mldsa87-p384"))
                             keytype = MLDSA87, sshver = 2;
 #ifdef _WINDOWS
-                        else if (!strcmp(p, "ed25519-sk"))
-                            keytype = SKED, bits = 255, sshver = 2;
-                        else if (!strcmp(p, "ecdsa-sk"))
-                            keytype = SKEC, bits = 256, sshver = 2;
+                        else if ((sk_type = cmdgen_sk_type_by_word(p))
+                                 != NULL)
+                            keytype = SK, bits = sk_type->bits, sshver = 2;
 #endif
                         else {
                             fprintf_prog(stderr,
@@ -938,7 +965,7 @@ int main(int argc, char **argv)
         fprintf_prog(stderr, "warning: SSH-1 keys are insecure\n");
 
     /* KiTTY: a security key's file keeps no secret to protect */
-    if ((keytype == SKED || keytype == SKEC) && hello_recovery) {
+    if (keytype == SK && hello_recovery) {
         fprintf_prog(stderr, "--hello-recovery does not apply to security "
                      "keys\n");
         errs = true;
@@ -1143,12 +1170,10 @@ int main(int argc, char **argv)
      * Either load or generate a key.
      */
 #ifdef _WINDOWS
-    if (keytype == SKED || keytype == SKEC) {
+    if (keytype == SK) {
         /* KiTTY: made on the device (kitty_hello.c): Windows prompts for
          * the touch and the PIN. No secret comes back, no entropy needed. */
-        bool ecdsa = (keytype == SKEC);
-        const ssh_keyalg *alg = ecdsa ? &ssh_sk_ecdsa_nistp256 :
-                                        &ssh_sk_ed25519;
+        const ssh_keyalg *alg = sk_type->alg;
         ptrlen app = PTRLEN_LITERAL("ssh:");          /* as ssh-keygen */
         strbuf *ad = strbuf_new(), *id = strbuf_new();
         const char *skerr;
@@ -1156,13 +1181,12 @@ int main(int argc, char **argv)
         char default_comment[80];
         struct tm tm = ltime();
 
-        strftime(default_comment, 30, ecdsa ? "ecdsa-sk-key-%Y%m%d" :
-                 "ed25519-sk-key-%Y%m%d", &tm);
+        strftime(default_comment, 30, sk_type->comment, &tm);
         if (progress_fp) {
             fprintf(progress_fp, "%s\n", KT_KGEN_SK_WAITING);
             fflush(progress_fp);
         }
-        skerr = kitty_sk_make(NULL, ecdsa, sk_uv, app, ad, id);
+        skerr = kitty_sk_make(NULL, alg, sk_uv, app, ad, id);
         if (!skerr)
             skkey = sk_key_from_registration(
                 alg, app, SSH_SK_USER_PRESENCE_REQD |

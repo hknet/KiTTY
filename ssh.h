@@ -1429,25 +1429,37 @@ extern const ssh_keyalg ssh_ecdsa_ed25519;
 /* KiTTY: FIDO security keys (crypto/sk-keys.c, OpenSSH PROTOCOL.u2f) */
 extern const ssh_keyalg ssh_sk_ed25519;
 extern const ssh_keyalg ssh_sk_ecdsa_nistp256;
+extern const ssh_keyalg ssh_sk_ecdsa_nistp384;
 #define SSH_SK_USER_PRESENCE_REQD     0x01
 #define SSH_SK_USER_VERIFICATION_REQD 0x04
 #define SSH_SK_RESIDENT_KEY           0x20
 /* What the device returned for one signature: authenticatorData, and the
- * signature itself (Ed25519: 64 bytes; p256: DER SEQUENCE { r, s }). */
+ * signature itself (Ed25519: 64 bytes, p256 and p384: DER SEQUENCE
+ * { r, s }). */
 typedef struct SkAssertion {
     strbuf *auth_data;
     strbuf *signature;
 } SkAssertion;
 /* The program holding security keys sets this: have the device sign
- * data (the client data handed to it as is) for the key handle. NULL on
- * success, else the reason. Unset, a security key cannot sign. */
+ * data (the client data handed to it as is) for the key handle of a key
+ * of type alg (one of the ssh_sk_* types). NULL on success, else the
+ * reason. Unset, a security key cannot sign. */
 typedef const char *(*sk_assert_fn)(ptrlen application, ptrlen key_handle,
-                                    unsigned key_flags, bool ecdsa,
+                                    unsigned key_flags,
+                                    const ssh_keyalg *alg,
                                     ptrlen data, SkAssertion *out);
 extern sk_assert_fn sk_assert_provider;
 /* Why the last security-key signature was not made ("" after success). */
 const char *sk_sign_error(void);
+/* One of the ssh_sk_* types. */
 bool ssh_keyalg_is_sk(const ssh_keyalg *alg);
+/* One of them, or a certificate of one. */
+bool ssh_keyalg_is_sk_based(const ssh_keyalg *alg);
+/* The plain key type a FIDO type signs with, or NULL. */
+const ssh_keyalg *ssh_sk_base_alg(const ssh_keyalg *alg);
+/* The COSE algorithm requested from a device for a new key of this type
+ * (-8 EdDSA, -7 ES256, -35 ES384). 0 when alg is no FIDO type. */
+int ssh_sk_cose_alg(const ssh_keyalg *alg);
 const char *sk_signature_from_assertion(const ssh_keyalg *alg,
                                         ptrlen application,
                                         ptrlen auth_data, ptrlen dev_sig,
@@ -1475,6 +1487,11 @@ extern const ssh_keyalg opensshcert_ssh_ecdsa_nistp256;
 extern const ssh_keyalg opensshcert_ssh_ecdsa_nistp384;
 /* KiTTY: certificates for Ed448 and the composite ML-DSA keys */
 extern const ssh_keyalg opensshcert_ssh_ecdsa_ed448;
+extern const ssh_keyalg opensshcert_ssh_ecdsa_ed448_ietf; /* ssh-ed448-cert */
+/* KiTTY: FIDO security key user certificates */
+extern const ssh_keyalg opensshcert_ssh_sk_ed25519;
+extern const ssh_keyalg opensshcert_ssh_sk_ecdsa_nistp256;
+extern const ssh_keyalg opensshcert_ssh_sk_ecdsa_nistp384;
 extern const ssh_keyalg opensshcert_ssh_mldsa44_ed25519;
 extern const ssh_keyalg opensshcert_ssh_mldsa87_p384;
 /* KiTTY: the OpenSSH 10.4/10.5 name, host certificates only: not in

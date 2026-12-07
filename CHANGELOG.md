@@ -66,18 +66,41 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Certificates for ML-DSA and Ed448 keys**: host certificates, user
   certificates and CA keys of the types `ssh-mldsa44-ed25519-cert` and
   `ssh-mldsa87-p384-cert` (the names of OpenSSH 10.6) and
-  `ssh-ed448-cert-v01@openssh.com`. Host certificates and CA keys of
-  OpenSSH 10.4 and 10.5 (`ssh-mldsa44-ed25519-cert-v01@openssh.com`,
+  `ssh-ed448-cert` / `ssh-ed448-cert-v01@openssh.com`. Host
+  certificates and CA keys of OpenSSH 10.4 and 10.5
+  (`ssh-mldsa44-ed25519-cert-v01@openssh.com`,
   `ssh-mldsa44-ed25519@openssh.com`), which long-term-support
-  distributions keep. The Ed448 name is not OpenSSH's:
-  OpenSSH has no Ed448. It is the name of the AsyncSSH library (Python),
-  which KiTTY++ follows. The tests check it against AsyncSSH. A .ppk file
-  of a certified ML-DSA key starts with
+  distributions keep. The Ed448 key is standard (`ssh-ed448`,
+  RFC 8709). Its certificate is `ssh-ed448-cert` in the IETF draft
+  draft-ietf-sshm-cert (CycloneSSH's name) and
+  `ssh-ed448-cert-v01@openssh.com` in the AsyncSSH library (Python), not
+  OpenSSH's name: OpenSSH has no Ed448. KiTTY++ accepts both. The tests
+  check them against AsyncSSH. A .ppk file of a certified ML-DSA key
+  starts with
   `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-cert-v1@kapper.net`, for
   the reason given above. [docs/SSH-CERTIFICATES.md](docs/SSH-CERTIFICATES.md).
+- **FIDO security keys on NIST p384** (`sk-ecdsa-sha2-nistp384@openssh.com`):
+  kittygen makes them (type **FIDO**, **NIST p384**), kittygen-cli with
+  `-t ecdsa384-sk`. kageant holds them and signs through the device. The
+  device must support ES384. The server needs an OpenSSH after 10.6p2,
+  the current release, which refuses the key. kittygen-cli also takes
+  `-t ecdsa256-sk`, the same as `-t ecdsa-sk`.
+- **Certificates of FIDO security keys** (user certificates):
+  `sk-ssh-ed25519-cert-v01@openssh.com`,
+  `sk-ecdsa-sha2-nistp256-cert-v01@openssh.com` and
+  `sk-ecdsa-sha2-nistp384-cert-v01@openssh.com`. `ssh-add` adds the
+  certificate with the key. kageant signs through the device.
+  kitty.exe, klink, kscp and ksftp log in with it.
+  [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
 
 ### Changed
 
+- **FIDO: straight to the security key**: kageant and kittygen request a
+  security key only from Windows (USB, NFC, Bluetooth). Windows no longer
+  shows a choice between the security key, a phone and another device
+  first. Its prompt for the PIN and the touch comes at once. Making a key
+  skips the choice only where Windows has the WebAuthn API version 8 or
+  later. Older Windows still shows it there.
 - **ML-KEM-1024 key exchange first**: "ML-KEM / NIST ECDH" is now two
   entries, ML-KEM-1024 / NIST P-384 (first in the list) and ML-KEM-768 /
   NIST P-256. A server that offers ML-KEM-1024 now uses it. OpenSSH has
