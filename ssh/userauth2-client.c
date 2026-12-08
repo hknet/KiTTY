@@ -1710,6 +1710,27 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                     ssh_key_sign(key->key, ptrlen_from_strbuf(sigdata),
                                  s->signflags, BinarySink_UPCAST(sigblob));
                     strbuf_free(sigdata);
+                    /* KiTTY: a key file without a signature (a FIDO key
+                     * in a program without a device provider) is skipped
+                     * with its reason, as a key file that does not load.
+                     * An empty signature gets only a refusal without a
+                     * reason from the server. */
+                    if (!sigblob->len) {
+                        const char *why =
+                            ssh_keyalg_is_sk_based(ssh_key_alg(key->key)) ?
+                            sk_sign_error() : "";
+                        ppl_logevent_always(KT_KEYFILE_NO_SIGNATURE,
+                                            *why ? why : "no signature");
+                        ssh_free_pktout(s->pktout);
+                        s->pktout = NULL;
+                        strbuf_free(pkblob);
+                        strbuf_free(sigblob);
+                        ssh_key_free(key->key);
+                        sfree(key->comment);
+                        sfree(key);
+                        key = NULL;
+                        s->suppress_wait_for_response_packet = true;
+                    } else {
                     ssh2_userauth_add_sigblob(
                         s, s->pktout, ptrlen_from_strbuf(pkblob),
                         ptrlen_from_strbuf(sigblob));
@@ -1725,6 +1746,7 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                     sfree(key->comment);
                     sfree(key);
                     s->is_trivial_auth = false;
+                    }   /* KiTTY: the signature sent */
                 }
 
 #ifndef NO_GSSAPI

@@ -4605,6 +4605,9 @@
 #define KT_AGENT_LOG_NKEYS1                          "kageant has %"SIZEu" SSH-1 keys"
 #define KT_AGENT_LOG_KEY_MATCHES                     "kageant key #%"SIZEu" matches configured key file"
 #define KT_AGENT_LOG_KEYFILE_MISSING                 "Configured key file not in kageant"
+/* a key file that gave no signature (a FIDO key without a device to sign
+ * with): %s = the reason (crypto/sk-keys.c sk_sign_error) */
+#define KT_KEYFILE_NO_SIGNATURE                      "Cannot sign with this private key (%s)"
 #define KT_AGENT_LOG_NO_REPLY                        "Failed to get reply from kageant"
 #define KT_AGENT_LOG_TRYING                          "Trying kageant key #%"SIZEu
 #define KT_AGENT_LOG_SENDING                         "Sending kageant's response"

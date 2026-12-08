@@ -196,6 +196,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **FIDO key file without kageant**: kitty.exe, klink, kscp and ksftp
+  sent an empty signature for a FIDO key file (.ppk of an sk type). The
+  server refused the key without a reason. Such a key file is now
+  skipped. The Terminal Window's Event Log shows "Cannot sign with this
+  private key" with the reason. FIDO key files sign through kageant.
 - **Host key update removed a stored key the server still offered**
   (since 0.85.1.20): with that key's type below the warning line of the
   session, or for DSA, the key was not taken from the server's list and
