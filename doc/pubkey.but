@@ -306,8 +306,8 @@ A good passphrase is hard to choose. A dictionary word is a weak
 password because an attacker can try a whole dictionary. For the same
 reason, a song lyric, quotation or other well-known sentence is a weak
 passphrase. \i{DiceWare} (\W{http://www.diceware.com/}\cw{www.diceware.com})
-recommends at least five words, each chosen by rolling five dice. This
-gives over 2^64 possible passphrases. A passphrase that makes
+recommends at least six words, each chosen by rolling five dice. This
+gives over 2^77 possible passphrases. A passphrase that makes
 grammatical sense has far fewer possibilities: make it longer.
 
 \e{Do not forget the passphrase}. There is no way to recover it.

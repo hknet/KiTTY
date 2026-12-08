@@ -1748,8 +1748,13 @@ The administrator of a server can always impersonate the user \e{on
 that server}. With the agent forwarded to that server, its
 administrator can use the forwarded agent connection to request
 signatures from any of the user's private keys. The administrator can
-then log in to other servers as the user. This lasts only while the
-agent forwarding lasts. kageant does not \e{prevent} it.
+then log in to other servers as the user while the agent forwarding
+lasts. kageant limits this in two ways. A key restricted to
+destinations (\k{pageant-restrict}) signs through a forwarded agent
+only for the servers and hops its rules allow. With \q{Confirm each
+use:} (\k{pageant-mainwin-keydetails}) every signature waits for a
+confirmation on the Windows computer, where an unexpected request can
+be refused. A key without either has no such protection.
 
 Therefore \e{never} forward the agent to a server whose administrator
 is not trusted. (Do not store private keys on such a server, type
