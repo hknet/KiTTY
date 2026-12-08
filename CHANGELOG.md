@@ -207,6 +207,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   build 26300 the Serial line and Speed lists stood taller than the Host
   Name and Port fields they replace. They are as high as those fields
   again.
+- **Notification title** (tray balloons, toasts on Windows 11): without a
+  Start-menu shortcut of KiTTY++, as for a copied kitty.exe, Windows showed
+  the bare app ID kappernet.KiTTY as their title. In registry mode kitty.exe
+  now registers the title "kapper.net KiTTY++". The uninstaller removes it.
 
 ## 0.85.1.23-beta — 2026-11-30
 

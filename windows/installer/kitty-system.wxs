@@ -270,6 +270,11 @@
         <RegistryValue Root="HKLM" Key="Software\kapper.net\KiTTY-installer" Name="smdir" Type="string" Value="" KeyPath="yes" />
         <RemoveRegistryKey Root="HKLM" Key="Software\KiTTY-0.84-port" Action="removeOnInstall" />
         <RemoveRegistryKey Root="HKLM" Key="Software\kapper.net\KiTTY-installer" Action="removeOnUninstall" />
+        <!-- the notifications' display name kitty.exe registers in registry
+             mode (kitty_startup.c kitty_aumid_register_name), for the account
+             that uninstalls. Harmless for a per-user install beside it: its
+             kitty.exe writes the key again at its next start. -->
+        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\kappernet.KiTTY" Action="removeOnUninstall" />
       </Component>
     </DirectoryRef>
 

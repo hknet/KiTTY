@@ -23,6 +23,7 @@
 // Windows-specific includes (windows.h must come first)
 #include <windows.h>
 #include "kitty_oldwin.h"   /* record what an older Windows does not have */
+#include "kitty_winkeys.h"  /* the notifications' name (AppUserModelId) */
 #include <psapi.h>
 #include <iphlpapi.h>
 
@@ -393,6 +394,30 @@ static void InitNameConfigFile( void ) {
 #endif
 
 
+/* The name Windows shows as the title of this program's notifications (the
+ * tray balloons, toasts on Windows 11). Windows takes it from the Start-menu
+ * shortcut that carries the app ID. Without one (a copied kitty.exe, a test
+ * install) it shows the bare ID "kappernet.KiTTY". The registered name covers
+ * both. Registry mode (savemode=registry) only: a portable copy leaves the
+ * registry alone. Written only when missing or different. The uninstaller
+ * removes the key. The app ID is plain ASCII (putty.c). */
+#define KITTY_AUMID_DISPLAYNAME "kapper.net KiTTY++"
+static void kitty_aumid_register_name( void ) {
+	const wchar_t *id = get_app_user_model_id() ;
+	char *key, *cur ;
+	size_t i, n = wcslen( id ) ;
+	char *aid = snewn( n + 1, char ) ;
+	for( i = 0 ; i < n ; i++ ) aid[i] = (id[i] < 0x80) ? (char)id[i] : '_' ;
+	aid[n] = '\0' ;
+	key = dupprintf( "Software\\Classes\\AppUserModelId\\%s", aid ) ;
+	cur = kitty_winkey_str_dup( HKEY_CURRENT_USER, key, "DisplayName", 0, NULL ) ;
+	if( !cur || strcmp( cur, KITTY_AUMID_DISPLAYNAME ) )
+		kitty_winkey_set_str( HKEY_CURRENT_USER, key, "DisplayName", 0, KITTY_AUMID_DISPLAYNAME ) ;
+	free( cur ) ;
+	sfree( key ) ;
+	sfree( aid ) ;
+}
+
 /* Which store kitty.exe uses: kitty.ini's savemode (registry, file, dir),
  * else the build's default - the folder store for kitty_portable.exe, the
  * registry otherwise. Never the helpers' layout guess (a Sessions\ folder
@@ -595,6 +620,9 @@ void InitWinMain( void ) {
 	// Determine how sessions are saved
 	GetSaveMode() ;
 	NETDBG_TS("after GetSaveMode");
+
+	/* the notifications' title (registry mode only, see above) */
+	if( IniFileFlag == SAVEMODE_REG ) kitty_aumid_register_name() ;
 
 	/* Window position memory (About boxes, the configuration window, Organize
 	 * sessions, ...) is registry-backed. In portable modes (anything but
