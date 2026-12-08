@@ -3154,6 +3154,35 @@ SHA-512) suit nearly all cases. For completeness, the types of RSA
 signature KiTTY++ accepts in a certificate from a CA with an RSA key
 are configurable.
 
+\S2{config-ssh-cert-dsa} \i{DSA host certificates}
+
+A DSA host certificate (\c{ssh-dss-cert-v01@openssh.com}) certifies a DSA
+host key: SHA-1, 1024 bits. The IETF certificate draft
+(\W{https://datatracker.ietf.org/doc/draft-ietf-sshm-cert/}{draft-ietf-sshm-cert},
+section 6) recommends that clients refuse this type by default. OpenSSH
+10.0 removed DSA.
+
+\q{Accept DSA host certificates (ssh-dss-cert, SHA-1)} in a CA record
+enables the type for that CA. Default: off, also for CA records stored by
+0.85.1.23 and older. With the setting off:
+
+\b kitty.exe, klink, kscp and ksftp do not offer
+\c{ssh-dss-cert-v01@openssh.com}. A server with another host key type
+uses that type. A server with only DSA is verified by its plain DSA host
+key: the stored key, or the prompt for a new host key.
+
+\b kageant's destination rules (\q{All servers of a host CA}) refuse a DSA
+host certificate.
+
+The setting does not change the host key order. DSA is below the warning
+line of \k{config-ssh-hostkey-order}: a DSA host key, certified or not,
+needs a confirmation. \c{-batch} refuses it. Move \q{DSA} above the line
+in the sessions that need it.
+
+Enable the setting only for a CA of a legacy setup whose servers still
+present DSA certificates. Disable it once those servers have other host
+keys.
+
 \S{config-ssh-kitty-scan} \q{This host's keys} and \q{Scan/Edit} (KiTTY++)
 
 The lines under the manual host keys show what the store holds for this

@@ -676,9 +676,10 @@ static void lookup_known_hosts(struct lookup *lk)
 
 /* One CA of the CA store as the readers below hand it on: its name, its
  * public key (base64), its host expression and whether its record accepts
- * certificates without names (PermitNameless). */
+ * certificates without names (PermitNameless) and DSA host certificates
+ * (PermitDSA). */
 typedef void (*ca_fn)(void *ctx, const char *name, const char *pubkey,
-                      const char *expr, bool nameless);
+                      const char *expr, bool nameless, bool dsa);
 
 /* The host expression of a record: Validity, percent-encoded, or an old
  * MatchHosts list of wildcards. NULL for none. sfree it. */
@@ -699,13 +700,14 @@ static char *ca_expr(const char *validity, const char *const *matchhosts)
 
 /* The lookup: a CA whose expression takes the host. */
 static void ca_entry(void *ctx, const char *name, const char *pubkey,
-                     const char *expr, bool nameless)
+                     const char *expr, bool nameless, bool dsa)
 {
     struct lookup *lk = (struct lookup *)ctx;
     char *src;
     strbuf *blob;
 
     (void)nameless;
+    (void)dsa;
     if (!pubkey || !base64_valid(ptrlen_from_asciz(pubkey)) || !expr ||
         !cert_expr_match_str(expr, lk->host, (unsigned)lk->port))
         return;
@@ -761,7 +763,8 @@ static void ca_enum_registry(ca_fn fn, void *ctx)
         const char **hosts = NULL;
         strbuf *name;
         DWORD nl = 0, nlsize = sizeof(nl), nltype = 0;
-        bool nameless;
+        DWORD dv = 0, dvsize = sizeof(dv), dvtype = 0;
+        bool nameless, dsa;
         if (RegEnumKeyExA(key, idx, sub, &slen, NULL, NULL, NULL, NULL) !=
             ERROR_SUCCESS)
             continue;
@@ -789,11 +792,14 @@ static void ca_enum_registry(ca_fn fn, void *ctx)
         nameless = RegQueryValueExA(ca, "PermitNameless", NULL, &nltype,
                                     (LPBYTE)&nl, &nlsize) == ERROR_SUCCESS &&
             nltype == REG_DWORD && nl != 0;
+        dsa = RegQueryValueExA(ca, "PermitDSA", NULL, &dvtype,
+                               (LPBYTE)&dv, &dvsize) == ERROR_SUCCESS &&
+            dvtype == REG_DWORD && dv != 0;
         RegCloseKey(ca);
         name = strbuf_new();
         unescape_registry_key(sub, name);
         expr = ca_expr(validity, hosts);
-        fn(ctx, name->s, pubkey, expr, nameless);
+        fn(ctx, name->s, pubkey, expr, nameless, dsa);
         sfree(expr);
         strbuf_free(name);
         sfree(pubkey);
@@ -828,7 +834,7 @@ static void ca_enum_folder(const struct kitty_ini_startup *ini, ca_fn fn,
     sfree(pattern);
     if (h != INVALID_HANDLE_VALUE) {
         do {
-            char *path, *text, *name, *pubkey, *validity, *nl, *expr;
+            char *path, *text, *name, *pubkey, *validity, *nl, *dv, *expr;
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
                 continue;
             path = dupprintf("%s\\%s", dir, fd.cFileName);
@@ -840,11 +846,13 @@ static void ca_enum_folder(const struct kitty_ini_startup *ini, ca_fn fn,
             pubkey = folder_value(text, "PublicKey");
             validity = folder_value(text, "Validity");
             nl = folder_value(text, "PermitNameless");
+            dv = folder_value(text, "PermitDSA");
             expr = ca_expr(validity, NULL);
             fn(ctx, name ? name : fd.cFileName, pubkey, expr,
-               nl && atoi(nl) != 0);
+               nl && atoi(nl) != 0, dv && atoi(dv) != 0);
             sfree(expr);
             sfree(nl);
+            sfree(dv);
             sfree(name);
             sfree(pubkey);
             sfree(validity);
@@ -1009,7 +1017,7 @@ static void ca_enum(ca_fn fn, void *ctx)
 }
 
 static void ca_list_add(void *ctx, const char *name, const char *pubkey,
-                        const char *expr, bool nameless)
+                        const char *expr, bool nameless, bool dsa)
 {
     struct kageant_ca_list *l = (struct kageant_ca_list *)ctx;
     struct kageant_ca *c;
@@ -1027,6 +1035,7 @@ static void ca_list_add(void *ctx, const char *name, const char *pubkey,
     c->pubkey = blob;
     c->expr = dupstr(expr ? expr : "");
     c->nameless = nameless;
+    c->dsa = dsa;
 }
 
 void kageant_ca_list(struct kageant_ca_list *out)
@@ -1047,13 +1056,14 @@ void kageant_ca_list_free(struct kageant_ca_list *l)
 }
 
 bool kageant_ca_by_name(const char *name, strbuf *pubkey, char **expr,
-                        bool *nameless)
+                        bool *nameless, bool *dsa)
 {
     struct kageant_ca_list l;
     bool found = false;
 
     *expr = NULL;
     *nameless = false;
+    *dsa = false;
     if (!name || !*name)
         return false;
     kageant_ca_list(&l);
@@ -1063,6 +1073,7 @@ bool kageant_ca_by_name(const char *name, strbuf *pubkey, char **expr,
         put_datapl(pubkey, ptrlen_from_strbuf(l.v[i].pubkey));
         *expr = dupstr(l.v[i].expr);
         *nameless = l.v[i].nameless;
+        *dsa = l.v[i].dsa;
         found = true;
     }
     kageant_ca_list_free(&l);

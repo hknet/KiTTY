@@ -89,6 +89,8 @@ struct kageant_ca {
     char *expr;                 /* "Valid hosts", "" for none */
     bool nameless;              /* PermitNameless: certificates without
                                  * names accepted */
+    bool dsa;                   /* PermitDSA: DSA host certificates
+                                 * accepted */
 };
 struct kageant_ca_list {
     struct kageant_ca *v;
@@ -98,6 +100,6 @@ void kageant_ca_list(struct kageant_ca_list *out);
 void kageant_ca_list_free(struct kageant_ca_list *l);
 /* kar_ca_lookup: the CA named name (as the CA store writes it, case kept). */
 bool kageant_ca_by_name(const char *name, strbuf *pubkey, char **expr,
-                        bool *nameless);
+                        bool *nameless, bool *dsa);
 
 #endif /* KITTY_KAGEANT_DEST_H */

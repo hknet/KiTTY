@@ -863,6 +863,7 @@ static bool ssh_key_check_cert_wrapper(
     opts.permit_rsa_sha256 = true;
     opts.permit_rsa_sha512 = true;
     opts.permit_nameless = false;   /* KiTTY */
+    opts.permit_dsa = true;         /* KiTTY: permissive, as the RSA types */
 
     while (optstr.len) {
         ptrlen word = ptrlen_get_word(&optstr, ",");
@@ -882,6 +883,8 @@ static bool ssh_key_check_cert_wrapper(
             opts.permit_rsa_sha512 = ptrlen_eq_string(value, "true");
         if (ptrlen_eq_string(key, "permit_nameless"))     /* KiTTY */
             opts.permit_nameless = ptrlen_eq_string(value, "true");
+        if (ptrlen_eq_string(key, "permit_dsa"))          /* KiTTY */
+            opts.permit_dsa = ptrlen_eq_string(value, "true");
     }
 
     return ssh_key_check_cert(key, host, principal, time, &opts, error);

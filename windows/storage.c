@@ -2105,6 +2105,7 @@ host_ca *host_ca_load(const char *name)
         s = ksf_list_get(items, "PermitRSASHA256"); if (s) hca->opts.permit_rsa_sha256 = atoi(s);
         s = ksf_list_get(items, "PermitRSASHA512"); if (s) hca->opts.permit_rsa_sha512 = atoi(s);
         s = ksf_list_get(items, "PermitNameless"); if (s) hca->opts.permit_nameless = atoi(s);
+        s = ksf_list_get(items, "PermitDSA"); if (s) hca->opts.permit_dsa = atoi(s);
         ksf_list_free(items);
     } else {
         if (get_reg_dword(rkey, "PermitRSASHA1", &val))
@@ -2116,6 +2117,9 @@ host_ca *host_ca_load(const char *name)
         /* KiTTY: certificates without names (absent = refused) */
         if (get_reg_dword(rkey, "PermitNameless", &val))
             hca->opts.permit_nameless = val;
+        /* KiTTY: DSA host certificates (absent = refused) */
+        if (get_reg_dword(rkey, "PermitDSA", &val))
+            hca->opts.permit_dsa = val;
 
         close_regkey(rkey);
     }
@@ -2146,6 +2150,7 @@ char *host_ca_save(host_ca *hca)
         sprintf(tmp, "%u", (unsigned)hca->opts.permit_rsa_sha256); ksf_list_set(&items, "PermitRSASHA256", tmp);
         sprintf(tmp, "%u", (unsigned)hca->opts.permit_rsa_sha512); ksf_list_set(&items, "PermitRSASHA512", tmp);
         sprintf(tmp, "%u", (unsigned)hca->opts.permit_nameless); ksf_list_set(&items, "PermitNameless", tmp);
+        sprintf(tmp, "%u", (unsigned)hca->opts.permit_dsa); ksf_list_set(&items, "PermitDSA", tmp);
         ksf_save(path, items);
         ksf_list_free(items);
         sfree(dir); sfree(path);
@@ -2177,6 +2182,7 @@ char *host_ca_save(host_ca *hca)
     put_reg_dword(rkey, "PermitRSASHA256", hca->opts.permit_rsa_sha256);
     put_reg_dword(rkey, "PermitRSASHA512", hca->opts.permit_rsa_sha512);
     put_reg_dword(rkey, "PermitNameless", hca->opts.permit_nameless);   /* KiTTY */
+    put_reg_dword(rkey, "PermitDSA", hca->opts.permit_dsa);             /* KiTTY */
 
     close_regkey(rkey);
     return NULL;

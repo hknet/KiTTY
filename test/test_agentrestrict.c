@@ -1265,21 +1265,44 @@ static void test_patterns(strbuf *user, strbuf *web01, strbuf *web02,
     fake_name = NULL;
 }
 
+/* DSA host certificates: the CA "ca3" (Ed25519) and a DSA host key's
+ * certificate for web07.example.com, both made by OpenSSH 7.4p1 */
+static const char *const B64_CA3 =
+    "AAAAC3NzaC1lZDI1NTE5AAAAIJ16jxvNH2sQvrzM7YPxY6u17ggbWRfi2Y+PUxuIevMY";
+static const char *const B64_CERT_DSA =
+    "AAAAHHNzaC1kc3MtY2VydC12MDFAb3BlbnNzaC5jb20AAAAgO3NdRdcWrC+ly4e+x5q2"
+    "Mm4P1PkinxdhWJtBq7WA5JEAAACBAMwKx7ZB1QCcIcKa8bh6RwAl/o+OASqtfEGaAPzY"
+    "lpiz7omyc/nSHZcg2DwIxQox+KoRYHPRXnKm2IA/8oh49Jl8r9ae/6DA0FdyRfMxe57O"
+    "D6F48XHtZJu3U7zmpiRPsYi76W5Zr4ZGGibR+02t7DxCoDInXUKmv56NmlQypFcrAAAA"
+    "FQDUh+dmEslre43PtM8ZyL8JdaXdsQAAAIEAhz6AeaHlBDE8oPZ4HB4CyGkkgCMZoH4H"
+    "9WXLQWlhfRhwcDK7rLKYbq8wqrANl+1dtwjUn31tLH2qeM7hrF+h8+sPcDV3ys6Fr1t3"
+    "+VfVRWq4oOSg1XI85Bx6t4ym1COouxwJoir4AnA4fe8IOqBWQSTfzA23uWJO8lNic7uv"
+    "CeEAAACAc6zp1xDJ57ERL3MCaMDe7CbLSwiV1wJcpUVlASBjHuBgZqnmv61rL+4NBJSJ"
+    "fn1vBT41YGo3DpTZt5+YwevNXuDRDZ3g3j8UgSqMVlmPUyMdoLU6b+yCJh3De41Oaz0z"
+    "3ks2VN8VwoYj4MKEPjpEXnNwCWeQ2TZytWK1gNlRyC8AAAAAAAAAAAAAAAIAAAAFd2Vi"
+    "MDcAAAAVAAAAEXdlYjA3LmV4YW1wbGUuY29tAAAAAAAAAAD//////////wAAAAAAAAAA"
+    "AAAAAAAAADMAAAALc3NoLWVkMjU1MTkAAAAgnXqPG80faxC+vMztg/Fjq7XuCBtZF+LZ"
+    "j49TG4h68xgAAABTAAAAC3NzaC1lZDI1NTE5AAAAQKHyYLrRFyNyjbKk5n/t+EvOcwcV"
+    "6aLdsSyymto87uxBuAT2HG8pshPlCqAwKNzEJ9kro0OzZy1/evYNEjEt9go=";
+
 /* kar_ca_lookup for the tests: one CA, "qa-ca", with the key, expression
  * and exception set below; fake_ca_none: the store holds no CA */
 static strbuf *fake_ca_key;
 static const char *fake_ca_expr = "*.example.com";
 static bool fake_ca_nameless = false, fake_ca_none = false;
+static bool fake_ca_dsa = false;
 static bool fake_ca_lookup(const char *name, strbuf *pubkey, char **expr,
-                           bool *nameless)
+                           bool *nameless, bool *dsa)
 {
     *expr = NULL;
     *nameless = false;
+    *dsa = false;
     if (fake_ca_none || strcmp(name, "qa-ca"))
         return false;
     put_datapl(pubkey, ptrlen_from_strbuf(fake_ca_key));
     *expr = dupstr(fake_ca_expr);
     *nameless = fake_ca_nameless;
+    *dsa = fake_ca_dsa;
     return true;
 }
 
@@ -1496,6 +1519,27 @@ static void test_ca_ports(strbuf *user, strbuf *ca2, strbuf *named)
     }
     fake_ca_expr = "*.example.com";
     kar_ca_lookup = NULL;
+}
+
+/* DSA host certificates (ssh-dss-cert) under "All servers of a host CA":
+ * only when the CA's record accepts them (PermitDSA) */
+static void test_ca_dsa(strbuf *ca3, strbuf *dsacert)
+{
+    kar_rules *r = one_rule("qa-ca", KAR_MATCH_CA_STORE, NULL, false);
+
+    kar_ca_lookup = fake_ca_lookup;
+    fake_ca_key = ca3;
+    fake_ca_expr = "*.example.com";
+    fake_ca_nameless = false;
+    fake_ca_none = false;
+    fake_ca_dsa = false;
+    expect("CA store: a DSA host certificate, the CA without PermitDSA",
+           permitted_on(r, dsacert, false), false);
+    fake_ca_dsa = true;
+    expect("CA store: a DSA host certificate, the CA with PermitDSA",
+           permitted_on(r, dsacert, false), true);
+    fake_ca_dsa = false;
+    kar_rules_free(r);
 }
 
 /* "All servers of a host CA", and certificates without names */
@@ -2342,7 +2386,7 @@ static void test_cert_fp(strbuf *web02, strbuf *cert)
 int main(void)
 {
     strbuf *user, *web01, *web02, *jump01, *ca, *cert;
-    strbuf *ca2, *web04, *noname, *named;
+    strbuf *ca2, *web04, *noname, *named, *ca3, *dsacert;
 
     /* unbuffered: an abort still shows how far the run got */
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -2356,6 +2400,8 @@ int main(void)
     web04 = blob(B64_WEB04);
     noname = blob(B64_CERT_NONAME);
     named = blob(B64_CERT_NAMED);
+    ca3 = blob(B64_CA3);
+    dsacert = blob(B64_CERT_DSA);
 
     expect("fixture keys decode",
            kar_blob_valid(ptrlen_from_strbuf(user)) &&
@@ -2367,7 +2413,9 @@ int main(void)
            kar_blob_valid(ptrlen_from_strbuf(ca2)) &&
            kar_blob_valid(ptrlen_from_strbuf(web04)) &&
            kar_blob_valid(ptrlen_from_strbuf(noname)) &&
-           kar_blob_valid(ptrlen_from_strbuf(named)), true);
+           kar_blob_valid(ptrlen_from_strbuf(named)) &&
+           kar_blob_valid(ptrlen_from_strbuf(ca3)) &&
+           kar_blob_valid(ptrlen_from_strbuf(dsacert)), true);
 
     printf("parser\n");
     test_parser(web01, jump01);
@@ -2386,6 +2434,8 @@ int main(void)
     test_pattern_limit();
     printf("CA store destinations, certificates without names\n");
     test_ca_store(user, ca, ca2, web04, noname, named);
+    printf("CA store destinations, DSA host certificates\n");
+    test_ca_dsa(ca3, dsacert);
     printf("CA destinations and the client's port\n");
     test_ca_ports(user, ca2, named);
     printf("known_hosts on opt-in, rule origins\n");
@@ -2404,6 +2454,8 @@ int main(void)
     strbuf_free(web04);
     strbuf_free(noname);
     strbuf_free(named);
+    strbuf_free(ca3);
+    strbuf_free(dsacert);
     strbuf_free(user);
     strbuf_free(web01);
     strbuf_free(web02);

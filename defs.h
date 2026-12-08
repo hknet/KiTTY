@@ -286,6 +286,10 @@ struct ca_options {
      * (OpenSSH 10.3); true accepts one from this CA for every host its
      * expression admits */
     bool permit_nameless;
+    /* KiTTY: a host certificate of a DSA host key (ssh-dss-cert: SHA-1,
+     * 1024 bits), disallowed by default as draft-ietf-sshm-cert section 6
+     * recommends. true accepts one from this CA. */
+    bool permit_dsa;
 };
 
 #endif /* PUTTY_DEFS_H */

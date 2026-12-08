@@ -510,7 +510,7 @@ void kar_entry_parse(char *entry, kar_entry_tokens *t)
 
 size_t (*kar_hostkey_names)(ptrlen hostkey, char ***names, bool **kh) = NULL;
 bool (*kar_ca_lookup)(const char *name, strbuf *pubkey, char **expr,
-                      bool *nameless) = NULL;
+                      bool *nameless, bool *dsa) = NULL;
 
 void kar_names_free(char **names, size_t n)
 {
@@ -788,7 +788,7 @@ static bool hop_matches_ca_store(const kar_hop *h, kar_boundkey *k)
 {
     strbuf *pub;
     char *expr = NULL;
-    bool nameless = false, ok = false, m;
+    bool nameless = false, dsa = false, ok = false, m;
     key_components *kc;
     size_t nnames = 0;
     ca_options opts;
@@ -796,7 +796,7 @@ static bool hop_matches_ca_store(const kar_hop *h, kar_boundkey *k)
     if (!k->ca || !k->key || !h->host || !kar_ca_lookup)
         return false;
     pub = strbuf_new();
-    if (!kar_ca_lookup(h->host, pub, &expr, &nameless) || !expr ||
+    if (!kar_ca_lookup(h->host, pub, &expr, &nameless, &dsa) || !expr ||
         !ptrlen_eq_ptrlen(ptrlen_from_strbuf(pub),
                           ptrlen_from_strbuf(k->ca))) {
         strbuf_free(pub);
@@ -810,6 +810,7 @@ static bool hop_matches_ca_store(const kar_hop *h, kar_boundkey *k)
     opts.permit_rsa_sha256 = true;
     opts.permit_rsa_sha512 = true;
     opts.permit_nameless = nameless;
+    opts.permit_dsa = dsa;
     kc = ssh_key_components(k->key);
     for (size_t i = 0; kc && i < kc->ncomponents && !ok; i++) {
         const key_component *c = &kc->components[i];
@@ -903,6 +904,7 @@ static bool hop_matches_keys(const kar_hop *h, const kar_boundkey *k)
             opts.permit_rsa_sha256 = true;
             opts.permit_rsa_sha512 = true;
             opts.permit_nameless = false;
+            opts.permit_dsa = false;   /* no CA record: ssh-dss-cert refused */
             /* the host's name without a port the rule editor kept */
             ok = ssh_key_check_cert(
                 k->key, true, kar_host_name_part(h->host),
@@ -1735,9 +1737,10 @@ char *kar_ca_dest_text(const char *name, bool ignore_port)
 {
     strbuf *pub = strbuf_new();
     char *expr = NULL, *out;
-    bool nameless = false;
+    bool nameless = false, dsa = false;
 
-    if (name && kar_ca_lookup && kar_ca_lookup(name, pub, &expr, &nameless) &&
+    if (name && kar_ca_lookup &&
+        kar_ca_lookup(name, pub, &expr, &nameless, &dsa) &&
         expr)
         /* the suffix only where the flag acts: a Valid hosts with a port
          * condition */

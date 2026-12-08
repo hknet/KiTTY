@@ -4759,6 +4759,11 @@
 #define KT_CA_NAMELESS_CHECKBOX                      "Accept certificates without names (any host in Valid hosts)"
 #define KT_CA_NAMELESS_WARNING                       "Not recommended: a stolen certificate without names lets one server " \
         "pose as any host."
+/* ssh/ca-config.c: a CA record's exception for DSA host certificates, off
+ * by default. crypto/openssh-certs.c: the refusal without it */
+#define KT_CA_DSA_CHECKBOX                           "Accept DSA host certificates (ssh-dss-cert, SHA-1)"
+#define KT_CERT_DSA_REFUSED                          "DSA host certificate refused: \"Accept DSA host certificates\" is " \
+        "off for this CA"
 /* windows/dialog.c: the host key box - an unknown key, a changed key, a
  * certificate no trusted authority signed, the changes of
  * updatehostkeys=ask. The detail field is label TAB value. */

@@ -35,6 +35,7 @@ struct ca_state {
     dlgcontrol *ca_validity_edit;
     dlgcontrol *rsa_type_checkboxes[NRSATYPES];
     dlgcontrol *nameless_checkbox;     /* KiTTY: certificates without names */
+    dlgcontrol *dsa_checkbox;          /* KiTTY: DSA host certificates */
     char *name, *pubkey, *validity;
     tree234 *ca_names;                 /* stores plain 'char *' */
     ca_options opts;
@@ -204,6 +205,7 @@ static void ca_load_selected_record(struct ca_state *st, dlgparam *dp)
     for (size_t i = 0; i < NRSATYPES; i++)
         dlg_refresh(st->rsa_type_checkboxes[i], dp);
     dlg_refresh(st->nameless_checkbox, dp);
+    dlg_refresh(st->dsa_checkbox, dp);
     ca_refresh_pubkey_info(st, dp);
 }
 
@@ -560,6 +562,13 @@ void setup_ca_config_box_at(struct controlbox *b, const char *path,
     c->context2 = I(offsetof(ca_options, permit_nameless));
     st->nameless_checkbox = c;
     ctrl_text(s, KT_CA_NAMELESS_WARNING, HELPCTX(ssh_cert_valid_expr));
+    /* KiTTY: DSA host certificates (ssh-dss-cert), off by default
+     * (draft-ietf-sshm-cert, section 6), for an old setup that needs them */
+    c = ctrl_checkbox(s, KT_CA_DSA_CHECKBOX, NO_SHORTCUT,
+                      HELPCTX(ssh_cert_dsa), ca_rsa_type_handler,
+                      P(st));
+    c->context2 = I(offsetof(ca_options, permit_dsa));
+    st->dsa_checkbox = c;
 #undef CASC
 }
 

@@ -1199,6 +1199,12 @@ static bool opensshcert_check_cert(
      * stolen one lets a server pose as any host. Only a CA whose record
      * allows it (permit_nameless) gets the old meaning.
      */
+    /* KiTTY: a DSA host key's certificate (ssh-dss-cert) only from a CA
+     * whose record accepts it (draft-ietf-sshm-cert, section 6) */
+    if (host && key->vt == &opensshcert_ssh_dsa && !opts->permit_dsa) {
+        put_fmt(error, "%s", KT_CERT_DSA_REFUSED);
+        goto out;
+    }
     if (ck->valid_principals->len == 0 && host && !opts->permit_nameless) {
         put_fmt(error, "%s", KT_CERT_NO_HOST_NAMES_REFUSED);
         goto out;

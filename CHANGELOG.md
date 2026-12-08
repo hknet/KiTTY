@@ -186,6 +186,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   KiTTY++ 0.85.1.23 and older then report a wrong master password for that
   store and change nothing in it. `.ktx` exports made before keep the old
   cost: export again to raise it.
+- **DSA host certificates refused by default**: kitty.exe, klink, kscp,
+  ksftp and kageant's destination rules accept a DSA host certificate
+  (`ssh-dss-cert-v01@openssh.com`, SHA-1, 1024 bits) only from a CA record
+  with **Accept DSA host certificates (ssh-dss-cert, SHA-1)** enabled
+  (draft-ietf-sshm-cert, section 6). Default: off, also for existing CA
+  records. With the setting off, the clients do not offer the type. A
+  server with a plain DSA host key is verified by that key.
 
 ### Fixed
 

@@ -804,6 +804,15 @@ static void ssh2_write_kexinit_lists(
         }
 
         if (accept_certs) {
+            /* KiTTY: ssh-dss-cert only when a CA for this host accepts
+             * it. Otherwise the server falls back to a plain host key. */
+            bool kitty_dsa_certs = false;
+            {
+                host_ca *dh;
+                for (int ci = 0; (dh = index234(host_cas, ci)) != NULL; ci++)
+                    if (dh->opts.permit_dsa)
+                        kitty_dsa_certs = true;
+            }
             /* Add all the certificate algorithms first, in preference order */
             warn = false;
             for (i = 0; i < n_preferred_hk; i++) {
@@ -816,6 +825,8 @@ static void ssh2_write_kexinit_lists(
                         continue;
                     if (a->id != preferred_hk[i])
                         continue;
+                    if (a->alg == &opensshcert_ssh_dsa && !kitty_dsa_certs)
+                        continue;      /* KiTTY: see above */
                     if (kitty_scan_only &&
                         strcmp(a->alg->cache_id, kitty_scan_only))
                         continue;      /* KiTTY: klink -scan -t, one type */

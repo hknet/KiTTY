@@ -227,11 +227,12 @@ void kar_names_free(char **names, size_t n);
 
 /* The CA of the KiTTY++ CA store named name, for KAR_MATCH_CA_STORE: its
  * public key blob (put into pubkey), its "Valid hosts" expression (*expr, a
- * new string) and whether its record accepts certificates without names.
+ * new string), whether its record accepts certificates without names and
+ * whether it accepts DSA host certificates (PermitDSA).
  * false when the store has no CA of that name. NULL (kageant sets it) = no
  * CA store, so such a rule matches nothing. */
 extern bool (*kar_ca_lookup)(const char *name, strbuf *pubkey, char **expr,
-                             bool *nameless);
+                             bool *nameless, bool *dsa);
 
 /*
  * The constraint's data as ssh-add -h sends it, after the extension name:

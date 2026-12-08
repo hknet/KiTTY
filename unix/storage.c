@@ -674,6 +674,8 @@ host_ca *host_ca_load(const char *name)
             hca->opts.permit_rsa_sha512 = atoi(value);
         } else if (!strcmp(line, "PermitNameless")) {      /* KiTTY */
             hca->opts.permit_nameless = atoi(value);
+        } else if (!strcmp(line, "PermitDSA")) {           /* KiTTY */
+            hca->opts.permit_dsa = atoi(value);
         }
 
         sfree(line);
@@ -736,6 +738,7 @@ char *host_ca_save(host_ca *hca)
     fprintf(fp, "PermitRSASHA256=%d\n", (int)hca->opts.permit_rsa_sha256);
     fprintf(fp, "PermitRSASHA512=%d\n", (int)hca->opts.permit_rsa_sha512);
     fprintf(fp, "PermitNameless=%d\n", (int)hca->opts.permit_nameless);
+    fprintf(fp, "PermitDSA=%d\n", (int)hca->opts.permit_dsa);
 
     bool bad = ferror(fp);
     if (fclose(fp) < 0)

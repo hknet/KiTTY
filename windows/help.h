@@ -263,6 +263,7 @@ typedef const char *HelpCtx;
 #define WINHELP_CTX_ssh_kex_cert "config-ssh-kex-cert"
 #define WINHELP_CTX_ssh_cert_valid_expr "config-ssh-cert-valid-expr"
 #define WINHELP_CTX_ssh_cert_rsa_hash "config-ssh-cert-rsa-hash"
+#define WINHELP_CTX_ssh_cert_dsa "config-ssh-cert-dsa"   /* KiTTY */
 #define WINHELP_CTX_ssh_auth_bypass "config-ssh-noauth"
 #define WINHELP_CTX_ssh_no_trivial_userauth "config-ssh-notrivialauth"
 #define WINHELP_CTX_ssh_auth_banner "config-ssh-banner"
