@@ -2613,16 +2613,41 @@ static void move_windows(HWND hwnd, int base_id, int num_ids, LONG dy)
 }
 
 /*
+ * KiTTY: the closed field of a combo box as tall as `want' (the edit box it
+ * overlays). A combo box ignores the height it is created with and sizes its
+ * closed field from the font, so over an edit box it would stand taller than
+ * the edit it replaces. CB_SETITEMHEIGHT with index -1 sets the height of
+ * that field. The combo adds its own edges to it, so the item height is
+ * moved by the difference measured on the window, then measured once more.
+ */
+static void kitty_overlay_fit(HWND b, int want)
+{
+    for (int tries = 0; tries < 2; tries++) {
+        RECT rb;
+        LRESULT ih;
+        int have;
+        if (!GetWindowRect(b, &rb))
+            break;
+        have = (int)(rb.bottom - rb.top);
+        if (have == want)
+            break;
+        ih = SendMessage(b, CB_GETITEMHEIGHT, (WPARAM)-1, 0);
+        if (ih == CB_ERR || ih + (want - have) < 1)
+            break;
+        SendMessage(b, CB_SETITEMHEIGHT, (WPARAM)-1,
+                    (LPARAM)(ih + (want - have)));
+    }
+}
+
+/*
  * KiTTY: put an overlay (same_place_as, dialog.h) onto the control it
  * overlays, window by window, then hide it. Its handler shows it.
  *
- * A combo box ignores the height it is created with and sizes its closed
- * field from the font, so over an edit box it would stand taller than the
- * edit it replaces. CB_SETITEMHEIGHT with index -1 sets the height of that
- * field. The combo adds its own edges to it, so the item height is moved by
- * the difference measured on the window, then measured once more. The
- * window's own height (the size handed to SetWindowPos) is the height of
- * the opened list. It is kept.
+ * The window's own height (the size handed to SetWindowPos) is the height
+ * of the opened list. It is kept. SetWindowPos with a size sets the field
+ * back to its height from the font, so the field height comes after it.
+ * The box sets it back once more while it is built, so dlg_ctrl_show fits
+ * it again each time the overlay is shown.
  */
 static void kitty_overlay_place(HWND parent, struct winctrl *mine,
                                 struct winctrl *partner)
@@ -2642,20 +2667,6 @@ static void kitty_overlay_place(HWND parent, struct winctrl *mine,
             if (GetClassNameA(b, cls, sizeof(cls)) &&
                 !stricmp(cls, "COMBOBOX")) {
                 int want = (int)(ra.bottom - ra.top), listh;
-                for (int tries = 0; tries < 2; tries++) {
-                    LRESULT ih;
-                    int have;
-                    if (!GetWindowRect(b, &rb))
-                        break;
-                    have = (int)(rb.bottom - rb.top);
-                    if (have == want)
-                        break;
-                    ih = SendMessage(b, CB_GETITEMHEIGHT, (WPARAM)-1, 0);
-                    if (ih == CB_ERR || ih + (want - have) < 1)
-                        break;
-                    SendMessage(b, CB_SETITEMHEIGHT, (WPARAM)-1,
-                                (LPARAM)(ih + (want - have)));
-                }
                 if (SendMessage(b, CB_GETDROPPEDCONTROLRECT, 0,
                                 (LPARAM)&rb))
                     listh = (int)(rb.bottom - rb.top);
@@ -2664,6 +2675,7 @@ static void kitty_overlay_place(HWND parent, struct winctrl *mine,
                 SetWindowPos(b, NULL, ra.left, ra.top,
                              ra.right - ra.left, listh,
                              SWP_NOACTIVATE | SWP_NOZORDER);
+                kitty_overlay_fit(b, want);
             } else {
                 SetWindowPos(b, NULL, ra.left, ra.top,
                              ra.right - ra.left, ra.bottom - ra.top,
@@ -3799,6 +3811,19 @@ void dlg_ctrl_show(dlgcontrol *ctrl, dlgparam *dp, bool shown)
         /* the window's own style bit: IsWindowVisible() also reads the
          * parents, which are not visible yet while the box is being built */
         vis = (GetWindowLongPtr(h, GWL_STYLE) & WS_VISIBLE) != 0;
+        /* an overlay's combo box: its field as tall as the edit box under
+         * it again (kitty_overlay_place) */
+        if (shown && ctrl->same_place_as) {
+            struct winctrl *pc = dlg_findbyctrl(dp, ctrl->same_place_as);
+            HWND a = (pc && k < pc->num_ids) ?
+                kitty_cfg_item(dp->hwnd, pc->base_id + k) : NULL;
+            RECT ra;
+            char cls[32];
+            if (a && GetWindowRect(a, &ra) &&
+                GetClassNameA(h, cls, sizeof(cls)) &&
+                !stricmp(cls, "COMBOBOX"))
+                kitty_overlay_fit(h, (int)(ra.bottom - ra.top));
+        }
         if (vis != shown)
             ShowWindow(h, shown ? SW_SHOWNA : SW_HIDE);
     }

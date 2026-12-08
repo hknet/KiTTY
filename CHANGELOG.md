@@ -203,6 +203,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Trusted Agents** (Application > Security): Remove... with several
   entries selected removed nothing ("Select an entry first."). It now
   removes every selected entry, with one Windows prompt.
+- **Session panel with Serial selected** (since 0.85.1.21): on Windows 11
+  build 26300 the Serial line and Speed lists stood taller than the Host
+  Name and Port fields they replace. They are as high as those fields
+  again.
 
 ## 0.85.1.23-beta — 2026-11-30
 
