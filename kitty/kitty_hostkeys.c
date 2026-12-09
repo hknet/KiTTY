@@ -384,7 +384,62 @@ static void hk00_store(const char *host, int port, const char *keytype, int n,
     kitty_hostkey_slot_write(host, port, keytype, n, key);
 }
 
+/* A pin's text (the after-the-last-space part of a fingerprint, as
+ * ssh/common.c compares it) against the stored keys of the type. */
+static bool hk00_pin_matches_stored(const char *pin, const char *host,
+                                    int port, const char *keytype)
+{
+    static const FingerprintType fptypes[] = {
+        SSH_FPTYPE_SHA256, SSH_FPTYPE_MD5,
+    };
+    int count = kitty_hostkey_slot_count(host, port, keytype);
+    bool found = false;
+    for (int n = 1; n <= count && !found; n++) {
+        char *text = kitty_hostkey_slot_read(host, port, keytype, n, "");
+        strbuf *blob = text ? kitty_hostkey_blob_from_text(keytype, text) : NULL;
+        for (size_t f = 0; blob && f < lenof(fptypes) && !found; f++) {
+            char *fp = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob), fptypes[f]);
+            const char *hash = strrchr(fp, ' ');
+            hash = hash ? hash + 1 : fp;
+            found = !strcmp(hash, pin);
+            sfree(fp);
+        }
+        if (blob) strbuf_free(blob);
+        sfree(text);
+    }
+    return found;
+}
+
+/* The session's manual host keys (CONF_ssh_manual_hostkeys) hold a key of
+ * this type: a full key whose blob carries the type, or a fingerprint of a
+ * stored key of the type for host and port. */
+static bool hk00_pinned(Conf *conf, const char *host, int port,
+                        const char *keytype)
+{
+    const char *pin;
+    for (int i = 0;
+         (pin = conf_get_str_nthstrkey(conf, CONF_ssh_manual_hostkeys, i)) != NULL;
+         i++) {
+        bool fingerprint = strstartswith(pin, "SHA256:") ||
+                           (strlen(pin) == 16*3 - 1 && pin[2] == ':');
+        if (!fingerprint) {
+            strbuf *blob = base64_decode_sb(ptrlen_from_asciz(pin));
+            BinarySource src[1];
+            BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(blob));
+            ptrlen name = get_string(src);
+            const ssh_keyalg *alg = get_err(src) ? NULL : find_pubkey_alg_len(name);
+            bool same = alg && alg->cache_id && !strcmp(alg->cache_id, keytype);
+            strbuf_free(blob);
+            if (same)
+                return true;
+        } else if (hk00_pin_matches_stored(pin, host, port, keytype)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const struct kitty_hk00_store kitty_hostkeys_hk00_store = {
     hk00_readonly, hk00_count, hk00_text, hk00_fingerprint, hk00_first_seen,
-    hk00_last_written, hk00_store, kitty_hostkey_delete_nth,
+    hk00_last_written, hk00_store, kitty_hostkey_delete_nth, hk00_pinned,
 };

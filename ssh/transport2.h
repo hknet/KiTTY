@@ -243,6 +243,21 @@ struct ssh2_transport_state {
     bool guessok;
     bool ignorepkt;
     struct kexinit_algorithm_list kexlists[NKEXLIST];
+    /* KiTTY: weakcrypto=refuse - the below-line entries left out of the
+     * last KEXINIT, comma-separated (cause of a "Couldn't agree") */
+    strbuf *kitty_refuse_dropped;
+    /* KiTTY: host key migration from stored keys of weak types
+     * (kitty/kitty_hkverify.h).
+     * kitty_verify_alg: a normal connection - the stored type the server
+     * lists, the candidate for the question. A migration connection:
+     * the stored type the first key exchange used. kitty_verify_newalg: the
+     * type the rekey after the login stores. kitty_verify_state:
+     * KHKV_ST_*. kitty_verify_handle: an open question
+     * (kitty_hkverify_ui). */
+    const ssh_keyalg *kitty_verify_alg;
+    const ssh_keyalg *kitty_verify_newalg;
+    int kitty_verify_state;
+    void *kitty_verify_handle;
 #ifndef NO_GSSAPI
     Ssh_gss_buf gss_buf;
     Ssh_gss_buf gss_rcvtok, gss_sndtok;
@@ -281,6 +296,24 @@ struct ssh2_transport_state {
 
     PacketProtocolLayer ppl;
 };
+
+/* KiTTY: kitty_verify_state. NONE: no verification. FIRST: a verification
+ * connection, first key exchange with the stored types only. XCERT: the
+ * stored key matched, the rekey after the login due or running. RESTART:
+ * kitty.exe restarts the session, this connection waits for its end. */
+enum { KHKV_ST_NONE = 0, KHKV_ST_FIRST, KHKV_ST_XCERT, KHKV_ST_RESTART };
+/* KiTTY: the verification's question answered (ssh/transport2.c) */
+void ssh2_transport_kitty_verify_answer(void *vctx, int answer);
+/* KiTTY: the migration connection's rekey after the login done, the
+ * new key stored (or not: readonly=yes) */
+void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
+                                        bool stored);
+/* KiTTY: host key migration (ssh/transport2.c). A key type with no
+ * algorithm above the warning line. Stored keys all of such types. Their
+ * fingerprints, one per line (caller frees). */
+bool kitty_hktype_weak(Conf *conf, const char *cache_id);
+bool kitty_hkmig_all_weak(Conf *conf, const char *host, int port);
+char *kitty_hkmig_stored_list(const char *host, int port);
 
 /* Helpers shared between transport and kex */
 PktIn *ssh2_transport_pop(struct ssh2_transport_state *s);

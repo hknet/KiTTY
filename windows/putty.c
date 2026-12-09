@@ -171,10 +171,12 @@ extern Filename *dialog_box_demo_screenshot_filename;
 static strbuf *demo_terminal_data = NULL;
 static Filename *terminal_demo_screenshot_filename;
 
+/* KiTTY: TOOLTYPE_GUI - read by -migrate-hostkey only (cmdline.c) */
 const unsigned cmdline_tooltype =
     TOOLTYPE_HOST_ARG |
     TOOLTYPE_PORT_ARG |
-    TOOLTYPE_NO_VERBOSE_OPTION;
+    TOOLTYPE_NO_VERBOSE_OPTION |
+    TOOLTYPE_GUI;
 
 #ifdef MOD_NETDEBUG
 #define NETDBG_TS(m) kitty_netdbg_ts(m)

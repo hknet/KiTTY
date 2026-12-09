@@ -16,9 +16,44 @@
 #include "kitty/kitty_text.h"      /* KiTTY: KT_STORE_RO_NOT_SAVED */
 #include "kitty/kitty_winevent.h"  /* KiTTY: host keys in the Windows Event Log */
 #include "kitty/kitty_hostkeys00.h" /* KiTTY: the host key update */
+#include "kitty/kitty_hkverify.h"  /* KiTTY: stored key verification */
 /* KiTTY: ssh/common.c, verify_ssh_host_key's text for a nameless
  * certificate of a trusted CA (the CA's name, NULL otherwise) */
 extern char *kitty_cert_nameless_ca;
+
+/*
+ * KiTTY: host key migration, the "Migrate host key" question
+ * (kitty/kitty_hkverify.h): SPR_OK for Yes, SPR_USER_ABORT for No or no
+ * one to answer (no UI, hidden window, -batch), SPR_INCOMPLETE while the
+ * answer is pending (ssh2_transport_kitty_verify_answer delivers it).
+ */
+static SeatPromptResult kitty_verify_ask(struct ssh2_transport_state *s)
+{
+    struct kitty_hkverify_question q;
+    char *newfp, *stored;
+    void *handle = NULL;
+    int ans;
+
+    if (!kitty_hkverify_ui || !kitty_hkverify_ui->ask)
+        return SPR_USER_ABORT;
+    newfp = ssh2_fingerprint(s->hkey, SSH_FPTYPE_DEFAULT);
+    stored = kitty_hkmig_stored_list(s->savedhost, s->savedport);
+    q.host = s->savedhost;
+    q.port = s->savedport;
+    q.newtype = ssh_key_alg(s->hkey)->ssh_id;
+    q.newfp = newfp;
+    q.stored = stored;
+    ans = kitty_hkverify_ui->ask(s->ppl.seat, &q,
+                                 ssh2_transport_kitty_verify_answer, s,
+                                 &handle);
+    sfree(newfp);
+    sfree(stored);
+    if (ans == KHKV_ANS_PENDING) {
+        s->kitty_verify_handle = handle;
+        return SPR_INCOMPLETE;
+    }
+    return ans == KHKV_ANS_YES ? SPR_OK : SPR_USER_ABORT;
+}
 
 /*
  * Another copy of the symbol defined in mpunsafe.c. See the comment
@@ -999,6 +1034,59 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 }
             }
 
+            /*
+             * KiTTY: host key migration (kitty/kitty_hkverify.h).
+             * A migration connection: the server signed with a stored
+             * type. Equal to the stored key, or the connection ends: no
+             * replace offer, nothing stored, nothing removed.
+             */
+            if (s->kitty_verify_state == KHKV_ST_FIRST) {
+                if (!ssh_key_alg(s->hkey)->is_certificate &&
+                    check_stored_host_key(s->savedhost, s->savedport,
+                                          ssh_key_cache_id(s->hkey),
+                                          s->keystr) == 0) {
+                    ssh2_free_all_fingerprints(fingerprints);
+                    s->kitty_verify_state = KHKV_ST_XCERT;
+                    goto host_key_ok;
+                }
+                ppl_logevent("Host key presented: %s",
+                             fingerprints[fptype_default]);
+                ssh2_free_all_fingerprints(fingerprints);
+                *aborted = true;
+                ssh_sw_abort(s->ppl.ssh, KT_HKMIG_FAIL,
+                             ssh_key_alg(s->hkey)->ssh_id);
+                return;
+            }
+            /*
+             * A normal connection: the key is new, the store holds only
+             * keys of weak types, the server lists one of them. kitty.exe:
+             * the "Migrate host key" message box, Yes restarts the session
+             * as a migration connection. The console tools: the notice of
+             * -migrate-hostkey. No: the host key question below.
+             */
+            if (s->kitty_verify_alg &&
+                !ssh_key_alg(s->hkey)->is_certificate &&
+                check_stored_host_key(s->savedhost, s->savedport,
+                                      ssh_key_cache_id(s->hkey),
+                                      s->keystr) == 1) {
+                ssh2_free_all_fingerprints(fingerprints);
+                s->spr = kitty_verify_ask(s);
+                crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+                if (s->spr.kind == SPRK_OK && kitty_hkverify_ui &&
+                    kitty_hkverify_ui->restart &&
+                    kitty_hkverify_ui->restart(s->ppl.seat)) {
+                    /* the restart closes this connection: wait for it */
+                    ppl_logevent("%s", KT_HKMIG_RESTART);
+                    s->kitty_verify_state = KHKV_ST_RESTART;
+                    crMaybeWaitUntilV(s->kitty_verify_state !=
+                                      KHKV_ST_RESTART);
+                }
+                /* the coroutine's locals did not survive the wait */
+                uk.key = s->hkey;
+                uk.comment = NULL;
+                fingerprints = ssh2_all_fingerprints(s->hkey);
+            }
+
             {
                 char *keydisp = ssh2_pubkey_openssh_str(&uk);
 
@@ -1061,10 +1149,11 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
             strbuf_clear(s->hostkeyblob);
             ssh_key_public_blob(s->hkey, BinarySink_UPCAST(s->hostkeyblob));
         } else if (s->cross_certifying) {
+            bool kitty_ro = kitty_store_readonly();
             assert(s->hkey);
             assert(ssh_key_alg(s->hkey) == s->cross_certifying);
 
-            if (kitty_store_readonly()) {
+            if (kitty_ro) {
                 /* KiTTY: readonly=yes - the additional key is used for
                  * this connection and not stored */
                 ppl_logevent_always(KT_STORE_RO_NOT_SAVED, kitty_store_ro_reason());
@@ -1077,6 +1166,18 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
 
                 store_host_key(s->ppl.seat, s->savedhost, s->savedport,
                                ssh_key_cache_id(s->hkey), s->keystr);
+            }
+            if (s->kitty_verify_state == KHKV_ST_XCERT) {
+                /* KiTTY: the migration connection's new key
+                 * (kitty/kitty_hkverify.h). The host key update after
+                 * login works with it from now on. */
+                if (!kitty_ro) {
+                    s->kitty_hk00_type = ssh_key_cache_id(s->hkey);
+                    sfree(s->kitty_hk00_keystr);
+                    s->kitty_hk00_keystr = dupstr(s->keystr);
+                    s->kitty_hk00_how = KHK00_BY_STORE;
+                }
+                ssh2_transport_kitty_verify_stored(s, !kitty_ro);
             }
             /*
              * Don't forget to store the new key as the one we'll be

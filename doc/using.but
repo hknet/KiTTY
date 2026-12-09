@@ -1156,6 +1156,45 @@ changed key is never accepted this way. With \c{readonly=yes} the key
 is used for this connection only and not stored. See
 \k{config-ssh-kitty-accept-new}.
 
+\S2{using-cmdline-migrate-hostkey} \i\c{\-migrate-hostkey}: host key
+migration from weak stored keys
+
+klink, kscp and ksftp only. kitty.exe shows the \q{Migrate host key}
+message box instead (\k{kitty-cfg-security}). Connect with the stored
+host key, verify the server against it, store the server's new host key
+after the login.
+
+For \q{Algorithms below the warning line:} \q{Refuse}
+(\c{weakcrypto=refuse}, \k{kitty-cfg-security}). Case: the store holds
+keys of the host only of weak types (no algorithm of the key type above
+the warning line). One connection, the order of OpenSSH's host key
+update:
+
+\b First key exchange with only the stored weak types as host key
+types. The server's key must equal the stored key. Not equal: the
+connection ends, nothing is stored. The server has none of the stored
+types: \q{Host key migration not possible: the server has no host key of
+a stored type}.
+
+\b The server must also list a host key type above the line that is not
+stored. None: the connection ends before the login.
+
+\b Login, protected by the stored key.
+
+\b Before the first channel: a second key exchange with that type (the
+first in the session's host key order). Its key is stored, as with
+\q{Cache new host key type} (\k{using-specials}). Event Log: \q{Host key
+migration: ssh-ed25519 stored, server verified with the stored ssh-rsa
+key}.
+
+Works with \c{-batch}. A host with a stored key of a type above the
+line: the option has no effect. Without this option, the server's new
+key comes with the notice \q{Host key migration with the stored key:
+option -migrate-hostkey} and the host key prompt (\c{-batch}: the
+connection ends, standard error shows the stored keys and the server's
+key with their fingerprints). \c{weakcrypto=refuse} from an enforced
+Group Policy behaves as the user setting.
+
 \S2{using-cmdline-jump} \i\c{\-J}, \i\c{\-proxyhostkey},
 \i\c{\-proxy-accept-new}: an SSH jump host and its host key
 

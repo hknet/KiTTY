@@ -26,6 +26,8 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+struct conf_tag;                          /* the session's Conf (putty.h) */
+
 /* kitty.ini [KiTTY] updatehostkeys: yes (the default: store, kitty.exe
  * shows a notice), ask (confirm all changes of a connection first), no */
 /* ASKREMOVE: proven new keys are stored, a removal waits for a Yes */
@@ -68,6 +70,12 @@ struct kitty_hk00_store {
     /* remove key `n` and its stamps. The keys after it move up one number
      * (key 2 becomes key 1). true if it was removed */
     bool (*remove)(const char *host, int port, const char *keytype, int n);
+    /* the session's manual host keys hold a key of this type: a full key of
+     * the type, or a fingerprint of a stored key of the type. The host key
+     * offer lists these types first (ssh/transport2.c). NULL: no such
+     * ordering. `conf`: the session's Conf. */
+    bool (*pinned)(struct conf_tag *conf, const char *host, int port,
+                   const char *keytype);
 };
 void kitty_hk00_set_store(const struct kitty_hk00_store *store);
 const struct kitty_hk00_store *kitty_hk00_get_store(void);

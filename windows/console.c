@@ -14,6 +14,7 @@
 #include "../kitty/kitty_text.h"      /* KiTTY: the readonly host-key texts */
 #include "../kitty/kitty_winevent.h"  /* KiTTY: event 301 at the end */
 #include "../kitty/kitty_hostkeys00.h" /* KiTTY: updatehostkeys=ask */
+#include "../kitty/kitty_hkverify.h"   /* KiTTY: stored key verification */
 
 void cleanup_exit(int code)
 {
@@ -511,6 +512,29 @@ int console_hk00_confirm(struct Seat *seat, const struct kitty_hk00_question *q,
     burnstr(line);
     conio_free(conio);
     return answer;
+}
+
+/*
+ * KiTTY: host key migration (kitty/kitty_hkverify.h). The console tools
+ * do not restart a connection: a notice on standard error (host and port,
+ * the stored keys, the option -migrate-hostkey), then the host key question
+ * as before with the server's key. Also under -batch. Installed by
+ * kitty_console_store.c.
+ */
+int console_hkverify_ask(struct Seat *seat,
+                         const struct kitty_hkverify_question *q,
+                         void (*done)(void *ctx, int answer), void *ctx,
+                         void **handle)
+{
+    ConsoleIO *conio;
+
+    (void)seat; (void)done; (void)ctx; (void)handle;   /* answered here */
+    conio = conio_setup(false, STD_ERROR_HANDLE);
+    put_fmt(conio, "%s port %d\n", q->host, q->port);
+    put_fmt(conio, "%s\n%s\n", KT_HKMIG_L_STORED, q->stored);
+    put_fmt(conio, "%s\n", KT_HKMIG_CONSOLE_NOTICE);
+    conio_free(conio);
+    return KHKV_ANS_NO;
 }
 
 SeatPromptResult console_confirm_weak_crypto_primitive(

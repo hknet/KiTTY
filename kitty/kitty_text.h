@@ -1546,7 +1546,7 @@
 #define KT_HK_SETTINGS_TITLE                         "Host Key Settings"
 #define KT_HK_SWITCHES_GROUP                         "Host keys of every session"
 #define KT_HK_ACCEPTNEW_ALL                          "Accept new host keys in every session"
-#define KT_HK_UPDATE_ALL                             "Keys the server lists after the login:"
+#define KT_HK_UPDATE_ALL                             "Host key update after login (UpdateHostKeys):"
 #define KT_HK_UPD_CH_YES                             "Store new keys, remove old ones (as OpenSSH)"
 #define KT_HK_UPD_CH_ASKREMOVE                       "Store new keys, confirm each removal"
 #define KT_HK_UPD_CH_ASK                             "Confirm each change"
@@ -4661,6 +4661,8 @@
  * writes it to the Event Log, klink/kscp/ksftp to standard error too */
 #define KT_CLI_USAGE_ACCEPTNEW                       "  -accept-new\n            store an unknown host key without a prompt\n"
 #define KT_HOSTKEY_ACCEPTNEW_STORED                  "Host key stored (accept-new): %s, %s port %d"
+/* the -migrate-hostkey help line (after -accept-new): kitty_hkverify.h */
+#define KT_CLI_USAGE_MIGRATEHOSTKEY                  "  -migrate-hostkey\n            connect with the stored host key, verify the server against\n            it, store the server's new host key after the login\n"
 /* the jump host switches (cmdline.c, kitty/kitty_jumphost.h): the help
  * lines after -accept-new, and the -J and -proxyhostkey refusals */
 #define KT_CLI_USAGE_JUMP                            "  -J [user@]host[:port]\n            SSH jump host, one host (-proxytype ssh)\n"
@@ -4679,6 +4681,45 @@
 #define KT_HOSTKEY_ACCEPTNEW_OTHER                   "Host key not stored (accept-new): a key of another type (%s) is stored for %s port %d"
 /* the unknown-key question: the types already stored for this host and port */
 #define KT_HOSTKEY_OTHER_TYPES_STORED                "A key of another type is stored for this server: %s."
+/* weakcrypto=refuse: stored host keys of types below the warning line are
+ * left out of the offer (%s: their fingerprints, comma-separated).
+ * New-host-key prompt and Event Log. */
+#define KT_WEAKCRYPTO_STORED_NOT_OFFERED             "Stored host key below the warning line, not offered (weakcrypto=refuse): %s."
+/* weakcrypto=refuse: the first KEXINIT has no entry above the warning line
+ * in a list (%s: "cipher", "MAC", ...). The connection ends. */
+#define KT_WEAKCRYPTO_NONE_ABOVE                     "No %s above the warning line (weakcrypto=refuse)"
+/* weakcrypto=refuse: every manual host key of the session is of a type
+ * below the warning line. The connection ends. */
+#define KT_WEAKCRYPTO_PINNED_BELOW                   "Pinned host key type %s: below the warning line (weakcrypto=refuse)"
+/* Host key migration from stored keys below the warning line
+ * (kitty_hkverify.h). kitty.exe's "Migrate host key" message box: host and
+ * port, L_STORED with one stored key per line, L_SERVER with the server's
+ * key, PLAN (%s: the server's type), QUESTION. */
+#define KT_HKMIG_TITLE                               "Migrate host key"
+#define KT_HKMIG_L_STORED                            "Stored host keys, all below the warning line:"
+#define KT_HKMIG_L_SERVER                            "Server host key above the warning line, not stored:"
+#define KT_HKMIG_PLAN                                "Host key migration: connection checked against every stored key above, login, %s key stored, stored keys above removed."
+#define KT_HKMIG_QUESTION                            "Migrate host key?"
+/* klink, kscp, ksftp without -migrate-hostkey: the notice before the host
+ * key question */
+#define KT_HKMIG_CONSOLE_NOTICE                      "Host key migration with the stored key: option -migrate-hostkey"
+/* the migration's Event Log lines (also on standard error in the console
+ * tools). START: %s the stored types offered. RESTART: kitty.exe's Yes. OK:
+ * %s the new type, %s the stored type of the first key exchange.
+ * FAIL: %s the server's type. */
+#define KT_HKMIG_START                               "Host key migration: first key exchange with the stored host key types %s"
+#define KT_HKMIG_RESTART                             "Host key migration: the session restarts"
+#define KT_HKMIG_OK                                  "Host key migration: %s stored, server verified with the stored %s key"
+#define KT_HKMIG_FAIL                                "Host key migration: the server's %s key does not match the stored key. Nothing stored, nothing removed."
+/* the migration ends before the login: the server lists none of the stored
+ * types, or no host key type above the warning line */
+#define KT_HKMIG_NOT_POSSIBLE                        "Host key migration not possible: the server has no host key of a stored type"
+#define KT_HKMIG_NO_NEW                              "Host key migration not possible: the server has no host key type above the warning line"
+/* weakcrypto=refuse, Change Settings: the new lists leave no common
+ * algorithm with the server above the warning line. %s: the list kind. */
+#define KT_WEAKCRYPTO_REKEY_TITLE                    "Apply settings"
+#define KT_WEAKCRYPTO_REKEY_CONFIRM                  "No common %s with the server above the warning line (weakcrypto=refuse).\n\nYes: apply the settings.\nNo: back to the settings."
+#define KT_WEAKCRYPTO_REKEY_WARN                     "The key exchange after Apply ends the session."
 /* readonly=yes: accept-new uses the key for this connection only */
 #define KT_HOSTKEY_ACCEPTNEW_RO                      "Host key not stored (readonly=yes): %s, %s port %d"
 /* readonly=yes: the host-key question (the box, the terminal's and the

@@ -484,6 +484,15 @@ CONF_OPTION(ssh_accept_new_hostkeys,
     DEFAULT_BOOL(false),
     SAVE_KEYWORD("AcceptNewHostKeys"),
 )
+/* KiTTY: -migrate-hostkey (klink, kscp, ksftp) - host key migration from
+ * stored keys below the warning line, without a question
+ * (kitty/kitty_hkverify.h). kitty.exe sets it in memory for one restart.
+ * NOT_SAVED: a run's own setting. */
+CONF_OPTION(ssh_migrate_hostkey,
+    VALUE_TYPE(BOOL),
+    DEFAULT_BOOL(false),
+    NOT_SAVED,
+)
 CONF_OPTION(ssh2_des_cbc, /* "des-cbc" unrecommended SSH-2 cipher */
     VALUE_TYPE(BOOL),
     DEFAULT_BOOL(false),

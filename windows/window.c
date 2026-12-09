@@ -1869,6 +1869,11 @@ static void start_backend_connect_ex(WinGuiSeat *wgs, const char *refusal)
                          &realhost,
                          conf_get_bool(wgs->conf, CONF_tcp_nodelay),
                          conf_get_bool(wgs->conf, CONF_tcp_keepalives));
+    /* KiTTY: the host key migration flag of the "Migrate host key" Yes
+     * (kitty_hkverify_restart) serves this one connection: the backend has
+     * its own copy. A later Restart Session or reconnect shows the message
+     * box again. */
+    conf_set_bool(wgs->conf, CONF_ssh_migrate_hostkey, false);
     /* KiTTY: event 200 for a serial line - opened here, no socket reports
      * it (a network connection's comes from backend_socket_log) */
     if (!error && vt && vt->protocol == PROT_SERIAL)
@@ -7134,6 +7139,38 @@ static void kitty_clipblock_answer(int yes, void *ctx)
 }
 #endif
 
+#ifdef MOD_PERSO
+/*
+ * KiTTY: weakcrypto=refuse, Change Settings' Apply (kitty_config_session.c
+ * kitty_reconf_apply_check). New Kex, Cipher or MAC lists with no common
+ * algorithm with the server above the warning line: the key exchange Apply
+ * starts ends the session. Confirmation first, No the default. The box runs
+ * inside the pumped Change Settings box: the session keeps running. No:
+ * Change Settings stays open, nothing applied.
+ */
+extern bool (*kitty_reconf_apply_check)(Conf *conf);
+static WinGuiSeat *kitty_reconf_check_wgs = NULL;
+
+static bool kitty_refuse_apply_check(Conf *conf)
+{
+    WinGuiSeat *wgs = kitty_reconf_check_wgs;
+    char *kind, *msg;
+    int yes;
+
+    if (!wgs || !wgs->backend)
+        return true;
+    kind = ssh_kitty_refuse_rekey_conflict(wgs->backend, conf);
+    if (!kind)
+        return true;
+    msg = dupprintf(KT_WEAKCRYPTO_REKEY_CONFIRM, kind);
+    yes = kitty_confirm_box(NULL, KT_WEAKCRYPTO_REKEY_TITLE, msg,
+                            KT_WEAKCRYPTO_REKEY_WARN);
+    sfree(msg);
+    sfree(kind);
+    return yes != 0;
+}
+#endif
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
                                 WPARAM wParam, LPARAM lParam)
 {
@@ -8259,9 +8296,22 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
                 reconfig_result = true;
             } else
 #endif
-            reconfig_result = do_reconfig(
-                hwnd, wgs->conf,
-                wgs->backend ? backend_cfg_info(wgs->backend) : 0);
+            {
+#ifdef MOD_PERSO
+                /* the Apply check (weakcrypto=refuse) for this window */
+                WinGuiSeat *prev_check = kitty_reconf_check_wgs;
+                kitty_reconf_check_wgs = wgs;
+                kitty_reconf_apply_check = kitty_refuse_apply_check;
+#endif
+                reconfig_result = do_reconfig(
+                    hwnd, wgs->conf,
+                    wgs->backend ? backend_cfg_info(wgs->backend) : 0);
+#ifdef MOD_PERSO
+                kitty_reconf_check_wgs = prev_check;
+                if (!prev_check)
+                    kitty_reconf_apply_check = NULL;
+#endif
+            }
             wgs->reconfiguring = false;
 #ifdef MOD_PERSO
             /* KiTTY: the window was asked to close while the box was open
@@ -15289,6 +15339,31 @@ bool kitty_hk00_window(Seat *seat, HWND *hwnd, Terminal **term,
     *term = wgs->term;
     *logctx = wgs->logctx;
     return true;
+}
+
+/* KiTTY: Yes in the "Migrate host key" message box (kitty/kitty_hkverify.h).
+ * The window's own connection only, not a jump host's: the in-memory
+ * session flag CONF_ssh_migrate_hostkey (not saved, cleared once the next
+ * backend has started), then Restart Session. The restart closes the
+ * connection of the question. false: no restart. */
+bool kitty_hkverify_restart(Seat *seat)
+{
+#ifdef MOD_RECONNECT
+    WinGuiSeat *wgs;
+    if (seat && is_tempseat(seat))
+        seat = tempseat_get_real(seat);
+    if (!seat || seat->vt != &win_seat_vt)
+        return false;
+    wgs = container_of(seat, WinGuiSeat, seat);
+    if (!wgs->term_hwnd || !wgs->conf)
+        return false;
+    conf_set_bool(wgs->conf, CONF_ssh_migrate_hostkey, true);
+    PostMessage(wgs->term_hwnd, WM_COMMAND, IDM_RESTARTSESSION, 0);
+    return true;
+#else
+    (void)seat;
+    return false;
+#endif
 }
 
 /* Another window of ours starts a move or a resize by the mouse or the

@@ -646,9 +646,12 @@
 ; weakcrypto: what happens when a connection would use an algorithm below
 ;    the warning line of the session's Kex, Host keys or Cipher list, or
 ;    is open to the Terrapin attack. prompt (the default): a confirmation.
-;    refuse: the terminal, klink, kscp and ksftp end the connection.
-;    Application -> Security, group SSH key authentication. Also a Group
-;    Policy.
+;    refuse: the terminal, klink, kscp and ksftp do not offer the entries
+;    below the line (Kex, Host keys, Cipher, MAC). No common entry above
+;    the line, or the Terrapin attack: the connection ends. A new host key
+;    of a server known only by stored keys below the line: verified with
+;    the stored key, then stored. Application -> Security, group SSH key
+;    authentication. Also a Group Policy.
 ;weakcrypto=prompt
 
 ; notes: the application notification. One note this installation shows to

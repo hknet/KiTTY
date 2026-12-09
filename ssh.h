@@ -1418,6 +1418,10 @@ extern bool ssh_weak_split_hint_to_stderr;
  * warning, would prompt. NULL or false: prompt as before. kitty.exe and the
  * console tools install it (kitty_win.c, kitty_agentcheck_console.c). */
 extern bool (*ssh_weakcrypto_refuse_hook)(void);
+/* KiTTY: weakcrypto=refuse, Change Settings (ssh/ssh.c): the list kind the
+ * rekey of the new settings finds no common algorithm above the warning
+ * line in, dupstr'd, or NULL */
+char *ssh_kitty_refuse_rekey_conflict(Backend *be, Conf *conf);
 extern const pq_kemalg ssh_mlkem512;
 extern const pq_kemalg ssh_mlkem768;
 extern const pq_kemalg ssh_mlkem1024;

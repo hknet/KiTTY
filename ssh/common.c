@@ -894,6 +894,10 @@ static char *kitty_hk_stamp_text(const char *iso)
  * name: that CA's name, for the prompt's own text. NULL otherwise. */
 char *kitty_cert_nameless_ca = NULL;
 
+/* KiTTY: ssh/transport2.c, weakcrypto=refuse - stored host key types left
+ * out of the offer, comma-separated, NULL = none */
+extern char *kitty_refuse_stored_types;
+
 SeatPromptResult verify_ssh_host_key(
     InteractionReadySeat iseat, Conf *conf, LogContext *logctx,
     const char *host, int port,
@@ -1156,6 +1160,10 @@ SeatPromptResult verify_ssh_host_key(
             seat_dialog_text_append(
                 text, SDT_PARA, KT_HOSTKEY_OTHER_TYPES_STORED,
                 kitty_other_types);
+        if (kitty_refuse_stored_types)      /* KiTTY: weakcrypto=refuse */
+            seat_dialog_text_append(
+                text, SDT_PARA, KT_WEAKCRYPTO_STORED_NOT_OFFERED,
+                kitty_refuse_stored_types);
         seat_dialog_text_append(
             text, SDT_PARA, "The server's %s key fingerprint is:", keytype);
         seat_dialog_text_append(

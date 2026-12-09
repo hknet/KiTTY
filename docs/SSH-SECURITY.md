@@ -122,8 +122,14 @@ standard error) also shows which entry to move. For example:
 line is still offered and still used when the server supports nothing
 better, after the confirmation. **Algorithms below the warning line:**
 **Refuse** (Application > Security, `[KiTTY] weakcrypto=refuse`, also a
-Group Policy) ends such a connection instead of prompting. The GSSAPI key
-exchange methods are outside every list (below).
+Group Policy): entries below the line are not offered. No common entry
+above the line: the connection ends. A host known only by stored keys of
+weak types: the host key migration (message box "Migrate host key" in
+kitty.exe, or `-migrate-hostkey` in klink, kscp and ksftp) verifies the
+server with the stored key and stores the server's new key after the
+login, before the first channel (the order of OpenSSH's host key
+update). The GSSAPI
+key exchange methods are outside every list (below).
 
 ### Why these algorithms are below the line
 
@@ -392,7 +398,7 @@ an attacker shows the attacker's key. Compare a new fingerprint with one
 from the server's console or its administrator.
 
 **Host key update** (Application > Security > Host Keys > Settings).
-**Keys the server lists after the login:** `[KiTTY] updatehostkeys`,
+**Host key update after login (UpdateHostKeys):** `[KiTTY] updatehostkeys`,
 `yes` (default, as OpenSSH), `askremove` (a removal waits for a Yes), `ask`
 or `no`. **Keys per type and host:** `[KiTTY]
 hostkeyspertype`, 1 to 32, default 2. **Does:** after the login an OpenSSH
@@ -782,7 +788,7 @@ Group Policy enforces the global settings
 | `restrictacl` = `yes` | process ACL |
 | `readonly` = `yes` | read-only settings store, no host key stored |
 | `agentwmcopydata` = `no` | agent pipes only |
-| `weakcrypto` = `refuse` | a connection that would use an algorithm below the warning line, or is open to the Terrapin attack, ends instead of the confirmation |
+| `weakcrypto` = `refuse` | entries below the warning line are not offered. No common entry above the line, or open to the Terrapin attack: the connection ends instead of the confirmation. No verification of a new host key with a stored key below the line |
 | `agentpipewait` | busy pipe wait |
 | `pipeclients` = `trusted`, subkey `TrustedAgents` | kageant serves known programs only |
 | `ConfirmKeyUse`, `HelloConfirm`, `BlockForwardedChanges`, `AllowWmCopyData` | kageant |

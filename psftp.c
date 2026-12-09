@@ -2660,6 +2660,7 @@ static void usage(void)
     printf("  -hostkey keyid\n");
     printf("            manually specify a host key (may be repeated)\n");
     printf(KT_CLI_USAGE_ACCEPTNEW);
+    printf(KT_CLI_USAGE_MIGRATEHOSTKEY);
     printf(KT_CLI_USAGE_PROXYHOSTKEY);
     printf(KT_CLI_USAGE_PROXYACCEPTNEW);
     printf("  -batch    disable all interactive prompts\n");

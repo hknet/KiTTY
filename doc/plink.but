@@ -85,6 +85,9 @@ shows the version of klink and a brief summary of its use:
 \c             manually specify a host key (may be repeated)
 \c   -accept-new
 \c             store an unknown host key without a prompt
+\c   -migrate-hostkey
+\c             connect with the stored host key, verify the server against
+\c             it, store the server's new host key after the login
 \c   -J [user@]host[:port]
 \c             SSH jump host, one host (-proxytype ssh)
 \c   -proxyhostkey keyid

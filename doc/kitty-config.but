@@ -3453,17 +3453,69 @@ can set it (\q{Use window messages when no agent pipe exists (Pageant
 before 0.75)}).
 
 \q{Algorithms below the warning line:}, \q{Prompt} by default. With
-\q{Refuse}, a terminal window, klink, kscp and ksftp end a connection
-that would use an algorithm below the warning line of the session's Kex,
-Host keys or Cipher list, instead of showing the confirmation. The same
-applies to the Terrapin confirmation (\k{config-ssh-kex-strict}). The
+\q{Refuse}, a terminal window, klink, kscp and ksftp do not offer the
+entries below the warning line of the session's Kex, Host keys, Cipher
+and MAC lists. The server then uses a common entry above the line. The
+Terminal Window's Event Log shows the entries left out:
+
+\c Not offered, below the warning line (weakcrypto=refuse):
+\c ssh-dss,diffie-hellman-group1-sha1,...
+
+A server with no common entry above the line: the connection ends. The
 Terminal Window's Event Log (and standard error of klink, kscp and
-ksftp) shows one line:
+ksftp) shows the cause:
 
-\c Refused: the first host key type supported by the server is
-\c ssh-rsa, below the warning line (weakcrypto=refuse)
+\c Refused: no common host key algorithm above the warning line
+\c (weakcrypto=refuse). Not offered: ssh-rsa,...
 
-(This is one line in the Terminal Window's Event Log. It is wrapped here.)
+(These are single lines in the Terminal Window's Event Log. They are
+wrapped here.)
+
+A list with no entry above the line: no connection attempt, message
+\q{No cipher above the warning line (weakcrypto=refuse)} (the same for
+key exchange, host key and MAC). Manual host keys of the session
+(\k{config-ssh-kex-manual-hostkeys}) all of types below the line: no
+connection attempt, message \q{Pinned host key type ssh-dss: below the
+warning line (weakcrypto=refuse)}. The pin is not overridden.
+
+A server known only by stored host keys of types below the line: the
+prompt for the server's new key shows \q{Stored host key below the
+warning line, not offered (weakcrypto=refuse):} with the stored key's
+fingerprint. When the server also offers a stored type, the
+\q{Migrate host key} message box comes first: host and port, \q{Stored
+host keys, all below the warning line:} with each stored key and its
+fingerprint, \q{Server host key above the warning line, not stored:}
+with the server's key, the procedure, \q{Migrate host key?}. Once per
+host and port in a kitty.exe process.
+
+\b Yes: the session restarts for the host key migration. Key exchange
+with only the stored types as host key types: the server's key must
+equal the stored key. Not equal: the connection ends, nothing is stored.
+Then the login, protected by the stored key. Before the first channel, a
+second key exchange with the new type stores the new key, as with
+\q{Cache new host key type}. The Event Log shows \q{Host key migration:
+ssh-ed25519 stored, server verified with the stored ssh-dss key}.
+
+\b No: the usual host key prompt.
+
+klink, kscp and ksftp show no question, only the stored keys and
+\q{Host key migration with the stored key: option -migrate-hostkey},
+then the usual host key prompt. The stored key stays in the store. The
+host key update after login (\k{config-ssh-kitty-update-hostkeys})
+removes it when the server no longer offers it. The migration without
+the question (also with \c{-batch}): \c{-migrate-hostkey}
+(\k{using-cmdline-migrate-hostkey}). \c{-batch} without that option:
+the connection ends, standard error shows both keys.
+\c{weakcrypto=refuse} from an enforced Group Policy behaves as the user
+setting.
+
+The Terrapin confirmation (\k{config-ssh-kex-strict}) ends the
+connection instead. \c{klink -scan} is not affected.
+
+Change Settings with new Kex, Cipher or MAC lists that leave no common
+algorithm with the server above the line: a confirmation before Apply.
+The key exchange after Apply would end the session. No: back to the
+settings, nothing applied.
 
 The session's lists still decide which algorithms are above the line.
 It is stored per installation, as \c{weakcrypto} in \c{kitty.ini}
@@ -3877,7 +3929,7 @@ Three settings for every session, on the leaf \q{Settings} under
 accept-new for every session (\k{config-ssh-kitty-accept-new}). Off by
 default. \c{autostoresshkey} in \c{[KiTTY]}.
 
-\b \q{Keys the server lists after the login}: the host key update
+\b \q{Host key update after login (UpdateHostKeys)}: the host key update
 (\k{config-ssh-kitty-update-hostkeys}). \q{Store new keys, remove old
 ones (as OpenSSH)} stores each proven key, removes a key the server no
 longer lists and shows a notice for each stored key. \q{Store new keys,

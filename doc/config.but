@@ -2981,6 +2981,13 @@ host key presented by the server is one of the keys listed in this
 box. The \I{host key cache}host key store in the Registry is neither
 read \e{nor written}, unless the user does so explicitly.
 
+The types of the listed keys come first in the offer to the server, in
+the order of \k{config-ssh-hostkey-order}. The server then presents a key
+of a listed type. A public key blob carries its type. A fingerprint takes
+the type of the stored key it matches: for this order only, the host key
+store is read. A fingerprint of a key not in the host key store has no
+known type: the server presents the type first in the host key order.
+
 If the box is empty (the usual case), KiTTY++'s automated host
 key management works as normal.
 
@@ -3225,6 +3232,9 @@ warning follows. Under \c{-batch} the connection ends. For one run:
 \c{readonly=yes} the key is used for this connection only and not
 stored. The line in the Terminal Window's Event Log records that.
 
+\q{Accept new host keys in every session} on overrides this checkbox:
+the checkbox is then shown checked and greyed.
+
 \S{config-ssh-kitty-update-hostkeys} Host key update (KiTTY++)
 
 After the login an OpenSSH server lists all its host keys (OpenSSH's
@@ -3249,7 +3259,7 @@ stored by this connection. It does not run for Connect Once, for a key
 from the manual host keys (\k{config-ssh-kex-manual-hostkeys}), for a
 certificate or with \c{readonly=yes}. The Terminal Window's Event Log
 then shows the reason. To switch it off: \q{Ignore} at
-\q{Keys the server lists after the login} on
+\q{Host key update after login (UpdateHostKeys)} on
 \k{kitty-cfg-host-key-settings} (\c{updatehostkeys=no} in \c{[KiTTY]}). With the
 Windows Event Log records on (KiTTY++_Session or Application log), each change
 is also event 213 (kitty.exe, source KiTTY++_kitty) or 313 (klink, kscp, ksftp,

@@ -32,6 +32,7 @@
 #include "kitty_secretstore.h"
 #include "kitty_hostkey_acceptnew.h"
 #include "kitty_hostkeys00.h"
+#include "kitty_hkverify.h"
 #include "kitty_hostkeys.h"
 #include "kitty_winevent.h"
 #include "kitty_store_acl.h"   /* kitty_set_store_acl_report */
@@ -39,6 +40,12 @@
 
 /* windows/console.c: the question of updatehostkeys=ask on the console */
 int console_hk00_confirm(struct Seat *seat, const struct kitty_hk00_question *q,
+                         void (*done)(void *ctx, int answer), void *ctx,
+                         void **handle);
+/* windows/console.c: weakcrypto=refuse, the stored key verification's
+ * question on the console */
+int console_hkverify_ask(struct Seat *seat,
+                         const struct kitty_hkverify_question *q,
                          void (*done)(void *ctx, int answer), void *ctx,
                          void **handle);
 
@@ -140,6 +147,11 @@ void kitty_console_store_init(void)
         static const struct kitty_hk00_ui console_hk00_ui = {
             console_hk00_confirm, NULL, NULL };
         kitty_hk00_set_ui(&console_hk00_ui);
+    }
+    {
+        static const struct kitty_hkverify_ui console_hkverify_ui = {
+            console_hkverify_ask, NULL, NULL };
+        kitty_hkverify_ui = &console_hkverify_ui;
     }
 
     /* test builds only - the global settings as read here, then exit

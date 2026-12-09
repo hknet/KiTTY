@@ -649,9 +649,12 @@ char default_init_file_content[] =
 ; weakcrypto: what happens when a connection would use an algorithm below\n\
 ;    the warning line of the session's Kex, Host keys or Cipher list, or\n\
 ;    is open to the Terrapin attack. prompt (the default): a confirmation.\n\
-;    refuse: the terminal, klink, kscp and ksftp end the connection.\n\
-;    Application -> Security, group SSH key authentication. Also a Group\n\
-;    Policy.\n\
+;    refuse: the terminal, klink, kscp and ksftp do not offer the entries\n\
+;    below the line (Kex, Host keys, Cipher, MAC). No common entry above\n\
+;    the line, or the Terrapin attack: the connection ends. A new host key\n\
+;    of a server known only by stored keys below the line: verified with\n\
+;    the stored key, then stored. Application -> Security, group SSH key\n\
+;    authentication. Also a Group Policy.\n\
 ;weakcrypto=prompt\n\
 \n\
 ; notes: the application notification. One note this installation shows to\n\

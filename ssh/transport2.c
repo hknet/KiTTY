@@ -6,6 +6,9 @@
 
 #include "putty.h"
 #include "kitty/kitty_hostkey_scan.h"   /* KiTTY: host-key scan type restriction */
+#include "kitty/kitty_hostkeys00.h"     /* KiTTY: pinned host key types first */
+#include "kitty/kitty_text.h"           /* KiTTY: weakcrypto=refuse texts */
+#include "kitty/kitty_hkverify.h"       /* KiTTY: stored key verification */
 #include "ssh.h"
 #include "bpp.h"
 #include "ppl.h"
@@ -99,6 +102,22 @@ static void kitty_weak_split_hint(struct ssh2_transport_state *s,
 static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
                                      const char *type, const char *name,
                                      WeakCryptoReason wcr);
+static bool kitty_refuse_active(void);
+static bool kitty_refuse_for(Conf *conf);
+static void kitty_weak_line_to_stderr(const char *line);
+static bool kitty_refuse_offer_check(struct ssh2_transport_state *s);
+static void kitty_verify_candidate(struct ssh2_transport_state *s,
+                                   const int *server_hk, int n_server_hk);
+static bool kitty_verify_mode(struct ssh2_transport_state *s);
+static bool kitty_verify_target(struct ssh2_transport_state *s,
+                                const int *server_hk, int n_server_hk);
+/* KiTTY: weakcrypto=refuse - the stored host keys of the types the last
+ * first KEXINIT left out (below the warning line): their fingerprints,
+ * comma-separated, NULL = none. Read by the new-host-key prompt
+ * (ssh/common.c). */
+char *kitty_refuse_stored_types = NULL;
+/* KiTTY: kitty/kitty_hkverify.h */
+const struct kitty_hkverify_ui *kitty_hkverify_ui = NULL;
 /* KiTTY: the reason a connection ends under [KiTTY] weakcrypto=refuse */
 #define KITTY_WEAKCRYPTO_REFUSED \
     "Algorithm below the warning line refused (weakcrypto=refuse)"
@@ -161,6 +180,7 @@ PacketProtocolLayer *ssh2_transport_new(
 
     s->outgoing_kexinit = strbuf_new();
     s->incoming_kexinit = strbuf_new();
+    s->kitty_refuse_dropped = strbuf_new();
     if (ssc) {
         s->ssc = ssc;
         s->client_kexinit = s->incoming_kexinit;
@@ -248,6 +268,12 @@ static void ssh2_transport_free(PacketProtocolLayer *ppl)
         ssh_hash_free(s->exhash);
     strbuf_free(s->outgoing_kexinit);
     strbuf_free(s->incoming_kexinit);
+    strbuf_free(s->kitty_refuse_dropped);
+    /* KiTTY: an open verification question goes without an answer */
+    if (s->kitty_verify_handle && kitty_hkverify_ui &&
+        kitty_hkverify_ui->cancel)
+        kitty_hkverify_ui->cancel(s->kitty_verify_handle);
+    s->kitty_verify_handle = NULL;
     ssh_transient_hostkey_cache_free(s->thc);
 
     freetree234(s->weak_algorithms_consented_to);
@@ -546,7 +572,8 @@ static void ssh2_write_kexinit_lists(
     const char *hk_host, int hk_port, const ssh_keyalg *hk_prev,
     ssh_transient_hostkey_cache *thc, tree234 *host_cas,
     ssh_key *const *our_hostkeys, int our_nhostkeys,
-    bool first_time, bool can_gssapi_keyex, bool transient_hostkey_mode)
+    bool first_time, bool can_gssapi_keyex, bool transient_hostkey_mode,
+    strbuf *kitty_dropped, bool kitty_hk_only)
 {
     int i, j, k;
     bool warn;
@@ -800,6 +827,37 @@ static void ssh2_write_kexinit_lists(
                 }
                 enum_host_ca_finish(handle);
                 strbuf_free(name);
+            }
+        }
+
+        /* KiTTY: the types of the session's manual host keys first, in the
+         * Host keys order. The negotiation picks the first offered type the
+         * server has. A pin of a type offered later refused the login
+         * ("Host key not in manually configured list"): the manual list
+         * supersedes the store and the CAs (ssh/common.c). */
+        if (conf_get_str_nthstrkey(conf, CONF_ssh_manual_hostkeys, 0)) {
+            const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+            warn = false;
+            for (i = 0; kst && kst->pinned && i < n_preferred_hk; i++) {
+                if (preferred_hk[i] == HK_WARN)
+                    warn = true;
+                for (j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+                    const struct ssh_signkey_with_user_pref_id *a =
+                        &ssh2_hostkey_algs[j];
+                    if (a->alg->is_certificate)
+                        continue;
+                    if (a->id != preferred_hk[i])
+                        continue;
+                    if (kitty_scan_only &&
+                        strcmp(a->alg->cache_id, kitty_scan_only))
+                        continue;      /* klink -scan -t, one type */
+                    if (!kst->pinned(conf, hk_host, hk_port, a->alg->cache_id))
+                        continue;
+                    alg = ssh2_kexinit_addalg(&kexlists[KEXLIST_HOSTKEY],
+                                              a->alg->ssh_id);
+                    alg->u.hk.hostkey = a->alg;
+                    alg->u.hk.warn = warn;
+                }
             }
         }
 
@@ -1060,6 +1118,136 @@ static void ssh2_write_kexinit_lists(
                 alg = ssh2_kexinit_addalg(&kexlists[j], c->delayed_name);
                 alg->u.comp.comp = c;
                 alg->u.comp.delayed = true;
+            }
+        }
+    }
+
+    /*
+     * KiTTY: [KiTTY] weakcrypto=refuse - entries below the warning line are
+     * not offered (kex, host key, cipher, MAC). The negotiation then picks
+     * a common entry above the line or ends with "Couldn't agree". A stored
+     * host key of a type left out: kitty_refuse_stored_types, for the
+     * new-host-key prompt (ssh/common.c). klink -scan: not filtered, it
+     * fetches a key and does not log in.
+     */
+    if (!our_hostkeys && first_time && !kitty_hk_only) {
+        sfree(kitty_refuse_stored_types);
+        kitty_refuse_stored_types = NULL;
+    }
+    if (!our_hostkeys && kitty_refuse_for(conf)) {
+        static const int klists[] = {
+            KEXLIST_KEX, KEXLIST_HOSTKEY, KEXLIST_CSCIPHER,
+            KEXLIST_SCCIPHER, KEXLIST_CSMAC, KEXLIST_SCMAC };
+        strbuf *stored = strbuf_new();
+        for (size_t li = 0; li < lenof(klists); li++) {
+            struct kexinit_algorithm_list *l = &kexlists[klists[li]];
+            size_t out = 0;
+            if (kitty_hk_only && klists[li] == KEXLIST_HOSTKEY)
+                continue;          /* the verification rekey: set below */
+            for (size_t ai = 0; ai < l->nalgs; ai++) {
+                struct kexinit_algorithm *a = &l->algs[ai];
+                bool below;
+                switch (klists[li]) {
+                  case KEXLIST_KEX:
+                    below = a->u.kex.warn; break;
+                  case KEXLIST_HOSTKEY:
+                    below = a->u.hk.hostkey && a->u.hk.warn; break;
+                  case KEXLIST_CSCIPHER: case KEXLIST_SCCIPHER:
+                    below = a->u.cipher.warn; break;
+                  default:
+                    below = a->u.mac.warn; break;
+                }
+                if (!below) {
+                    l->algs[out++] = *a;
+                    continue;
+                }
+                /* the server-to-client lists repeat the client-to-server
+                 * ones: logged once */
+                if (kitty_dropped && klists[li] != KEXLIST_SCCIPHER &&
+                    klists[li] != KEXLIST_SCMAC)
+                    add_to_commasep_pl(kitty_dropped, a->name);
+            }
+            l->nalgs = out;
+        }
+        /* stored types with no entry left in the offer (rsa: three names,
+         * one stored key) */
+        if (first_time) {
+            for (j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+                const ssh_keyalg *ka = ssh2_hostkey_algs[j].alg;
+                bool offered = false, seen = false;
+                if (ka->is_certificate)
+                    continue;
+                for (k = 0; k < j; k++)
+                    if (!ssh2_hostkey_algs[k].alg->is_certificate &&
+                        !strcmp(ssh2_hostkey_algs[k].alg->cache_id,
+                                ka->cache_id))
+                        seen = true;
+                if (seen)
+                    continue;
+                for (size_t ai = 0; ai < kexlists[KEXLIST_HOSTKEY].nalgs; ai++) {
+                    const ssh_keyalg *oa =
+                        kexlists[KEXLIST_HOSTKEY].algs[ai].u.hk.hostkey;
+                    if (oa && !strcmp(oa->cache_id, ka->cache_id))
+                        offered = true;
+                }
+                if (!offered && have_ssh_host_key(hk_host, hk_port,
+                                                  ka->cache_id)) {
+                    /* the stored key's fingerprint, else its type */
+                    const struct kitty_hk00_store *kst =
+                        kitty_hk00_get_store();
+                    char *fp = kst && kst->fingerprint ?
+                        kst->fingerprint(hk_host, hk_port, ka->cache_id, 1) :
+                        NULL;
+                    if (stored->len)
+                        put_datapl(stored, PTRLEN_LITERAL(", "));
+                    put_dataz(stored, fp ? fp : ka->ssh_id);
+                    sfree(fp);
+                }
+            }
+            sfree(kitty_refuse_stored_types);
+            kitty_refuse_stored_types = stored->len ?
+                dupstr(stored->s) : NULL;
+        }
+        strbuf_free(stored);
+    }
+
+    /*
+     * KiTTY: the migration connection's first key exchange
+     * (kitty/kitty_hkverify.h): as host key types only the stored types
+     * below the warning line, in the session's host key order, every
+     * algorithm of each (rsa: three names), no warning for them. The key
+     * exchange, cipher and MAC lists stay as above.
+     */
+    if (kitty_hk_only) {
+        struct kexinit_algorithm_list *l = &kexlists[KEXLIST_HOSTKEY];
+        size_t out = 0;
+        bool below = false;
+        for (size_t ai = 0; ai < l->nalgs; ai++)
+            if (!l->algs[ai].u.hk.hostkey)
+                l->algs[out++] = l->algs[ai];     /* not a key type */
+        l->nalgs = out;
+        for (k = 0; k < HK_MAX; k++) {
+            int id = conf_get_int_int(conf, CONF_ssh_hklist, k);
+            if (id == HK_WARN) {
+                below = true;
+                continue;
+            }
+            if (!below)
+                continue;
+            for (j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+                const ssh_keyalg *ka = ssh2_hostkey_algs[j].alg;
+                bool dup = false;
+                if (ssh2_hostkey_algs[j].id != id || ka->is_certificate ||
+                    !have_ssh_host_key(hk_host, hk_port, ka->cache_id))
+                    continue;
+                for (size_t ai = 0; ai < l->nalgs; ai++)
+                    if (l->algs[ai].u.hk.hostkey == ka)
+                        dup = true;
+                if (dup)
+                    continue;
+                alg = ssh2_kexinit_addalg(l, ka->ssh_id);
+                alg->u.hk.hostkey = ka;
+                alg->u.hk.warn = false;
             }
         }
     }
@@ -1608,13 +1796,29 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
     strbuf_clear(s->outgoing_kexinit);
     put_byte(s->outgoing_kexinit, SSH2_MSG_KEXINIT);
     random_read(strbuf_append(s->outgoing_kexinit, 16), 16);
+    strbuf_clear(s->kitty_refuse_dropped);
+    /* KiTTY: a host key migration connection (kitty/kitty_hkverify.h)? */
+    if (!s->got_session_id && !s->ssc && kitty_verify_mode(s))
+        return; /* we just called a fatal error function */
     ssh2_write_kexinit_lists(
         BinarySink_UPCAST(s->outgoing_kexinit), s->kexlists,
         s->conf, s->ssc, s->ppl.remote_bugs,
         s->savedhost, s->savedport, s->hostkey_alg, s->thc, s->host_cas,
         s->hostkeys, s->nhostkeys,
         !s->got_session_id, s->can_gssapi_keyex,
-        s->gss_kex_used && !s->need_gss_transient_hostkey);
+        s->gss_kex_used && !s->need_gss_transient_hostkey,
+        s->kitty_refuse_dropped,
+        !s->got_session_id && s->kitty_verify_state == KHKV_ST_FIRST);
+    if (s->kitty_refuse_dropped->len && !s->got_session_id)
+        ppl_logevent("Not offered, below the warning line "
+                     "(weakcrypto=refuse): %s", s->kitty_refuse_dropped->s);
+    if (!s->got_session_id && kitty_refuse_stored_types)
+        ppl_logevent(KT_WEAKCRYPTO_STORED_NOT_OFFERED,
+                     kitty_refuse_stored_types);
+    /* KiTTY: weakcrypto=refuse left a list empty, or every pinned host key
+     * type out: the connection ends before the KEXINIT is sent */
+    if (!s->got_session_id && !s->ssc && kitty_refuse_offer_check(s))
+        return; /* we just called a fatal error function */
     /* First KEX packet does _not_ follow, because we're not that brave. */
     put_bool(s->outgoing_kexinit, false);
     put_uint32(s->outgoing_kexinit, 0);             /* reserved */
@@ -1699,6 +1903,26 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
 
         if (!skr.success) {
             sfree(hks.indices);
+            /* KiTTY: a migration connection, the server has none of the
+             * stored types (kitty/kitty_hkverify.h) */
+            if (skr.error == SKR_NO_AGREEMENT &&
+                s->kitty_verify_state == KHKV_ST_FIRST &&
+                !strcmp(skr.kind, "host key algorithm")) {
+                ppl_logevent("%s", KT_HKMIG_NOT_POSSIBLE);
+                kitty_weak_line_to_stderr(KT_HKMIG_NOT_POSSIBLE);
+            /* KiTTY: weakcrypto=refuse left entries out: the cause line,
+             * also on standard error (klink, kscp, ksftp). The fatal
+             * message that follows lists the server's algorithms. */
+            } else if (skr.error == SKR_NO_AGREEMENT &&
+                       s->kitty_refuse_dropped->len) {
+                char *line = dupprintf(
+                    "Refused: no common %s above the warning line "
+                    "(weakcrypto=refuse). Not offered: %s", skr.kind,
+                    s->kitty_refuse_dropped->s);
+                ppl_logevent("%s", line);
+                kitty_weak_line_to_stderr(line);
+                sfree(line);
+            }
             ssh2_report_scan_kexinits_error(s->ppl.ssh, skr);
             return; /* we just called a fatal error function */
         }
@@ -1735,6 +1959,22 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
                 !have_ssh_host_key(s->savedhost, s->savedport,
                                    ssh2_hostkey_algs[j].alg->cache_id)) {
                 s->uncert_hostkeys[s->n_uncert_hostkeys++] = j;
+            }
+        }
+
+        /* KiTTY: weakcrypto=refuse - a stored type the server lists, left
+         * out of the offer: the candidate for the verification of a new
+         * host key (kitty/kitty_hkverify.h) */
+        if (!s->got_session_id && !s->ssc) {
+            if (s->kitty_verify_state == KHKV_ST_FIRST) {
+                /* a migration connection: the type to store after the
+                 * login. None: the connection ends here. */
+                if (!kitty_verify_target(s, hks.indices, hks.n)) {
+                    sfree(hks.indices);
+                    return; /* we just called a fatal error function */
+                }
+            } else {
+                kitty_verify_candidate(s, hks.indices, hks.n);
             }
         }
 
@@ -2227,9 +2467,16 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
     do {
         crReturnV;
 
-        /* Pass through outgoing packets from the higher layer. */
-        pq_concatenate(s->ppl.out_pq, s->ppl.out_pq, &s->pq_out_higher);
-        ssh_sendbuffer_changed(s->ppl.ssh);
+        /* Pass through outgoing packets from the higher layer. KiTTY: not
+         * right after the login of a migration connection: the first
+         * channel waits for the rekey that stores the new host key
+         * (kitty/kitty_hkverify.h). The rekey sends them after its
+         * NEWKEYS. */
+        if (!(s->rekey_class == RK_POST_USERAUTH &&
+              s->kitty_verify_state == KHKV_ST_XCERT)) {
+            pq_concatenate(s->ppl.out_pq, s->ppl.out_pq, &s->pq_out_higher);
+            ssh_sendbuffer_changed(s->ppl.ssh);
+        }
 
         /* Wait for either a KEXINIT, or something setting
          * s->rekey_class. This call to ssh2_transport_pop also has
@@ -2262,7 +2509,14 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
              * transient hostkey cache, in which case we should make
              * an attempt to populate the cache now.
              */
-            if (s->need_gss_transient_hostkey) {
+            if (s->kitty_verify_state == KHKV_ST_XCERT) {
+                /* KiTTY: the migration connection (kitty_hkverify.h):
+                 * the new host key type, cross-certified and stored */
+                s->cross_certifying = s->hostkey_alg = s->kitty_verify_newalg;
+                s->rekey_reason = "cross-certifying new host key, "
+                    "host key migration";
+                s->rekey_class = RK_NORMAL;
+            } else if (s->need_gss_transient_hostkey) {
                 s->rekey_reason = "populating transient host key cache";
                 s->rekey_class = RK_NORMAL;
             } else {
@@ -2803,6 +3057,77 @@ static void ssh2_transport_reconfigure(PacketProtocolLayer *ppl, Conf *conf)
     ssh_ppl_reconfigure(s->higher_layer, conf);
 }
 
+/*
+ * KiTTY: Change Settings under [KiTTY] weakcrypto=refuse. A changed Kex,
+ * Cipher or MAC list starts a key exchange at once (above). When the new
+ * lists leave no common algorithm above the warning line with the server's
+ * last KEXINIT, that key exchange ends the session. Returns the kind of
+ * list with no common entry ("key exchange algorithm", ...), dupstr'd, or
+ * NULL: no conflict, no list changed, refuse off, no key exchange yet.
+ */
+char *ssh2_transport_kitty_refuse_conflict(PacketProtocolLayer *ppl,
+                                           Conf *conf)
+{
+    struct ssh2_transport_state *s;
+    bool changed = false;
+    char *ret = NULL;
+    int i;
+
+    if (ppl->vt != &ssh2_transport_vtable)
+        return NULL;
+    s = container_of(ppl, struct ssh2_transport_state, ppl);
+    if (s->ssc || !kitty_refuse_for(s->conf) || !s->got_session_id ||
+        !s->hostkey_alg || !s->server_kexinit || !s->server_kexinit->len)
+        return NULL;
+    for (i = 0; i < KEX_MAX; i++)
+        if (conf_get_int_int(s->conf, CONF_ssh_kexlist, i) !=
+            conf_get_int_int(conf, CONF_ssh_kexlist, i))
+            changed = true;
+    for (i = 0; i < CIPHER_MAX; i++)
+        if (conf_get_int_int(s->conf, CONF_ssh_cipherlist, i) !=
+            conf_get_int_int(conf, CONF_ssh_cipherlist, i))
+            changed = true;
+    for (i = 0; i < MAC_MAX; i++)
+        if (conf_get_int_int(s->conf, CONF_ssh_maclist, i) !=
+            conf_get_int_int(conf, CONF_ssh_maclist, i))
+            changed = true;
+    if (!changed)
+        return NULL;
+
+    strbuf *alt = strbuf_new();
+    struct kexinit_algorithm_list alt_kexlists[NKEXLIST];
+    memset(alt_kexlists, 0, sizeof(alt_kexlists));
+    put_byte(alt, SSH2_MSG_KEXINIT);
+    put_padding(alt, 16, 'x');
+    ssh2_write_kexinit_lists(
+        BinarySink_UPCAST(alt), alt_kexlists, conf, s->ssc,
+        s->ppl.remote_bugs, s->savedhost, s->savedport, s->hostkey_alg,
+        s->thc, s->host_cas, s->hostkeys, s->nhostkeys, false,
+        s->can_gssapi_keyex,
+        s->gss_kex_used && !s->need_gss_transient_hostkey, NULL, false);
+    put_bool(alt, false);
+    put_uint32(alt, 0);
+
+    transport_direction cstrans, sctrans;
+    bool warn_kex, warn_hk, warn_cscipher, warn_sccipher;
+    bool can_send_ext_info = false, strict_kex = false;
+    unsigned hkflags;
+    const ssh_kex *kex_alg;
+    const ssh_keyalg *hostkey_alg;
+    ScanKexinitsResult skr = ssh2_scan_kexinits(
+        ptrlen_from_strbuf(alt), ptrlen_from_strbuf(s->server_kexinit),
+        false, alt_kexlists, &kex_alg, &hostkey_alg, &cstrans, &sctrans,
+        &warn_kex, &warn_hk, &warn_cscipher, &warn_sccipher, NULL, NULL,
+        NULL, &hkflags, &can_send_ext_info, false, &strict_kex);
+    if (!skr.success && skr.error == SKR_NO_AGREEMENT)
+        ret = dupstr(skr.kind);
+
+    for (size_t li = 0; li < NKEXLIST; li++)
+        sfree(alt_kexlists[li].algs);
+    strbuf_free(alt);
+    return ret;
+}
+
 static int weak_algorithm_compare(void *av, void *bv)
 {
     uintptr_t a = (uintptr_t)av, b = (uintptr_t)bv;
@@ -2874,12 +3199,360 @@ static void kitty_weak_line_to_stderr(const char *line)
  */
 bool (*ssh_weakcrypto_refuse_hook)(void) = NULL;
 
+static bool kitty_refuse_active(void)
+{
+    return ssh_weakcrypto_refuse_hook && ssh_weakcrypto_refuse_hook();
+}
+
+/* weakcrypto=refuse for this connection. klink -scan (the target, not a
+ * jump host of it): never, a scan fetches a key and does not log in. */
+static bool kitty_refuse_for(Conf *conf)
+{
+    if (kitty_hostkey_scan_only &&
+        !conf_get_int(conf, CONF_proxy_chain_depth))
+        return false;
+    return kitty_refuse_active();
+}
+
+/*
+ * KiTTY: weakcrypto=refuse, the first KEXINIT built. A list with no entry
+ * above the warning line (kex, host key, cipher, MAC), or a session whose
+ * manual host keys are all of types below the line: the connection ends
+ * before the KEXINIT is sent. An empty list is not sent (OpenSSH has no
+ * empty list either). A pin is never overridden. true: ended.
+ */
+static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
+{
+    static const struct { int list; const char *kind; } lists[] = {
+        { KEXLIST_KEX, "key exchange algorithm" },
+        { KEXLIST_HOSTKEY, "host key algorithm" },
+        { KEXLIST_CSCIPHER, "cipher" },
+        { KEXLIST_CSMAC, "MAC" },
+    };
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    char *line = NULL;
+
+    if (!kitty_refuse_for(s->conf))
+        return false;
+    for (size_t li = 0; li < lenof(lists) && !line; li++) {
+        const struct kexinit_algorithm_list *l = &s->kexlists[lists[li].list];
+        size_t n = 0;
+        for (size_t ai = 0; ai < l->nalgs; ai++)
+            if (lists[li].list != KEXLIST_HOSTKEY ||
+                l->algs[ai].u.hk.hostkey)
+                n++;
+        if (lists[li].list == KEXLIST_HOSTKEY && s->can_gssapi_keyex)
+            n++;           /* GSSAPI key exchange needs no host key */
+        if (!n)
+            line = dupprintf(KT_WEAKCRYPTO_NONE_ABOVE, lists[li].kind);
+    }
+    if (!line && kst && kst->pinned &&
+        conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0)) {
+        const char *dropped = NULL;
+        bool offered = false;
+        const struct kexinit_algorithm_list *l = &s->kexlists[KEXLIST_HOSTKEY];
+        for (size_t j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+            const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+            bool in = false;
+            if (a->is_certificate ||
+                !kst->pinned(s->conf, s->savedhost, s->savedport,
+                             a->cache_id))
+                continue;
+            for (size_t ai = 0; ai < l->nalgs; ai++)
+                if (l->algs[ai].u.hk.hostkey &&
+                    !strcmp(l->algs[ai].u.hk.hostkey->cache_id, a->cache_id))
+                    in = true;
+            if (in)
+                offered = true;
+            else if (!dropped)
+                dropped = a->ssh_id;
+        }
+        if (!offered && dropped)
+            line = dupprintf(KT_WEAKCRYPTO_PINNED_BELOW, dropped);
+    }
+    if (!line)
+        return false;
+    ppl_logevent("%s", line);
+    ssh_sw_abort(s->ppl.ssh, "%s", line);
+    sfree(line);
+    return true;
+}
+
+/*
+ * KiTTY: host key migration (kitty/kitty_hkverify.h). A stored key type is
+ * weak when no algorithm of it is above the warning line of the session's
+ * host key list: one stored RSA key serves rsa (above the line by default)
+ * and rsa-sha1 (below it), so it is not weak by default.
+ */
+bool kitty_hktype_weak(Conf *conf, const char *cache_id)
+{
+    for (int k = 0; k < HK_MAX; k++) {
+        int id = conf_get_int_int(conf, CONF_ssh_hklist, k);
+        if (id == HK_WARN)
+            return true;
+        for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+            const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+            if (ssh2_hostkey_algs[j].id == id && !a->is_certificate &&
+                !strcmp(a->cache_id, cache_id))
+                return false;
+        }
+    }
+    return true;
+}
+
+/* The key types stored for host and port: each type once (rsa: three
+ * algorithms, one cache_id), not a certificate. Calls fn for each. */
+static void kitty_stored_types(const char *host, int port,
+                               void (*fn)(void *ctx, const ssh_keyalg *a),
+                               void *ctx)
+{
+    for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+        const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+        bool seen = false;
+        if (a->is_certificate || !have_ssh_host_key(host, port, a->cache_id))
+            continue;
+        for (int k = 0; k < j; k++)
+            if (!ssh2_hostkey_algs[k].alg->is_certificate &&
+                !strcmp(ssh2_hostkey_algs[k].alg->cache_id, a->cache_id))
+                seen = true;
+        if (!seen)
+            fn(ctx, a);
+    }
+}
+
+/* kitty_stored_types: the type names, comma-separated, into a strbuf */
+static void kitty_typenames_fn(void *vctx, const ssh_keyalg *a)
+{
+    strbuf *out = (strbuf *)vctx;
+    if (out->len)
+        put_datapl(out, PTRLEN_LITERAL(", "));
+    put_dataz(out, a->ssh_id);
+}
+
+struct kitty_allweak_ctx { Conf *conf; int weak, strong; };
+static void kitty_allweak_fn(void *vctx, const ssh_keyalg *a)
+{
+    struct kitty_allweak_ctx *c = (struct kitty_allweak_ctx *)vctx;
+    if (kitty_hktype_weak(c->conf, a->cache_id))
+        c->weak++;
+    else
+        c->strong++;
+}
+
+/* Keys stored for this host, every one of a weak type: the case of the
+ * host key migration */
+bool kitty_hkmig_all_weak(Conf *conf, const char *host, int port)
+{
+    struct kitty_allweak_ctx c = { conf, 0, 0 };
+    kitty_stored_types(host, port, kitty_allweak_fn, &c);
+    return c.weak && !c.strong;
+}
+
+struct kitty_weaklist_ctx { const char *host; int port; strbuf *out; };
+static void kitty_weaklist_fn(void *vctx, const ssh_keyalg *a)
+{
+    struct kitty_weaklist_ctx *c = (struct kitty_weaklist_ctx *)vctx;
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    int n = kst && kst->count ? kst->count(c->host, c->port, a->cache_id) : 1;
+    for (int i = 1; i <= (n > 0 ? n : 1); i++) {
+        char *fp = kst && kst->fingerprint ?
+            kst->fingerprint(c->host, c->port, a->cache_id, i) : NULL;
+        if (c->out->len)
+            put_byte(c->out, '\n');
+        put_dataz(c->out, fp ? fp : a->ssh_id);
+        sfree(fp);
+    }
+}
+
+/* The stored keys of host and port, one fingerprint per line (the
+ * "Migrate host key" message box, the console notice). Caller frees. */
+char *kitty_hkmig_stored_list(const char *host, int port)
+{
+    struct kitty_weaklist_ctx c = { host, port, strbuf_new() };
+    kitty_stored_types(host, port, kitty_weaklist_fn, &c);
+    return strbuf_to_str(c.out);
+}
+
+/*
+ * KiTTY: weakcrypto=refuse, first key exchange, the server's host key list
+ * read (kitty/kitty_hkverify.h). The candidate: a type the server lists, of
+ * a key stored for this host, whose type the offer left out (below the
+ * warning line). The first in the session's host key order. None for a
+ * session with manual host keys: the pin decides.
+ */
+static void kitty_verify_candidate(struct ssh2_transport_state *s,
+                                   const int *server_hk, int n_server_hk)
+{
+    const struct kexinit_algorithm_list *l = &s->kexlists[KEXLIST_HOSTKEY];
+
+    s->kitty_verify_alg = NULL;
+    if (!kitty_refuse_for(s->conf) ||
+        conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0) ||
+        !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
+        return;
+    for (int k = 0; k < HK_MAX; k++) {
+        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        if (id == HK_WARN)
+            continue;
+        for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+            const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+            bool listed = false, offered = false;
+            if (ssh2_hostkey_algs[j].id != id || a->is_certificate)
+                continue;
+            for (int i = 0; i < n_server_hk; i++)
+                if (server_hk[i] == j)
+                    listed = true;
+            if (!listed)
+                continue;
+            for (size_t ai = 0; ai < l->nalgs; ai++)
+                if (l->algs[ai].u.hk.hostkey &&
+                    !strcmp(l->algs[ai].u.hk.hostkey->cache_id, a->cache_id))
+                    offered = true;
+            if (offered || !have_ssh_host_key(s->savedhost, s->savedport,
+                                              a->cache_id))
+                continue;
+            s->kitty_verify_alg = a;
+            return;
+        }
+    }
+}
+
+/* The verification's question answered (kitty_hkverify_ui done) */
+void ssh2_transport_kitty_verify_answer(void *vctx, int answer)
+{
+    struct ssh2_transport_state *s = (struct ssh2_transport_state *)vctx;
+    s->kitty_verify_handle = NULL;
+    s->spr = answer == KHKV_ANS_YES ? SPR_OK : SPR_USER_ABORT;
+    ssh_ppl_process_queue(&s->ppl);
+}
+
+/*
+ * A migration connection (kitty/kitty_hkverify.h): before the first key
+ * exchange's KEXINIT. The case: -migrate-hostkey, weakcrypto=refuse, no
+ * manual host keys, keys stored for this host, all of weak types. Then
+ * state FIRST, kitty_verify_alg = the first stored type in the session's
+ * host key order. false: no fatal error.
+ */
+static bool kitty_verify_mode(struct ssh2_transport_state *s)
+{
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    const ssh_keyalg *first = NULL;
+    bool below = false;
+    char *line;
+
+    s->kitty_verify_state = KHKV_ST_NONE;
+    s->kitty_verify_alg = s->kitty_verify_newalg = NULL;
+    if (!conf_get_bool(s->conf, CONF_ssh_migrate_hostkey) ||
+        !kitty_refuse_for(s->conf) ||
+        conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0) ||
+        !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
+        return false;
+    for (int k = 0; k < HK_MAX && !first; k++) {
+        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        if (id == HK_WARN) {
+            below = true;
+            continue;
+        }
+        for (int j = 0; j < lenof(ssh2_hostkey_algs) && below; j++) {
+            const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+            if (ssh2_hostkey_algs[j].id != id || a->is_certificate ||
+                !have_ssh_host_key(s->savedhost, s->savedport, a->cache_id))
+                continue;
+            first = a;
+            break;
+        }
+    }
+    if (!first)
+        return false;
+    s->kitty_verify_state = KHKV_ST_FIRST;
+    s->kitty_verify_alg = first;
+    {
+        strbuf *types = strbuf_new();
+        kitty_stored_types(s->savedhost, s->savedport, kitty_typenames_fn,
+                           types);
+        line = dupprintf(KT_HKMIG_START, types->s);
+        strbuf_free(types);
+    }
+    ppl_logevent("%s", line);
+    kitty_weak_line_to_stderr(line);
+    sfree(line);
+    return false;
+}
+
+/*
+ * A migration connection, the server's KEXINIT read: the type the rekey
+ * after the login stores. The first in the session's host key order above
+ * the warning line, not a certificate, listed by the server, not stored.
+ * None, or a server that cannot rekey: the connection ends before the user
+ * authentication (false).
+ */
+static bool kitty_verify_target(struct ssh2_transport_state *s,
+                                const int *server_hk, int n_server_hk)
+{
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    char *line;
+
+    s->kitty_verify_alg = s->hostkey_alg;   /* the stored type in use */
+    s->kitty_verify_newalg = NULL;
+    if (!(s->ppl.remote_bugs & BUG_SSH2_REKEY)) {
+        for (int k = 0; k < HK_MAX && !s->kitty_verify_newalg; k++) {
+            int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+            if (id == HK_WARN)
+                break;
+            for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+                const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+                bool listed = false;
+                if (ssh2_hostkey_algs[j].id != id || a->is_certificate)
+                    continue;
+                for (int i = 0; i < n_server_hk; i++)
+                    if (server_hk[i] == j)
+                        listed = true;
+                if (!listed || have_ssh_host_key(s->savedhost, s->savedport,
+                                                 a->cache_id))
+                    continue;
+                s->kitty_verify_newalg = a;
+                break;
+            }
+        }
+    }
+    if (s->kitty_verify_newalg)
+        return true;
+    line = dupstr(KT_HKMIG_NO_NEW);
+    ppl_logevent("%s", line);
+    ssh_sw_abort(s->ppl.ssh, "%s", line);
+    sfree(line);
+    return false;
+}
+
+/* A migration connection, the rekey after the login done
+ * (kex2-client.c, the cross-certification): the new key stored, or not
+ * under readonly=yes. Its line, also on standard error. Later rekeys check
+ * the new key as any rekey. */
+void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
+                                        bool stored)
+{
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    char *line;
+
+    s->kitty_verify_state = KHKV_ST_NONE;
+    s->cross_certifying = NULL;
+    if (!stored)
+        return;
+    line = dupprintf(KT_HKMIG_OK,
+                     s->kitty_verify_newalg->ssh_id,
+                     s->kitty_verify_alg ? s->kitty_verify_alg->ssh_id : "?");
+    ppl_logevent("%s", line);
+    kitty_weak_line_to_stderr(line);
+    sfree(line);
+}
+
 static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
                                      const char *type, const char *name,
                                      WeakCryptoReason wcr)
 {
     PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
-    if (!ssh_weakcrypto_refuse_hook || !ssh_weakcrypto_refuse_hook())
+    if (!kitty_refuse_for(s->conf))
         return false;
     char *line = (wcr == WCR_BELOW_THRESHOLD) ?
         dupprintf("Refused: the first %s supported by the server is %s, "
@@ -3056,7 +3729,7 @@ static bool try_to_avoid_terrapin(const struct ssh2_transport_state *s)
         s->ssc, s->ppl.remote_bugs, s->savedhost, s->savedport, s->hostkey_alg,
         s->thc, s->host_cas, s->hostkeys, s->nhostkeys, !s->got_session_id,
         s->can_gssapi_keyex,
-        s->gss_kex_used && !s->need_gss_transient_hostkey);
+        s->gss_kex_used && !s->need_gss_transient_hostkey, NULL, false);
     put_bool(alt_client_kexinit, false); /* guess packet follows */
     put_uint32(alt_client_kexinit, 0);   /* reserved */
 

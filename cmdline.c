@@ -814,6 +814,15 @@ int cmdline_process_param(CmdlineArg *arg, CmdlineArg *nextarg,
         SAVEABLE(0);
         conf_set_bool(conf, CONF_ssh_accept_new_hostkeys, true);
     }
+    if (!strcmp(p, "-migrate-hostkey")) {
+        /* KiTTY: host key migration from stored keys below the warning
+         * line, no question (kitty/kitty_hkverify.h). klink, kscp and
+         * ksftp only: kitty.exe has the "Migrate host key" message box */
+        RETURN(1);
+        UNAVAILABLE_IN(TOOLTYPE_NONNETWORK | TOOLTYPE_GUI);
+        SAVEABLE(0);
+        conf_set_bool(conf, CONF_ssh_migrate_hostkey, true);
+    }
     /* KiTTY: the jump host's key check (kitty/kitty_jumphost.h): the first
      * link of an SSH proxy chain takes these as -hostkey and -accept-new
      * act on the host itself (proxy/sshproxy.c). A changed key stays a

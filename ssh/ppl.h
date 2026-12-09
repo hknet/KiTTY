@@ -178,6 +178,10 @@ strbuf *kitty_agentbind_host_query(PacketProtocolLayer *ssh2_transport_ptr);
 strbuf *kitty_agentbind_withheld_query(void);
 void ssh2_connection_kitty_set_transport(PacketProtocolLayer *connection,
                                          PacketProtocolLayer *transport);
+/* KiTTY: weakcrypto=refuse - the list kind a Change Settings rekey would
+ * find no common algorithm in, dupstr'd, or NULL */
+char *ssh2_transport_kitty_refuse_conflict(PacketProtocolLayer *ppl,
+                                           Conf *conf);
 
 /* Shared method between ssh2 layers (defined in transport2.c) to
  * handle the common packets between login and connection: DISCONNECT,

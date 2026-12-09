@@ -1161,6 +1161,20 @@ static void ssh_free(Backend *be)
         random_unref();
 }
 
+/* KiTTY: weakcrypto=refuse, Change Settings (windows/window.c): the list
+ * kind the rekey of the new settings would find no common algorithm above
+ * the warning line in, dupstr'd, or NULL. SSH-2 transport only. */
+char *ssh_kitty_refuse_rekey_conflict(Backend *be, Conf *conf)
+{
+    Ssh *ssh;
+    if (!be || be->vt != &ssh_backend)
+        return NULL;
+    ssh = container_of(be, Ssh, backend);
+    if (ssh->version != 2 || ssh->bare_connection || !ssh->base_layer)
+        return NULL;
+    return ssh2_transport_kitty_refuse_conflict(ssh->base_layer, conf);
+}
+
 /*
  * Reconfigure the SSH backend.
  */

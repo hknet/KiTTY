@@ -58,6 +58,7 @@
 #include <shellapi.h>       /* ShellExecuteW: a red row's Show in Explorer */
 #include "kitty_hostkeys.h"
 #include "kitty_hostkey_verify.h"
+#include "kitty_hostkey_acceptnew.h"   /* the global accept-new switch */
 #include "kitty_config_int.h"   /* what the kitty_config_*.c files share */
 #include "kitty_serialports.h"  /* the serial line and speed drop-downs */
 #include "kitty_logkeep.h"      /* the Logging panel greys on its time-code test */
@@ -2995,6 +2996,11 @@ static int kcs_nbad = 0;
 static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                                  void *data, int event);
 
+/* KiTTY: the mid-session Apply's check of the new settings, set by
+ * windows/window.c around Change Settings: false keeps the box open with
+ * nothing applied. NULL: no check. */
+bool (*kitty_reconf_apply_check)(Conf *conf) = NULL;
+
 static int kcs_bad_index(int id)
 {
     int i = KITTY_ROW_BAD_BASE - id;
@@ -4654,7 +4660,13 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                 return;
             }
             if (ssd->midsession) {
-                /* In a mid-session Change Settings, Apply is always OK. */
+                /* In a mid-session Change Settings, Apply is always OK -
+                 * KiTTY: unless the session's check answers No (window.c,
+                 * weakcrypto=refuse): the box stays open, nothing
+                 * applied. */
+                if (kitty_reconf_apply_check &&
+                    !kitty_reconf_apply_check(conf))
+                    return;
                 dlg_end(dlg, 1);
                 return;
             }
@@ -7394,6 +7406,26 @@ static void clipread_field_handler(dlgcontrol *ctrl, dlgparam *dlg,
                          CONF_osc52_clipboard_read) != OSC52_READ_DENY);
 }
 
+/* Connection > SSH > Host keys, "Accept new host keys". The global
+ * autostoresshkey=yes (Application > Security > Host Keys > Settings, "Accept
+ * new host keys in every session") is on for every session: the checkbox
+ * shown checked and greyed. The session's own value stays as stored. */
+static void acceptnew_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                              void *data, int event)
+{
+    bool all = kitty_hostkey_accept_new_all();
+    if (all && event == EVENT_REFRESH) {
+        dlg_checkbox_set(ctrl, dlg, true);
+        kitty_dlg_enable(ctrl, dlg, false);
+        return;
+    }
+    if (all && event == EVENT_VALCHANGE)
+        return;
+    conf_checkbox_handler(ctrl, dlg, data, event);
+    if (event == EVENT_REFRESH)
+        kitty_dlg_enable(ctrl, dlg, true);
+}
+
 static void clipmark_check_handler(dlgcontrol *ctrl, dlgparam *dlg,
                                    void *data, int event)
 {
@@ -8735,7 +8767,7 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
              * never (ssh/common.c verify_ssh_host_key) */
             s = ctrl_getset(b, "Connection/SSH/Host keys", "acceptnew", NULL);
             ctrl_checkbox(s, KT_HOST_KEYS_ACCEPT_NEW, 'n',
-                          HELPCTX(kitty_ssh_acceptnew), conf_checkbox_handler,
+                          HELPCTX(kitty_ssh_acceptnew), acceptnew_handler,
                           I(CONF_ssh_accept_new_hostkeys));
         }
 

@@ -27,6 +27,7 @@
 #include "kitty.h"
 #include "kitty_params.h"     /* GetVisibleFlag */
 #include "kitty_hostkeys00.h"
+#include "kitty_hkverify.h"
 #include "kitty_notice.h"
 #include "kitty_dlgbox.h"
 #include "kitty_text.h"
@@ -39,6 +40,9 @@ bool kitty_hk00_window(Seat *seat, HWND *hwnd, Terminal **term,
 /* windows/dialog.c: the in-terminal questions' wrapping at 76 columns, and
  * the hook its end-of-questions pass calls for the ones made here */
 char *kitty_dlg_wrap_dup(const char *s);
+/* windows/window.c: Yes in the "Migrate host key" message box - the session
+ * restarts as a migration connection (kitty_hkverify.h) */
+bool kitty_hkverify_restart(Seat *seat);
 extern void (*kitty_hk00_seat_end_hook)(Seat *seat, bool peer, bool gone);
 extern int GetModalNewHostKeyConfirmationFlag(void);
 
@@ -372,6 +376,73 @@ static void hk00_seat_end(Seat *seat, bool peer, bool gone)
     }
 }
 
+/*
+ * The "Migrate host key" message box (kitty_hkverify.h). The same modeless
+ * box as the question above, No the default, the terminal enabled behind
+ * it. A hidden window: no message box (the host key question follows). The
+ * answer and the connection's end take the question's path above. Once per
+ * host and port in a kitty.exe process: after No, the next connection gets
+ * the host key question at once.
+ */
+static tree234 *hkv_asked = NULL;     /* "host:port" strings */
+
+static int hkv_asked_cmp(void *av, void *bv)
+{
+    return strcmp((const char *)av, (const char *)bv);
+}
+
+static int hkv_ask(Seat *seat, const struct kitty_hkverify_question *q,
+                   void (*done)(void *ctx, int answer), void *ctx,
+                   void **handle)
+{
+    HWND hwnd;
+    Terminal *term;
+    LogContext *logctx;
+    struct hk00_ask *a;
+    char *text, *detail, *hostport;
+
+    if (!kitty_hk00_window(seat, &hwnd, &term, &logctx) ||
+        GetVisibleFlag() == VISIBLE_NO || !IsWindow(hwnd))
+        return KHKV_ANS_UNANSWERED;
+    if (!hkv_asked)
+        hkv_asked = newtree234(hkv_asked_cmp);
+    hostport = dupprintf("%s:%d", q->host, q->port);
+    if (find234(hkv_asked, hostport, NULL)) {
+        sfree(hostport);
+        return KHKV_ANS_NO;
+    }
+    add234(hkv_asked, hostport);
+
+    a = snew(struct hk00_ask);
+    memset(a, 0, sizeof(*a));
+    a->hwnd = hwnd;
+    a->term = term;
+    a->logctx = logctx;
+    a->done = done;
+    a->ctx = ctx;
+    a->refs = 1;
+    a->next = hk00_open;
+    hk00_open = a;
+
+    text = dupprintf("%s\n%s\n\n%s\n%s\n\n" KT_HKMIG_PLAN "\n\n%s",
+                     KT_HKMIG_L_STORED, q->stored, KT_HKMIG_L_SERVER,
+                     q->newfp ? q->newfp : q->newtype, q->newtype,
+                     KT_HKMIG_QUESTION);
+    detail = dupprintf("%s\t%s\r\n%s\t%d",
+                       KT_HKD_L_HOST, q->host, KT_HKD_L_PORT, q->port);
+    a->box = kitty_confirm_modeless_words_help(
+        hwnd, KT_HKMIG_TITLE, text, detail, NULL, NULL, NULL,
+        HELPCTX(kitty_verifyagent), hk00_box_done, a);
+    sfree(text);
+    sfree(detail);
+    if (!a->box) {
+        hk00_ask_unref(a);
+        return KHKV_ANS_UNANSWERED;
+    }
+    *handle = a;
+    return KHKV_ANS_PENDING;
+}
+
 /* updatehostkeys=yes: the notice of a key stored. Its click opens the Host
  * Keys leaf filtered to this host with the new key selected. */
 static char *hk00_last_host = NULL, *hk00_last_hash = NULL;
@@ -410,6 +481,9 @@ void kitty_hk00_ui_install(void)
 {
     static const struct kitty_hk00_ui ui = {
         hk00_confirm, hk00_cancel, hk00_stored };
+    static const struct kitty_hkverify_ui hkv_ui = {
+        hkv_ask, hk00_cancel, kitty_hkverify_restart };
     kitty_hk00_set_ui(&ui);
+    kitty_hkverify_ui = &hkv_ui;
     kitty_hk00_seat_end_hook = hk00_seat_end;
 }
