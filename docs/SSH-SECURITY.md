@@ -126,9 +126,12 @@ Group Policy): entries below the line are not offered. No common entry
 above the line: the connection ends. A host known only by stored keys of
 weak types: the host key migration (message box "Migrate host key" in
 kitty.exe, or `-migrate-hostkey` in klink, kscp and ksftp) verifies the
-server with the stored key and stores the server's new key after the
-login, before the first channel (the order of OpenSSH's host key
-update). The GSSAPI
+server with every stored key it still offers, stores the server's new key
+after the login, before the first channel (the order of OpenSSH's host
+key update). Then it removes the stored weak keys. **Host key migration from
+weak stored keys** off (`[KiTTY] hostkeymigration=no`, also a Group
+Policy): no migration. No weak host key ever: Refuse plus the migration
+off, both enforced by Group Policy. The GSSAPI
 key exchange methods are outside every list (below).
 
 ### Why these algorithms are below the line
@@ -788,7 +791,8 @@ Group Policy enforces the global settings
 | `restrictacl` = `yes` | process ACL |
 | `readonly` = `yes` | read-only settings store, no host key stored |
 | `agentwmcopydata` = `no` | agent pipes only |
-| `weakcrypto` = `refuse` | entries below the warning line are not offered. No common entry above the line, or open to the Terrapin attack: the connection ends instead of the confirmation. No verification of a new host key with a stored key below the line |
+| `weakcrypto` = `refuse` | entries below the warning line are not offered. No common entry above the line, or open to the Terrapin attack: the connection ends instead of the confirmation |
+| `hostkeymigration` = `no` | no host key migration from stored keys below the warning line: no "Migrate host key" message box, `-migrate-hostkey` ends the connection |
 | `agentpipewait` | busy pipe wait |
 | `pipeclients` = `trusted`, subkey `TrustedAgents` | kageant serves known programs only |
 | `ConfirmKeyUse`, `HelloConfirm`, `BlockForwardedChanges`, `AllowWmCopyData` | kageant |

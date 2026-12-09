@@ -3488,26 +3488,39 @@ fingerprint, \q{Server host key above the warning line, not stored:}
 with the server's key, the procedure, \q{Migrate host key?}. Once per
 host and port in a kitty.exe process.
 
-\b Yes: the session restarts for the host key migration. Key exchange
-with only the stored types as host key types: the server's key must
-equal the stored key. Not equal: the connection ends, nothing is stored.
-Then the login, protected by the stored key. Before the first channel, a
-second key exchange with the new type stores the new key, as with
-\q{Cache new host key type}. The Event Log shows \q{Host key migration:
-ssh-ed25519 stored, server verified with the stored ssh-dss key}.
+\b Yes: the session restarts for the host key migration
+(\k{using-cmdline-migrate-hostkey}). Every stored key the server still
+offers is checked, the new key is stored, the stored keys below the line
+are removed. Any mismatch: the connection ends, nothing is stored,
+nothing is removed. The Event Log shows \q{Host key migration:
+ssh-ed25519 stored, server verified with the stored ssh-dss key} and
+\q{Host key migration: ssh-dss key removed}.
 
 \b No: the usual host key prompt.
 
 klink, kscp and ksftp show no question, only the stored keys and
 \q{Host key migration with the stored key: option -migrate-hostkey},
-then the usual host key prompt. The stored key stays in the store. The
-host key update after login (\k{config-ssh-kitty-update-hostkeys})
-removes it when the server no longer offers it. The migration without
-the question (also with \c{-batch}): \c{-migrate-hostkey}
-(\k{using-cmdline-migrate-hostkey}). \c{-batch} without that option:
-the connection ends, standard error shows both keys.
-\c{weakcrypto=refuse} from an enforced Group Policy behaves as the user
-setting.
+then the usual host key prompt. Without the migration the stored key
+stays in the store: the host key update after login
+(\k{config-ssh-kitty-update-hostkeys}) removes it when the server no
+longer offers it. The migration without the question (also with
+\c{-batch}): \c{-migrate-hostkey}. \c{-batch} without that option: the
+connection ends, standard error shows both keys. \c{weakcrypto=refuse}
+from an enforced Group Policy behaves as the user setting.
+
+With \q{Prompt}, kitty.exe shows the \q{Migrate host key} message box
+before the confirmation for a weak stored host key: Yes restarts the
+session for the migration, No shows that confirmation. klink, kscp and
+ksftp show the confirmation as before. \c{-migrate-hostkey} counts as
+that confirmation.
+
+\q{Host key migration from weak stored keys}, on by default. Off: no
+\q{Migrate host key} message box, no notice in klink, kscp and ksftp,
+\c{-migrate-hostkey} ends the connection with \q{Host key migration
+disabled (hostkeymigration=no)}. It is stored per installation, as
+\c{hostkeymigration} in \c{kitty.ini}. A Group Policy can set it (\q{Host
+key migration from weak stored keys}). No weak host key ever: an
+enforced \q{Refuse} plus this setting off, enforced.
 
 The Terrapin confirmation (\k{config-ssh-kex-strict}) ends the
 connection instead. \c{klink -scan} is not affected.

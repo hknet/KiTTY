@@ -131,30 +131,24 @@ static void hk00_record(struct ssh2_connection_state *s, char *line)
 /* An offered key this program does not take from hostkeys-00, or NULL:
  *   - a DSA key: its proof is an SHA-1 signature, which session-bind
  *     refuses as well (no SHA-1 proof is taken);
- *   - a type below the warn line of the session's host-key list
- *     (CONF_ssh_hklist): a type the connection itself would only accept
- *     after a warning is not stored silently through an update. */
+ *   - a key type with no algorithm above the warn line of the session's
+ *     host-key list (CONF_ssh_hklist, kitty_hktype_weak): a type the
+ *     connection itself would only accept after a warning is not stored
+ *     silently through an update. One RSA key serves rsa and rsa-sha1:
+ *     the store type decides, not one algorithm name. */
 static const char *hk00_skip_reason(Conf *conf, const ssh_keyalg *alg)
 {
-    int id = -1;
+    bool known = false;
     if (alg == &ssh_dsa)
         return KT_HOSTKEY_UPDATE_SKIP_DSA;
     for (size_t j = 0; j < N_HOSTKEY_ALGORITHMS; j++)
         if (!ssh2_hostkey_algs[j].alg->is_certificate &&
-            !strcmp(ssh2_hostkey_algs[j].alg->cache_id, alg->cache_id)) {
-            id = ssh2_hostkey_algs[j].id;
-            break;
-        }
-    if (id < 0)
+            !strcmp(ssh2_hostkey_algs[j].alg->cache_id, alg->cache_id))
+            known = true;
+    if (!known)
         return NULL;
-    for (int i = 0; i < HK_MAX; i++) {
-        int pref = conf_get_int_int(conf, CONF_ssh_hklist, i);
-        if (pref == id)
-            return NULL;               /* above the warn line */
-        if (pref == HK_WARN)
-            return KT_HOSTKEY_UPDATE_SKIP_WARN;
-    }
-    return NULL;
+    return kitty_hktype_weak(conf, alg->cache_id) ?
+        KT_HOSTKEY_UPDATE_SKIP_WARN : NULL;
 }
 
 /* The same outcome as a Windows Event Log record (213/313), under the
@@ -678,7 +672,8 @@ void kitty_hk00_received(struct ssh2_connection_state *s, PktIn *pktin)
             st->readonly() ? KT_HOSTKEY_UPDATE_READONLY :
             how == KHK00_BY_MANUAL ? KT_HOSTKEY_UPDATE_MANUAL :
             how == KHK00_BY_ONCE ? KT_HOSTKEY_UPDATE_ONCE :
-            how == KHK00_BY_CERT ? KT_HOSTKEY_UPDATE_CERT : NULL;
+            how == KHK00_BY_CERT ? KT_HOSTKEY_UPDATE_CERT :
+            how == KHK00_BY_MIGRATION ? KT_HOSTKEY_UPDATE_MIGRATION : NULL;
         if (why && host)
             hk00_note(s, dupprintf(why, host, port));
         return;

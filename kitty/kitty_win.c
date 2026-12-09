@@ -601,6 +601,16 @@ static void kitty_agent_pipe_busy(unsigned seconds)
 extern bool ssh_pq_warning_ansi;
 extern bool ssh_weak_split_hint_to_stderr;
 extern bool (*ssh_weakcrypto_refuse_hook)(void);
+extern bool (*ssh_hostkey_migration_hook)(void);
+
+/* [KiTTY] hostkeymigration: on unless the value is no. A policy holds it
+ * through ReadParameterN. Read at each connection. */
+static bool kitty_hostkey_migration(void)
+{
+    char cfg[16];
+    return !ReadParameterN(KI_SECTION_KITTY, KI_HOSTKEYMIGRATION, cfg, sizeof(cfg)) ||
+           stricmp(cfg, "no") != 0;
+}
 
 /* [KiTTY] weakcrypto: refuse ends a connection that would prompt for an
  * algorithm below the warning line (ssh/transport2.c). A policy holds it
@@ -641,6 +651,7 @@ void kitty_install_agent_check(void)
     /* the split-out upgrade hint: the Event Log only, never the terminal */
     ssh_weak_split_hint_to_stderr = false;
     ssh_weakcrypto_refuse_hook = kitty_weakcrypto_refuse;
+    ssh_hostkey_migration_hook = kitty_hostkey_migration;
 }
 
 /*

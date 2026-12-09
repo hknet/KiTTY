@@ -131,7 +131,8 @@ enum {
     KHK00_BY_STORE,      /* in the store: verified there, or stored now */
     KHK00_BY_ONCE,       /* used for this connection only (Connect Once) */
     KHK00_BY_MANUAL,     /* the session's manual host keys list */
-    KHK00_BY_CERT        /* a certificate */
+    KHK00_BY_CERT,       /* a certificate */
+    KHK00_BY_MIGRATION   /* a host key migration connection (kitty_hkverify.h) */
 };
 /* `status_now`: check_stored_host_key's answer AFTER the verification
  * (0 = the key is stored). */

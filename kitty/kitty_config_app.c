@@ -2412,6 +2412,10 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_droplist(s, KT_SECURITY_WEAKCRYPTO, NO_SHORTCUT, 30,
                   HELPCTX(kitty_verifyagent), kitty_kset_handler,
                   KSET(KI_WEAKCRYPTO));
+    /* [KiTTY] hostkeymigration, greyed when a policy sets it */
+    ctrl_checkbox(s, KT_SECURITY_HOSTKEYMIGRATION, NO_SHORTCUT,
+                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
+                  KSET(KI_HOSTKEYMIGRATION));
 
     /* What this Windows is too old to provide. On the Security panel because
      * most of what goes missing on an old system protects something - Windows

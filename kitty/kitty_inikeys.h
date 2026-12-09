@@ -22,6 +22,8 @@
 #define KI_AGENTWMCOPYDATA                  "agentwmcopydata"
 /* prompt|refuse: an algorithm below the warning line (ssh/transport2.c) */
 #define KI_WEAKCRYPTO                       "weakcrypto"
+/* yes|no: host key migration from weak stored keys (ssh/transport2.c) */
+#define KI_HOSTKEYMIGRATION                 "hostkeymigration"
 #define KI_AUTORECONNECT                    "autoreconnect"
 /* accept-new for every session (kitty_hostkey_acceptnew.h) */
 #define KI_AUTOSTORESSHKEY                  "autostoresshkey"

@@ -23,36 +23,17 @@ extern char *kitty_cert_nameless_ca;
 
 /*
  * KiTTY: host key migration, the "Migrate host key" question
- * (kitty/kitty_hkverify.h): SPR_OK for Yes, SPR_USER_ABORT for No or no
- * one to answer (no UI, hidden window, -batch), SPR_INCOMPLETE while the
- * answer is pending (ssh2_transport_kitty_verify_answer delivers it).
+ * (kitty/kitty_hkverify.h) with the server's key: SPR_OK for Yes,
+ * SPR_USER_ABORT for No or no one to answer (no UI, hidden window,
+ * -batch), SPR_INCOMPLETE while the answer is pending.
  */
 static SeatPromptResult kitty_verify_ask(struct ssh2_transport_state *s)
 {
-    struct kitty_hkverify_question q;
-    char *newfp, *stored;
-    void *handle = NULL;
-    int ans;
-
-    if (!kitty_hkverify_ui || !kitty_hkverify_ui->ask)
-        return SPR_USER_ABORT;
-    newfp = ssh2_fingerprint(s->hkey, SSH_FPTYPE_DEFAULT);
-    stored = kitty_hkmig_stored_list(s->savedhost, s->savedport);
-    q.host = s->savedhost;
-    q.port = s->savedport;
-    q.newtype = ssh_key_alg(s->hkey)->ssh_id;
-    q.newfp = newfp;
-    q.stored = stored;
-    ans = kitty_hkverify_ui->ask(s->ppl.seat, &q,
-                                 ssh2_transport_kitty_verify_answer, s,
-                                 &handle);
+    char *newfp = ssh2_fingerprint(s->hkey, SSH_FPTYPE_DEFAULT);
+    SeatPromptResult spr = ssh2_transport_kitty_hkmig_ask(
+        s, ssh_key_alg(s->hkey)->ssh_id, newfp);
     sfree(newfp);
-    sfree(stored);
-    if (ans == KHKV_ANS_PENDING) {
-        s->kitty_verify_handle = handle;
-        return SPR_INCOMPLETE;
-    }
-    return ans == KHKV_ANS_YES ? SPR_OK : SPR_USER_ABORT;
+    return spr;
 }
 
 /*
@@ -1046,7 +1027,7 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                                           ssh_key_cache_id(s->hkey),
                                           s->keystr) == 0) {
                     ssh2_free_all_fingerprints(fingerprints);
-                    s->kitty_verify_state = KHKV_ST_XCERT;
+                    s->kitty_verify_state = KHKV_ST_CHECK;
                     goto host_key_ok;
                 }
                 ppl_logevent("Host key presented: %s",
@@ -1141,6 +1122,10 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 ssh_key_alg(s->hkey)->is_certificate ? 1 :
                 check_stored_host_key(s->savedhost, s->savedport,
                                       s->kitty_hk00_type, s->keystr));
+            /* a migration connection changes the stored keys itself: no
+             * host key update in it (kitty/kitty_hkverify.h) */
+            if (s->kitty_verify_state == KHKV_ST_CHECK)
+                s->kitty_hk00_how = KHK00_BY_MIGRATION;
 
             /*
              * Save this host key, to check against the one presented in
@@ -1168,21 +1153,32 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                                ssh_key_cache_id(s->hkey), s->keystr);
             }
             if (s->kitty_verify_state == KHKV_ST_XCERT) {
-                /* KiTTY: the migration connection's new key
-                 * (kitty/kitty_hkverify.h). The host key update after
-                 * login works with it from now on. */
-                if (!kitty_ro) {
-                    s->kitty_hk00_type = ssh_key_cache_id(s->hkey);
-                    sfree(s->kitty_hk00_keystr);
-                    s->kitty_hk00_keystr = dupstr(s->keystr);
-                    s->kitty_hk00_how = KHK00_BY_STORE;
-                }
-                ssh2_transport_kitty_verify_stored(s, !kitty_ro);
+                /* KiTTY: the migration connection's new key stored, the
+                 * weak keys removed (kitty/kitty_hkverify.h) */
+                ssh2_transport_kitty_verify_stored(s, !kitty_ro, s->keystr);
             }
             /*
              * Don't forget to store the new key as the one we'll be
              * re-checking in future normal rekeys.
              */
+            strbuf_clear(s->hostkeyblob);
+            ssh_key_public_blob(s->hkey, BinarySink_UPCAST(s->hostkeyblob));
+        } else if (s->kitty_verify_state == KHKV_ST_CHECK) {
+            /*
+             * KiTTY: a check rekey of a migration connection
+             * (kitty/kitty_hkverify.h): the server's key of a further
+             * stored type, compared with the store. Nothing stored. Not
+             * equal: the connection ends, nothing stored, nothing removed.
+             */
+            if (!ssh2_transport_kitty_mig_checked(s, s->hkey, s->keystr)) {
+                char *fp = ssh2_fingerprint(s->hkey, SSH_FPTYPE_DEFAULT);
+                ppl_logevent("Host key presented: %s", fp);
+                sfree(fp);
+                *aborted = true;
+                ssh_sw_abort(s->ppl.ssh, KT_HKMIG_FAIL,
+                             ssh_key_alg(s->hkey)->ssh_id);
+                return;
+            }
             strbuf_clear(s->hostkeyblob);
             ssh_key_public_blob(s->hkey, BinarySink_UPCAST(s->hostkeyblob));
         } else {

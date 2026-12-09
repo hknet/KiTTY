@@ -1418,6 +1418,15 @@ extern bool ssh_weak_split_hint_to_stderr;
  * warning, would prompt. NULL or false: prompt as before. kitty.exe and the
  * console tools install it (kitty_win.c, kitty_agentcheck_console.c). */
 extern bool (*ssh_weakcrypto_refuse_hook)(void);
+/* KiTTY: [KiTTY] hostkeymigration (also a Group Policy): false = no host
+ * key migration from weak stored keys (kitty/kitty_hkverify.h). NULL: on.
+ * kitty.exe and the console tools install it (kitty_win.c,
+ * kitty_agentcheck_console.c). */
+extern bool (*ssh_hostkey_migration_hook)(void);
+/* KiTTY: a stored key type with no algorithm above the warning line of the
+ * session's host key list (ssh/transport2.c): one stored RSA key serves
+ * rsa and rsa-sha1 */
+bool kitty_hktype_weak(Conf *conf, const char *cache_id);
 /* KiTTY: weakcrypto=refuse, Change Settings (ssh/ssh.c): the list kind the
  * rekey of the new settings finds no common algorithm above the warning
  * line in, dupstr'd, or NULL */

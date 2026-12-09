@@ -5,27 +5,38 @@
  * Case: the store holds keys of this host only of weak types (no algorithm
  * of the key type above the warning line). weakcrypto=refuse leaves those
  * types out of the offer, so the server presents a key of another type,
- * unknown to the store.
+ * unknown to the store. weakcrypto=prompt: the server presents the stored
+ * weak key, the weak cached host key confirmation follows.
  *
  * The migration connection (ssh/transport2.c, ssh/kex2-client.c), the
  * order of the "Cache new host key type" special command and of OpenSSH's
  * host key update:
  *  1. First key exchange: only the stored weak types offered as host key
- *     types (kex, cipher and MAC lists filtered as always). The server's
- *     key checked against the store: equal, or the connection ends
- *     (nothing stored, nothing removed).
+ *     types (kex, cipher and MAC lists as always). The server's key
+ *     checked against the store: equal, or the connection ends (nothing
+ *     stored, nothing removed).
  *  2. The server lists no unstored host key type above the line: the
  *     connection ends before the user authentication.
  *  3. User authentication, protected by the stored key.
- *  4. Before the first channel: a key exchange with the first such type
- *     (session host key order) as the only host key type. Its key is
- *     stored.
+ *  4. Before the first channel: one key exchange per further stored weak
+ *     type the server lists, its key compared with the store (CHECK).
+ *     Not equal: the connection ends, nothing stored, nothing removed.
+ *  5. A key exchange with the first unstored type above the line (session
+ *     host key order) as the only host key type. Its key is stored.
+ *  6. The new key found in the store: every stored key of a weak type of
+ *     the host removed, also of types the server no longer lists. Not
+ *     under readonly=yes. The host key update after login does not run in
+ *     this connection.
  *
  * Started by -migrate-hostkey (klink, kscp, ksftp. CONF_ssh_migrate_hostkey,
- * set in memory by kitty.exe for one restart). In a normal connection with
- * a new key and a stored type on the server's list: kitty.exe shows the
- * "Migrate host key" message box (Yes: the session restarts as a migration
- * connection), the console tools show the option.
+ * set in memory by kitty.exe for one restart). [KiTTY] hostkeymigration=no:
+ * no question, no notice, the option ends the connection. In a normal
+ * connection: weakcrypto=refuse, a new key and a stored type on the
+ * server's list: kitty.exe shows the "Migrate host key" message box (Yes:
+ * the session restarts as a migration connection), the console tools show
+ * the option. weakcrypto=prompt: kitty.exe shows the message box before
+ * the weak cached host key confirmation (No: that confirmation), the
+ * console tools show the confirmation only.
  *
  * No Windows or PuTTY headers: the SSH layer and the programs' UIs share it.
  */

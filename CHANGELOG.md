@@ -98,18 +98,23 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   kittygen-cli (`--certificate`) add it to a .ppk file, which kageant
   loads. kageant signs through the device. Login:
   kitty.exe, klink, kscp and ksftp. [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
-- **Host key migration from weak stored keys** (`weakcrypto=refuse`): the
-  store holds only keys of weak types (no algorithm of the key type above
-  the warning line), the server presents a key of another type and also
-  offers a stored type. One connection: key exchange with the stored
-  types only, the server's key equal to the stored key, login, then a
-  second key exchange stores the new key (as "Cache new host key type").
-  Not equal: the connection ends, nothing stored. kitty.exe: message box
-  "Migrate host key", Yes restarts the session for the migration.
-  klink, kscp, ksftp: notice "Host key migration with the stored key:
-  option -migrate-hostkey". `-migrate-hostkey` (klink, kscp, ksftp, also
-  with `-batch`): the migration without a question. `weakcrypto=refuse`
-  from an enforced Group Policy behaves as the user setting.
+- **Host key migration from weak stored keys**: the store holds only keys
+  of weak types (no algorithm of the key type above the warning line), the
+  server also offers a type above the line. One connection: key exchange
+  with the stored types only, the server's key equal to the stored key,
+  login, one key exchange per further stored type the server lists (each
+  key compared with the store), then a key exchange stores the new key
+  (as "Cache new host key type") and every stored key of a weak type is
+  removed. Any mismatch: the connection ends, nothing stored, nothing
+  removed. kitty.exe: message box "Migrate host key" (`weakcrypto=refuse`,
+  and with `prompt` before the weak cached host key confirmation), Yes
+  restarts the session for the migration. klink, kscp, ksftp under
+  `refuse`: notice "Host key migration with the stored key: option
+  -migrate-hostkey". `-migrate-hostkey` (klink, kscp, ksftp, also with
+  `-batch`): the migration without a question. Off: Application >
+  Security, "Host key migration from weak stored keys" (`hostkeymigration`,
+  also a Group Policy). `weakcrypto=refuse` from an enforced Group Policy
+  behaves as the user setting.
 
 ### Changed
 

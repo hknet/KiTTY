@@ -651,11 +651,19 @@ char default_init_file_content[] =
 ;    is open to the Terrapin attack. prompt (the default): a confirmation.\n\
 ;    refuse: the terminal, klink, kscp and ksftp do not offer the entries\n\
 ;    below the line (Kex, Host keys, Cipher, MAC). No common entry above\n\
-;    the line, or the Terrapin attack: the connection ends. A new host key\n\
-;    of a server known only by stored keys below the line: verified with\n\
-;    the stored key, then stored. Application -> Security, group SSH key\n\
-;    authentication. Also a Group Policy.\n\
+;    the line, or the Terrapin attack: the connection ends. Application ->\n\
+;    Security, group SSH key authentication. Also a Group Policy.\n\
 ;weakcrypto=prompt\n\
+\n\
+; hostkeymigration: host key migration from weak stored keys. A server\n\
+;    known only by stored host keys below the warning line: kitty.exe shows\n\
+;    the message box \"Migrate host key\", klink, kscp and ksftp the option\n\
+;    -migrate-hostkey. The migration checks the server against every stored\n\
+;    key, stores the server's new key after the login and removes the\n\
+;    stored keys below the line. yes (the default) or no: no message box,\n\
+;    no notice, -migrate-hostkey ends the connection. Application ->\n\
+;    Security, group SSH key authentication. Also a Group Policy.\n\
+;hostkeymigration=yes\n\
 \n\
 ; notes: the application notification. One note this installation shows to\n\
 ;    every user who starts KiTTY++. The first window every KiTTY++ process\n\

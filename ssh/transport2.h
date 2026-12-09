@@ -253,11 +253,19 @@ struct ssh2_transport_state {
      * the stored type the first key exchange used. kitty_verify_newalg: the
      * type the rekey after the login stores. kitty_verify_state:
      * KHKV_ST_*. kitty_verify_handle: an open question
-     * (kitty_hkverify_ui). */
+     * (kitty_hkverify_ui).
+     * kitty_mig_check: the further stored weak types the server lists, one
+     * algorithm each, checked by a rekey after the login. kitty_mig_ci: the
+     * next one. kitty_mig_authed: the login is done, the rekeys run.
+     * kitty_mig_reason: the rekey reason of a check. */
     const ssh_keyalg *kitty_verify_alg;
     const ssh_keyalg *kitty_verify_newalg;
     int kitty_verify_state;
     void *kitty_verify_handle;
+    const ssh_keyalg *kitty_mig_check[HK_MAX];
+    int kitty_mig_n, kitty_mig_ci;
+    bool kitty_mig_authed;
+    char kitty_mig_reason[96];
 #ifndef NO_GSSAPI
     Ssh_gss_buf gss_buf;
     Ssh_gss_buf gss_rcvtok, gss_sndtok;
@@ -297,21 +305,32 @@ struct ssh2_transport_state {
     PacketProtocolLayer ppl;
 };
 
-/* KiTTY: kitty_verify_state. NONE: no verification. FIRST: a verification
- * connection, first key exchange with the stored types only. XCERT: the
- * stored key matched, the rekey after the login due or running. RESTART:
- * kitty.exe restarts the session, this connection waits for its end. */
-enum { KHKV_ST_NONE = 0, KHKV_ST_FIRST, KHKV_ST_XCERT, KHKV_ST_RESTART };
-/* KiTTY: the verification's question answered (ssh/transport2.c) */
+/* KiTTY: kitty_verify_state. NONE: no migration. FIRST: a migration
+ * connection, first key exchange with the stored types only. CHECK: the
+ * stored key matched, the rekeys that check the further stored types
+ * (kitty_mig_check) due or running. XCERT: every stored key matched, the
+ * rekey that stores the new key due or running. RESTART: kitty.exe
+ * restarts the session, this connection waits for its end. */
+enum { KHKV_ST_NONE = 0, KHKV_ST_FIRST, KHKV_ST_XCERT, KHKV_ST_RESTART,
+       KHKV_ST_CHECK };
+/* KiTTY: the migration question answered (ssh/transport2.c) */
 void ssh2_transport_kitty_verify_answer(void *vctx, int answer);
+/* KiTTY: the "Migrate host key" question (kitty_hkverify_ui): SPR_OK for
+ * Yes, SPR_USER_ABORT for No or no one to answer, SPR_INCOMPLETE while
+ * the answer is pending. newfp NULL: not known yet. */
+SeatPromptResult ssh2_transport_kitty_hkmig_ask(
+    struct ssh2_transport_state *s, const char *newtype, const char *newfp);
 /* KiTTY: the migration connection's rekey after the login done, the
- * new key stored (or not: readonly=yes) */
+ * new key stored (or not: readonly=yes). keystr: the new key. */
 void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
-                                        bool stored);
-/* KiTTY: host key migration (ssh/transport2.c). A key type with no
- * algorithm above the warning line. Stored keys all of such types. Their
- * fingerprints, one per line (caller frees). */
-bool kitty_hktype_weak(Conf *conf, const char *cache_id);
+                                        bool stored, const char *keystr);
+/* KiTTY: a check rekey of the migration connection: the server's key of a
+ * further stored type, equal to the stored key (true) or not */
+bool ssh2_transport_kitty_mig_checked(struct ssh2_transport_state *s,
+                                      ssh_key *hkey, const char *keystr);
+/* KiTTY: host key migration (ssh/transport2.c). Stored keys all of weak
+ * types (kitty_hktype_weak, ssh.h). Their fingerprints, one per line
+ * (caller frees). */
 bool kitty_hkmig_all_weak(Conf *conf, const char *host, int port);
 char *kitty_hkmig_stored_list(const char *host, int port);
 

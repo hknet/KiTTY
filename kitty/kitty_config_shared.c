@@ -936,6 +936,8 @@ static const struct kset_key kset_keys[] = {
     /* read at each weak-crypto prompt (kitty_win.c, the console tools) */
     { INIT_SECTION, KI_WEAKCRYPTO,     KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 0,
       NULL, NULL, kset_weakcrypto_choices, lenof(kset_weakcrypto_choices) },
+    /* read at each connection (kitty_win.c, the console tools) */
+    { INIT_SECTION, KI_HOSTKEYMIGRATION, KSET_BOOL, false, NULL, NULL, NULL, 0, 0, 1 },
     /* System > Session Integration: read when a link starts kitty.exe
      * (GetUrlSessionsFlag), so a change applies to the next link */
     { INIT_SECTION, KI_URLSESSIONS,    KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 0,

@@ -98,10 +98,21 @@ static bool console_weakcrypto_refuse(void)
     return stricmp(v, "refuse") == 0;
 }
 
+/* [KiTTY] hostkeymigration as kitty.exe reads it (kitty_win.c): on unless
+ * no (ssh/transport2.c) */
+extern bool (*ssh_hostkey_migration_hook)(void);
+static bool console_hostkey_migration(void)
+{
+    char v[16];
+    kitty_console_global_read(KI_HOSTKEYMIGRATION, v, sizeof(v));
+    return stricmp(v, "no") != 0;
+}
+
 void kitty_agentcheck_install_console(const char *program)
 {
     console_program = program;
     ssh_weakcrypto_refuse_hook = console_weakcrypto_refuse;
+    ssh_hostkey_migration_hook = console_hostkey_migration;
     agent_serving_check_hook = console_check;
     agent_pipe_wait_hook = console_pipe_wait;
     agent_pipe_busy_hook = console_pipe_busy;

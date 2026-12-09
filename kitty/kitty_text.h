@@ -1189,6 +1189,8 @@
 #define KT_SECURITY_WEAKCRYPTO                       "Algorithms below the warning line:"
 #define KT_SECURITY_WEAKCRYPTO_PROMPT                "Prompt"
 #define KT_SECURITY_WEAKCRYPTO_REFUSE                "Refuse"
+/* [KiTTY] hostkeymigration (ssh/transport2.c, kitty/kitty_hkverify.h) */
+#define KT_SECURITY_HOSTKEYMIGRATION                 "Host key migration from weak stored keys"
 #define KT_SECURITY_WINDOWS_SUPPORTED_FEATURES       "Windows: supported features"
 #define KT_SECURITY_NOTIFY_UNSUPPORTED_LIBS          "Report missing Windows features in terminal"
 #define KT_SECURITY_MISSING_CAN_LIMIT                "Missing libraries can limit:"
@@ -4715,6 +4717,11 @@
  * types, or no host key type above the warning line */
 #define KT_HKMIG_NOT_POSSIBLE                        "Host key migration not possible: the server has no host key of a stored type"
 #define KT_HKMIG_NO_NEW                              "Host key migration not possible: the server has no host key type above the warning line"
+/* each stored key of a weak type, removed after the new key is stored: %s
+ * the key type */
+#define KT_HKMIG_REMOVED                             "Host key migration: %s key removed"
+/* -migrate-hostkey with hostkeymigration=no: the connection ends */
+#define KT_HKMIG_DISABLED                            "Host key migration disabled (hostkeymigration=no)"
 /* weakcrypto=refuse, Change Settings: the new lists leave no common
  * algorithm with the server above the warning line. %s: the list kind. */
 #define KT_WEAKCRYPTO_REKEY_TITLE                    "Apply settings"
@@ -4743,6 +4750,7 @@
 #define KT_HOSTKEY_UPDATE_MANUAL                     "Host keys not updated (the host key is configured manually): %s port %d"
 #define KT_HOSTKEY_UPDATE_ONCE                       "Host keys not updated (the host key was accepted for this connection only): %s port %d"
 #define KT_HOSTKEY_UPDATE_CERT                       "Host keys not updated (the host was verified by a certificate): %s port %d"
+#define KT_HOSTKEY_UPDATE_MIGRATION                  "Host keys not updated (host key migration in this connection): %s port %d"
 #define KT_HOSTKEY_UPDATE_UNREADABLE                 "Host keys not updated (the server's key list could not be read): %s port %d"
 /* hostkeyspertype 2 or more: a proven key stored beside the stored key(s) of
  * its type (the key number, the new key, key 1 of its type). Key 2 moved to

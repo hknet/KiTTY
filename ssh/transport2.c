@@ -111,6 +111,10 @@ static void kitty_verify_candidate(struct ssh2_transport_state *s,
 static bool kitty_verify_mode(struct ssh2_transport_state *s);
 static bool kitty_verify_target(struct ssh2_transport_state *s,
                                 const int *server_hk, int n_server_hk);
+static const ssh_keyalg *kitty_hkmig_prompt_newtype(
+    struct ssh2_transport_state *s);
+static void kitty_mig_next(struct ssh2_transport_state *s);
+static bool kitty_mig_holds(struct ssh2_transport_state *s);
 /* KiTTY: weakcrypto=refuse - the stored host keys of the types the last
  * first KEXINIT left out (below the warning line): their fingerprints,
  * comma-separated, NULL = none. Read by the new-host-key prompt
@@ -2031,6 +2035,43 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
                                          WCR_BELOW_THRESHOLD)) {
                 s->spr = SPR_SW_ABORT(KITTY_WEAKCRYPTO_REFUSED);
             } else {
+                /* KiTTY: weakcrypto=prompt, kitty.exe - the host key
+                 * migration case: the "Migrate host key" message box
+                 * first, Yes restarts the session as a migration
+                 * connection. No: the confirmation as before
+                 * (kitty/kitty_hkverify.h). */
+                const ssh_keyalg *kitty_new = kitty_hkmig_prompt_newtype(s);
+                sfree(betteralgs);
+                if (kitty_new) {
+                    s->spr = ssh2_transport_kitty_hkmig_ask(
+                        s, kitty_new->ssh_id, NULL);
+                    crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+                    if (s->spr.kind == SPRK_OK &&
+                        kitty_hkverify_ui->restart(s->ppl.seat)) {
+                        /* the restart closes this connection: wait */
+                        ppl_logevent("%s", KT_HKMIG_RESTART);
+                        s->kitty_verify_state = KHKV_ST_RESTART;
+                        crMaybeWaitUntilV(s->kitty_verify_state !=
+                                          KHKV_ST_RESTART);
+                    }
+                }
+                /* the list again: the locals did not survive the wait */
+                betteralgs = NULL;
+                nbetter = bettersize = 0;
+                for (j = 0; j < s->n_uncert_hostkeys; j++) {
+                    const struct ssh_signkey_with_user_pref_id *hktype =
+                        &ssh2_hostkey_algs[s->uncert_hostkeys[j]];
+                    for (k = 0; k < HK_MAX; k++) {
+                        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+                        if (id == HK_WARN)
+                            break;
+                        if (id == hktype->id) {
+                            sgrowarray(betteralgs, bettersize, nbetter);
+                            betteralgs[nbetter++] = hktype->alg->ssh_id;
+                            break;
+                        }
+                    }
+                }
                 sgrowarray(betteralgs, bettersize, nbetter);
                 betteralgs[nbetter] = NULL;
                 s->spr = confirm_weak_cached_hostkey(
@@ -2327,9 +2368,14 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
      * Now our end of the key exchange is complete, we can send all
      * our queued higher-layer packets. Transfer the whole of the next
      * layer's outgoing queue on to our own.
+     *
+     * KiTTY: not while a further rekey of a migration connection is due
+     * (kitty/kitty_hkverify.h): the first channel waits for the last.
      */
-    pq_concatenate(s->ppl.out_pq, s->ppl.out_pq, &s->pq_out_higher);
-    ssh_sendbuffer_changed(s->ppl.ssh);
+    if (!kitty_mig_holds(s)) {
+        pq_concatenate(s->ppl.out_pq, s->ppl.out_pq, &s->pq_out_higher);
+        ssh_sendbuffer_changed(s->ppl.ssh);
+    }
 
     /*
      * Expect SSH2_MSG_NEWKEYS from server.
@@ -2464,16 +2510,19 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
     }
 
     s->rekey_class = RK_NONE;
+    /* KiTTY: a migration connection's next rekey is due: come back at
+     * once, without waiting for a packet (kitty/kitty_hkverify.h) */
+    if (s->kitty_mig_authed && kitty_mig_holds(s))
+        queue_idempotent_callback(&s->ppl.ic_process_queue);
     do {
         crReturnV;
 
         /* Pass through outgoing packets from the higher layer. KiTTY: not
-         * right after the login of a migration connection: the first
-         * channel waits for the rekey that stores the new host key
-         * (kitty/kitty_hkverify.h). The rekey sends them after its
-         * NEWKEYS. */
-        if (!(s->rekey_class == RK_POST_USERAUTH &&
-              s->kitty_verify_state == KHKV_ST_XCERT)) {
+         * after the login of a migration connection: the first channel
+         * waits for the rekeys that check the further stored keys and
+         * store the new host key (kitty/kitty_hkverify.h). The last of
+         * them sends them after its NEWKEYS. */
+        if (!kitty_mig_holds(s)) {
             pq_concatenate(s->ppl.out_pq, s->ppl.out_pq, &s->pq_out_higher);
             ssh_sendbuffer_changed(s->ppl.ssh);
         }
@@ -2509,13 +2558,13 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
              * transient hostkey cache, in which case we should make
              * an attempt to populate the cache now.
              */
-            if (s->kitty_verify_state == KHKV_ST_XCERT) {
+            if (s->kitty_verify_state == KHKV_ST_CHECK ||
+                s->kitty_verify_state == KHKV_ST_XCERT) {
                 /* KiTTY: the migration connection (kitty_hkverify.h):
-                 * the new host key type, cross-certified and stored */
-                s->cross_certifying = s->hostkey_alg = s->kitty_verify_newalg;
-                s->rekey_reason = "cross-certifying new host key, "
-                    "host key migration";
-                s->rekey_class = RK_NORMAL;
+                 * the checks of the further stored keys, then the new
+                 * host key type, cross-certified and stored */
+                s->kitty_mig_authed = true;
+                kitty_mig_next(s);
             } else if (s->need_gss_transient_hostkey) {
                 s->rekey_reason = "populating transient host key cache";
                 s->rekey_class = RK_NORMAL;
@@ -2524,6 +2573,12 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
                 s->rekey_class = RK_NONE;
             }
         }
+
+        /* KiTTY: a migration connection after a rekey of it: the next
+         * one (kitty/kitty_hkverify.h) */
+        if (s->rekey_class == RK_NONE && s->kitty_mig_authed &&
+            kitty_mig_holds(s))
+            kitty_mig_next(s);
 
         if (!s->rekey_class) {
             /* If we don't yet have any other reason to rekey, check
@@ -3204,6 +3259,25 @@ static bool kitty_refuse_active(void)
     return ssh_weakcrypto_refuse_hook && ssh_weakcrypto_refuse_hook();
 }
 
+/* [KiTTY] hostkeymigration (ssh.h): on unless the hook answers false */
+bool (*ssh_hostkey_migration_hook)(void) = NULL;
+
+static bool kitty_hkmig_enabled(void)
+{
+    return !ssh_hostkey_migration_hook || ssh_hostkey_migration_hook();
+}
+
+/* A connection where the host key migration can apply: not klink -scan's
+ * target, no manual host keys (the pin decides), the setting on */
+static bool kitty_hkmig_for(Conf *conf)
+{
+    if (kitty_hostkey_scan_only &&
+        !conf_get_int(conf, CONF_proxy_chain_depth))
+        return false;
+    return !conf_get_str_nthstrkey(conf, CONF_ssh_manual_hostkeys, 0) &&
+           kitty_hkmig_enabled();
+}
+
 /* weakcrypto=refuse for this connection. klink -scan (the target, not a
  * jump host of it): never, a scan fetches a key and does not log in. */
 static bool kitty_refuse_for(Conf *conf)
@@ -3375,11 +3449,12 @@ char *kitty_hkmig_stored_list(const char *host, int port)
 }
 
 /*
- * KiTTY: weakcrypto=refuse, first key exchange, the server's host key list
- * read (kitty/kitty_hkverify.h). The candidate: a type the server lists, of
- * a key stored for this host, whose type the offer left out (below the
- * warning line). The first in the session's host key order. None for a
- * session with manual host keys: the pin decides.
+ * KiTTY: first key exchange, the server's host key list read
+ * (kitty/kitty_hkverify.h). weakcrypto=refuse: the candidate for the
+ * "Migrate host key" question is a type the server lists, of a key stored
+ * for this host, whose type the offer left out (below the warning line).
+ * The first in the session's host key order. None for a session with
+ * manual host keys (the pin decides) or with hostkeymigration=no.
  */
 static void kitty_verify_candidate(struct ssh2_transport_state *s,
                                    const int *server_hk, int n_server_hk)
@@ -3387,8 +3462,7 @@ static void kitty_verify_candidate(struct ssh2_transport_state *s,
     const struct kexinit_algorithm_list *l = &s->kexlists[KEXLIST_HOSTKEY];
 
     s->kitty_verify_alg = NULL;
-    if (!kitty_refuse_for(s->conf) ||
-        conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0) ||
+    if (!kitty_refuse_for(s->conf) || !kitty_hkmig_for(s->conf) ||
         !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
         return;
     for (int k = 0; k < HK_MAX; k++) {
@@ -3418,7 +3492,7 @@ static void kitty_verify_candidate(struct ssh2_transport_state *s,
     }
 }
 
-/* The verification's question answered (kitty_hkverify_ui done) */
+/* The migration question answered (kitty_hkverify_ui done) */
 void ssh2_transport_kitty_verify_answer(void *vctx, int answer)
 {
     struct ssh2_transport_state *s = (struct ssh2_transport_state *)vctx;
@@ -3427,12 +3501,72 @@ void ssh2_transport_kitty_verify_answer(void *vctx, int answer)
     ssh_ppl_process_queue(&s->ppl);
 }
 
+/* The "Migrate host key" question (transport2.h) */
+SeatPromptResult ssh2_transport_kitty_hkmig_ask(
+    struct ssh2_transport_state *s, const char *newtype, const char *newfp)
+{
+    struct kitty_hkverify_question q;
+    char *stored;
+    void *handle = NULL;
+    int ans;
+
+    if (!kitty_hkverify_ui || !kitty_hkverify_ui->ask)
+        return SPR_USER_ABORT;
+    stored = kitty_hkmig_stored_list(s->savedhost, s->savedport);
+    q.host = s->savedhost;
+    q.port = s->savedport;
+    q.newtype = newtype;
+    q.newfp = newfp;
+    q.stored = stored;
+    ans = kitty_hkverify_ui->ask(s->ppl.seat, &q,
+                                 ssh2_transport_kitty_verify_answer, s,
+                                 &handle);
+    sfree(stored);
+    if (ans == KHKV_ANS_PENDING) {
+        s->kitty_verify_handle = handle;
+        return SPR_INCOMPLETE;
+    }
+    return ans == KHKV_ANS_YES ? SPR_OK : SPR_USER_ABORT;
+}
+
+/*
+ * weakcrypto=prompt, kitty.exe (kitty/kitty_hkverify.h): the first key
+ * exchange chose a stored host key type below the warning line, the server
+ * lists types above it that are not stored (uncert_hostkeys). The type the
+ * migration would store: the first of them in the session's host key
+ * order. NULL: no migration case (manual host keys, hostkeymigration=no,
+ * a stored key of a type above the line, no UI that restarts).
+ */
+static const ssh_keyalg *kitty_hkmig_prompt_newtype(
+    struct ssh2_transport_state *s)
+{
+    if (s->got_session_id || s->ssc || kitty_refuse_for(s->conf) ||
+        !kitty_hkmig_for(s->conf) || !kitty_hkverify_ui ||
+        !kitty_hkverify_ui->ask || !kitty_hkverify_ui->restart ||
+        (s->ppl.remote_bugs & BUG_SSH2_REKEY) ||
+        !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
+        return NULL;
+    for (int k = 0; k < HK_MAX; k++) {
+        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        if (id == HK_WARN)
+            break;
+        for (int j = 0; j < s->n_uncert_hostkeys; j++) {
+            const struct ssh_signkey_with_user_pref_id *hk =
+                &ssh2_hostkey_algs[s->uncert_hostkeys[j]];
+            if (hk->id == id && !hk->alg->is_certificate)
+                return hk->alg;
+        }
+    }
+    return NULL;
+}
+
 /*
  * A migration connection (kitty/kitty_hkverify.h): before the first key
- * exchange's KEXINIT. The case: -migrate-hostkey, weakcrypto=refuse, no
+ * exchange's KEXINIT. The case: -migrate-hostkey (or kitty.exe's Yes), no
  * manual host keys, keys stored for this host, all of weak types. Then
  * state FIRST, kitty_verify_alg = the first stored type in the session's
- * host key order. false: no fatal error.
+ * host key order. weakcrypto=prompt or refuse alike. hostkeymigration=no
+ * with the option: the connection ends. true: ended (a fatal error).
  */
 static bool kitty_verify_mode(struct ssh2_transport_state *s)
 {
@@ -3443,9 +3577,18 @@ static bool kitty_verify_mode(struct ssh2_transport_state *s)
 
     s->kitty_verify_state = KHKV_ST_NONE;
     s->kitty_verify_alg = s->kitty_verify_newalg = NULL;
+    s->kitty_mig_n = s->kitty_mig_ci = 0;
+    s->kitty_mig_authed = false;
     if (!conf_get_bool(s->conf, CONF_ssh_migrate_hostkey) ||
-        !kitty_refuse_for(s->conf) ||
-        conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0) ||
+        (kitty_hostkey_scan_only &&
+         !conf_get_int(s->conf, CONF_proxy_chain_depth)))
+        return false;
+    if (!kitty_hkmig_enabled()) {
+        ppl_logevent("%s", KT_HKMIG_DISABLED);
+        ssh_sw_abort(s->ppl.ssh, "%s", KT_HKMIG_DISABLED);
+        return true;
+    }
+    if (!kitty_hkmig_for(s->conf) ||
         !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
         return false;
     for (int k = 0; k < HK_MAX && !first; k++) {
@@ -3480,12 +3623,55 @@ static bool kitty_verify_mode(struct ssh2_transport_state *s)
     return false;
 }
 
+/* The server lists host key algorithm j (an index into ssh2_hostkey_algs) */
+static bool kitty_hk_listed(const int *server_hk, int n_server_hk, int j)
+{
+    for (int i = 0; i < n_server_hk; i++)
+        if (server_hk[i] == j)
+            return true;
+    return false;
+}
+
+/* kitty_stored_types: the further stored types to check (kitty_mig_check),
+ * an algorithm the server lists for each, the session's order first */
+struct kitty_migcheck_ctx {
+    struct ssh2_transport_state *s;
+    const int *server_hk;
+    int n_server_hk;
+};
+static void kitty_migcheck_fn(void *vctx, const ssh_keyalg *a)
+{
+    struct kitty_migcheck_ctx *c = (struct kitty_migcheck_ctx *)vctx;
+    struct ssh2_transport_state *s = c->s;
+    const ssh_keyalg *pick = NULL;
+
+    if (!strcmp(a->cache_id, s->hostkey_alg->cache_id) ||
+        s->kitty_mig_n >= HK_MAX)
+        return;                         /* the first key exchange's type */
+    for (int k = 0; k < HK_MAX && !pick; k++) {
+        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        for (int j = 0; j < lenof(ssh2_hostkey_algs) && !pick; j++)
+            if (ssh2_hostkey_algs[j].id == id &&
+                !ssh2_hostkey_algs[j].alg->is_certificate &&
+                !strcmp(ssh2_hostkey_algs[j].alg->cache_id, a->cache_id) &&
+                kitty_hk_listed(c->server_hk, c->n_server_hk, j))
+                pick = ssh2_hostkey_algs[j].alg;
+    }
+    for (int j = 0; j < lenof(ssh2_hostkey_algs) && !pick; j++)
+        if (!ssh2_hostkey_algs[j].alg->is_certificate &&
+            !strcmp(ssh2_hostkey_algs[j].alg->cache_id, a->cache_id) &&
+            kitty_hk_listed(c->server_hk, c->n_server_hk, j))
+            pick = ssh2_hostkey_algs[j].alg;
+    if (pick)                    /* not listed: not checked, removed later */
+        s->kitty_mig_check[s->kitty_mig_n++] = pick;
+}
+
 /*
  * A migration connection, the server's KEXINIT read: the type the rekey
  * after the login stores. The first in the session's host key order above
  * the warning line, not a certificate, listed by the server, not stored.
  * None, or a server that cannot rekey: the connection ends before the user
- * authentication (false).
+ * authentication (false). Also the further stored types to check.
  */
 static bool kitty_verify_target(struct ssh2_transport_state *s,
                                 const int *server_hk, int n_server_hk)
@@ -3502,22 +3688,22 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
                 break;
             for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
                 const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
-                bool listed = false;
-                if (ssh2_hostkey_algs[j].id != id || a->is_certificate)
-                    continue;
-                for (int i = 0; i < n_server_hk; i++)
-                    if (server_hk[i] == j)
-                        listed = true;
-                if (!listed || have_ssh_host_key(s->savedhost, s->savedport,
-                                                 a->cache_id))
+                if (ssh2_hostkey_algs[j].id != id || a->is_certificate ||
+                    !kitty_hk_listed(server_hk, n_server_hk, j) ||
+                    have_ssh_host_key(s->savedhost, s->savedport,
+                                      a->cache_id))
                     continue;
                 s->kitty_verify_newalg = a;
                 break;
             }
         }
     }
-    if (s->kitty_verify_newalg)
+    if (s->kitty_verify_newalg) {
+        struct kitty_migcheck_ctx c = { s, server_hk, n_server_hk };
+        s->kitty_mig_n = s->kitty_mig_ci = 0;
+        kitty_stored_types(s->savedhost, s->savedport, kitty_migcheck_fn, &c);
         return true;
+    }
     line = dupstr(KT_HKMIG_NO_NEW);
     ppl_logevent("%s", line);
     ssh_sw_abort(s->ppl.ssh, "%s", line);
@@ -3525,12 +3711,99 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
     return false;
 }
 
-/* A migration connection, the rekey after the login done
+/*
+ * A migration connection, the login done (RK_POST_USERAUTH) or a rekey of
+ * it done: the next rekey. CHECK: the next further stored type, with that
+ * type as the only host key type. kex2-client.c compares the key with the
+ * store. XCERT: the new type, cross-certified and stored.
+ */
+static void kitty_mig_next(struct ssh2_transport_state *s)
+{
+    if (s->kitty_verify_state == KHKV_ST_CHECK &&
+        s->kitty_mig_ci >= s->kitty_mig_n)
+        s->kitty_verify_state = KHKV_ST_XCERT;
+    if (s->kitty_verify_state == KHKV_ST_CHECK) {
+        const ssh_keyalg *a = s->kitty_mig_check[s->kitty_mig_ci];
+        s->cross_certifying = NULL;
+        s->hostkey_alg = a;
+        snprintf(s->kitty_mig_reason, sizeof(s->kitty_mig_reason),
+                 "checking the stored %s key, host key migration", a->ssh_id);
+        s->rekey_reason = s->kitty_mig_reason;
+        s->rekey_class = RK_NORMAL;
+    } else if (s->kitty_verify_state == KHKV_ST_XCERT) {
+        s->cross_certifying = s->hostkey_alg = s->kitty_verify_newalg;
+        s->rekey_reason = "cross-certifying new host key, "
+            "host key migration";
+        s->rekey_class = RK_NORMAL;
+    }
+}
+
+/* The migration's rekeys are due or running: the higher layer's packets
+ * (the first channel) wait */
+static bool kitty_mig_holds(struct ssh2_transport_state *s)
+{
+    return (s->kitty_verify_state == KHKV_ST_CHECK ||
+            s->kitty_verify_state == KHKV_ST_XCERT) &&
+           (s->kitty_mig_authed || s->rekey_class == RK_POST_USERAUTH);
+}
+
+/* A check rekey's host key (transport2.h) */
+bool ssh2_transport_kitty_mig_checked(struct ssh2_transport_state *s,
+                                      ssh_key *hkey, const char *keystr)
+{
+    if (ssh_key_alg(hkey)->is_certificate ||
+        check_stored_host_key(s->savedhost, s->savedport,
+                              ssh_key_cache_id(hkey), keystr) != 0)
+        return false;
+    s->kitty_mig_ci++;
+    if (s->kitty_mig_ci >= s->kitty_mig_n)
+        s->kitty_verify_state = KHKV_ST_XCERT;
+    return true;
+}
+
+/* kitty_stored_types: every key of a weak type removed (the new key is
+ * stored and of a type above the line, so it is not among them) */
+struct kitty_migrm_ctx {
+    struct ssh2_transport_state *s;
+};
+static void kitty_migrm_fn(void *vctx, const ssh_keyalg *a)
+{
+    struct kitty_migrm_ctx *c = (struct kitty_migrm_ctx *)vctx;
+    struct ssh2_transport_state *s = c->s;
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    int n;
+
+    if (!kitty_hktype_weak(s->conf, a->cache_id) || !kst || !kst->count ||
+        !kst->remove)
+        return;
+    n = kst->count(s->savedhost, s->savedport, a->cache_id);
+    for (int i = n; i >= 1; i--) {
+        /* the key type as the store shows it (ssh-rsa, not rsa-sha2-512):
+         * the first word of the stored key's fingerprint */
+        char *fp = kst->fingerprint ?
+            kst->fingerprint(s->savedhost, s->savedport, a->cache_id, i) :
+            NULL;
+        if (fp)
+            fp[strcspn(fp, " ")] = '\0';
+        if (kst->remove(s->savedhost, s->savedport, a->cache_id, i)) {
+            char *line = dupprintf(KT_HKMIG_REMOVED,
+                                   fp && *fp ? fp : a->ssh_id);
+            ppl_logevent("%s", line);
+            kitty_weak_line_to_stderr(line);
+            sfree(line);
+        }
+        sfree(fp);
+    }
+}
+
+/* A migration connection, the rekey that stores the new key done
  * (kex2-client.c, the cross-certification): the new key stored, or not
- * under readonly=yes. Its line, also on standard error. Later rekeys check
- * the new key as any rekey. */
+ * under readonly=yes. Its line, also on standard error. The new key found
+ * in the store again: every key of a weak type of the host removed. Later
+ * rekeys check the new key as any rekey. */
 void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
-                                        bool stored)
+                                        bool stored, const char *keystr)
 {
     PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
     char *line;
@@ -3545,6 +3818,12 @@ void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
     ppl_logevent("%s", line);
     kitty_weak_line_to_stderr(line);
     sfree(line);
+    if (keystr && check_stored_host_key(s->savedhost, s->savedport,
+                                        s->kitty_verify_newalg->cache_id,
+                                        keystr) == 0) {
+        struct kitty_migrm_ctx c = { s };
+        kitty_stored_types(s->savedhost, s->savedport, kitty_migrm_fn, &c);
+    }
 }
 
 static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,

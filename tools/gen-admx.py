@@ -56,7 +56,8 @@ SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
          "AgentPipeWait": "0.85.1.23", "LeavePageantWindow": "0.85.1.24",
          "AgentWmCopyData": "0.85.1.24", "WeakCrypto": "0.85.1.24",
          "ForwardTargets": "0.85.1.24", "ForwardHolders": "0.85.1.24",
-         "ForwardListWait": "0.85.1.24", "ForwardSignWait": "0.85.1.24"}
+         "ForwardListWait": "0.85.1.24", "ForwardSignWait": "0.85.1.24",
+         "HostKeyMigration": "0.85.1.24"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -266,8 +267,12 @@ add("AgentWmCopyData", "agentwmcopydata", "KiTTYpp", "boolstr", None,
 add("WeakCrypto", "weakcrypto", "KiTTYpp", "enum_str",
     [("WeakCryptoPrompt", "prompt"), ("WeakCryptoRefuse", "refuse")],
     "Algorithms below the warning line",
-    "Refuse ends a connection that would use an algorithm below the warning line of the session's lists, instead of prompting. It applies to the terminal, klink, kscp and ksftp. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line. If you do not configure this policy setting, the user's setting applies (default Prompt).\n\n"
+    "Refuse: the terminal, klink, kscp and ksftp do not offer the algorithms below the warning line of the session's lists. No common algorithm above the line: the connection ends instead of prompting. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line. If you do not configure this policy setting, the user's setting applies (default Prompt).\n\n"
     "Registry value: weakcrypto (REG_SZ).", True)
+add("HostKeyMigration", "hostkeymigration", "KiTTYpp", "boolstr", None,
+    "Host key migration from weak stored keys",
+    "If you enable this policy setting, or do not configure it, a server known only by stored host keys below the warning line can be migrated: kitty.exe shows the message box \"Migrate host key\", klink, kscp and ksftp take the option -migrate-hostkey. The migration checks the server against every stored key, stores the server's new key after the login and removes the stored keys below the line. If you disable this policy setting, there is no message box and no notice. -migrate-hostkey then ends the connection. No weak host key ever: Algorithms below the warning line set to Refuse plus this policy setting disabled, both enforced.\n\n"
+    "Registry value: hostkeymigration (REG_SZ).", True)
 add("AgentLog", "AgentLog", "AgentLog", B, None,
     "Enable the agent log",
     "If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by \"Agent log destination\".\n\n"
