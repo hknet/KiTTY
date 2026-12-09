@@ -3343,6 +3343,193 @@ static void test_mpw3_migration(void)
     free(v1); free(v2); free(v3);
 }
 
+/* ---------- no move without the right master password ----------
+ * A store at the cost of 0.85.1.23 stays byte-identical when the start
+ * gets a wrong master password (supplied, or typed at every try) or the
+ * prompt is cancelled. The right one then still moves it. */
+static int mig_prompts;
+static char *mig_prompt_cancel(int creating)
+{
+    mig_prompts++;
+    return NULL;                        /* cancelled */
+}
+static char *mig_prompt_wrong(int creating)
+{
+    char *p = malloc(16);
+    mig_prompts++;
+    if (p) strcpy(p, "wrong-master");
+    return p;
+}
+
+#define MIG_NFILES 4
+static void mig_snapshot(const char *sess, const char *sec,
+                         char *snap[MIG_NFILES])
+{
+    snap[0] = read_whole_file(st_path("%s\\MasterPwSalt", sec));
+    snap[1] = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+    snap[2] = read_whole_file(st_path("%s\\%s", sess, MSESS1));
+    snap[3] = read_whole_file(st_path("%s\\%s", sess, MSESS2));
+}
+static int mig_unchanged(const char *sess, const char *sec,
+                         char *const before[MIG_NFILES])
+{
+    char *now[MIG_NFILES];
+    int same = 1;
+    mig_snapshot(sess, sec, now);
+    for (int i = 0; i < MIG_NFILES; i++) {
+        if (!before[i] || !now[i] || strcmp(before[i], now[i]))
+            same = 0;
+        free(now[i]);
+    }
+    return same &&
+        GetFileAttributesA(st_path("%s\\MasterPwPending", sec)) ==
+            INVALID_FILE_ATTRIBUTES &&
+        GetFileAttributesA(st_path("%s\\MasterPwSaltV1", sec)) ==
+            INVALID_FILE_ATTRIBUTES;
+}
+
+static void test_mpw3_no_move_without_unlock(void)
+{
+    unsigned char salt[KITTY_MPW_SALT_LEN];
+    char *tmp = st_temp();
+    char *root = st_path("%skitty-selftest-mpw3n-%lu", tmp,
+                         (unsigned long)GetCurrentProcessId());
+    char *sess = st_path("%s\\Sessions", root);
+    char *sec = st_path("%s\\Security", root);
+    char *v1, *v2, *before[MIG_NFILES], *vb;
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    CreateDirectoryA(sec, NULL);
+    mig_seed(sec, salt, 0x90);
+    v1 = legacy_value(salt, PPASS, "pw-mpw2-legacy", 0);
+    v2 = legacy_value(salt, PPASS, "pw-mpw1-legacy", 1);
+    check(v1 && v2 && write_session(sess, MSESS1, v1) &&
+          write_session(sess, MSESS2, v2),
+          "mpw3 no move: two sessions at the old cost are written");
+    mig_snapshot(sess, sec, before);
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+
+    kitty_set_master_passphrase("wrong-master");
+    check(kitty_mpw_startup_unlock() != 1,
+          "mpw3 no move: a wrong supplied master password does not unlock");
+    check(mig_unchanged(sess, sec, before),
+          "mpw3 no move: ...every file stays byte-identical");
+
+    kitty_set_master_passphrase(NULL);
+    kitty_set_master_pw_prompt(mig_prompt_cancel);
+    mig_prompts = 0;
+    check(kitty_mpw_startup_unlock() != 1 && mig_prompts == 1,
+          "mpw3 no move: the prompt cancelled, not unlocked");
+    check(mig_unchanged(sess, sec, before),
+          "mpw3 no move: ...every file stays byte-identical");
+
+    kitty_set_master_passphrase(NULL);   /* clears the cancel latch */
+    kitty_set_master_pw_prompt(mig_prompt_wrong);
+    mig_prompts = 0;
+    check(kitty_mpw_startup_unlock() != 1 && mig_prompts >= 1,
+          "mpw3 no move: a wrong master password at every try, not unlocked");
+    check(mig_unchanged(sess, sec, before),
+          "mpw3 no move: ...every file stays byte-identical");
+    kitty_set_master_pw_prompt(NULL);
+
+    kitty_set_master_passphrase(PPASS);
+    check(kitty_mpw_startup_unlock() == 1,
+          "mpw3 no move: the right master password then unlocks");
+    vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+    check(vb && !strncmp(vb, "MPW2:Aw", 7),
+          "mpw3 no move: ...and moves the store");
+    {
+        char *p1 = read_pw(MSESS1), *p2 = read_pw(MSESS2);
+        check(p1 && !strcmp(p1, "pw-mpw2-legacy") &&
+              p2 && !strcmp(p2, "pw-mpw1-legacy"),
+              "mpw3 no move: ...the values read back unchanged");
+        if (p1) sfree(p1);
+        if (p2) sfree(p2);
+    }
+    free(vb);
+    for (int i = 0; i < MIG_NFILES; i++)
+        free(before[i]);
+    kitty_set_storage_mode(0);
+    kitty_set_master_passphrase(NULL);
+    DeleteFileA(st_path("%s\\MasterPwSaltV1", sec));
+    DeleteFileA(st_path("%s\\MasterPwVerifierV1", sec));
+    mig_cleanup(root, sess, sec);
+    free(v1); free(v2);
+}
+
+/* ---------- a store written by the released 0.85.1.23 ----------
+ * Written by the published 0.85.1.23-beta kitty.exe (MSI):
+ * -exportall of a plain-text session, then -importdir into a portable
+ * store with PortablePasswordProtection=master and -masterpwfile. Test
+ * secrets only. The files as that binary wrote them, each with its LF. */
+#define REL23_MASTER "Fixture-Master-1"
+#define REL23_PLAIN  "Fixture-Pw-0851023"
+#define REL23_SALT   "+FJ+ApgfOnAcnmRK5h2BHQ=="
+#define REL23_VERIFIER "MPW1:UIELa8a8WE/GQWDpJHFE0v828FT7Zno9vvKZGt9qLoIl" \
+    "6rUSOvjDUyJhL+bWLBb2ApJBbP55UeBmIHS2s8BNlaU3+H9aOCtXbPrOo6lRNK4="
+#define REL23_SESSION "HostName=fixture.example\nPassword=MPW2%3A" \
+    "+FJ+ApgfOnAcnmRK5h2BHQ==.LA1+q8fol8aoTkdCsyXCLXcHY7NWqOj0E0xMN5V5MIpcp1" \
+    "nYa6BEovSyT46LclNFaZctkRSb+5WQkZVXFc1FkWzviA8DNgzK3h0poQ0C7Ck="
+#define REL23_SESS "zz-mpw3-rel0851023"
+
+static void test_mpw3_released_store(void)
+{
+    char *tmp = st_temp();
+    char *root = st_path("%skitty-selftest-mpw3r-%lu", tmp,
+                         (unsigned long)GetCurrentProcessId());
+    char *sess = st_path("%s\\Sessions", root);
+    char *sec = st_path("%s\\Security", root);
+    char *vb, *f, *pv;
+    kmpw_kdf store;
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    CreateDirectoryA(sec, NULL);
+    check(write_text(sec, "MasterPwSalt", REL23_SALT) &&
+          write_text(sec, "MasterPwVerifier", REL23_VERIFIER) &&
+          write_text(sess, REL23_SESS, REL23_SESSION),
+          "0.85.1.23 store: the files of the released binary are written");
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+    kitty_set_master_passphrase(REL23_MASTER);
+    check(kitty_mpw_startup_unlock() == 1,
+          "0.85.1.23 store: unlocks with its master password");
+    vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+    check(vb && !strncmp(vb, "MPW2:Aw", 7),
+          "0.85.1.23 store: the verifier is moved to the current cost");
+    {
+        char *sb = read_whole_file(st_path("%s\\MasterPwSalt", sec));
+        if (sb) sb[strcspn(sb, "\r\n")] = '\0';
+        check(sb && kmpw_kdf_from_b64(sb, &store) && store.v3,
+              "0.85.1.23 store: MasterPwSalt holds the new tag");
+        free(sb);
+    }
+    f = read_whole_file(st_path("%s\\%s", sess, REL23_SESS));
+    pv = file_value(f, "Password");
+    {
+        kmpw_value v;
+        int good = pv && kmpw_value_parse(pv, &v) == 1 &&
+                   v.kind == KMPW_V2 && kmpw_kdf_equal(&v.kdf, &store);
+        if (pv && good) kmpw_value_free(&v);
+        check(good, "0.85.1.23 store: the password is moved to the new KDF");
+    }
+    check(f && strstr(f, "HostName=fixture.example"),
+          "0.85.1.23 store: the other lines of the session stay");
+    {
+        char *p = read_pw(REL23_SESS);
+        check(p && !strcmp(p, REL23_PLAIN),
+              "0.85.1.23 store: the password reads back unchanged");
+        if (p) sfree(p);
+    }
+    free(vb); free(f); free(pv);
+    kitty_set_storage_mode(0);
+    kitty_set_master_passphrase(NULL);
+    DeleteFileA(st_path("%s\\%s", sess, REL23_SESS));
+    DeleteFileA(st_path("%s\\MasterPwSaltV1", sec));
+    DeleteFileA(st_path("%s\\MasterPwVerifierV1", sec));
+    mig_cleanup(root, sess, sec);
+}
+
 int main(int argc, char **argv)
 {
     char *rotmp, *rodir, *roini, *noini;
@@ -3406,6 +3593,8 @@ int main(int argc, char **argv)
     test_portable();
     printf("== a store at the old cost moves to MPW3 ==\n");
     test_mpw3_migration();
+    test_mpw3_no_move_without_unlock();
+    test_mpw3_released_store();
     printf("== long settings values (cyd01/KiTTY#541) ==\n");
     test_long_values();
     test_proxies_dir();
