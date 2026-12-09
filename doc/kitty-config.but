@@ -3473,7 +3473,10 @@ wrapped here.)
 
 A list with no entry above the line: no connection attempt, message
 \q{No cipher above the warning line (weakcrypto=refuse)} (the same for
-key exchange, host key and MAC). Manual host keys of the session
+key exchange, host key and MAC). The MAC list is checked also when
+every cipher above the line is an AEAD cipher (AES-GCM,
+ChaCha20-Poly1305) that uses no MAC: a MAC list with no entry above the
+line stops the connection attempt. Manual host keys of the session
 (\k{config-ssh-kex-manual-hostkeys}) all of types below the line: no
 connection attempt, message \q{Pinned host key type ssh-dss: below the
 warning line (weakcrypto=refuse)}. The pin is not overridden.
@@ -3523,12 +3526,15 @@ key migration from weak stored keys}). No weak host key ever: an
 enforced \q{Refuse} plus this setting off, enforced.
 
 The Terrapin confirmation (\k{config-ssh-kex-strict}) ends the
-connection instead. \c{klink -scan} is not affected.
+connection instead. \c{klink -scan} is not affected: it still requests
+every type. A stored key of a type below the line shows \q{stored,
+below the warning line} there (\k{plink-option-scan}).
 
 Change Settings with new Kex, Cipher or MAC lists that leave no common
-algorithm with the server above the line: a confirmation before Apply.
-The key exchange after Apply would end the session. No: back to the
-settings, nothing applied.
+algorithm with the server above the line: the message box \q{Apply
+settings} before Apply. Yes: the settings are applied. The key exchange
+after Apply ends the session. No: back to the settings, nothing
+applied. With \q{Prompt}: no message box.
 
 The session's lists still decide which algorithms are above the line.
 It is stored per installation, as \c{weakcrypto} in \c{kitty.ini}

@@ -136,8 +136,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   above the warning line". Event Log: the entries not offered. A stored
   host key type left out: the new-host-key prompt shows it. A list with
   no entry above the line, or manual host keys only of types below it:
-  no connection attempt. Change Settings with new lists that leave no
-  common entry above the line: confirmation before Apply.
+  no connection attempt. The MAC list also when every cipher above the
+  line is AEAD (AES-GCM, ChaCha20-Poly1305). Change Settings with new
+  lists that leave no common entry above the line: message box "Apply
+  settings" before Apply.
+- **`klink -scan`: key types below the warning line marked**: a stored
+  key of such a type reads "stored, below the warning line". `-json`:
+  field `below_warning_line` (`true`/`false`) in every row. The line: the
+  host key list of the `-load` session, else Default Settings, with the
+  algorithm baseline's line. Was: "stored" only.
 - **Session "Accept new host keys" under the global setting**
   (Connection > SSH > Host keys): with "Accept new host keys in every
   session" on, the checkbox is shown checked and greyed. Was: unchecked

@@ -19,8 +19,9 @@
 #include "storage.h"
 #include "kitty_hostkeys.h"
 #include "kitty_hostkey_scan.h"
-#include "kitty_text.h"   /* KT_HK_V_STANDBY: "not signing" */
+#include "kitty_text.h"   /* KT_HK_V_STANDBY: "not signing", KT_HKSCAN_STORED_BELOW */
 #include "kitty_jumphost.h"   /* -J / -proxy*: the scan goes the login's way */
+#include "kitty_algbaseline.h"   /* the effective host key list's line */
 
 /* The key types a scan without -t tries: kitty_hostkey_scan_types(). */
 
@@ -115,6 +116,11 @@ static void json_field(const char *name, const char *value, bool first)
 static void json_int(const char *name, int value)
 {
     printf(", "); json_str(name); printf(": %d", value);
+}
+
+static void json_bool(const char *name, bool value)
+{
+    printf(", "); json_str(name); printf(": %s", value ? "true" : "false");
 }
 
 /* ---- the scan ----------------------------------------------------------- */
@@ -328,6 +334,10 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
             want[nwant++] = all[i];
     }
 
+    /* the warning line of the loaded session's host key list (Default
+     * Settings without -load), the algorithm baseline's line as well: read
+     * once, also for a host that is never reached */
+    kitty_algbaseline_refresh();
     stored = kitty_hostkeys_enumerate();
     if (json) printf("[");
     for (int i = 0; i < nwant; i++) {
@@ -335,6 +345,9 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
         struct kitty_hostkey_entry e;
         const struct kitty_hostkey_entry *have = stored_entry(stored, host, port, want[i], 1);
         const char *status, *error = NULL;
+        /* the type below the warning line: weakcrypto at any value, the
+         * scan still requests the type */
+        bool below = base && kitty_hktype_weak(base, want[i]);
 
         memset(&e, 0, sizeof(e));
         scan_one(host, port, want[i], &st, base);
@@ -369,6 +382,7 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
             json_field("md5", e.md5, false);
             json_field("key", st.keystr, false);
             json_field("status", status, false);
+            json_bool("below_warning_line", below);
             json_field("first_seen", have ? have->first_seen : "-", false);
             json_field("last_written", have ? have->last_written : "-", false);
             json_field("stored_sha256", have && !strcmp(status, "MISMATCH") ? have->sha256 : "-", false);
@@ -378,7 +392,8 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
         } else {
             char bits[16];
             if (e.bits) sprintf(bits, "%d", e.bits); else strcpy(bits, "-");
-            printf("%s:%d  %s  %s  %s\n", host, port, e.type_display, bits, status);
+            printf("%s:%d  %s  %s  %s\n", host, port, e.type_display, bits,
+                   below && !strcmp(status, "stored") ? KT_HKSCAN_STORED_BELOW : status);
             if (st.keytype)
                 printf("    %s  MD5:%s\n", e.sha256, e.md5);
             if (have && !strcmp(status, "stored"))
@@ -413,6 +428,7 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
                     json_field("md5", o->md5, false);
                     json_field("key", NULL, false);
                     json_field("status", KT_HK_V_STANDBY, false);
+                    json_bool("below_warning_line", below);
                     json_field("first_seen", o->first_seen, false);
                     json_field("last_written", o->last_written, false);
                     json_field("stored_sha256", "-", false);

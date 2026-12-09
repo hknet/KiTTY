@@ -372,6 +372,9 @@ fingerprint the human confirmed (block 10).
   algorithm), `unreachable` (no key came for another reason: the `error`
   field holds it), `not signing` (one more stored key of the same type. The
   server does not sign with it now).
+- `below_warning_line`: `true` when the key type is below the warning line
+  of the host key list of the session `-load` names (else Default
+  Settings), the algorithm baseline's line as well. Else `false`.
 - `sha256`: the fingerprint of the key the server presented. In a
   `not signing` row: the stored key. `stored_sha256`: the stored key of a
   `MISMATCH` row. In every other row it is `-`.
@@ -1970,6 +1973,9 @@ error.
   algorithm), `unreachable` (no key came for another reason: the `error`
   field holds it), `not signing` (one more stored key of the same type. The
   server does not sign with it now).
+- `below_warning_line`: `true` when the key type is below the warning line
+  of the host key list of the session `-load` names (else Default
+  Settings), the algorithm baseline's line as well. Else `false`.
 - `sha256`, `md5`: the key the server presented. In a `not signing` row:
   the stored key. `stored_sha256`, `stored_md5`: the stored key of a
   `MISMATCH` row. In every other row they are `-`.
@@ -1986,7 +1992,8 @@ klink -knownhosts <host>:<port> -json
 **expect:** `-scan`: exit code 0 when keys were seen and none is a
 `MISMATCH`. One JSON array with the
 fields `host`, `port`, `type`, `bits`, `sha256`, `md5`, `key`, `status`,
-`first_seen`, `last_written`, `stored_sha256`, `stored_md5`, `error`.
+`below_warning_line`, `first_seen`, `last_written`, `stored_sha256`,
+`stored_md5`, `error`.
 `-knownhosts`: exit code 0 with at least one key.
 
 **failure:** `-scan` exit code 2: at least one `MISMATCH`. `-scan` exit code

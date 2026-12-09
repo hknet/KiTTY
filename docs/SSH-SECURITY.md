@@ -123,7 +123,10 @@ line is still offered and still used when the server supports nothing
 better, after the confirmation. **Algorithms below the warning line:**
 **Refuse** (Application > Security, `[KiTTY] weakcrypto=refuse`, also a
 Group Policy): entries below the line are not offered. No common entry
-above the line: the connection ends. A host known only by stored keys of
+above the line: the connection ends. A list with no entry above the line:
+no connection attempt. This counts for the MAC list also when every cipher
+above the line is an AEAD cipher (AES-GCM, ChaCha20-Poly1305) that uses no
+MAC. A host known only by stored keys of
 weak types: the host key migration (message box "Migrate host key" in
 kitty.exe, or `-migrate-hostkey` in klink, kscp and ksftp) verifies the
 server with every stored key it still offers, stores the server's new key

@@ -4736,6 +4736,7 @@
  * algorithm with the server above the warning line. %s: the list kind. */
 #define KT_WEAKCRYPTO_REKEY_TITLE                    "Apply settings"
 #define KT_WEAKCRYPTO_REKEY_CONFIRM                  "No common %s with the server above the warning line (weakcrypto=refuse).\n\nYes: apply the settings.\nNo: back to the settings."
+#define KT_HKSCAN_STORED_BELOW                       "stored, below the warning line"
 #define KT_WEAKCRYPTO_REKEY_WARN                     "The key exchange after Apply ends the session."
 /* readonly=yes: accept-new uses the key for this connection only */
 #define KT_HOSTKEY_ACCEPTNEW_RO                      "Host key not stored (readonly=yes): %s, %s port %d"
