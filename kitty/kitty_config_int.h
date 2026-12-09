@@ -16,6 +16,7 @@
 /* The panel paths more than one of these files uses. Everything under
  * "Application/" is the second tab; KSET_PATH is a KiTTY++ Settings leaf. */
 #define KCFG_PATH_SECURITY      "Application/Security"
+#define KCFG_PATH_ALGBASELINE   "Application/Security/Algorithm baseline"
 #define KCFG_PATH_HOSTKEYS      "Application/Security/Host Keys"
 #define KCFG_PATH_HOSTKEY_SETTINGS "Application/Security/Host Keys/Settings"
 #define KCFG_PATH_APPLICATIONS  "Application/Security/Applications"
@@ -133,6 +134,12 @@ void loggingbuttons_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int eve
 void numeric_keypad_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);      /* kitty_config_upstream.c */
+/* Application > Security > Algorithm baseline (kitty_config_upstream.c):
+ * the four lists (Cipher, MAC, Key exchange, Host key) and the Reset
+ * button, whose context is this */
+struct kitty_algbaseline_panel { dlgcontrol *list[4]; };
+void kitty_algbaseline_list_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);
+void kitty_algbaseline_reset_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);
 void gsslist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
@@ -212,6 +219,7 @@ const struct kset_key *kset_find(const char *key);   /* kitty_config_shared.c */
 int kset_write(const struct kset_key *k, const char *text);   /* kitty_config_shared.c; 1 stored */
 void kset_defer_write(const struct kset_key *k, const char *text);   /* kitty_config_shared.c */
 int kset_get_int(const struct kset_key *k);   /* kitty_config_shared.c */
+char *kitty_kset_read_text(const struct kset_key *k);   /* kitty_config_shared.c, sfree it */
 void kitty_kset_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_shared.c */
 /* A kset control's setting (its context.p) held by a policy key: shown
  * greyed, never written (kitty_globalsettings.h). kitty_config_shared.c */

@@ -2462,6 +2462,39 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_KSET_TW_DEBUG, NO_SHORTCUT, HELPCTX(kitty_verifyagent),
                   kitty_kset_handler, P((void *)kset_find(KI_DEBUG)));
 
+    /* Security > Algorithm baseline ([KiTTY] cryptobaseline and the four
+     * lists, kitty_algbaseline.h): each list greyed with its Up and Down
+     * when a policy holds it */
+    ctrl_settitle(b, KCFG_PATH_ALGBASELINE,
+                  KT_ALGBASELINE_TITLE);
+    s = ctrl_getset(b, KCFG_PATH_ALGBASELINE, "main",
+                    NULL);
+    ctrl_checkbox(s, KT_ALGBASELINE_APPLY, NO_SHORTCUT,
+                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
+                  KSET(KI_CRYPTOBASELINE));
+    {
+        static const struct { const char *label, *key; int list; } kab[4] = {
+            { KT_ALGBASELINE_CIPHER,  KI_BASELINECIPHER,  CONF_ssh_cipherlist },
+            { KT_ALGBASELINE_MAC,     KI_BASELINEMAC,     CONF_ssh_maclist },
+            { KT_ALGBASELINE_KEX,     KI_BASELINEKEX,     CONF_ssh_kexlist },
+            { KT_ALGBASELINE_HOSTKEY, KI_BASELINEHOSTKEY, CONF_ssh_hklist },
+        };
+        struct kitty_algbaseline_panel *kp = (struct kitty_algbaseline_panel *)
+            ctrl_alloc(b, sizeof(struct kitty_algbaseline_panel));
+        for (int l = 0; l < 4; l++) {
+            dlgcontrol *lc = ctrl_draglist(s, kab[l].label, NO_SHORTCUT,
+                                           HELPCTX(kitty_verifyagent),
+                                           kitty_algbaseline_list_handler,
+                                           KSET(kab[l].key));
+            lc->context2 = I(kab[l].list);
+            lc->listbox.height = 6;     /* the list scrolls */
+            kp->list[l] = lc;
+        }
+        ctrl_pushbutton(s, KT_ALGBASELINE_RESET, NO_SHORTCUT,
+                        HELPCTX(kitty_verifyagent),
+                        kitty_algbaseline_reset_handler, P(kp));
+    }
+
     if (has_ca_config_box) {
         ctrl_settitle(b, "Application/Security/Certificate Authorities",
                       KT_CERTIFICATE_AUTHORITIES_TRUSTED_HOST_CERTIFICATE_AUTHORITIES);

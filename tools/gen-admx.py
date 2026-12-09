@@ -57,7 +57,9 @@ SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
          "AgentWmCopyData": "0.85.1.24", "WeakCrypto": "0.85.1.24",
          "ForwardTargets": "0.85.1.24", "ForwardHolders": "0.85.1.24",
          "ForwardListWait": "0.85.1.24", "ForwardSignWait": "0.85.1.24",
-         "HostKeyMigration": "0.85.1.24"}
+         "HostKeyMigration": "0.85.1.24", "CryptoBaseline": "0.85.1.24",
+         "BaselineCipher": "0.85.1.24", "BaselineMac": "0.85.1.24",
+         "BaselineKex": "0.85.1.24", "BaselineHostKey": "0.85.1.24"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -267,12 +269,32 @@ add("AgentWmCopyData", "agentwmcopydata", "KiTTYpp", "boolstr", None,
 add("WeakCrypto", "weakcrypto", "KiTTYpp", "enum_str",
     [("WeakCryptoPrompt", "prompt"), ("WeakCryptoRefuse", "refuse")],
     "Algorithms below the warning line",
-    "Refuse: the terminal, klink, kscp and ksftp do not offer the algorithms below the warning line of the session's lists. No common algorithm above the line: the connection ends instead of prompting. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line. If you do not configure this policy setting, the user's setting applies (default Prompt).\n\n"
+    "Refuse: the terminal, klink, kscp and ksftp do not offer the algorithms below the warning line of the session's lists. No common algorithm above the line: the connection ends instead of prompting. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line, with the algorithm baseline applied also the baseline's lists. If you do not configure this policy setting, the user's setting applies (default Prompt).\n\n"
     "Registry value: weakcrypto (REG_SZ).", True)
 add("HostKeyMigration", "hostkeymigration", "KiTTYpp", "boolstr", None,
     "Host key migration from weak stored keys",
     "If you enable this policy setting, or do not configure it, a server known only by stored host keys below the warning line can be migrated: kitty.exe shows the message box \"Migrate host key\", klink, kscp and ksftp take the option -migrate-hostkey. The migration checks the server against every stored key, stores the server's new key after the login and removes the stored keys below the line. If you disable this policy setting, there is no message box and no notice. -migrate-hostkey then ends the connection. No weak host key ever: Algorithms below the warning line set to Refuse plus this policy setting disabled, both enforced.\n\n"
     "Registry value: hostkeymigration (REG_SZ).", True)
+add("CryptoBaseline", "cryptobaseline", "KiTTYpp", "boolstr", None,
+    "Apply the algorithm baseline to all sessions",
+    "If you enable this policy setting, in every session of the terminal, klink, kscp and ksftp an algorithm below the warning line of the algorithm baseline's list is below the session's warning line, in saved sessions too. The order above the line stays the session's. Saved session files are not changed. The baseline's lists: the policy settings Algorithm baseline: Cipher, MAC, Key exchange and Host key, else the user's lists, else KiTTY++'s default lists. If you disable this policy setting, the session's own lists apply. If you do not configure it, the user's setting applies (default off). No weak algorithm ever: Algorithms below the warning line set to Refuse, this policy setting enabled and Host key migration from weak stored keys disabled, all enforced.\n\n"
+    "Registry value: cryptobaseline (REG_SZ).", True)
+add("BaselineCipher", "baselinecipher", "KiTTYpp", "text", 1024,
+    "Algorithm baseline: Cipher",
+    "The algorithm baseline's Cipher list, in the format of the session value (comma-separated names, WARN is the warning line). Example: aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.\n\n"
+    "Registry value: baselinecipher (REG_SZ).", True)
+add("BaselineMac", "baselinemac", "KiTTYpp", "text", 1024,
+    "Algorithm baseline: MAC",
+    "The algorithm baseline's MAC list, in the format of the session value (comma-separated names, WARN is the warning line). Example: hmac-sha2-256,hmac-sha2-512,hmac-sha1,WARN,hmac-sha1-96,hmac-md5. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.\n\n"
+    "Registry value: baselinemac (REG_SZ).", True)
+add("BaselineKex", "baselinekex", "KiTTYpp", "text", 1024,
+    "Algorithm baseline: Key exchange",
+    "The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the warning line). Example: ecdh,dh-gex-sha1,dh-group14-sha1,rsa,WARN,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.\n\n"
+    "Registry value: baselinekex (REG_SZ).", True)
+add("BaselineHostKey", "baselinehostkey", "KiTTYpp", "text", 1024,
+    "Algorithm baseline: Host key",
+    "The algorithm baseline's Host key list, in the format of the session value (comma-separated names, WARN is the warning line). Example: ed25519,ecdsa,rsa,WARN,dsa. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.\n\n"
+    "Registry value: baselinehostkey (REG_SZ).", True)
 add("AgentLog", "AgentLog", "AgentLog", B, None,
     "Enable the agent log",
     "If you enable this policy setting (the default), kageant records what it does with keys, as signed and chained entries, at the destination set by \"Agent log destination\".\n\n"

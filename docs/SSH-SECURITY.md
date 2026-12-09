@@ -131,7 +131,14 @@ after the login, before the first channel (the order of OpenSSH's host
 key update). Then it removes the stored weak keys. **Host key migration from
 weak stored keys** off (`[KiTTY] hostkeymigration=no`, also a Group
 Policy): no migration. No weak host key ever: Refuse plus the migration
-off, both enforced by Group Policy. The GSSAPI
+off, both enforced by Group Policy. **Algorithm baseline**
+(Application > Security > Algorithm baseline, `[KiTTY] cryptobaseline=yes`
+with the lists `baselinecipher`, `baselinemac`, `baselinekex` and
+`baselinehostkey`, also Group Policies): in every session an algorithm
+below the baseline's warning line is below the session's warning line, in
+saved sessions too. The order above the line stays the session's. Saved
+session files are not changed. No weak algorithm ever: Refuse, the
+baseline on and the migration off, all enforced by Group Policy. The GSSAPI
 key exchange methods are outside every list (below).
 
 ### Why these algorithms are below the line
@@ -793,6 +800,7 @@ Group Policy enforces the global settings
 | `agentwmcopydata` = `no` | agent pipes only |
 | `weakcrypto` = `refuse` | entries below the warning line are not offered. No common entry above the line, or open to the Terrapin attack: the connection ends instead of the confirmation |
 | `hostkeymigration` = `no` | no host key migration from stored keys below the warning line: no "Migrate host key" message box, `-migrate-hostkey` ends the connection |
+| `cryptobaseline` = `yes`, `baselinecipher`, `baselinemac`, `baselinekex`, `baselinehostkey` | the algorithm baseline: an algorithm below its warning line is below the warning line in every session |
 | `agentpipewait` | busy pipe wait |
 | `pipeclients` = `trusted`, subkey `TrustedAgents` | kageant serves known programs only |
 | `ConfirmKeyUse`, `HelloConfirm`, `BlockForwardedChanges`, `AllowWmCopyData` | kageant |

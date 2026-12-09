@@ -938,6 +938,14 @@ static const struct kset_key kset_keys[] = {
       NULL, NULL, kset_weakcrypto_choices, lenof(kset_weakcrypto_choices) },
     /* read at each connection (kitty_win.c, the console tools) */
     { INIT_SECTION, KI_HOSTKEYMIGRATION, KSET_BOOL, false, NULL, NULL, NULL, 0, 0, 1 },
+    /* Security > Algorithm baseline: read at each connection and when the
+     * configuration window opens outside a session (kitty_algbaseline.h).
+     * The lists have their own handler (kitty_config_upstream.c). */
+    { INIT_SECTION, KI_CRYPTOBASELINE, KSET_BOOL, false, NULL, NULL, NULL, 0, 0, 0 },
+    { INIT_SECTION, KI_BASELINECIPHER, KSET_TEXT, false, NULL, NULL, NULL, 0, 0, 0 },
+    { INIT_SECTION, KI_BASELINEMAC,    KSET_TEXT, false, NULL, NULL, NULL, 0, 0, 0 },
+    { INIT_SECTION, KI_BASELINEKEX,    KSET_TEXT, false, NULL, NULL, NULL, 0, 0, 0 },
+    { INIT_SECTION, KI_BASELINEHOSTKEY, KSET_TEXT, false, NULL, NULL, NULL, 0, 0, 0 },
     /* System > Session Integration: read when a link starts kitty.exe
      * (GetUrlSessionsFlag), so a change applies to the next link */
     { INIT_SECTION, KI_URLSESSIONS,    KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 0,
@@ -1246,6 +1254,13 @@ static void kset_set_int(const struct kset_key *k, int v)
 {
     if (k->set) k->set(v);
     else if (k->var) *k->var = v;
+}
+
+/* The algorithm baseline's lists (kitty_config_upstream.c): the stored
+ * text in full (sfree it), "" when it is not set */
+char *kitty_kset_read_text(const struct kset_key *k)
+{
+    return kset_read_dup(k);
 }
 
 /* The registry name is the key, in its section's subkey for a sectioned

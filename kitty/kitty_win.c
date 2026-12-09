@@ -20,6 +20,7 @@
 #include "kitty_oldwin.h"   /* APIs newer than the oldest Windows we load on */
 #include "kitty_text.h"     /* shared captions */
 #include "kitty_inikeys.h"  /* KI_*: the kitty.ini key names */
+#include "kitty_algbaseline.h"   /* the algorithm baseline hook */
 #include <wininet.h>   /* CheckVersionFromWebSite: GitHub releases query */
 #include <wintrust.h>  /* in-app updater: Authenticode trust verification */
 #include <softpub.h>   /* WINTRUST_ACTION_GENERIC_VERIFY_V2 */
@@ -612,6 +613,29 @@ static bool kitty_hostkey_migration(void)
            stricmp(cfg, "no") != 0;
 }
 
+/* [KiTTY] cryptobaseline and the baseline's lists (kitty_algbaseline.h).
+ * A policy holds them through ReadParameterN / ReadParameterDup. Read at
+ * each connection and when the configuration window opens. */
+static bool kitty_algbaseline_read(int key, int *out, int n)
+{
+    char cfg[16];
+    const char *name;
+    char *v;
+
+    (void)n;
+    if (!ReadParameterN(KI_SECTION_KITTY, KI_CRYPTOBASELINE, cfg, sizeof(cfg)) ||
+        stricmp(cfg, "yes") != 0)
+        return false;
+    name = key == CONF_ssh_cipherlist ? KI_BASELINECIPHER :
+           key == CONF_ssh_maclist ? KI_BASELINEMAC :
+           key == CONF_ssh_kexlist ? KI_BASELINEKEX : KI_BASELINEHOSTKEY;
+    /* store-pairs: read param KiTTY KI_BASELINECIPHER,KI_BASELINEMAC,KI_BASELINEKEX,KI_BASELINEHOSTKEY - the baseline's lists, by list */
+    v = ReadParameterDup(KI_SECTION_KITTY, name);
+    kitty_alglist_parse(key, v, out);
+    sfree(v);
+    return true;
+}
+
 /* [KiTTY] weakcrypto: refuse ends a connection that would prompt for an
  * algorithm below the warning line (ssh/transport2.c). A policy holds it
  * through ReadParameterN. Read at each prompt, so a change applies to the
@@ -652,6 +676,7 @@ void kitty_install_agent_check(void)
     ssh_weak_split_hint_to_stderr = false;
     ssh_weakcrypto_refuse_hook = kitty_weakcrypto_refuse;
     ssh_hostkey_migration_hook = kitty_hostkey_migration;
+    kitty_algbaseline_hook = kitty_algbaseline_read;
 }
 
 /*

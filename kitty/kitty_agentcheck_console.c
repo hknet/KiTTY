@@ -15,6 +15,8 @@
 #include "kitty_inifile.h"        /* kitty_console_global_read */
 #include "kitty_inikeys.h"        /* KI_VERIFYAGENT */
 #include "kitty_text.h"           /* KT_CON_AGENT_* */
+#include "kitty_algbaseline.h"    /* kitty_algbaseline_hook */
+#include "kitty_globalsettings.h" /* kitty_settings_read_dup: a list whole */
 
 static const char *console_program = "klink";
 
@@ -108,11 +110,40 @@ static bool console_hostkey_migration(void)
     return stricmp(v, "no") != 0;
 }
 
+/* [KiTTY] cryptobaseline and the baseline's lists as kitty.exe reads them
+ * (kitty_win.c, kitty_algbaseline.h) */
+static bool console_algbaseline(int key, int *out, int n)
+{
+    struct kitty_setting s;
+    char on[16];
+    char *v;
+
+    (void)n;
+    kitty_console_global_read(KI_CRYPTOBASELINE, on, sizeof(on));
+    if (stricmp(on, "yes") != 0)
+        return false;
+    /* the list whole, read as kitty_console_global_read reads */
+    s.section = KI_SECTION_KITTY;
+    s.key = key == CONF_ssh_cipherlist ? KI_BASELINECIPHER :
+            key == CONF_ssh_maclist ? KI_BASELINEMAC :
+            key == CONF_ssh_kexlist ? KI_BASELINEKEX : KI_BASELINEHOSTKEY;
+    s.regname = s.key;
+    s.hive = KS_HIVE_RUNTIME;
+    s.rule = KS_RULE_REG_OVER_INI;
+    s.valid = NULL;
+    /* store-pairs: read param KiTTY KI_BASELINECIPHER,KI_BASELINEMAC,KI_BASELINEKEX,KI_BASELINEHOSTKEY - the baseline's lists, by list */
+    v = kitty_settings_read_dup(&s);
+    kitty_alglist_parse(key, v, out);
+    free(v);
+    return true;
+}
+
 void kitty_agentcheck_install_console(const char *program)
 {
     console_program = program;
     ssh_weakcrypto_refuse_hook = console_weakcrypto_refuse;
     ssh_hostkey_migration_hook = console_hostkey_migration;
+    kitty_algbaseline_hook = console_algbaseline;
     agent_serving_check_hook = console_check;
     agent_pipe_wait_hook = console_pipe_wait;
     agent_pipe_busy_hook = console_pipe_busy;

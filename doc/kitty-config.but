@@ -3535,6 +3535,26 @@ It is stored per installation, as \c{weakcrypto} in \c{kitty.ini}
 (\c{prompt} or \c{refuse}). A Group Policy can set it (\q{Algorithms
 below the warning line}). The setting is then greyed.
 
+\q{Algorithm baseline} (Application > Security > Algorithm baseline):
+\q{Apply the algorithm baseline to all sessions}, off by default. On: in
+every session an algorithm below the warning line of the baseline's list
+is below the session's warning line, in saved sessions too. The session
+lists show it there, with the note \q{Below the warning line by the
+algorithm baseline (Application > Security > Algorithm baseline)}. It
+cannot move above the line. The order above the line stays the
+session's. Saved session files are not changed. The baseline counts for
+\q{Refuse} and \q{Prompt}, the host key migration and Change Settings
+alike. The four lists Cipher, MAC, Key exchange and Host key take Up and
+Down like a session's list. \q{Reset to KiTTY++ defaults} sets KiTTY++'s
+default lists. A running session keeps the baseline of its connection
+start. The session lists of an open configuration window show the
+baseline read when the window opened. Stored per installation, as
+\c{cryptobaseline}, \c{baselinecipher}, \c{baselinemac},
+\c{baselinekex} and \c{baselinehostkey} in \c{kitty.ini}. A Group
+Policy can set each of them. The setting is then greyed. No weak
+algorithm ever: \q{Refuse}, the baseline on and the host key migration
+off, all enforced.
+
 \q{Diagnostics}, at the bottom of the panel: \q{Extra tracing in the
 Terminal Window's Event Log} logs session lookups, the automatic
 command, key remappings and the helper command lines. It traces more

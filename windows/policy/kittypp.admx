@@ -329,6 +329,40 @@
       <enabledValue><string>yes</string></enabledValue>
       <disabledValue><string>no</string></disabledValue>
     </policy>
+    <policy name="CryptoBaseline" class="Both" displayName="$(string.CryptoBaseline)" explainText="$(string.CryptoBaseline_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="cryptobaseline">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>yes</string></enabledValue>
+      <disabledValue><string>no</string></disabledValue>
+    </policy>
+    <policy name="BaselineCipher" class="Both" displayName="$(string.BaselineCipher)" explainText="$(string.BaselineCipher_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.BaselineCipher)">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineCipher_Value" valueName="baselinecipher" maxLength="1024" required="true" />
+      </elements>
+    </policy>
+    <policy name="BaselineMac" class="Both" displayName="$(string.BaselineMac)" explainText="$(string.BaselineMac_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.BaselineMac)">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineMac_Value" valueName="baselinemac" maxLength="1024" required="true" />
+      </elements>
+    </policy>
+    <policy name="BaselineKex" class="Both" displayName="$(string.BaselineKex)" explainText="$(string.BaselineKex_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.BaselineKex)">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineKex_Value" valueName="baselinekex" maxLength="1024" required="true" />
+      </elements>
+    </policy>
+    <policy name="BaselineHostKey" class="Both" displayName="$(string.BaselineHostKey)" explainText="$(string.BaselineHostKey_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.BaselineHostKey)">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineHostKey_Value" valueName="baselinehostkey" maxLength="1024" required="true" />
+      </elements>
+    </policy>
     <policy name="AgentLog" class="Both" displayName="$(string.AgentLog)" explainText="$(string.AgentLog_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="AgentLog">
       <parentCategory ref="AgentLog" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />
@@ -597,6 +631,40 @@
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
       <enabledValue><string>yes</string></enabledValue>
       <disabledValue><string>no</string></disabledValue>
+    </policy>
+    <policy name="CryptoBaseline_Recommended" class="Both" displayName="$(string.CryptoBaseline_Recommended)" explainText="$(string.CryptoBaseline_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="cryptobaseline">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>yes</string></enabledValue>
+      <disabledValue><string>no</string></disabledValue>
+    </policy>
+    <policy name="BaselineCipher_Recommended" class="Both" displayName="$(string.BaselineCipher_Recommended)" explainText="$(string.BaselineCipher_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.BaselineCipher_Recommended)">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineCipher_Value" valueName="baselinecipher" maxLength="1024" required="true" />
+      </elements>
+    </policy>
+    <policy name="BaselineMac_Recommended" class="Both" displayName="$(string.BaselineMac_Recommended)" explainText="$(string.BaselineMac_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.BaselineMac_Recommended)">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineMac_Value" valueName="baselinemac" maxLength="1024" required="true" />
+      </elements>
+    </policy>
+    <policy name="BaselineKex_Recommended" class="Both" displayName="$(string.BaselineKex_Recommended)" explainText="$(string.BaselineKex_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.BaselineKex_Recommended)">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineKex_Value" valueName="baselinekex" maxLength="1024" required="true" />
+      </elements>
+    </policy>
+    <policy name="BaselineHostKey_Recommended" class="Both" displayName="$(string.BaselineHostKey_Recommended)" explainText="$(string.BaselineHostKey_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" presentation="$(presentation.BaselineHostKey_Recommended)">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <elements>
+        <text id="BaselineHostKey_Value" valueName="baselinehostkey" maxLength="1024" required="true" />
+      </elements>
     </policy>
     <policy name="AgentLog_Recommended" class="Both" displayName="$(string.AgentLog_Recommended)" explainText="$(string.AgentLog_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="AgentLog">
       <parentCategory ref="AgentLog_Rec" />

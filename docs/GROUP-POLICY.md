@@ -13,8 +13,18 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 
 | Change | Policy | Folder | Value name | Was | Now |
 |---|---|---|---|---|---|
+| added | Algorithm baseline: Cipher | KiTTY++ | `baselinecipher` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: Cipher | KiTTY++ - Default Settings (users can override) | `baselinecipher` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: Host key | KiTTY++ | `baselinehostkey` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: Host key | KiTTY++ - Default Settings (users can override) | `baselinehostkey` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: Key exchange | KiTTY++ | `baselinekex` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: Key exchange | KiTTY++ - Default Settings (users can override) | `baselinekex` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: MAC | KiTTY++ | `baselinemac` | - | REG_SZ: up to 1024 characters |
+| added | Algorithm baseline: MAC | KiTTY++ - Default Settings (users can override) | `baselinemac` | - | REG_SZ: up to 1024 characters |
 | added | Algorithms below the warning line | KiTTY++ | `weakcrypto` | - | REG_SZ: prompt, refuse |
 | added | Algorithms below the warning line | KiTTY++ - Default Settings (users can override) | `weakcrypto` | - | REG_SZ: prompt, refuse |
+| added | Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
+| added | Apply the algorithm baseline to all sessions | KiTTY++ - Default Settings (users can override) | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
 | added | Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `target*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\ForwardTargets |
 | added | Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | - | REG_SZ: any (Enabled), the value deleted (Disabled) |
 | added | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | - | REG_DWORD: 1 to 30 |
@@ -508,6 +518,11 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ | `agentwmcopydata` | REG_SZ: yes, no | yes |
 | Algorithms below the warning line | KiTTY++ | `weakcrypto` | REG_SZ: prompt, refuse | yes |
 | Host key migration from weak stored keys | KiTTY++ | `hostkeymigration` | REG_SZ: yes, no | yes |
+| Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | REG_SZ: yes, no | yes |
+| Algorithm baseline: Cipher | KiTTY++ | `baselinecipher` | REG_SZ: up to 1024 characters | yes |
+| Algorithm baseline: MAC | KiTTY++ | `baselinemac` | REG_SZ: up to 1024 characters | yes |
+| Algorithm baseline: Key exchange | KiTTY++ | `baselinekex` | REG_SZ: up to 1024 characters | yes |
+| Algorithm baseline: Host key | KiTTY++ | `baselinehostkey` | REG_SZ: up to 1024 characters | yes |
 | Enable the agent log | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLog` | REG_DWORD: 1 on, 0 off | yes |
 | Agent log file path | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogPath` | REG_SZ: up to 260 characters | yes |
 | Agent log destination | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogSink` | REG_SZ: file, eventlog, both | yes |

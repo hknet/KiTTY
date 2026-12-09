@@ -115,6 +115,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   Security, "Host key migration from weak stored keys" (`hostkeymigration`,
   also a Group Policy). `weakcrypto=refuse` from an enforced Group Policy
   behaves as the user setting.
+- **Algorithm baseline** (Application > Security > Algorithm baseline):
+  "Apply the algorithm baseline to all sessions" (`cryptobaseline`,
+  default `no`) with four lists Cipher, MAC, Key exchange and Host key
+  (`baselinecipher`, `baselinemac`, `baselinekex`, `baselinehostkey`,
+  default KiTTY++'s default lists) and "Reset to KiTTY++ defaults". On:
+  in every session an algorithm below the baseline's warning line is below
+  the session's warning line, in saved sessions too. It cannot move above
+  the line. The order above the line stays the session's. Saved session files
+  are not changed. All five are also Group Policies.
 
 ### Changed
 

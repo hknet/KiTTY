@@ -29,6 +29,7 @@
 #include "kitty_migrate.h" /* Application > Migration: the session importer */
 #include "kitty_text.h"    /* the words the panels show */
 #include "kitty_inikeys.h" /* KI_*: the kitty.ini key names */
+#include "kitty_algbaseline.h" /* kitty_algbaseline_refresh */
 #include "kitty_notes.h"   /* the application notification: its escapes and its notice */
 #include "kitty_oldwin.h"   /* record what an older Windows does not have */
 #include "kitty_winpos.h"   /* the remembered window position, per session and monitor layout */
@@ -250,6 +251,10 @@ void kitty_config_panel_shown(const char *path, bool show)
 void setup_config_box(struct controlbox *b, bool midsession,
                       int protocol, int protcfginfo)
 {
+    /* KiTTY: the algorithm baseline the session lists show. In a session:
+     * the one its connection started with (kitty_algbaseline.h) */
+    if (!midsession)
+        kitty_algbaseline_refresh();
     scb_panel_session(b, midsession);
     /* Comment FIRST under Session, so a note about the session is the first
      * thing its subtree offers. */

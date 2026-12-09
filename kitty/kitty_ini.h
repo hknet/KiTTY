@@ -665,6 +665,25 @@ char default_init_file_content[] =
 ;    Security, group SSH key authentication. Also a Group Policy.\n\
 ;hostkeymigration=yes\n\
 \n\
+; cryptobaseline: the algorithm baseline. yes: in every session an algorithm\n\
+;    below the warning line of the baseline's list is below the session's\n\
+;    warning line, in saved sessions too. The order above the line stays the\n\
+;    session's. Saved session files are not changed. no (the default): the\n\
+;    session's own lists only. Application -> Security -> Algorithm baseline.\n\
+;    Also a Group Policy.\n\
+;cryptobaseline=no\n\
+\n\
+; baselinecipher, baselinemac, baselinekex, baselinehostkey: the baseline's\n\
+;    lists (Cipher, MAC, Key exchange, Host key) in the format of the session\n\
+;    values Cipher, MAC, KEX and HostKey. WARN is the warning line. An\n\
+;    algorithm left out is added as in a session's list. Unset: KiTTY++'s\n\
+;    default lists, as below. Application -> Security -> Algorithm baseline,\n\
+;    button \"Reset to KiTTY++ defaults\". Also a Group Policy.\n\
+;baselinecipher=aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour\n\
+;baselinemac=hmac-sha2-256,hmac-sha2-512,hmac-sha1,WARN,hmac-sha1-96,hmac-md5\n\
+;baselinekex=mlkem1024-nist,mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-gex-legacy-sha1,dh-group14-legacy-sha1,rsa1024-sha1,dh-group1-sha1\n\
+;baselinehostkey=ed448,ed25519,ecdsa,rsa,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,WARN,rsa-sha1,dsa\n\
+\n\
 ; notes: the application notification. One note this installation shows to\n\
 ;    every user who starts KiTTY++. The first window every KiTTY++ process\n\
 ;    opens (the terminal, the launcher, the configuration window) shows it in\n\

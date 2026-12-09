@@ -24,6 +24,13 @@
 #define KI_WEAKCRYPTO                       "weakcrypto"
 /* yes|no: host key migration from weak stored keys (ssh/transport2.c) */
 #define KI_HOSTKEYMIGRATION                 "hostkeymigration"
+/* yes|no: the algorithm baseline and its four lists, session list format
+ * (kitty_algbaseline.h) */
+#define KI_CRYPTOBASELINE                   "cryptobaseline"
+#define KI_BASELINECIPHER                   "baselinecipher"
+#define KI_BASELINEMAC                      "baselinemac"
+#define KI_BASELINEKEX                      "baselinekex"
+#define KI_BASELINEHOSTKEY                  "baselinehostkey"
 #define KI_AUTORECONNECT                    "autoreconnect"
 /* accept-new for every session (kitty_hostkey_acceptnew.h) */
 #define KI_AUTOSTORESSHKEY                  "autostoresshkey"

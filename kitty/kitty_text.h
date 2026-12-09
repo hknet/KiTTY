@@ -1191,6 +1191,16 @@
 #define KT_SECURITY_WEAKCRYPTO_REFUSE                "Refuse"
 /* [KiTTY] hostkeymigration (ssh/transport2.c, kitty/kitty_hkverify.h) */
 #define KT_SECURITY_HOSTKEYMIGRATION                 "Host key migration from weak stored keys"
+/* Application > Security > Algorithm baseline (kitty_algbaseline.h) */
+#define KT_ALGBASELINE_TITLE                         "Algorithm baseline"
+#define KT_ALGBASELINE_APPLY                         "Apply the algorithm baseline to all sessions"
+#define KT_ALGBASELINE_CIPHER                        "Cipher"
+#define KT_ALGBASELINE_MAC                           "MAC"
+#define KT_ALGBASELINE_KEX                           "Key exchange"
+#define KT_ALGBASELINE_HOSTKEY                       "Host key"
+#define KT_ALGBASELINE_RESET                         "Reset to KiTTY++ defaults"
+/* under each session list while the baseline applies */
+#define KT_ALGBASELINE_NOTE                          "Below the warning line by the algorithm baseline (Application > Security > Algorithm baseline)"
 #define KT_SECURITY_WINDOWS_SUPPORTED_FEATURES       "Windows: supported features"
 #define KT_SECURITY_NOTIFY_UNSUPPORTED_LIBS          "Report missing Windows features in terminal"
 #define KT_SECURITY_MISSING_CAN_LIMIT                "Missing libraries can limit:"

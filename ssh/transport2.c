@@ -9,6 +9,7 @@
 #include "kitty/kitty_hostkeys00.h"     /* KiTTY: pinned host key types first */
 #include "kitty/kitty_text.h"           /* KiTTY: weakcrypto=refuse texts */
 #include "kitty/kitty_hkverify.h"       /* KiTTY: stored key verification */
+#include "kitty/kitty_algbaseline.h"    /* KiTTY: the algorithm baseline */
 #include "ssh.h"
 #include "bpp.h"
 #include "ppl.h"
@@ -152,6 +153,9 @@ PacketProtocolLayer *ssh2_transport_new(
     s->ppl.vt = &ssh2_transport_vtable;
 
     s->conf = conf_copy(conf);
+    /* KiTTY: the algorithm baseline of this connection */
+    if (!ssc)
+        kitty_algbaseline_refresh();
     s->savedhost = dupstr(host);
     s->savedport = port;
     s->fullhostname = dupstr(fullhostname);
@@ -609,7 +613,7 @@ static void ssh2_write_kexinit_lists(
         preferred_kex[n_preferred_kex++] = &ssh_gssk5_sha1_kex;
     }
     for (i = 0; i < KEX_MAX; i++) {
-        switch (conf_get_int_int(conf, CONF_ssh_kexlist, i)) {
+        switch (kitty_alglist_get(conf, CONF_ssh_kexlist, i)) {
           case KEX_DHGEX:
             preferred_kex[n_preferred_kex++] =
                 &ssh_diffiehellman_gex;
@@ -692,7 +696,7 @@ static void ssh2_write_kexinit_lists(
      */
     n_preferred_hk = 0;
     for (i = 0; i < HK_MAX; i++) {
-        int id = conf_get_int_int(conf, CONF_ssh_hklist, i);
+        int id = kitty_alglist_get(conf, CONF_ssh_hklist, i);
         /* As above, don't bother with HK_WARN if it's last in the
          * list */
         if (id != HK_WARN || i < HK_MAX - 1)
@@ -704,7 +708,7 @@ static void ssh2_write_kexinit_lists(
      */
     n_preferred_ciphers = 0;
     for (i = 0; i < CIPHER_MAX; i++) {
-        switch (conf_get_int_int(conf, CONF_ssh_cipherlist, i)) {
+        switch (kitty_alglist_get(conf, CONF_ssh_cipherlist, i)) {
           case CIPHER_BLOWFISH:
             preferred_ciphers[n_preferred_ciphers++] = &ssh2_blowfish;
             break;
@@ -1060,7 +1064,7 @@ static void ssh2_write_kexinit_lists(
         const ssh2_macalg *prefmacs[MAC_MAX];
         int nprefmacs = 0, nabove = -1;
         for (i = 0; i < MAC_MAX; i++) {
-            switch (conf_get_int_int(conf, CONF_ssh_maclist, i)) {
+            switch (kitty_alglist_get(conf, CONF_ssh_maclist, i)) {
               case MAC_HMAC_SHA256: prefmacs[nprefmacs++] = &ssh_hmac_sha256; break;
               case MAC_HMAC_SHA512: prefmacs[nprefmacs++] = &ssh_hmac_sha512; break;
               case MAC_HMAC_SHA1:   prefmacs[nprefmacs++] = &ssh_hmac_sha1; break;
@@ -1231,7 +1235,7 @@ static void ssh2_write_kexinit_lists(
                 l->algs[out++] = l->algs[ai];     /* not a key type */
         l->nalgs = out;
         for (k = 0; k < HK_MAX; k++) {
-            int id = conf_get_int_int(conf, CONF_ssh_hklist, k);
+            int id = kitty_alglist_get(conf, CONF_ssh_hklist, k);
             if (id == HK_WARN) {
                 below = true;
                 continue;
@@ -2013,7 +2017,7 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
                 &ssh2_hostkey_algs[s->uncert_hostkeys[j]];
             bool better = false;
             for (k = 0; k < HK_MAX; k++) {
-                int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+                int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
                 if (id == HK_WARN) {
                     break;
                 } else if (id == hktype->id) {
@@ -2062,7 +2066,7 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
                     const struct ssh_signkey_with_user_pref_id *hktype =
                         &ssh2_hostkey_algs[s->uncert_hostkeys[j]];
                     for (k = 0; k < HK_MAX; k++) {
-                        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+                        int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
                         if (id == HK_WARN)
                             break;
                         if (id == hktype->id) {
@@ -3065,15 +3069,15 @@ static void ssh2_transport_reconfigure(PacketProtocolLayer *ppl, Conf *conf)
     }
 
     for (i = 0; i < CIPHER_MAX; i++)
-        if (conf_get_int_int(s->conf, CONF_ssh_cipherlist, i) !=
-            conf_get_int_int(conf, CONF_ssh_cipherlist, i)) {
+        if (kitty_alglist_get(s->conf, CONF_ssh_cipherlist, i) !=
+            kitty_alglist_get(conf, CONF_ssh_cipherlist, i)) {
             rekey_reason = "cipher settings changed";
             rekey_mandatory = true;
         }
     /* KiTTY: the MAC list, as the cipher list */
     for (i = 0; i < MAC_MAX; i++)
-        if (conf_get_int_int(s->conf, CONF_ssh_maclist, i) !=
-            conf_get_int_int(conf, CONF_ssh_maclist, i)) {
+        if (kitty_alglist_get(s->conf, CONF_ssh_maclist, i) !=
+            kitty_alglist_get(conf, CONF_ssh_maclist, i)) {
             rekey_reason = "MAC settings changed";
             rekey_mandatory = true;
         }
@@ -3089,8 +3093,8 @@ static void ssh2_transport_reconfigure(PacketProtocolLayer *ppl, Conf *conf)
      * appeared to do nothing for up to an hour.
      */
     for (i = 0; i < KEX_MAX; i++)
-        if (conf_get_int_int(s->conf, CONF_ssh_kexlist, i) !=
-            conf_get_int_int(conf, CONF_ssh_kexlist, i)) {
+        if (kitty_alglist_get(s->conf, CONF_ssh_kexlist, i) !=
+            kitty_alglist_get(conf, CONF_ssh_kexlist, i)) {
             rekey_reason = "key exchange settings changed";
             rekey_mandatory = true;
         }
@@ -3135,16 +3139,16 @@ char *ssh2_transport_kitty_refuse_conflict(PacketProtocolLayer *ppl,
         !s->hostkey_alg || !s->server_kexinit || !s->server_kexinit->len)
         return NULL;
     for (i = 0; i < KEX_MAX; i++)
-        if (conf_get_int_int(s->conf, CONF_ssh_kexlist, i) !=
-            conf_get_int_int(conf, CONF_ssh_kexlist, i))
+        if (kitty_alglist_get(s->conf, CONF_ssh_kexlist, i) !=
+            kitty_alglist_get(conf, CONF_ssh_kexlist, i))
             changed = true;
     for (i = 0; i < CIPHER_MAX; i++)
-        if (conf_get_int_int(s->conf, CONF_ssh_cipherlist, i) !=
-            conf_get_int_int(conf, CONF_ssh_cipherlist, i))
+        if (kitty_alglist_get(s->conf, CONF_ssh_cipherlist, i) !=
+            kitty_alglist_get(conf, CONF_ssh_cipherlist, i))
             changed = true;
     for (i = 0; i < MAC_MAX; i++)
-        if (conf_get_int_int(s->conf, CONF_ssh_maclist, i) !=
-            conf_get_int_int(conf, CONF_ssh_maclist, i))
+        if (kitty_alglist_get(s->conf, CONF_ssh_maclist, i) !=
+            kitty_alglist_get(conf, CONF_ssh_maclist, i))
             changed = true;
     if (!changed)
         return NULL;
@@ -3362,7 +3366,7 @@ static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
 bool kitty_hktype_weak(Conf *conf, const char *cache_id)
 {
     for (int k = 0; k < HK_MAX; k++) {
-        int id = conf_get_int_int(conf, CONF_ssh_hklist, k);
+        int id = kitty_alglist_get(conf, CONF_ssh_hklist, k);
         if (id == HK_WARN)
             return true;
         for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
@@ -3466,7 +3470,7 @@ static void kitty_verify_candidate(struct ssh2_transport_state *s,
         !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
         return;
     for (int k = 0; k < HK_MAX; k++) {
-        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
         if (id == HK_WARN)
             continue;
         for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
@@ -3547,7 +3551,7 @@ static const ssh_keyalg *kitty_hkmig_prompt_newtype(
         !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
         return NULL;
     for (int k = 0; k < HK_MAX; k++) {
-        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
         if (id == HK_WARN)
             break;
         for (int j = 0; j < s->n_uncert_hostkeys; j++) {
@@ -3592,7 +3596,7 @@ static bool kitty_verify_mode(struct ssh2_transport_state *s)
         !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
         return false;
     for (int k = 0; k < HK_MAX && !first; k++) {
-        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
         if (id == HK_WARN) {
             below = true;
             continue;
@@ -3649,7 +3653,7 @@ static void kitty_migcheck_fn(void *vctx, const ssh_keyalg *a)
         s->kitty_mig_n >= HK_MAX)
         return;                         /* the first key exchange's type */
     for (int k = 0; k < HK_MAX && !pick; k++) {
-        int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+        int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
         for (int j = 0; j < lenof(ssh2_hostkey_algs) && !pick; j++)
             if (ssh2_hostkey_algs[j].id == id &&
                 !ssh2_hostkey_algs[j].alg->is_certificate &&
@@ -3683,7 +3687,7 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
     s->kitty_verify_newalg = NULL;
     if (!(s->ppl.remote_bugs & BUG_SSH2_REKEY)) {
         for (int k = 0; k < HK_MAX && !s->kitty_verify_newalg; k++) {
-            int id = conf_get_int_int(s->conf, CONF_ssh_hklist, k);
+            int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
             if (id == HK_WARN)
                 break;
             for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
@@ -3958,6 +3962,15 @@ static bool try_to_avoid_terrapin(const struct ssh2_transport_state *s)
     Conf *alt_conf = conf_copy(s->conf);
     struct kexinit_algorithm_list alt_kexlists[NKEXLIST];
     memset(alt_kexlists, 0, sizeof(alt_kexlists));
+    /* KiTTY: the effective cipher list (kitty_algbaseline.h) written into
+     * the copy, so the demotion below moves entries of the list in use */
+    {
+        int eff[CIPHER_MAX];
+        for (int i = 0; i < CIPHER_MAX; i++)
+            eff[i] = kitty_alglist_get(alt_conf, CONF_ssh_cipherlist, i);
+        for (int i = 0; i < CIPHER_MAX; i++)
+            conf_set_int_int(alt_conf, CONF_ssh_cipherlist, i, eff[i]);
+    }
 
     /*
      * We only bother doing this if we're the client, because Uppity

@@ -60,6 +60,7 @@
 #include "kitty_hostkey_verify.h"
 #include "kitty_hostkey_acceptnew.h"   /* the global accept-new switch */
 #include "kitty_config_int.h"   /* what the kitty_config_*.c files share */
+#include "kitty_algbaseline.h"   /* the note under the algorithm lists */
 #include "kitty_serialports.h"  /* the serial line and speed drop-downs */
 #include "kitty_logkeep.h"      /* the Logging panel greys on its time-code test */
 #include "kitty_url_regex.h"    /* kitty_urlregex_error: the custom-regex field's red line */
@@ -8662,6 +8663,8 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
             /* 6 rows like the cipher list, not one per algorithm - the list
              * scrolls, and the panel stops paying for a dozen rows. */
             c->listbox.height = 6;
+            if (kitty_algbaseline_on())
+                ctrl_text(s, KT_ALGBASELINE_NOTE, HELPCTX(ssh_kexlist));
             ctrl_checkbox(s, KT_KEX_WARN_IF_KEY_EXCHANGE, 'q', HELPCTX(ssh_kexlist),
                           conf_checkbox_handler,
                           I(CONF_ssh_warn_pre_quantum));
@@ -8709,6 +8712,8 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
                               HELPCTX(ssh_hklist),
                               hklist_handler, P(NULL));
             c->listbox.height = HK_MAX;    /* tall enough to show every algorithm */
+            if (kitty_algbaseline_on())
+                ctrl_text(s, KT_ALGBASELINE_NOTE, HELPCTX(ssh_hklist));
 
             ctrl_checkbox(s, KT_HOST_KEYS_PREFER_ALGORITHMS_FOR_WHICH,
                           'p', HELPCTX(ssh_hk_known), conf_checkbox_handler,
@@ -8818,6 +8823,8 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
                               HELPCTX(ssh_ciphers),
                               cipherlist_handler, P(NULL));
             c->listbox.height = CIPHER_MAX;  /* tall enough to show every cipher */
+            if (kitty_algbaseline_on())
+                ctrl_text(s, KT_ALGBASELINE_NOTE, HELPCTX(ssh_ciphers));
 
             ctrl_checkbox(s, KT_CIPHER_ENABLE_LEGACY_USE_OF_SINGLE, 'i',
                           HELPCTX(ssh_ciphers),
@@ -8830,6 +8837,8 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
                               HELPCTX(ssh_ciphers),
                               maclist_handler, P(NULL));
             c->listbox.height = MAC_MAX;     /* every MAC and the line */
+            if (kitty_algbaseline_on())
+                ctrl_text(s, KT_ALGBASELINE_NOTE, HELPCTX(ssh_ciphers));
         }
 
         if (!midsession) {

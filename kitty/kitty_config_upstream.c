@@ -28,6 +28,7 @@
 #include "kitty_oldwin.h"   /* record what an older Windows does not have */
 #include "kitty_winpos.h"   /* the remembered window position, per session and monitor layout */
 #include "kitty_common.h"
+#include "kitty_algbaseline.h"   /* the session lists under the algorithm baseline */
 #include "kitty.h"
 #include "kitty_launcher.h"
 #include "kitty_tools.h"
@@ -606,6 +607,86 @@ void numeric_keypad_handler(dlgcontrol *ctrl, dlgparam *dlg,
     }
 }
 
+/*
+ * KiTTY: the four algorithm lists under the algorithm baseline
+ * (kitty_algbaseline.h). A session's list shows the effective order: an
+ * entry below the baseline's warning line stands below the session's
+ * line. A move writes the session's own list back with those entries in
+ * their own slots, so a session saved unchanged is saved as it was loaded.
+ * An entry moved above the line goes back below it. The baseline panel's
+ * lists (kab_raw_conf, during its call) are shown and stored as they are.
+ */
+static Conf *kab_raw_conf;
+
+static int kab_shown(Conf *conf, int key, int i)
+{
+    return conf == kab_raw_conf ? conf_get_int_int(conf, key, i)
+                                : kitty_alglist_get(conf, key, i);
+}
+
+#define KAB_LISTMAX 32
+
+/* The session's own list after a move in the list box, into `raw`: the
+ * entries below the line by the baseline keep their own slots, the others
+ * take the order shown. */
+static void kab_store(dlgcontrol *ctrl, dlgparam *dlg, Conf *conf, int key,
+                      int n, int *raw)
+{
+    int shown[KAB_LISTMAX], k = 0;
+    bool forced[KAB_LISTMAX];
+
+    assert(n <= KAB_LISTMAX);
+    for (int i = 0; i < n; i++)
+        shown[i] = dlg_listbox_getid(ctrl, dlg, i);
+    if (conf == kab_raw_conf || !kitty_algbaseline_on()) {
+        for (int i = 0; i < n; i++)
+            raw[i] = shown[i];
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        raw[i] = conf_get_int_int(conf, key, i);
+        forced[i] = kitty_alglist_forced(conf, key, raw[i]);
+    }
+    for (int i = 0; i < n; i++) {
+        if (forced[i])
+            continue;                   /* keeps its slot */
+        for (;;) {
+            bool f = false;
+            for (int j = 0; j < n; j++)
+                if (forced[j] && raw[j] == shown[k])
+                    f = true;
+            if (!f)
+                break;
+            k++;
+        }
+        raw[i] = shown[k++];
+    }
+}
+
+/* After the session's list is written: an entry moved above the line that
+ * the baseline keeps below goes back below it, still selected. */
+static void kab_snap(dlgcontrol *ctrl, dlgparam *dlg, Conf *conf, int key,
+                     int n)
+{
+    bool snap = false;
+    int sel, selid = -1;
+
+    if (conf == kab_raw_conf || !kitty_algbaseline_on())
+        return;
+    for (int i = 0; i < n; i++)
+        if (kitty_alglist_get(conf, key, i) != dlg_listbox_getid(ctrl, dlg, i))
+            snap = true;
+    if (!snap)
+        return;
+    sel = dlg_listbox_index(ctrl, dlg);
+    if (sel >= 0)
+        selid = dlg_listbox_getid(ctrl, dlg, sel);
+    dlg_refresh(ctrl, dlg);
+    for (int i = 0; i < n && selid >= 0; i++)
+        if (kitty_alglist_get(conf, key, i) == selid)
+            dlg_listbox_select(ctrl, dlg, i);
+}
+
 void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
                                void *data, int event)
 {
@@ -630,7 +711,7 @@ void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         dlg_update_start(ctrl, dlg);
         dlg_listbox_clear(ctrl, dlg);
         for (i = 0; i < CIPHER_MAX; i++) {
-            int c = conf_get_int_int(conf, CONF_ssh_cipherlist, i);
+            int c = kab_shown(conf, CONF_ssh_cipherlist, i);
             int j;
             const char *cstr = NULL;
             for (j = 0; j < (sizeof ciphers) / (sizeof ciphers[0]); j++) {
@@ -644,12 +725,13 @@ void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         dlg_update_done(ctrl, dlg);
 
     } else if (event == EVENT_VALCHANGE) {
-        int i;
-
-        /* Update array to match the list box. */
-        for (i=0; i < CIPHER_MAX; i++)
-            conf_set_int_int(conf, CONF_ssh_cipherlist, i,
-                             dlg_listbox_getid(ctrl, dlg, i));
+        /* Update array to match the list box. KiTTY: the session's own
+         * list under the algorithm baseline (kab_store). */
+        int raw[KAB_LISTMAX];
+        kab_store(ctrl, dlg, conf, CONF_ssh_cipherlist, CIPHER_MAX, raw);
+        for (int i = 0; i < CIPHER_MAX; i++)
+            conf_set_int_int(conf, CONF_ssh_cipherlist, i, raw[i]);
+        kab_snap(ctrl, dlg, conf, CONF_ssh_cipherlist, CIPHER_MAX);
     }
 }
 
@@ -672,7 +754,7 @@ void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event)
         dlg_update_start(ctrl, dlg);
         dlg_listbox_clear(ctrl, dlg);
         for (i = 0; i < MAC_MAX; i++) {
-            int c = conf_get_int_int(conf, CONF_ssh_maclist, i);
+            int c = kab_shown(conf, CONF_ssh_maclist, i);
             const char *cstr = NULL;
             for (size_t j = 0; j < lenof(macs); j++) {
                 if (macs[j].c == c) {
@@ -685,12 +767,13 @@ void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event)
         dlg_update_done(ctrl, dlg);
 
     } else if (event == EVENT_VALCHANGE) {
-        int i;
-
-        /* Update array to match the list box. */
-        for (i = 0; i < MAC_MAX; i++)
-            conf_set_int_int(conf, CONF_ssh_maclist, i,
-                             dlg_listbox_getid(ctrl, dlg, i));
+        /* Update array to match the list box. KiTTY: the session's own
+         * list under the algorithm baseline (kab_store). */
+        int raw[KAB_LISTMAX];
+        kab_store(ctrl, dlg, conf, CONF_ssh_maclist, MAC_MAX, raw);
+        for (int i = 0; i < MAC_MAX; i++)
+            conf_set_int_int(conf, CONF_ssh_maclist, i, raw[i]);
+        kab_snap(ctrl, dlg, conf, CONF_ssh_maclist, MAC_MAX);
     }
 }
 
@@ -756,7 +839,7 @@ void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         dlg_update_start(ctrl, dlg);
         dlg_listbox_clear(ctrl, dlg);
         for (i = 0; i < KEX_MAX; i++) {
-            int k = conf_get_int_int(conf, CONF_ssh_kexlist, i);
+            int k = kab_shown(conf, CONF_ssh_kexlist, i);
             int j;
             const char *kstr = NULL;
             for (j = 0; j < (sizeof kexes) / (sizeof kexes[0]); j++) {
@@ -770,12 +853,13 @@ void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         dlg_update_done(ctrl, dlg);
 
     } else if (event == EVENT_VALCHANGE) {
-        int i;
-
-        /* Update array to match the list box. */
-        for (i=0; i < KEX_MAX; i++)
-            conf_set_int_int(conf, CONF_ssh_kexlist, i,
-                             dlg_listbox_getid(ctrl, dlg, i));
+        /* Update array to match the list box. KiTTY: the session's own
+         * list under the algorithm baseline (kab_store). */
+        int raw[KAB_LISTMAX];
+        kab_store(ctrl, dlg, conf, CONF_ssh_kexlist, KEX_MAX, raw);
+        for (int i = 0; i < KEX_MAX; i++)
+            conf_set_int_int(conf, CONF_ssh_kexlist, i, raw[i]);
+        kab_snap(ctrl, dlg, conf, CONF_ssh_kexlist, KEX_MAX);
     }
 }
 
@@ -806,7 +890,7 @@ void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         dlg_update_start(ctrl, dlg);
         dlg_listbox_clear(ctrl, dlg);
         for (i = 0; i < HK_MAX; i++) {
-            int k = conf_get_int_int(conf, CONF_ssh_hklist, i);
+            int k = kab_shown(conf, CONF_ssh_hklist, i);
             int j;
             const char *kstr = NULL;
             for (j = 0; j < lenof(hks); j++) {
@@ -820,12 +904,106 @@ void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         dlg_update_done(ctrl, dlg);
 
     } else if (event == EVENT_VALCHANGE) {
-        int i;
+        /* Update array to match the list box. KiTTY: the session's own
+         * list under the algorithm baseline (kab_store). */
+        int raw[KAB_LISTMAX];
+        kab_store(ctrl, dlg, conf, CONF_ssh_hklist, HK_MAX, raw);
+        for (int i = 0; i < HK_MAX; i++)
+            conf_set_int_int(conf, CONF_ssh_hklist, i, raw[i]);
+        kab_snap(ctrl, dlg, conf, CONF_ssh_hklist, HK_MAX);
+    }
+}
 
-        /* Update array to match the list box. */
-        for (i=0; i < HK_MAX; i++)
-            conf_set_int_int(conf, CONF_ssh_hklist, i,
-                             dlg_listbox_getid(ctrl, dlg, i));
+/*
+ * KiTTY: Application > Security > Algorithm baseline. One list: context
+ * the kset row of its kitty.ini key, context2 the list (CONF_ssh_*list).
+ * Shown and moved like a session's list (the handlers above, on a Conf of
+ * its own), stored in the session file's words at each move. A list a
+ * policy holds is greyed with its Up and Down.
+ */
+void kitty_algbaseline_list_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                    void *data, int event)
+{
+    const struct kset_key *k = (const struct kset_key *)ctrl->context.p;
+    int key = ctrl->context2.i, list[KAB_LISTMAX];
+    int n = key == CONF_ssh_cipherlist ? CIPHER_MAX :
+            key == CONF_ssh_maclist ? MAC_MAX :
+            key == CONF_ssh_kexlist ? KEX_MAX : HK_MAX;
+    handler_fn fill = key == CONF_ssh_cipherlist ? cipherlist_handler :
+                      key == CONF_ssh_maclist ? maclist_handler :
+                      key == CONF_ssh_kexlist ? kexlist_handler :
+                      hklist_handler;
+    char *v;
+    Conf *c;
+
+    (void)data;
+    if (event != EVENT_REFRESH && event != EVENT_VALCHANGE)
+        return;
+    if (event == EVENT_VALCHANGE && cfgwin_refreshing)
+        return;
+    if (event == EVENT_VALCHANGE && kitty_kset_policy_held(k)) {
+        dlg_refresh(ctrl, dlg);         /* the policy's list shown again */
+        return;
+    }
+    v = kitty_kset_read_text(k);
+    kitty_alglist_parse(key, v, list);
+    sfree(v);
+    c = conf_new();
+    for (int i = 0; i < n; i++)
+        conf_set_int_int(c, key, i, list[i]);
+    kab_raw_conf = c;
+    if (event == EVENT_REFRESH) {
+        cfgwin_refreshing = 1;
+        fill(ctrl, dlg, c, EVENT_REFRESH);
+        cfgwin_refreshing = 0;
+        if (kitty_kset_policy_held(k))
+            kitty_dlg_enable(ctrl, dlg, false);
+    } else {
+        char *t;
+        fill(ctrl, dlg, c, EVENT_VALCHANGE);
+        for (int i = 0; i < n; i++)
+            list[i] = conf_get_int_int(c, key, i);
+        t = kitty_alglist_format(key, list);
+        if (!kset_write(k, t))
+            dlg_refresh(ctrl, dlg);     /* not stored: the stored list */
+        sfree(t);
+    }
+    kab_raw_conf = NULL;
+    conf_free(c);
+}
+
+/* "Reset to KiTTY++ defaults": context the panel's four lists. Each list
+ * no policy holds gets KiTTY++'s default list. Greyed when a policy holds
+ * all four. */
+void kitty_algbaseline_reset_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                     void *data, int event)
+{
+    struct kitty_algbaseline_panel *p =
+        (struct kitty_algbaseline_panel *)ctrl->context.p;
+    int list[KAB_LISTMAX];
+    bool all = true;
+
+    (void)data;
+    for (int l = 0; l < 4; l++)
+        if (!kitty_kset_policy_held(p->list[l]->context.p))
+            all = false;
+    if (event == EVENT_REFRESH) {
+        if (all)
+            kitty_dlg_enable(ctrl, dlg, false);
+        return;
+    }
+    if (event != EVENT_ACTION || all)
+        return;
+    for (int l = 0; l < 4; l++) {
+        dlgcontrol *lc = p->list[l];
+        char *t;
+        if (kitty_kset_policy_held(lc->context.p))
+            continue;
+        kitty_alglist_parse(lc->context2.i, NULL, list);
+        t = kitty_alglist_format(lc->context2.i, list);
+        kset_write((const struct kset_key *)lc->context.p, t);
+        sfree(t);
+        dlg_refresh(lc, dlg);
     }
 }
 

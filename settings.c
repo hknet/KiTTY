@@ -9,6 +9,7 @@
 #include "storage.h"
 #include "kitty/kitty_pwmem.h"   /* KiTTY: passwords wrapped in memory */
 #include "kitty/kitty_url_regex.h"   /* KiTTY: old URL defaults replaced */
+#include "kitty/kitty_algbaseline.h" /* KiTTY: kitty_alglist_parse */
 /* KiTTY (hknet/KiTTY#61): Session Lockdown, windows/storage.c */
 char *kitty_session_locked_msg(const char *sessionname);
 /* KiTTY: save only non-default settings, windows/storage.c */
@@ -570,6 +571,75 @@ static void wprefs(settings_w *sesskey, const char *name,
     strbuf_free(sb);
 }
 
+/*
+ * KiTTY: the default lists of a new session, also the default content of
+ * the algorithm baseline (kitty_algbaseline.h). MAC: the order of macnames.
+ * Cipher and HostKey stay written out in load_open_settings as well (the
+ * session file guide is generated from there, tools/gen-session-files-doc.py):
+ * a change there is made here too.
+ */
+static const char kitty_def_ciphers[] =
+    "aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour";
+static const char kitty_def_kexes[] =
+    "ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+    "dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-group1-sha1";
+static const char kitty_def_hostkeys[] = "ed25519,ecdsa,rsa,WARN,dsa";
+
+static const struct keyvalwhere *kitty_alglist_map(int key, int *nvals,
+                                                   const char **def)
+{
+    if (key == CONF_ssh_cipherlist) {
+        *nvals = CIPHER_MAX;
+        *def = kitty_def_ciphers;
+        return ciphernames;
+    }
+    if (key == CONF_ssh_maclist) {
+        *nvals = MAC_MAX;
+        *def = "";
+        return macnames;
+    }
+    if (key == CONF_ssh_kexlist) {
+        *nvals = KEX_MAX;
+        *def = kitty_def_kexes;
+        return kexnames;
+    }
+    *nvals = HK_MAX;
+    *def = kitty_def_hostkeys;
+    return hknames;
+}
+
+/* A list in the session file's words into `out` (every entry once, the
+ * warning line included, as a saved session's list is read). NULL or "":
+ * the default list. */
+void kitty_alglist_parse(int key, const char *text, int *out)
+{
+    const char *def;
+    int nvals;
+    const struct keyvalwhere *m = kitty_alglist_map(key, &nvals, &def);
+    Conf *conf = conf_new();
+
+    gprefs_from_str(text && *text ? text : def, m, nvals, conf, key);
+    for (int i = 0; i < nvals; i++)
+        out[i] = conf_get_int_int(conf, key, i);
+    conf_free(conf);
+}
+
+/* `list` in the session file's words (sfree it) */
+char *kitty_alglist_format(int key, const int *list)
+{
+    const char *def;
+    int nvals;
+    const struct keyvalwhere *m = kitty_alglist_map(key, &nvals, &def);
+    strbuf *sb = strbuf_new();
+
+    for (int i = 0; i < nvals; i++) {
+        const char *w = val2key(m, nvals, list[i]);
+        if (w)
+            put_fmt(sb, "%s%s", (sb->len ? "," : ""), w);
+    }
+    return strbuf_to_str(sb);
+}
+
 static void write_setting_b(settings_w *handle, const char *key, bool value)
 {
     write_setting_i(handle, key, value ? 1 : 0);
@@ -1092,8 +1162,7 @@ void load_open_settings(settings_r *sesskey, Conf *conf)
          * a server which offered it then choked, but we never got
          * a server version string or any other reports. */
         const char *default_kexes,
-                   *normal_default = "ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,"
-                       "WARN,dh-group1-sha1",
+                   *normal_default = kitty_def_kexes,
                    *bugdhgex2_default = "ecdh,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,"
                        "WARN,dh-group1-sha1,dh-gex-sha1";
         char *raw;
