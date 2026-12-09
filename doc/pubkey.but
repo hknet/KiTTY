@@ -431,9 +431,13 @@ These options only affect PPK version 3.
 \dd The variant of the \i{Argon2} key derivation function. Change it when the exposure to \i{side-channel attacks} differs from the
 norm.
 
-\dt Memory to use for passphrase hash
+\dt Memory for passphrase hash
 
-\dd The amount of memory needed to decrypt the key, in Kbyte.
+\dd The amount of memory needed to decrypt the key, in KiB. Default:
+65536 (64 MiB). Limit for 32-bit KiTTY++ programs: 1048576 (1 GiB).
+They cannot allocate more as one block. Above it, the 32-bit kittygen
+refuses to save. The 64-bit kittygen shows a Yes/No confirmation
+first.
 
 \dt Time to use for passphrase hash
 
@@ -549,7 +553,10 @@ commas. The \e{key}s are:
 
 \dt \cw{memory}
 
-\dd The amount of memory needed to decrypt the key, in Kbyte.
+\dd The amount of memory needed to decrypt the key, in KiB. Default:
+65536 (64 MiB). Above 1048576 (1 GiB), the 32-bit kittygen-cli refuses
+to save. The 64-bit kittygen-cli saves with a warning: 32-bit KiTTY++
+programs can run out of memory when they open the key.
 
 \dt \cw{time}
 

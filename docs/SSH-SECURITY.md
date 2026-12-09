@@ -443,7 +443,7 @@ below the line.
 
 ### MAC list
 
-Connection > SSH > Cipher, **MAC selection policy:**, session key `MAC`
+Connection > SSH > Cipher, **Integrity check (MAC) selection policy:**, session key `MAC`
 (since 0.85.1.24). The default order: HMAC-SHA2-256, HMAC-SHA2-512,
 HMAC-SHA1, then the line, then HMAC-SHA1-96, HMAC-MD5. KiTTY++ offers
 the `-etm@openssh.com` forms of the entries above the line first, then
@@ -452,6 +452,16 @@ OpenSSH orders them. A server that the version string identifies as one
 with the old HMAC key bug gets upstream's fixed list instead:
 `hmac-sha1`, `hmac-sha1-96` and `hmac-md5` in their buggy form (the
 manual, Bugs panel, "Miscomputes SSH-2 HMAC keys").
+
+**Why `-etm` first:** with an `-etm@openssh.com` (encrypt-then-MAC) MAC,
+the MAC covers the encrypted packet, including its length. The receiver
+checks it before it decrypts. With the plain forms (encrypt-and-MAC), the
+MAC covers the plaintext. The receiver decrypts the packet length before
+any check. With CBC ciphers, that allowed plaintext recovery (Albrecht,
+Paterson, Watson, IEEE S&P 2009). Encrypt-then-MAC is the composition
+proven secure in general (Bellare, Namprempre, ASIACRYPT 2000). Limit:
+with CBC, `-etm` is open to Terrapin without strict key exchange (see
+above).
 
 **Does:** a MAC protects the packets of AES-CTR, AES-CBC and the other
 non-AEAD ciphers against changes. AES-GCM and ChaCha20-Poly1305 bring their
@@ -499,7 +509,11 @@ Connection > SSH > Auth > Credentials:
   passphrase derivation), is reported before the connection. Version 3,
   kittygen's default, uses Argon2id. Since 0.85.1.24 kittygen saves with
   64 MiB of memory (the memory size of RFC 9106's second recommended
-  setting) and about 500 ms per passphrase guess, before with 8 MiB and
+  setting: the first, 2 GiB, cannot be allocated in a 32-bit process and
+  costs 2 GiB at each key unlock. A higher value set by hand: at most
+  1048576 KiB (1 GiB) for 32-bit KiTTY++ programs. Above it, the 32-bit
+  kittygen and kittygen-cli refuse to save, the 64-bit ones warn) and
+  about 500 ms per passphrase guess, before with 8 MiB and
   about 100 ms. Keys protected by Windows Hello keep 8 MiB and 100 ms:
   their passphrase is a random secret. Load the file into kittygen and
   save it again to convert it or to raise its parameters.
@@ -700,7 +714,7 @@ Per session, best in Default Settings before sessions are created:
 | Host keys | Accept new host keys | off |
 | Host keys | Manual host keys or host CA | one of the two for every server whose key is known in advance |
 | Cipher | Encryption cipher selection policy | AES-GCM, ChaCha20, AES-CTR, `-- warn below here --`, AES-CBC, 3DES, Blowfish, Arcfour, DES |
-| Cipher | MAC selection policy | HMAC-SHA2-256, HMAC-SHA2-512, `-- warn below here --`, HMAC-SHA1, HMAC-SHA1-96, HMAC-MD5 |
+| Cipher | Integrity check (MAC) selection policy | HMAC-SHA2-256, HMAC-SHA2-512, `-- warn below here --`, HMAC-SHA1, HMAC-SHA1-96, HMAC-MD5 |
 | Cipher | Enable legacy use of single-DES in SSH-2 | off |
 | Auth | Disconnect if authentication succeeds trivially | on |
 | Auth | Allow agent forwarding | off, on only for the session that needs it |

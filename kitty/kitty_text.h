@@ -853,7 +853,7 @@
 #define KT_CIPHER_ENCRYPTION_CIPHER_SELECTION_POLICY "Encryption cipher selection policy:"
 #define KT_CIPHER_ENABLE_LEGACY_USE_OF_SINGLE        "Enable legacy use of single-DES in SSH-2"
 /* KiTTY: the MAC list (CONF_ssh_maclist) under the cipher list */
-#define KT_CIPHER_MAC_SELECTION_POLICY               "MAC selection policy:"
+#define KT_CIPHER_MAC_SELECTION_POLICY               "Integrity check (MAC) selection policy:"
 
 /* Connection/SSH/Auth */
 #define KT_AUTH_OPTIONS_CONTROLLING_SSH_AUTHENTICATION "Options controlling SSH authentication"
@@ -4306,6 +4306,24 @@
 #define KT_KGEN_HELLO_FAILED_NOT_SAVED               "Windows Hello protection failed - " \
         "the key was NOT saved."
 #define KT_KGEN_PPK_PARAMS_INVALID                   "PPK parameters invalid: "
+/* Argon2 memory (KiB) above what a 32-bit KiTTY++ program allocates as one
+ * block. Measured: the 32-bit kittygen-cli saves with 1536 MiB
+ * and stops with "Out of memory" at 1792 MiB. kitty.exe and kageant load
+ * more DLLs, so the limit is set lower, at 1 GiB. */
+#define KITTY_PPK_ARGON2_MEM_32BIT_MAX               1048576u
+#define KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT            "Memory for passphrase hash: " \
+        "%u KiB, above 1048576 KiB (1 GiB), the limit for 32-bit KiTTY++ " \
+        "programs. They can run out of memory when they open this key." \
+        "\n\nSave anyway?"
+#define KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT         "Memory for passphrase hash: " \
+        "%u KiB, above 1048576 KiB (1 GiB), the limit of 32-bit KiTTY++ " \
+        "programs. Lower it in Key > Parameters for saving key files."
+#define KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT         "warning: Argon2 memory %u " \
+        "KiB is above 1048576 KiB (1 GiB), the limit for 32-bit KiTTY++ " \
+        "programs: they can run out of memory when they open this key\n"
+#define KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT      "Argon2 memory %u KiB is " \
+        "above 1048576 KiB (1 GiB), the limit of 32-bit KiTTY++ programs: " \
+        "use --ppk-param memory=1048576 or less\n"
 #define KT_KGEN_NOT_SAVED_FMT                        "Not saved: %s\n\n%s"
 #define KT_KGEN_SIDECAR_WRITE_FAILED_FMT             "Could not write the .hello sidecar " \
         "beside\n%s\n%s.\n\nThe key file was removed: without its " \

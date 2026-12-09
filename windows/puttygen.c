@@ -895,6 +895,40 @@ static void protect_current_ssh2_key(struct MainDlgState *state)
 }
 
 /*
+ * KiTTY: Argon2 memory above KITTY_PPK_ARGON2_MEM_32BIT_MAX. A 32-bit
+ * KiTTY++ program cannot allocate it as one block. The 32-bit kittygen
+ * refuses the save (it would stop with "Out of memory"). The 64-bit
+ * kittygen shows a Yes/No confirmation before it saves a key that 32-bit
+ * programs can run out of memory with.
+ */
+static bool kitty_kgen_argon2_mem_ok(HWND hwnd,
+                                     const ppk_save_parameters *p,
+                                     bool encrypted)
+{
+    char *m;
+    if (!encrypted || p->fmt_version != 3 ||
+        p->argon2_mem <= KITTY_PPK_ARGON2_MEM_32BIT_MAX)
+        return true;
+#if SIZE_MAX <= 0xFFFFFFFFu
+    m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT,
+                  (unsigned)p->argon2_mem);
+    MessageBox(hwnd, m, KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
+    sfree(m);
+    return false;
+#else
+    {
+        int r;
+        m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT,
+                      (unsigned)p->argon2_mem);
+        r = MessageBox(hwnd, m, KT_CAP_KITTYGEN_WARNING,
+                       MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+        sfree(m);
+        return r == IDYES;
+    }
+#endif
+}
+
+/*
  * Materialise the real private key for one use. In cleartext mode this is
  * just the live key itself. Returns NULL only on a decryption failure -
  * the caller must then abort its operation (NEVER fall through to a
@@ -3057,6 +3091,8 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     /* the key could not be decrypted: nothing was written,
                      * so no sidecar may be written or removed either */
                     bool not_written = false;
+                    /* KiTTY: not saved for the 32-bit Argon2 memory limit */
+                    bool mem_declined = false;
                     /* KiTTY: why the save failed, for event 401 */
                     const char *kwev_why = NULL;
                     char *hello_printed = NULL, *hello_container = NULL;
@@ -3166,6 +3202,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                                     sfree(err);
                                     err = newerr;
                                     ret = -1;
+                                } else if (!kitty_kgen_argon2_mem_ok(
+                                               hwnd, &save_params,
+                                               filepass != NULL)) {
+                                    ret = 1;   /* reported or declined */
+                                    not_written = true;
+                                    mem_declined = true;
                                 } else {
                                     ret = ppk_save_f(
                                         fn, &state->ssh2key, filepass,
@@ -3186,7 +3228,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     if (not_written) {
                         /* reported above; the file on disk and its sidecar
                          * are left as they were */
-                        kwev_why = "key not decrypted";
+                        kwev_why = mem_declined ?
+                            "Argon2 memory above the 32-bit limit" :
+                            "key not decrypted";
                     } else if (ret <= 0) {
                         /* upstream's reason when there is one, else
                          * Windows'; always the file (it showed "Unable to save

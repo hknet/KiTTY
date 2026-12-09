@@ -1690,6 +1690,21 @@ int main(int argc, char **argv)
                 sfree(err);
                 RETURN(1);
             }
+            /* KiTTY: Argon2 memory above the 32-bit limit. The 32-bit
+             * kittygen-cli refuses (it would stop with "Out of memory" and
+             * leave a broken file). The 64-bit one saves with a warning. */
+            if ((new_passphrase || hello_recovery) &&
+                params.fmt_version == 3 &&
+                params.argon2_mem > KITTY_PPK_ARGON2_MEM_32BIT_MAX) {
+#if SIZE_MAX <= 0xFFFFFFFFu
+                fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT,
+                             (unsigned)params.argon2_mem);
+                RETURN(1);
+#else
+                fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT,
+                             (unsigned)params.argon2_mem);
+#endif
+            }
             assert(ssh2key);
 #ifdef _WINDOWS
             if (hello_recovery) {

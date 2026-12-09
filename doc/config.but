@@ -3326,8 +3326,8 @@ recommended ciphers.
 
 \S{config-ssh-mac} The MAC list
 
-\q{MAC selection policy:}, under the cipher list, works the same way for
-the \i{MAC} (message authentication code) algorithms: HMAC-SHA2-256,
+\q{Integrity check (MAC) selection policy:}, under the cipher list, works
+the same way for the \i{MAC} (message authentication code) algorithms: HMAC-SHA2-256,
 HMAC-SHA2-512, HMAC-SHA1, HMAC-SHA1-96 and HMAC-MD5. The default puts
 HMAC-SHA1-96 and HMAC-MD5 below the warning line. Each entry also
 offers its \c{-etm@openssh.com} (encrypt-then-MAC) form. KiTTY++ offers

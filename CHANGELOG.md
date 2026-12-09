@@ -11,181 +11,205 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### New
 
-- **kageant: leave the Pageant window to another program** (Settings >
-  Security, `[Agent] leavepageantwindow`, also a Group Policy): kageant
-  creates no Pageant window, so KeePass with KeeAgent serves its keys
-  whether KeePass starts before or after kageant. Programs built on PuTTY
-  before 0.75 then reach this other program, not our kageant!
-- **kageant forwards to other SSH agents** (kageant Settings > Forwarding,
-  `[Agent] forwardtargetN`, also Group Policy): KeePass with KeeAgent,
-  Bitwarden, gpg-agent or another program's Pageant window. kageant lists
-  their keys after its own. A signature or a removal for a key it does not
-  hold goes to the first target that lists the key, after kageant's
-  confirmation and destination rules. A target is served only while a
-  KiTTY++ program or a program on the trusted list with the role `agent`
-  holds its pipe or window (`forwardholders` `any`: every program, with a
-  warning per request). The Key List shows the forwarded keys with the
-  program holding them (column **Held by**). Key details and Remove work
-  for them. A pipe target gets the client's session-binds first (not
-  after an RSA host key), so KeeAgent's destination constraints apply to
-  forwarded requests. The agent log records each use and confirmation of a
-  forwarded key (event IDs 165, 166) and a refused or silent target
-  (164). Windows Vista and later. The setup for each agent:
-  [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md). KeePassXC adds its
-  keys to kageant instead: [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
-- **Agent pipes only** (Application > Security > SSH key authentication,
-  `[KiTTY] agentwmcopydata`, also a Group Policy): switched off, the
-  terminal, klink, kscp and ksftp send no window messages to a "Pageant"
-  window, for logins and for agent forwarding. A program that holds only
-  that window (Pageant before 0.75) then counts as no agent. On by default.
+- **kageant: leave the Pageant window to another program** (kageant
+  Settings > Security, `[Agent] leavepageantwindow`, Group Policy): kageant
+  creates no Pageant window. KeePass with KeeAgent serves its keys whether
+  KeePass starts before or after kageant. Programs built on PuTTY before
+  0.75 reach that program, not our kageant. Default: off (`no`).
+- **kageant: forwarding to other SSH agents** (kageant Settings >
+  Forwarding, `[Agent] forwardtargetN`, Group Policy). Targets: KeePass with
+  KeeAgent, Bitwarden, gpg-agent, another program's Pageant window.
+  Default: no targets.
+  - Key List: the targets' keys after kageant's own. Column **Held by**
+    shows the program. Key details and Remove work for these keys.
+  - A sign or remove request for a key kageant does not hold goes to the
+    first target that lists the key, after kageant's confirmation and
+    destination rules.
+  - A target is used only while a KiTTY++ program or a trusted program
+    with the role `agent` holds its pipe or window. `forwardholders=any`:
+    every program, with a warning per request.
+  - Pipe targets receive the client's session binds first (not after an
+    RSA host key). KeeAgent's destination constraints apply to forwarded
+    requests.
+  - Agent log: use and confirmation of a forwarded key (event IDs 165,
+    166), a refused or silent target (164).
+  - Windows Vista and later.
+  - Setup per agent:
+    [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md). KeePassXC adds
+    its keys to kageant instead: [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
+- **Agent over window messages (Pageant before 0.75)** (Application >
+  Security > SSH key authentication, `[KiTTY] agentwmcopydata`, Group
+  Policy): off = the terminal, klink, kscp and ksftp send no agent requests
+  by window messages, for logins or agent forwarding. An agent with only a
+  "Pageant" window and no agent pipe is not used. The Terminal Window's
+  Event Log (klink, kscp, ksftp: `-v`) shows "Agent: a "Pageant" window
+  exists, but window messages are off". Default: on.
 - **Refuse algorithms below the warning line** (Application > Security,
-  `[KiTTY] weakcrypto`, also a Group Policy): `refuse` ends a connection
-  that would use an algorithm below the warning line of the session's
-  lists, or that is open to the Terrapin attack, instead of the
-  confirmation. For the terminal, klink, kscp and ksftp. `prompt` (the
-  default) keeps the confirmation.
-- **ML-DSA user keys (post-quantum signatures)**: the composite key types
-  `ssh-mldsa44-ed25519` (OpenSSH 10.6) and `ssh-mldsa87-p384`. kittygen
-  generates such keys (key type **ML-DSA**, `kittygen-cli -t
-  mldsa44-ed25519` or `-t mldsa87-p384`), imports them from OpenSSH's
-  format and exports them again. The
-  terminal, klink, kscp and ksftp log in with it. A .ppk file of such a
-  key starts with `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-v1@kapper.net`:
-  PuTTY has no format for these keys yet, so it refuses the file instead
-  of misreading it. The ML-DSA code is KiTTY++'s own, tested against
-  NIST's test vectors and OpenSSH: [docs/MLDSA.md](docs/MLDSA.md).
-- **ML-DSA host keys**: three new entries on Connection > SSH > Host
-  keys. **ML-DSA-44 + Ed25519** and **ML-DSA-87 + ECDSA P-384** sit after
-  RSA, above the warning line, as in OpenSSH 10.6. **ML-DSA-44 + Ed25519
-  (OpenSSH 10.4/10.5)** is the name of those two OpenSSH releases for the
-  same signature, after the other two. Saved sessions gain the entries in
-  these places. A server whose
-  classical host key is stored keeps using it. A server that offers only
-  an ML-DSA host key now connects with the usual new-key prompt.
-  `klink -scan -t mldsa44-ed25519` and the Host Keys panel list such keys.
+  `[KiTTY] weakcrypto`, Group Policy): `refuse` ends a connection that
+  would use an algorithm below the warning line of the session's lists or
+  that is open to the Terrapin attack. No confirmation. Applies to the
+  terminal, klink, kscp and ksftp. Default: `prompt` (confirmation).
+- **ML-DSA user keys (post-quantum signatures)**: composite key types
+  `ssh-mldsa44-ed25519` (OpenSSH 10.6) and `ssh-mldsa87-p384`.
+  - kittygen: key type **ML-DSA**. kittygen-cli: `-t mldsa44-ed25519`,
+    `-t mldsa87-p384`. Import from and export to OpenSSH's format.
+  - Login: the terminal, klink, kscp and ksftp.
+  - .ppk header: `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-v1@kapper.net`.
+    PuTTY has no format for these keys. It refuses such a file instead of
+    misreading it.
+  - ML-DSA implementation: KiTTY++'s own, tested against NIST's test
+    vectors and OpenSSH: [docs/MLDSA.md](docs/MLDSA.md).
+- **ML-DSA host keys** (Connection > SSH > Host keys), three new entries:
+  - **ML-DSA-44 + Ed25519** and **ML-DSA-87 + ECDSA P-384**: after RSA,
+    above the warning line, as in OpenSSH 10.6.
+  - **ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)**: the name of those two
+    releases for the same signature, after the other two entries.
+  - Saved sessions get the entries at the same places. A server with a
+    stored classical host key keeps using that key. A server with only an
+    ML-DSA host key connects after the new-key prompt.
+  - `klink -scan -t mldsa44-ed25519` and the Host Keys panel list such
+    keys.
 - **Certificates for ML-DSA and Ed448 keys**: host certificates, user
-  certificates and CA keys of the types `ssh-mldsa44-ed25519-cert` and
-  `ssh-mldsa87-p384-cert` (the names of OpenSSH 10.6) and
-  `ssh-ed448-cert` / `ssh-ed448-cert-v01@openssh.com`. Host
-  certificates and CA keys of OpenSSH 10.4 and 10.5
-  (`ssh-mldsa44-ed25519-cert-v01@openssh.com`,
-  `ssh-mldsa44-ed25519@openssh.com`), which long-term-support
-  distributions keep. The Ed448 key is standard (`ssh-ed448`,
-  RFC 8709). Its certificate is `ssh-ed448-cert` in the IETF draft
-  draft-ietf-sshm-cert (CycloneSSH's name) and
-  `ssh-ed448-cert-v01@openssh.com` in the AsyncSSH library (Python), not
-  OpenSSH's name: OpenSSH has no Ed448. KiTTY++ accepts both. The tests
-  check them against AsyncSSH. A .ppk file of a certified ML-DSA key
-  starts with
-  `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-cert-v1@kapper.net`, for
-  the reason given above. [docs/SSH-CERTIFICATES.md](docs/SSH-CERTIFICATES.md).
-- **FIDO security keys on NIST p384** (`sk-ecdsa-sha2-nistp384@openssh.com`):
-  kittygen makes them (type **FIDO**, **NIST p384**), kittygen-cli with
-  `-t ecdsa384-sk`. kageant holds them and signs through the device. The
-  device must support ES384. The server needs an OpenSSH after 10.6p2,
-  the current release, which refuses the key. kittygen-cli also takes
-  `-t ecdsa256-sk`, the same as `-t ecdsa-sk`.
+  certificates and CA keys.
+  - ML-DSA: `ssh-mldsa44-ed25519-cert` and `ssh-mldsa87-p384-cert`
+    (OpenSSH 10.6 names). Host certificates and CA keys of OpenSSH 10.4 and
+    10.5 (`ssh-mldsa44-ed25519-cert-v01@openssh.com`,
+    `ssh-mldsa44-ed25519@openssh.com`), probably kept by long-term-support
+    releases of some distributions.
+  - Ed448 (`ssh-ed448`, RFC 8709, not in OpenSSH): both certificate names
+    accepted, `ssh-ed448-cert` (IETF draft draft-ietf-sshm-cert,
+    CycloneSSH) and `ssh-ed448-cert-v01@openssh.com` (AsyncSSH, Python).
+    Tested against AsyncSSH.
+  - .ppk header of a certified ML-DSA key:
+    `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-cert-v1@kapper.net` (reason
+    as above). [docs/SSH-CERTIFICATES.md](docs/SSH-CERTIFICATES.md).
+- **FIDO security keys on NIST P-384** (`sk-ecdsa-sha2-nistp384@openssh.com`):
+  kittygen type **FIDO**, **NIST p384**. kittygen-cli `-t ecdsa384-sk`.
+  kageant holds the key and signs through the device. Requirements: a
+  device with ES384, a server with an OpenSSH later than 10.6p2 (10.6p2,
+  the current release, refuses the key). kittygen-cli also accepts
+  `-t ecdsa256-sk` as an alias of `-t ecdsa-sk`.
+  Check your FIDO key firmware if ES384 is supported!
 - **Certificates of FIDO security keys** (user certificates):
   `sk-ssh-ed25519-cert-v01@openssh.com`,
-  `sk-ecdsa-sha2-nistp256-cert-v01@openssh.com` and
+  `sk-ecdsa-sha2-nistp256-cert-v01@openssh.com`,
   `sk-ecdsa-sha2-nistp384-cert-v01@openssh.com`. `ssh-add` adds the
-  certificate with the key. kageant signs through the device.
-  kitty.exe, klink, kscp and ksftp log in with it.
-  [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
+  certificate with the key. kittygen (Key > Add certificate to key) and
+  kittygen-cli (`--certificate`) add it to a .ppk file, which kageant
+  loads. kageant signs through the device. Login:
+  kitty.exe, klink, kscp and ksftp. [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
 
 ### Changed
 
-- **FIDO: straight to the security key**: kageant and kittygen request a
-  security key only from Windows (USB, NFC, Bluetooth). Windows no longer
-  shows a choice between the security key, a phone and another device
-  first. Its prompt for the PIN and the touch comes at once. Making a key
-  skips the choice only where Windows has the WebAuthn API version 8 or
-  later. Older Windows still shows it there.
-- **ML-KEM-1024 key exchange first**: "ML-KEM / NIST ECDH" is now two
-  entries, ML-KEM-1024 / NIST P-384 (first in the list) and ML-KEM-768 /
-  NIST P-256. A server that offers ML-KEM-1024 now uses it. OpenSSH has
-  none and keeps ML-KEM-768 / Curve25519. Saved sessions gain the new entry
-  at the top.
-- **Default order of ciphers and ECDSA host keys**: new sessions start with
-  AES-GCM (256-bit first), then AES-CTR, then ChaCha20 (was AES-CTR,
-  ChaCha20, AES-GCM). ECDSA host keys are tried as P-384, P-521, P-256 (was
-  P-256 first), in saved sessions too. The reasons: docs/SSH-SECURITY.md,
-  "Why this order above the line".
-- **kittygen defaults**: the window starts on ECDSA with P-384 (was EdDSA
-  with Ed25519), as OpenSSH's development version does. RSA keys get 3072
-  bits (was 2048), ECDSA keys P-384 (was P-256 in the window). kittygen
-  warns below 3072 bits (was 2048). DSA is marked deprecated, SSH-1
-  insecure. The help page "Selecting the type of key" now explains which
-  type to use and which ones are deprecated.
-- **Strict key exchange** (the protection against the Terrapin attack): the
-  terminal, klink, kscp and ksftp also offer and recognise the standard
-  names `kex-strict-c` / `kex-strict-s` of draft-ietf-sshm-strict-kex next
-  to OpenSSH's `kex-strict-c-v00@openssh.com` /
-  `kex-strict-s-v00@openssh.com`. A server that uses only the standard names
-  now gets strict key exchange too, instead of the Terrapin warning.
+- **FIDO: security key only**: kageant and kittygen request a security key
+  (USB, NFC, Bluetooth) from Windows. Windows skips its choice between
+  security key, phone and other device and shows the PIN and touch prompt
+  directly. Key creation skips the choice only with WebAuthn API version 8
+  or later. Older Windows versions still show the choice there.
+- **ML-KEM-1024 key exchange** (Connection > SSH > Kex): "ML-KEM / NIST
+  ECDH" is split into ML-KEM-1024 / NIST P-384 (first in the list) and
+  ML-KEM-768 / NIST P-256. A server with ML-KEM-1024 uses it. Current OpenSSH
+  has no ML-KEM-1024 and keeps ML-KEM-768 / Curve25519. Saved sessions get the
+  new entry at the top.
+- **Default order of ciphers and ECDSA host keys**: new sessions use
+  AES-GCM (256-bit first), AES-CTR, ChaCha20 (was: AES-CTR, ChaCha20,
+  AES-GCM). ECDSA host keys: P-384, P-521, P-256 (was: P-256 first), also
+  in saved sessions. Reasons: docs/SSH-SECURITY.md, "Why this order above
+  the line".
+- **kittygen defaults**: start type ECDSA P-384 (was: EdDSA Ed25519), as in
+  OpenSSH's current development version. RSA 3072 bits (was: 2048). ECDSA P-384
+  (was: P-256 in the window). Key size warning below 3072 bits (was: 2048).
+  DSA marked deprecated, SSH-1 insecure. Help page "Selecting the type of
+  key": which type to use, which types are deprecated.
+- **Strict key exchange** (Terrapin protection): the terminal, klink, kscp
+  and ksftp also offer and recognise the standard names `kex-strict-c` /
+  `kex-strict-s` (draft-ietf-sshm-strict-kex) next to OpenSSH's
+  `kex-strict-c-v00@openssh.com` / `kex-strict-s-v00@openssh.com`. A server
+  with only the standard names now gets strict key exchange instead of the
+  Terrapin warning.
 - **Post-quantum warning** (Connection > SSH > Kex): the three lines of
-  OpenSSH 10.1 and later, with the link https://openssh.com/pq.html. klink,
-  kscp and ksftp write it without colour codes: a redirected standard error
-  held the escape bytes. A rekey that falls back from a post-quantum key
-  exchange to a classical one writes OpenSSH's one line to the Terminal
-  Window's Event Log only. This line and the Terrapin warning's line raise
-  the badge on the terminal. The manual's Kex panel documents both warnings
-  with every difference from OpenSSH.
-- **Key exchange list in Change Settings**: Apply starts a key exchange at
-  once, as for the cipher list. Before, the new list took effect at the
+  OpenSSH 10.1 and later, with the link https://openssh.com/pq.html.
+  - klink, kscp and ksftp write it without colour codes (a redirected
+    standard error held the escape bytes).
+  - A rekey that falls back from a post-quantum to a classical key
+    exchange writes OpenSSH's one-line warning to the Terminal Window's
+    Event Log only.
+  - That line and the Terrapin warning line raise the badge on the
+    terminal.
+  - Manual, Kex panel: both warnings and every difference from OpenSSH.
+- **Key exchange list in Change Settings**: Apply starts a key exchange
+  immediately, as for the cipher list. Was: the new list applied at the
   next rekey only, up to an hour later.
-- **SSH algorithm lists: SHA-1 and CBC below the warning line**
-  (Connection > SSH > Kex, Host keys, Cipher). Five entries held a SHA-1 or
-  CBC algorithm next to a stronger one. Each of these is now an entry of
-  its own below the warning line, in saved sessions too: "Diffie-Hellman
-  group exchange (SHA-1)", "Diffie-Hellman group 14 (2048-bit, SHA-1)",
-  "RSA-based key exchange (1024-bit, SHA-1)", "RSA (SHA-1, ssh-rsa)" and
-  "AES-CBC (SSH-2 only)". In a saved session whose stronger entry already
-  sits below the line, the new entry goes directly after it. A server that
-  offers only such an algorithm now
+- **SHA-1 and CBC below the warning line** (Connection > SSH > Kex, Host
+  keys, Cipher): five entries held a SHA-1 or CBC algorithm next to a
+  stronger one. These algorithms are now separate entries below the
+  warning line, also in saved sessions:
+  - "Diffie-Hellman group exchange (SHA-1)"
+  - "Diffie-Hellman group 14 (2048-bit, SHA-1)"
+  - "RSA-based key exchange (1024-bit, SHA-1)"
+  - "RSA (SHA-1, ssh-rsa)"
+  - "AES-CBC (SSH-2 only)"
+
+  A saved session with the stronger entry already below the line gets the
+  new entry directly after it. A server that offers only such an algorithm
   gets the weak-crypto confirmation. klink, kscp and ksftp with `-batch`
-  end the connection. The Terminal Window's Event Log shows the entry to
-  move above the line in that server's session. New sessions also put
-  ML-KEM / Curve25519 first (as OpenSSH does) with DSA and 3DES below the
-  line. See KNOWN-ISSUES.md, "After the update to 0.85.1.24".
-- **MAC list** (Connection > SSH > Cipher, "MAC selection policy:",
-  session key `MAC`): the MAC algorithms in order of preference with a
-  warning line, HMAC-SHA1-96 and HMAC-MD5 below it by default. The
-  `-etm@openssh.com` forms are offered first, as OpenSSH does. Before,
-  the list was fixed, MD5 included, with the `-etm` forms last.
-- **Agent forwarding names of RFC 9987**: a server that announces
-  `agent-forward` in its EXT_INFO (OpenSSH 10.6) gets the request as
-  `agent-req` and may open the agent channels as `agent-connect`. Other
-  servers get OpenSSH's older names as before. For the terminal, klink,
-  kscp and ksftp.
+  end the connection. With `weakcrypto=refuse`, a server that offers only
+  such an algorithm is refused. Was: connected without a confirmation. The
+  Terminal Window's Event Log shows the entry to move above the line in
+  that server's session. New sessions: ML-KEM / Curve25519 first
+  (as with OpenSSH), DSA and 3DES below the line.
+  KNOWN-ISSUES.md: "After the update to 0.85.1.24".
+- **MAC list (message authentication code, the integrity check of each
+  packet)** (Connection > SSH > Cipher, "Integrity check (MAC) selection
+  policy:", session key `MAC`): the HMAC algorithms in order of preference,
+  with a warning line. Not used with AES-GCM or ChaCha20-Poly1305 (these
+  ciphers carry their own check). Default: HMAC-SHA1-96 and HMAC-MD5 below the
+  line, `-etm@openssh.com` forms first, as in OpenSSH.
+  Was: a fixed list, MD5 included, `-etm` forms last.
+- **Agent forwarding names of RFC 9987** (the terminal, klink, kscp,
+  ksftp): a server that announces `agent-forward` in its EXT_INFO (OpenSSH
+  since v10.6) receives the request as `agent-req` and may open agent channels
+  as `agent-connect`. Other servers receive OpenSSH's older names.
 - **Remember window position and size** (Window > Appearance > Position):
-  the checkbox's new label. It always stored the size in columns x rows
+  new checkbox label. The setting always stored the size in columns x rows
   too. Refs hknet/KiTTY#99
-- **Trusted Agents** (Application > Security): an entry trusted by its
-  SHA-256 shows its program. Trust this agent... and kageant's Trust...
-  store the program's path as the name of the registry value
-  (`agent: C:\Program Files\GnuPG\bin\gpg-agent.exe`). The line under the
-  list shows the selected entry's path and full hash. An entry stored
-  before shows "unknown file". In the Group Policy list "Trusted agents and
-  pipe clients" each entry gets a name of the administrator's choice.
-- **.ppk passphrase protection**: kittygen and kittygen-cli save a key
-  with Argon2id at 64 MiB of memory and about 500 ms, instead of 8 MiB and
-  about 100 ms. 64 MiB is the memory size of the second recommended
-  setting of RFC 9106. Each guess at the passphrase of a stolen file now
-  costs about 40 times as much. Saving takes about 2 s. Files saved before
-  keep their parameters. PuTTY reads the new files. Keys protected by
-  Windows Hello keep 8 MiB and about 100 ms: their passphrase is a random
-  secret. On a slow machine, lower the values in kittygen under
-  **Key > Parameters for saving key files...**.
-- **Master password**: its key comes from Argon2id at 64 MiB of memory and
-  about 500 ms, instead of 8 MiB and 13 passes. Every value stores its
-  cost (`MPW2:` with a 25-byte tag). A portable store set up before moves
-  when the configuration window or the launcher prompts for the master
-  password at start: its passwords are written again at the new cost. The
-  old salt is kept (`Security\MasterPwSaltV1`) for a password in a backup.
-  KiTTY++ 0.85.1.23 and older then report a wrong master password for that
-  store and change nothing in it. `.ktx` exports made before keep the old
-  cost: export again to raise it.
+- **Trusted Agents** (Application > Security):
+  - An entry trusted by its SHA-256 shows its program. Trust this agent...
+    and kageant's Trust... store the program path as the registry value
+    name (`agent: C:\Program Files\GnuPG\bin\gpg-agent.exe`).
+  - The line under the list shows path and full hash of the selected
+    entry. Entries stored by older versions show "unknown file".
+  - Group Policy list "Trusted agents and pipe clients": each entry has a
+    name chosen by the administrator.
+    [docs/GROUP-POLICY.md, "Trusted agents"](docs/GROUP-POLICY.md#trusted-agents).
+- **.ppk passphrase protection** (kittygen, kittygen-cli): Argon2id with
+  64 MiB of memory and about 500 ms (was: 8 MiB, about 100 ms). 64 MiB is
+  the second recommended setting of RFC 9106. The first (2 GiB) cannot be
+  allocated in a 32-bit process and costs 2 GiB at each key unlock.
+  - Limit for 32-bit KiTTY++ programs: 1048576 KiB (1 GiB). Above it, the
+    32-bit kittygen and kittygen-cli refuse to save. The 64-bit kittygen
+    shows a Yes/No confirmation first. The 64-bit kittygen-cli saves with a
+    warning.
+    Was: the 32-bit programs stopped with "Out of memory", kittygen-cli
+    left a broken key file.
+  - Each passphrase guess on a stolen file costs about 40 times as much.
+    Saving takes about 2 s.
+  - Existing files keep their parameters. PuTTY reads the new files.
+  - Keys protected by Windows Hello keep 8 MiB and about 100 ms: their
+    passphrase is a random secret.
+  - Slow machines: lower the values in kittygen, **Key > Parameters for
+    saving key files...**.
+- **Master password**: key derivation with Argon2id at 64 MiB of memory and
+  about 500 ms (was: 8 MiB, 13 passes). Every stored value carries its cost
+  (`MPW2:`, 25-byte tag).
+  - A portable store of an older version is migrated when the
+    configuration window or the launcher prompts for the master password
+    at start: its passwords are written again at the new cost.
+  - The old salt stays (`Security\MasterPwSaltV1`) for passwords in a
+    backup.
+  - KiTTY++ 0.85.1.23 and older report a wrong master password for a
+    migrated store and change nothing in it.
+  - `.ktx` exports keep the old cost. Export again to raise it.
 - **DSA host certificates refused by default**: kitty.exe, klink, kscp,
   ksftp and kageant's destination rules accept a DSA host certificate
   (`ssh-dss-cert-v01@openssh.com`, SHA-1, 1024 bits) only from a CA record
@@ -196,33 +220,33 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
-- **FIDO key file without kageant**: kitty.exe, klink, kscp and ksftp
-  sent an empty signature for a FIDO key file (.ppk of an sk type). The
-  server refused the key without a reason. Such a key file is now
-  skipped. The Terminal Window's Event Log shows "Cannot sign with this
-  private key" with the reason. FIDO key files sign through kageant.
+- **FIDO key file without kageant**: kitty.exe, klink, kscp and ksftp sent
+  an empty signature for a FIDO key file (.ppk of an sk type). The server
+  refused the key without a reason. Fix: such a key file is skipped. The
+  Terminal Window's Event Log shows "Cannot sign with this private key"
+  with the reason. FIDO key files sign through kageant.
 - **Host key update removed a stored key the server still offered**
-  (since 0.85.1.20): with that key's type below the warning line of the
-  session, or for DSA, the key was not taken from the server's list and
-  then removed as "no longer offered". Such a key now stays stored. When
-  the update does not run (`updatehostkeys=no`, `readonly=yes`, a manual
-  host key, Connect Once, a certificate), the Terminal Window's Event Log
-  now shows the reason.
+  (since 0.85.1.20): a stored key of a type below the session's warning
+  line, or a DSA key, was not taken from the server's list. The update then
+  removed it as "no longer offered". Fix: such a key stays stored. An
+  update that does not run (`updatehostkeys=no`, `readonly=yes`, a manual
+  host key, Connect Once, a certificate) logs its reason in the Terminal
+  Window's Event Log.
 - **Font size reset** (Ctrl+Num 0, `[Shortcuts] fontreset`): the terminal
-  window closed with a crash. The reset now returns to the font size the
-  window had before its first Font Up or Font Down. The terminal menu got
-  it too: Window > Font Reset. Refs hknet/KiTTY#98
+  window crashed. Fix: the reset restores the font size from before the
+  first Font Up or Font Down. New menu item: Window > Font Reset.
+  Refs hknet/KiTTY#98
 - **Trusted Agents** (Application > Security): Remove... with several
-  entries selected removed nothing ("Select an entry first."). It now
-  removes every selected entry, with one Windows prompt.
+  entries selected removed nothing ("Select an entry first."). Fix: it
+  removes every selected entry after one Windows prompt.
 - **Session panel with Serial selected** (since 0.85.1.21): on Windows 11
-  build 26300 the Serial line and Speed lists stood taller than the Host
-  Name and Port fields they replace. They are as high as those fields
-  again.
+  build 26300 the Serial line and Speed lists were taller than the Host
+  Name and Port fields they replace. Fix: same height as those fields.
 - **Notification title** (tray balloons, toasts on Windows 11): without a
-  Start-menu shortcut of KiTTY++, as for a copied kitty.exe, Windows showed
-  the bare app ID kappernet.KiTTY as their title. In registry mode kitty.exe
-  now registers the title "kapper.net KiTTY++". The uninstaller removes it.
+  KiTTY++ Start-menu shortcut (for example a copied kitty.exe), Windows
+  showed the bare app ID kappernet.KiTTY as the title. Fix: in registry
+  mode kitty.exe registers the display name "kapper.net KiTTY++". The
+  uninstaller removes it.
 
 ## 0.85.1.23-beta — 2026-11-30
 
