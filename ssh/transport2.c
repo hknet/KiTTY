@@ -3582,6 +3582,7 @@ static bool kitty_verify_mode(struct ssh2_transport_state *s)
     s->kitty_verify_state = KHKV_ST_NONE;
     s->kitty_verify_alg = s->kitty_verify_newalg = NULL;
     s->kitty_mig_n = s->kitty_mig_ci = 0;
+    s->kitty_mig_nn = s->kitty_mig_ni = 0;
     s->kitty_mig_authed = false;
     if (!conf_get_bool(s->conf, CONF_ssh_migrate_hostkey) ||
         (kitty_hostkey_scan_only &&
@@ -3671,10 +3672,12 @@ static void kitty_migcheck_fn(void *vctx, const ssh_keyalg *a)
 }
 
 /*
- * A migration connection, the server's KEXINIT read: the type the rekey
- * after the login stores. The first in the session's host key order above
- * the warning line, not a certificate, listed by the server, not stored.
- * None, or a server that cannot rekey: the connection ends before the user
+ * A migration connection, the server's KEXINIT read: the types the rekeys
+ * after the login store. Every key type above the warning line of the
+ * session's host key list, not a certificate, listed by the server, not
+ * stored: one algorithm each (the first of the key type in the session's
+ * order: the RSA algorithms share one key), in the session's order. None,
+ * or a server that cannot rekey: the connection ends before the user
  * authentication (false). Also the further stored types to check.
  */
 static bool kitty_verify_target(struct ssh2_transport_state *s,
@@ -3685,22 +3688,31 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
 
     s->kitty_verify_alg = s->hostkey_alg;   /* the stored type in use */
     s->kitty_verify_newalg = NULL;
+    s->kitty_mig_nn = s->kitty_mig_ni = 0;
+    s->kitty_mig_found = true;
     if (!(s->ppl.remote_bugs & BUG_SSH2_REKEY)) {
-        for (int k = 0; k < HK_MAX && !s->kitty_verify_newalg; k++) {
+        for (int k = 0; k < HK_MAX && s->kitty_mig_nn < HK_MAX; k++) {
             int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
             if (id == HK_WARN)
                 break;
             for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
                 const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+                bool dup = false;
                 if (ssh2_hostkey_algs[j].id != id || a->is_certificate ||
                     !kitty_hk_listed(server_hk, n_server_hk, j) ||
                     have_ssh_host_key(s->savedhost, s->savedport,
                                       a->cache_id))
                     continue;
-                s->kitty_verify_newalg = a;
+                for (int m = 0; m < s->kitty_mig_nn; m++)
+                    if (!strcmp(s->kitty_mig_new[m]->cache_id, a->cache_id))
+                        dup = true;
+                if (!dup)
+                    s->kitty_mig_new[s->kitty_mig_nn++] = a;
                 break;
             }
         }
+        if (s->kitty_mig_nn)
+            s->kitty_verify_newalg = s->kitty_mig_new[0];
     }
     if (s->kitty_verify_newalg) {
         struct kitty_migcheck_ctx c = { s, server_hk, n_server_hk };
@@ -3719,7 +3731,7 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
  * A migration connection, the login done (RK_POST_USERAUTH) or a rekey of
  * it done: the next rekey. CHECK: the next further stored type, with that
  * type as the only host key type. kex2-client.c compares the key with the
- * store. XCERT: the new type, cross-certified and stored.
+ * store. XCERT: the new type due (kitty_mig_new), cross-certified and stored.
  */
 static void kitty_mig_next(struct ssh2_transport_state *s)
 {
@@ -3801,11 +3813,13 @@ static void kitty_migrm_fn(void *vctx, const ssh_keyalg *a)
     }
 }
 
-/* A migration connection, the rekey that stores the new key done
+/* A migration connection, a rekey that stores a new key done
  * (kex2-client.c, the cross-certification): the new key stored, or not
- * under readonly=yes. Its line, also on standard error. The new key found
- * in the store again: every key of a weak type of the host removed. Later
- * rekeys check the new key as any rekey. */
+ * under readonly=yes (then the migration ends there). Its line, also on
+ * standard error. A further new type: its rekey next (kitty_mig_next).
+ * The last one done and every new key found in the store again: every key
+ * of a weak type of the host removed. Later rekeys check the last new key
+ * as any rekey. */
 void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
                                         bool stored, const char *keystr)
 {
@@ -3822,9 +3836,16 @@ void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
     ppl_logevent("%s", line);
     kitty_weak_line_to_stderr(line);
     sfree(line);
-    if (keystr && check_stored_host_key(s->savedhost, s->savedport,
-                                        s->kitty_verify_newalg->cache_id,
-                                        keystr) == 0) {
+    if (!keystr || check_stored_host_key(s->savedhost, s->savedport,
+                                         s->kitty_verify_newalg->cache_id,
+                                         keystr) != 0)
+        s->kitty_mig_found = false;
+    if (++s->kitty_mig_ni < s->kitty_mig_nn) {
+        s->kitty_verify_newalg = s->kitty_mig_new[s->kitty_mig_ni];
+        s->kitty_verify_state = KHKV_ST_XCERT;
+        return;
+    }
+    if (s->kitty_mig_found) {
         struct kitty_migrm_ctx c = { s };
         kitty_stored_types(s->savedhost, s->savedport, kitty_migrm_fn, &c);
     }

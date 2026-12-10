@@ -659,10 +659,11 @@ char default_init_file_content[] =
 ;    known only by stored host keys below the warning line: kitty.exe shows\n\
 ;    the message box \"Migrate host key\", klink, kscp and ksftp the option\n\
 ;    -migrate-hostkey. The migration checks the server against every stored\n\
-;    key, stores the server's new key after the login and removes the\n\
-;    stored keys below the line. yes (the default) or no: no message box,\n\
-;    no notice, -migrate-hostkey ends the connection. Application ->\n\
-;    Security -> Host Keys -> Settings. Also a Group Policy.\n\
+;    key, stores the server's new keys (every type above the line) after\n\
+;    the login and removes the stored keys below the line. yes (the\n\
+;    default) or no: no message box, no notice, -migrate-hostkey ends the\n\
+;    connection. Application -> Security -> Host Keys -> Settings. Also a\n\
+;    Group Policy.\n\
 ;hostkeymigration=yes\n\
 \n\
 ; cryptobaseline: the algorithm baseline. yes: in every session an algorithm\n\

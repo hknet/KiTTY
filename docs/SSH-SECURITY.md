@@ -129,19 +129,20 @@ also when every cipher above the line is an AEAD cipher (AES-GCM,
 ChaCha20-Poly1305) that uses no MAC. A host known only by stored keys of
 weak types: the host key migration (message box "Migrate host key" in
 kitty.exe, or `-migrate-hostkey` in klink, kscp and ksftp) verifies the
-server with every stored key it still offers, stores the server's new key
-after the login, before the first channel (the order of OpenSSH's host key
-update). Then it removes the stored weak keys. **Host key migration from
-weak stored keys** off (`[KiTTY] hostkeymigration=no`, also a Group Policy):
-no migration. No weak host key ever: Refuse plus the migration off, both
-enforced by Group Policy. **Algorithm baseline** (Application > Security >
-Algorithms, `[KiTTY] cryptobaseline=yes` with the lists `baselinecipher`,
-`baselinemac`, `baselinekex` and `baselinehostkey`, also Group Policies): in
-every session an algorithm below the baseline's warning line is below the
-session's warning line, in saved sessions too. The order above the line
-stays the session's. Saved session files are not changed. No weak algorithm
-ever: Refuse, the baseline on and the migration off, all enforced by Group
-Policy. The GSSAPI key exchange methods are outside every list (below).
+server with every stored key it still offers, stores the server's new keys
+(every type above the line it lists) after the login, before the first
+channel (the order of OpenSSH's host key update). Then it removes the stored
+weak keys. **Host key migration from weak stored keys** off (`[KiTTY]
+hostkeymigration=no`, also a Group Policy): no migration. No weak host key
+ever: Refuse plus the migration off, both enforced by Group Policy.
+**Algorithm baseline** (Application > Security > Algorithms, `[KiTTY]
+cryptobaseline=yes` with the lists `baselinecipher`, `baselinemac`,
+`baselinekex` and `baselinehostkey`, also Group Policies): in every session
+an algorithm below the baseline's warning line is below the session's
+warning line, in saved sessions too. The order above the line stays the
+session's. Saved session files are not changed. No weak algorithm ever:
+Refuse, the baseline on and the migration off, all enforced by Group Policy.
+The GSSAPI key exchange methods are outside every list (below).
 
 ### Why these algorithms are below the line
 

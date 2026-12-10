@@ -3601,11 +3601,12 @@ host and port in a kitty.exe process.
 
 \b Yes: the session restarts for the host key migration
 (\k{using-cmdline-migrate-hostkey}). Every stored key the server still
-offers is checked, the new key is stored, the stored keys below the line
-are removed. Any mismatch: the connection ends, nothing is stored,
-nothing is removed. The Event Log shows \q{Host key migration:
-ssh-ed25519 stored, server verified with the stored ssh-dss key} and
-\q{Host key migration: ssh-dss key removed}.
+offers is checked, a new key of every type above the line the server
+lists is stored, the stored keys below the line are removed. Any
+mismatch: the connection ends, nothing is stored, nothing is removed.
+The Event Log shows \q{Host key migration: ssh-ed25519 stored, server
+verified with the stored ssh-dss key} and \q{Host key migration: ssh-dss
+key removed}.
 
 \b No: the usual host key prompt.
 

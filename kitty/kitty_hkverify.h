@@ -21,9 +21,11 @@
  *  4. Before the first channel: one key exchange per further stored weak
  *     type the server lists, its key compared with the store (CHECK).
  *     Not equal: the connection ends, nothing stored, nothing removed.
- *  5. A key exchange with the first unstored type above the line (session
- *     host key order) as the only host key type. Its key is stored.
- *  6. The new key found in the store: every stored key of a weak type of
+ *  5. One key exchange per unstored key type above the line the server
+ *     lists (session host key order), each type the only host key type.
+ *     Each key is stored. readonly=yes: the first stores nothing, the
+ *     migration ends there.
+ *  6. Every new key found in the store: every stored key of a weak type of
  *     the host removed, also of types the server no longer lists. Not
  *     under readonly=yes. The host key update after login does not run in
  *     this connection.

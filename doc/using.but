@@ -1185,15 +1185,17 @@ weak type the server lists, each key compared with the stored key.
 Nothing is stored. Any mismatch: the connection ends, nothing is stored,
 nothing is removed.
 
-\b Then a key exchange with the new type (the first in the session's
-host key order). Its key is stored, as with \q{Cache new host key type}
-(\k{using-specials}). Event Log: \q{Host key migration: ssh-ed25519
-stored, server verified with the stored ssh-rsa key}.
+\b Then one key exchange per key type above the line the server lists
+and the store lacks, in the session's host key order. Each key is
+stored, as with \q{Cache new host key type} (\k{using-specials}). Event
+Log, once per key type: \q{Host key migration: ssh-ed25519 stored,
+server verified with the stored ssh-rsa key}.
 
-\b Every stored key of a weak type of the host is removed, also of a
-type the server no longer lists. Event Log: \q{Host key migration:
-ssh-rsa key removed}. With \c{readonly=yes} nothing is stored and
-nothing is removed.
+\b Every new key found in the store again: every stored key of a weak
+type of the host is removed, also of a type the server no longer lists.
+Event Log: \q{Host key migration: ssh-rsa key removed}. With
+\c{readonly=yes} nothing is stored and nothing is removed. The first new
+key type is used for the connection. No further key exchange.
 
 The host key update after login (\k{config-ssh-kitty-update-hostkeys})
 does not run in this connection: \q{Host keys not updated (host key

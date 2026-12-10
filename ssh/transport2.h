@@ -257,7 +257,11 @@ struct ssh2_transport_state {
      * kitty_mig_check: the further stored weak types the server lists, one
      * algorithm each, checked by a rekey after the login. kitty_mig_ci: the
      * next one. kitty_mig_authed: the login is done, the rekeys run.
-     * kitty_mig_reason: the rekey reason of a check. */
+     * kitty_mig_reason: the rekey reason of a check. kitty_mig_new: the
+     * key types above the warning line the server lists and the store
+     * lacks, one algorithm per key type, each stored by its own rekey
+     * (kitty_verify_newalg the one due). kitty_mig_ni: its index.
+     * kitty_mig_found: every new key so far found in the store again. */
     const ssh_keyalg *kitty_verify_alg;
     const ssh_keyalg *kitty_verify_newalg;
     int kitty_verify_state;
@@ -266,6 +270,9 @@ struct ssh2_transport_state {
     int kitty_mig_n, kitty_mig_ci;
     bool kitty_mig_authed;
     char kitty_mig_reason[96];
+    const ssh_keyalg *kitty_mig_new[HK_MAX];
+    int kitty_mig_nn, kitty_mig_ni;
+    bool kitty_mig_found;
 #ifndef NO_GSSAPI
     Ssh_gss_buf gss_buf;
     Ssh_gss_buf gss_rcvtok, gss_sndtok;

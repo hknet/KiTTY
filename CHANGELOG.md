@@ -103,10 +103,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   also offers a type above the line. One connection: key exchange with the
   stored types only, the server's key equal to the stored key, login, one key
   exchange per further stored type the server lists (each key compared with the
-  store), then a key exchange stores the new key (as "Cache new host key type")
-  and every stored key of a weak type is removed. Any mismatch: the connection
-  ends, nothing stored, nothing removed. kitty.exe: message box "Migrate host
-  key" (`weakcrypto=refuse`,
+  store), then one key exchange per type above the line the server lists stores
+  its key (as "Cache new host key type") and every stored key of a weak type is
+  removed. Any mismatch: the connection ends, nothing stored, nothing removed.
+  kitty.exe: message box "Migrate host key" (`weakcrypto=refuse`,
   and with `prompt` before the weak cached host key confirmation), Yes restarts
   the session for the migration. klink, kscp, ksftp under `refuse`: notice
   "Host key migration with the stored key: option -migrate-hostkey".
