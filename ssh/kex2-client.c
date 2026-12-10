@@ -1176,7 +1176,13 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
              */
             strbuf_clear(s->hostkeyblob);
             ssh_key_public_blob(s->hkey, BinarySink_UPCAST(s->hostkeyblob));
-        } else if (s->kitty_verify_state == KHKV_ST_CHECK) {
+        } else if (s->kitty_verify_state == KHKV_ST_CHECK &&
+                   s->kitty_mig_ci < s->kitty_mig_n &&
+                   !strcmp(ssh_key_alg(s->hkey)->cache_id,
+                           s->kitty_mig_check[s->kitty_mig_ci]->cache_id)) {
+            /* KiTTY: only a key of the type due counts. Any other rekey
+             * (one the server starts) is compared as an ordinary one
+             * below. */
             /*
              * KiTTY: a check rekey of a migration connection
              * (kitty/kitty_hkverify.h): the server's key of a further
