@@ -106,6 +106,7 @@ static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
                                      WeakCryptoReason wcr);
 static bool kitty_refuse_active(void);
 static bool kitty_refuse_for(Conf *conf);
+static bool kitty_hk_below_line(Conf *conf, int hkid);
 static void kitty_weak_line_to_stderr(const char *line);
 static bool kitty_refuse_offer_check(struct ssh2_transport_state *s);
 static void kitty_verify_candidate(struct ssh2_transport_state *s,
@@ -3003,7 +3004,16 @@ static bool ssh2_transport_get_specials(
         add_special(ctx, "Repeat key exchange", SS_REKEY, 0);
         toret = true;
 
-        if (s->n_uncert_hostkeys) {
+        /* KiTTY: weakcrypto=refuse - no type below the "warn below
+         * here" entry. No type left: no submenu. */
+        bool kitty_refuse = kitty_refuse_for(s->conf);
+        int n_offer = 0;
+        for (int i = 0; i < s->n_uncert_hostkeys; i++)
+            if (!kitty_refuse || !kitty_hk_below_line(
+                    s->conf, ssh2_hostkey_algs[s->uncert_hostkeys[i]].id))
+                n_offer++;
+
+        if (n_offer) {
             int i;
 
             add_special(ctx, NULL, SS_SEP, 0);
@@ -3012,6 +3022,9 @@ static bool ssh2_transport_get_specials(
                 const ssh_keyalg *alg =
                     ssh2_hostkey_algs[s->uncert_hostkeys[i]].alg;
 
+                if (kitty_refuse && kitty_hk_below_line(
+                        s->conf, ssh2_hostkey_algs[s->uncert_hostkeys[i]].id))
+                    continue;
                 add_special(ctx, alg->ssh_id, SS_XCERT, s->uncert_hostkeys[i]);
             }
             add_special(ctx, NULL, SS_EXITMENU, 0);
@@ -3034,7 +3047,12 @@ static void ssh2_transport_special_cmd(PacketProtocolLayer *ppl,
             queue_idempotent_callback(&s->ppl.ic_process_queue);
         }
     } else if (code == SS_XCERT) {
-        if (!s->kex_in_progress) {
+        if (kitty_refuse_for(s->conf) &&
+            kitty_hk_below_line(s->conf, ssh2_hostkey_algs[arg].id)) {
+            ppl_logevent("Refused: host key type %s is below the \"warn "
+                         "below here\" entry (weakcrypto=refuse)",
+                         ssh2_hostkey_algs[arg].alg->ssh_id);
+        } else if (!s->kex_in_progress) {
             s->cross_certifying = s->hostkey_alg = ssh2_hostkey_algs[arg].alg;
             s->rekey_reason = "cross-certifying new host key";
             s->rekey_class = RK_NORMAL;
@@ -3312,6 +3330,20 @@ char *kitty_weakcrypto_ssh1_refusal(Conf *conf)
                         "(weakcrypto=refuse)");
     kitty_weak_line_to_stderr(line);
     return line;
+}
+
+/* A host key type below the "warn below here" entry of the session's
+ * Host keys list (the effective list, kitty_algbaseline.h) */
+static bool kitty_hk_below_line(Conf *conf, int hkid)
+{
+    for (int i = 0; i < HK_MAX; i++) {
+        int id = kitty_alglist_get(conf, CONF_ssh_hklist, i);
+        if (id == HK_WARN)
+            return true;
+        if (id == hkid)
+            return false;
+    }
+    return true;
 }
 
 /* [KiTTY] hostkeymigration (ssh.h): on unless the hook answers false */
