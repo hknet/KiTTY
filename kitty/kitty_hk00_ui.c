@@ -43,6 +43,9 @@ char *kitty_dlg_wrap_dup(const char *s);
 /* windows/window.c: Yes in the "Migrate host key" message box - the session
  * restarts as a migration connection (kitty_hkverify.h) */
 bool kitty_hkverify_restart(Seat *seat);
+/* windows/window.c: the pin migration wrote the saved session - the
+ * running session takes its pins (kitty_hkverify.h) */
+void kitty_hkverify_pins_saved(Seat *seat, const char *session);
 extern void (*kitty_hk00_seat_end_hook)(Seat *seat, bool peer, bool gone);
 extern int GetModalNewHostKeyConfirmationFlag(void);
 
@@ -406,7 +409,9 @@ static int hkv_ask(Seat *seat, const struct kitty_hkverify_question *q,
         return KHKV_ANS_UNANSWERED;
     if (!hkv_asked)
         hkv_asked = newtree234(hkv_asked_cmp);
-    hostport = dupprintf("%s:%d", q->host, q->port);
+    /* the pinned box counts apart from the store's */
+    hostport = dupprintf("%s%s:%d", q->pinned ? "pin " : "", q->host,
+                         q->port);
     if (find234(hkv_asked, hostport, NULL)) {
         sfree(hostport);
         return KHKV_ANS_NO;
@@ -424,15 +429,28 @@ static int hkv_ask(Seat *seat, const struct kitty_hkverify_question *q,
     a->next = hk00_open;
     hk00_open = a;
 
-    text = dupprintf("%s\n%s\n\n%s\n%s\n\n" KT_HKMIG_PLAN "\n\n%s",
-                     KT_HKMIG_L_STORED, q->stored, KT_HKMIG_L_SERVER,
-                     q->newfp ? q->newfp : q->newtype, q->newtype,
-                     KT_HKMIG_QUESTION);
-    detail = dupprintf("%s\t%s\r\n%s\t%d",
-                       KT_HKD_L_HOST, q->host, KT_HKD_L_PORT, q->port);
+    if (q->pinned) {
+        /* the "Migrate pinned host key" message box: the session's pins
+         * below the line, the server's keys above it not known yet */
+        text = dupprintf("%s\n%s\n\n%s\n\n%s\n\n%s",
+                         KT_HKMIG_PIN_L_PINNED, q->stored,
+                         KT_HKMIG_PIN_L_SERVER, KT_HKMIG_PIN_PLAN,
+                         KT_HKMIG_PIN_QUESTION);
+        detail = dupprintf("%s\t%s\r\n%s\t%s\r\n%s\t%d",
+                           KT_HKMIG_PIN_L_SESSION,
+                           q->session ? q->session : "", KT_HKD_L_HOST,
+                           q->host, KT_HKD_L_PORT, q->port);
+    } else {
+        text = dupprintf("%s\n%s\n\n%s\n%s\n\n" KT_HKMIG_PLAN "\n\n%s",
+                         KT_HKMIG_L_STORED, q->stored, KT_HKMIG_L_SERVER,
+                         q->newfp ? q->newfp : q->newtype, q->newtype,
+                         KT_HKMIG_QUESTION);
+        detail = dupprintf("%s\t%s\r\n%s\t%d",
+                           KT_HKD_L_HOST, q->host, KT_HKD_L_PORT, q->port);
+    }
     a->box = kitty_confirm_modeless_words_help(
-        hwnd, KT_HKMIG_TITLE, text, detail, NULL, NULL, NULL,
-        HELPCTX(kitty_verifyagent), hk00_box_done, a);
+        hwnd, q->pinned ? KT_HKMIG_PIN_TITLE : KT_HKMIG_TITLE, text, detail,
+        NULL, NULL, NULL, HELPCTX(kitty_verifyagent), hk00_box_done, a);
     sfree(text);
     sfree(detail);
     if (!a->box) {
@@ -482,7 +500,8 @@ void kitty_hk00_ui_install(void)
     static const struct kitty_hk00_ui ui = {
         hk00_confirm, hk00_cancel, hk00_stored };
     static const struct kitty_hkverify_ui hkv_ui = {
-        hkv_ask, hk00_cancel, kitty_hkverify_restart };
+        hkv_ask, hk00_cancel, kitty_hkverify_restart,
+        kitty_hkverify_pins_saved };
     kitty_hk00_set_ui(&ui);
     kitty_hkverify_ui = &hkv_ui;
     kitty_hk00_seat_end_hook = hk00_seat_end;

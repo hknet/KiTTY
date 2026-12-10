@@ -132,7 +132,9 @@ kitty.exe, or `-migrate-hostkey` in klink, kscp and ksftp) verifies the
 server with every stored key it still offers, stores the server's new keys
 (every type above the line it lists) after the login, before the first
 channel (the order of OpenSSH's host key update). Then it removes the stored
-weak keys. **Host key migration from weak stored keys** off (`[KiTTY]
+weak keys. Pinned host keys of a saved session, all below the line: the
+same migration against the pins, the saved session written, the store
+unchanged. **Host key migration from weak stored keys** off (`[KiTTY]
 hostkeymigration=no`, also a Group Policy): no migration. No weak host key
 ever: Refuse plus the migration off, both enforced by Group Policy.
 **Algorithm baseline** (Application > Security > Algorithms, `[KiTTY]

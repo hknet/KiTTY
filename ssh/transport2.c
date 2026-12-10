@@ -10,6 +10,7 @@
 #include "kitty/kitty_text.h"           /* KiTTY: weakcrypto=refuse texts */
 #include "kitty/kitty_hkverify.h"       /* KiTTY: stored key verification */
 #include "kitty/kitty_algbaseline.h"    /* KiTTY: the algorithm baseline */
+#include "kitty/kitty_inifile.h"        /* KiTTY: kitty_store_readonly */
 #include "ssh.h"
 #include "bpp.h"
 #include "ppl.h"
@@ -110,6 +111,8 @@ static bool kitty_refuse_offer_check(struct ssh2_transport_state *s);
 static void kitty_verify_candidate(struct ssh2_transport_state *s,
                                    const int *server_hk, int n_server_hk);
 static bool kitty_verify_mode(struct ssh2_transport_state *s);
+static bool kitty_pin_ask_case(struct ssh2_transport_state *s);
+static SeatPromptResult kitty_pin_ask(struct ssh2_transport_state *s);
 static bool kitty_verify_target(struct ssh2_transport_state *s,
                                 const int *server_hk, int n_server_hk);
 static const ssh_keyalg *kitty_hkmig_prompt_newtype(
@@ -241,6 +244,8 @@ static void ssh2_transport_free(PacketProtocolLayer *ppl)
 
     sfree(s->savedhost);
     sfree(s->fullhostname);
+    for (int i = 0; i < s->kitty_pin_nnew; i++)
+        sfree(s->kitty_pin_new[i]);       /* KiTTY: the pin migration */
     sfree(s->client_greeting);
     sfree(s->server_greeting);
     sfree(s->keystr);
@@ -1224,10 +1229,14 @@ static void ssh2_write_kexinit_lists(
      * (kitty/kitty_hkverify.h): as host key types only the stored types
      * below the warning line, in the session's host key order, every
      * algorithm of each (rsa: three names), no warning for them. The key
-     * exchange, cipher and MAC lists stay as above.
+     * exchange, cipher and MAC lists stay as above. A session with pins
+     * (the pin migration): the pinned types below the line instead.
      */
     if (kitty_hk_only) {
         struct kexinit_algorithm_list *l = &kexlists[KEXLIST_HOSTKEY];
+        const struct kitty_hk00_store *kitty_kst = kitty_hk00_get_store();
+        bool kitty_pins =
+            conf_get_str_nthstrkey(conf, CONF_ssh_manual_hostkeys, 0) != NULL;
         size_t out = 0;
         bool below = false;
         for (size_t ai = 0; ai < l->nalgs; ai++)
@@ -1245,7 +1254,11 @@ static void ssh2_write_kexinit_lists(
             for (j = 0; j < lenof(ssh2_hostkey_algs); j++) {
                 const ssh_keyalg *ka = ssh2_hostkey_algs[j].alg;
                 bool dup = false;
-                if (ssh2_hostkey_algs[j].id != id || ka->is_certificate ||
+                if (ssh2_hostkey_algs[j].id != id || ka->is_certificate)
+                    continue;
+                if (kitty_pins ? !(kitty_kst && kitty_kst->pinned &&
+                                   kitty_kst->pinned(conf, hk_host, hk_port,
+                                                     ka->cache_id)) :
                     !have_ssh_host_key(hk_host, hk_port, ka->cache_id))
                     continue;
                 for (size_t ai = 0; ai < l->nalgs; ai++)
@@ -1796,6 +1809,23 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
 #endif
 
     s->ppl.bpp->pls->kctx = SSH2_PKTCTX_NOKEX;
+
+    /* KiTTY: kitty.exe, the pin migration case (kitty/kitty_hkverify.h):
+     * the "Migrate pinned host key" message box before the first key
+     * exchange, weakcrypto=refuse and prompt. Yes: the session restarts
+     * as the migration connection. No: the connection goes on as before
+     * (refuse: it ends with the pinned type's line). */
+    if (!s->got_session_id && !s->ssc && kitty_pin_ask_case(s)) {
+        s->spr = kitty_pin_ask(s);
+        crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+        if (s->spr.kind == SPRK_OK &&
+            kitty_hkverify_ui->restart(s->ppl.seat)) {
+            /* the restart closes this connection: wait for it */
+            ppl_logevent("%s", KT_HKMIG_RESTART);
+            s->kitty_verify_state = KHKV_ST_RESTART;
+            crMaybeWaitUntilV(s->kitty_verify_state != KHKV_ST_RESTART);
+        }
+    }
 
     /*
      * Construct our KEXINIT packet, in a strbuf so we can refer to it
@@ -3293,6 +3323,313 @@ static bool kitty_refuse_for(Conf *conf)
 }
 
 /*
+ * KiTTY: the pin migration (kitty/kitty_hkverify.h). A pin is a full key
+ * (its blob in base64) or a fingerprint (SHA256 or MD5, as ssh/common.c
+ * compares them).
+ */
+static bool kitty_pin_is_fingerprint(const char *pin)
+{
+    return strstartswith(pin, "SHA256:") ||
+           (strlen(pin) == 16*3 - 1 && pin[2] == ':');
+}
+
+/* A key's public blob in base64: the form of a full key pin. Caller
+ * frees. */
+static char *kitty_key_base64(ssh_key *key)
+{
+    strbuf *blob = strbuf_new();
+    char *out;
+    int atoms;
+    ssh_key_public_blob(key, BinarySink_UPCAST(blob));
+    atoms = (blob->len + 2) / 3;
+    out = snewn(atoms * 4 + 1, char);
+    for (int i = 0; i < atoms; i++)
+        base64_encode_atom(blob->u + 3*i, blob->len - 3*i, out + 4*i);
+    out[atoms * 4] = '\0';
+    strbuf_free(blob);
+    return out;
+}
+
+/* A pin's key type: the first algorithm of it in ssh2_hostkey_algs (as
+ * the name kitty_stored_types uses). NULL: unknown (a fingerprint without a
+ * stored key). */
+static const ssh_keyalg *kitty_pin_alg(const char *pin, const char *host,
+                                       int port)
+{
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    if (!kst || !kst->pin_is)
+        return NULL;
+    for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+        const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+        if (!a->is_certificate && kst->pin_is(pin, host, port, a->cache_id))
+            return a;
+    }
+    return NULL;
+}
+
+/* The pin migration case: one pin of known type or more, every one of a
+ * weak type (kitty_hktype_weak). A pin above the line: no migration. */
+static bool kitty_pin_case(Conf *conf, const char *host, int port)
+{
+    const char *pin;
+    int weak = 0, strong = 0;
+    for (int i = 0; (pin = conf_get_str_nthstrkey(
+                         conf, CONF_ssh_manual_hostkeys, i)) != NULL; i++) {
+        const ssh_keyalg *a = kitty_pin_alg(pin, host, port);
+        if (!a)
+            continue;                   /* unknown type: no effect */
+        if (kitty_hktype_weak(conf, a->cache_id))
+            weak++;
+        else
+            strong++;
+    }
+    return weak && !strong;
+}
+
+/* The pinned key types of a weak type: each type once, not a
+ * certificate. Calls fn for each (as kitty_stored_types). */
+static void kitty_pinned_types(Conf *conf, const char *host, int port,
+                               void (*fn)(void *ctx, const ssh_keyalg *a),
+                               void *ctx)
+{
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    if (!kst || !kst->pinned)
+        return;
+    for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+        const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+        bool seen = false;
+        if (a->is_certificate || !kitty_hktype_weak(conf, a->cache_id) ||
+            !kst->pinned(conf, host, port, a->cache_id))
+            continue;
+        for (int k = 0; k < j; k++)
+            if (!ssh2_hostkey_algs[k].alg->is_certificate &&
+                !strcmp(ssh2_hostkey_algs[k].alg->cache_id, a->cache_id))
+                seen = true;
+        if (!seen)
+            fn(ctx, a);
+    }
+}
+
+/* kitty_pinned_types: the hint line per pinned weak type, in the Event
+ * Log. more: also appended to it, NULL: also on standard error. */
+struct kitty_pinhint_ctx {
+    struct ssh2_transport_state *s;
+    strbuf *more;
+};
+static void kitty_pinhint_fn(void *vctx, const ssh_keyalg *a)
+{
+    struct kitty_pinhint_ctx *c = (struct kitty_pinhint_ctx *)vctx;
+    PacketProtocolLayer *ppl = &c->s->ppl; /* for ppl_logevent */
+    char *line = dupprintf(KT_HKMIG_PIN_HINT, a->ssh_id);
+    ppl_logevent("%s", line);
+    if (c->more)
+        put_fmt(c->more, "\n%s", line);
+    else
+        kitty_weak_line_to_stderr(line);
+    sfree(line);
+}
+
+/* The saved session the connection's pins come from: CONF_sessionname,
+ * its session file read again, its pins equal to the connection's (pins
+ * from -hostkey make them differ). NULL: none, the hint line only. */
+static const char *kitty_pin_session(Conf *conf)
+{
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    const char *name = conf_get_str(conf, CONF_sessionname), *k;
+    Conf *saved;
+    bool same;
+
+    if (!name || !*name || !strcmp(name, "Default Settings") || !kst ||
+        !kst->session_load || !kst->session_save)
+        return NULL;
+    saved = conf_new();
+    same = kst->session_load(name, saved);
+    for (int i = 0; same && (k = conf_get_str_nthstrkey(
+                                 conf, CONF_ssh_manual_hostkeys, i)); i++)
+        if (!conf_get_str_str_opt(saved, CONF_ssh_manual_hostkeys, k))
+            same = false;
+    for (int i = 0; same && (k = conf_get_str_nthstrkey(
+                                 saved, CONF_ssh_manual_hostkeys, i)); i++)
+        if (!conf_get_str_str_opt(conf, CONF_ssh_manual_hostkeys, k))
+            same = false;
+    conf_free(saved);
+    return same ? name : NULL;
+}
+
+/* The pins of a weak type, "<type> <fingerprint>" per line (the
+ * "Migrate pinned host key" message box). Caller frees. */
+static char *kitty_pin_list(Conf *conf, const char *host, int port)
+{
+    strbuf *out = strbuf_new();
+    const char *pin;
+    for (int i = 0; (pin = conf_get_str_nthstrkey(
+                         conf, CONF_ssh_manual_hostkeys, i)) != NULL; i++) {
+        const ssh_keyalg *a = kitty_pin_alg(pin, host, port);
+        char *fp;
+        if (!a || !kitty_hktype_weak(conf, a->cache_id))
+            continue;
+        if (kitty_pin_is_fingerprint(pin)) {
+            fp = dupprintf("%s %s", a->ssh_id, pin);
+        } else {
+            strbuf *blob = base64_decode_sb(ptrlen_from_asciz(pin));
+            fp = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob),
+                                       SSH_FPTYPE_DEFAULT);
+            strbuf_free(blob);
+        }
+        if (out->len)
+            put_byte(out, '\n');
+        put_dataz(out, fp);
+        sfree(fp);
+    }
+    return strbuf_to_str(out);
+}
+
+/* kitty.exe, the first key exchange not begun: the "Migrate pinned host
+ * key" message box is due. Not in a migration connection, not without a
+ * UI that restarts (the console tools: the option), not for -hostkey pins
+ * or a session without a saved file. */
+static bool kitty_pin_ask_case(struct ssh2_transport_state *s)
+{
+    return !conf_get_bool(s->conf, CONF_ssh_migrate_hostkey) &&
+           !(kitty_hostkey_scan_only &&
+             !conf_get_int(s->conf, CONF_proxy_chain_depth)) &&
+           conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0) &&
+           kitty_hkverify_ui && kitty_hkverify_ui->ask &&
+           kitty_hkverify_ui->restart && kitty_hkmig_enabled() &&
+           !(s->ppl.remote_bugs & BUG_SSH2_REKEY) &&
+           kitty_pin_case(s->conf, s->savedhost, s->savedport) &&
+           kitty_pin_session(s->conf);
+}
+
+/* The "Migrate pinned host key" question (kitty_hkverify_ui) */
+static SeatPromptResult kitty_pin_ask(struct ssh2_transport_state *s)
+{
+    struct kitty_hkverify_question q;
+    char *pins = kitty_pin_list(s->conf, s->savedhost, s->savedport);
+    void *handle = NULL;
+    int ans;
+
+    memset(&q, 0, sizeof(q));
+    q.host = s->savedhost;
+    q.port = s->savedport;
+    q.stored = pins;
+    q.session = conf_get_str(s->conf, CONF_sessionname);
+    q.pinned = true;
+    ans = kitty_hkverify_ui->ask(s->ppl.seat, &q,
+                                 ssh2_transport_kitty_verify_answer, s,
+                                 &handle);
+    sfree(pins);
+    if (ans == KHKV_ANS_PENDING) {
+        s->kitty_verify_handle = handle;
+        return SPR_INCOMPLETE;
+    }
+    return ans == KHKV_ANS_YES ? SPR_OK : SPR_USER_ABORT;
+}
+
+/* The server's key equal to one of the session's pins (transport2.h) */
+bool ssh2_transport_kitty_pin_match(struct ssh2_transport_state *s,
+                                    ssh_key *key)
+{
+    char **fps = ssh2_all_fingerprints(key);
+    bool ok = false;
+    for (size_t i = 0; i < SSH_N_FPTYPES && !ok; i++) {
+        const char *fp = fps[i], *p;
+        if (!fp)
+            continue;
+        p = strrchr(fp, ' ');
+        fp = p ? p + 1 : fp;
+        ok = conf_get_str_str_opt(s->conf, CONF_ssh_manual_hostkeys,
+                                  fp) != NULL;
+    }
+    ssh2_free_all_fingerprints(fps);
+    if (!ok) {
+        char *b64 = kitty_key_base64(key);
+        ok = conf_get_str_str_opt(s->conf, CONF_ssh_manual_hostkeys,
+                                  b64) != NULL;
+        sfree(b64);
+    }
+    return ok;
+}
+
+/* A rekey of the pin migration: its new key kept (transport2.h) */
+void ssh2_transport_kitty_pin_collect(struct ssh2_transport_state *s,
+                                      ssh_key *key)
+{
+    if (s->kitty_pin_nnew < HK_MAX)
+        s->kitty_pin_new[s->kitty_pin_nnew++] = kitty_key_base64(key);
+}
+
+/* The pin migration done, every key matched: the saved session written,
+ * read again from its file (not the connection's Conf: the command line's
+ * settings stay out). Every pin of a weak type removed (also of a type the
+ * server no longer lists), every new key pinned as a full key, pins of
+ * unknown type kept. Written as Save writes it (save_settings: Session
+ * Lockdown, "Save only non-default settings"). The host key store is not
+ * touched. readonly=yes: not written. */
+static void kitty_pin_write(struct ssh2_transport_state *s)
+{
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+    const char *name = conf_get_str(s->conf, CONF_sessionname);
+    Conf *saved = conf_new();
+    char **drop = NULL;
+    const char **droptype = NULL;
+    size_t ndrop = 0, dropsize = 0, typesize = 0;
+    char *err = NULL, *line;
+    const char *pin;
+    bool written;
+
+    if (kitty_store_readonly()) {
+        err = dupstr(kitty_store_ro_reason());
+    } else if (!kst || !kst->session_load || !kst->session_save ||
+               !kst->session_load(name, saved)) {
+        err = dupstr(KT_HKMIG_PIN_GONE);
+    } else {
+        for (int i = 0; (pin = conf_get_str_nthstrkey(
+                             saved, CONF_ssh_manual_hostkeys, i)) != NULL;
+             i++) {
+            const ssh_keyalg *a = kitty_pin_alg(pin, s->savedhost,
+                                                s->savedport);
+            if (!a || !kitty_hktype_weak(s->conf, a->cache_id))
+                continue;
+            sgrowarray(drop, dropsize, ndrop);
+            sgrowarray(droptype, typesize, ndrop);
+            drop[ndrop] = dupstr(pin);
+            droptype[ndrop++] = a->ssh_id;
+        }
+        for (size_t i = 0; i < ndrop; i++)
+            conf_del_str_str(saved, CONF_ssh_manual_hostkeys, drop[i]);
+        for (int i = 0; i < s->kitty_pin_nnew; i++)
+            conf_set_str_str(saved, CONF_ssh_manual_hostkeys,
+                             s->kitty_pin_new[i], "");
+        err = kst->session_save(name, saved);
+    }
+    written = !err;
+    if (err) {
+        line = dupprintf(KT_HKMIG_PIN_NOT_SAVED, name, err);
+        sfree(err);
+    } else {
+        for (size_t i = 0; i < ndrop; i++) {
+            char *rm = dupprintf(KT_HKMIG_PIN_REMOVED, droptype[i]);
+            ppl_logevent("%s", rm);
+            kitty_weak_line_to_stderr(rm);
+            sfree(rm);
+        }
+        line = dupprintf(KT_HKMIG_PIN_SAVED, name);
+    }
+    ppl_logevent("%s", line);
+    kitty_weak_line_to_stderr(line);
+    sfree(line);
+    if (written && kitty_hkverify_ui && kitty_hkverify_ui->pins_saved)
+        kitty_hkverify_ui->pins_saved(s->ppl.seat, name);
+    for (size_t i = 0; i < ndrop; i++)
+        sfree(drop[i]);
+    sfree(drop);
+    sfree(droptype);
+    conf_free(saved);
+}
+
+/*
  * KiTTY: weakcrypto=refuse, the first KEXINIT built. A list with no entry
  * above the warning line (kex, host key, cipher, MAC), or a session whose
  * manual host keys are all of types below the line: the connection ends
@@ -3310,6 +3647,7 @@ static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
     PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
     const struct kitty_hk00_store *kst = kitty_hk00_get_store();
     char *line = NULL;
+    bool pinned = false;
 
     if (!kitty_refuse_for(s->conf))
         return false;
@@ -3346,12 +3684,42 @@ static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
             else if (!dropped)
                 dropped = a->ssh_id;
         }
-        if (!offered && dropped)
+        if (!offered && dropped) {
             line = dupprintf(KT_WEAKCRYPTO_PINNED_BELOW, dropped);
+            pinned = true;
+        }
     }
     if (!line)
         return false;
     ppl_logevent("%s", line);
+    if (pinned) {
+        /* KiTTY: the pin migration's line after the end message
+         * (kitty/kitty_hkverify.h): the option (klink, kscp, ksftp), or
+         * the hint line per pinned type (-hostkey pins, no saved session,
+         * hostkeymigration=no). Also in the fatal message. */
+        strbuf *more = strbuf_new();
+        const char *name = kitty_hkmig_enabled() &&
+            kitty_pin_case(s->conf, s->savedhost, s->savedport) ?
+            kitty_pin_session(s->conf) : NULL;
+        if (name) {
+            if (!kitty_hkverify_ui || !kitty_hkverify_ui->restart) {
+                char *opt = dupprintf(KT_HKMIG_PIN_OPTION, name);
+                ppl_logevent("%s", opt);
+                put_fmt(more, "\n%s", opt);
+                sfree(opt);
+            }
+        } else {
+            struct kitty_pinhint_ctx c = { s, more };
+            kitty_pinned_types(s->conf, s->savedhost, s->savedport,
+                               kitty_pinhint_fn, &c);
+        }
+        if (more->len) {
+            char *all = dupprintf("%s%s", line, more->s);
+            sfree(line);
+            line = all;
+        }
+        strbuf_free(more);
+    }
     ssh_sw_abort(s->ppl.ssh, "%s", line);
     sfree(line);
     return true;
@@ -3517,6 +3885,7 @@ SeatPromptResult ssh2_transport_kitty_hkmig_ask(
     if (!kitty_hkverify_ui || !kitty_hkverify_ui->ask)
         return SPR_USER_ABORT;
     stored = kitty_hkmig_stored_list(s->savedhost, s->savedport);
+    memset(&q, 0, sizeof(q));
     q.host = s->savedhost;
     q.port = s->savedport;
     q.newtype = newtype;
@@ -3571,6 +3940,8 @@ static const ssh_keyalg *kitty_hkmig_prompt_newtype(
  * state FIRST, kitty_verify_alg = the first stored type in the session's
  * host key order. weakcrypto=prompt or refuse alike. hostkeymigration=no
  * with the option: the connection ends. true: ended (a fatal error).
+ * A session with pins: the pin migration (kitty_mig_pinned), the pinned
+ * weak types instead of the stored ones.
  */
 static bool kitty_verify_mode(struct ssh2_transport_state *s)
 {
@@ -3584,6 +3955,7 @@ static bool kitty_verify_mode(struct ssh2_transport_state *s)
     s->kitty_mig_n = s->kitty_mig_ci = 0;
     s->kitty_mig_nn = s->kitty_mig_ni = 0;
     s->kitty_mig_authed = false;
+    s->kitty_mig_pinned = false;
     if (!conf_get_bool(s->conf, CONF_ssh_migrate_hostkey) ||
         (kitty_hostkey_scan_only &&
          !conf_get_int(s->conf, CONF_proxy_chain_depth)))
@@ -3592,6 +3964,55 @@ static bool kitty_verify_mode(struct ssh2_transport_state *s)
         ppl_logevent("%s", KT_HKMIG_DISABLED);
         ssh_sw_abort(s->ppl.ssh, "%s", KT_HKMIG_DISABLED);
         return true;
+    }
+    if (conf_get_str_nthstrkey(s->conf, CONF_ssh_manual_hostkeys, 0)) {
+        /* the pin migration: the pinned weak types, compared with the
+         * pins. A pin above the line: none. -hostkey pins or no saved
+         * session: the hint line (refuse: after the end message). */
+        const struct kitty_hk00_store *kst = kitty_hk00_get_store();
+        if (!kst || !kst->pinned ||
+            !kitty_pin_case(s->conf, s->savedhost, s->savedport))
+            return false;
+        if (!kitty_pin_session(s->conf)) {
+            if (!kitty_refuse_for(s->conf)) {
+                struct kitty_pinhint_ctx c = { s, NULL };
+                kitty_pinned_types(s->conf, s->savedhost, s->savedport,
+                                   kitty_pinhint_fn, &c);
+            }
+            return false;
+        }
+        for (int k = 0; k < HK_MAX && !first; k++) {
+            int id = kitty_alglist_get(s->conf, CONF_ssh_hklist, k);
+            if (id == HK_WARN) {
+                below = true;
+                continue;
+            }
+            for (int j = 0; j < lenof(ssh2_hostkey_algs) && below; j++) {
+                const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
+                if (ssh2_hostkey_algs[j].id != id || a->is_certificate ||
+                    !kst->pinned(s->conf, s->savedhost, s->savedport,
+                                 a->cache_id))
+                    continue;
+                first = a;
+                break;
+            }
+        }
+        if (!first)
+            return false;
+        s->kitty_mig_pinned = true;
+        s->kitty_verify_state = KHKV_ST_FIRST;
+        s->kitty_verify_alg = first;
+        {
+            strbuf *types = strbuf_new();
+            kitty_pinned_types(s->conf, s->savedhost, s->savedport,
+                               kitty_typenames_fn, types);
+            line = dupprintf(KT_HKMIG_PIN_START, types->s);
+            strbuf_free(types);
+        }
+        ppl_logevent("%s", line);
+        kitty_weak_line_to_stderr(line);
+        sfree(line);
+        return false;
     }
     if (!kitty_hkmig_for(s->conf) ||
         !kitty_hkmig_all_weak(s->conf, s->savedhost, s->savedport))
@@ -3698,10 +4119,13 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
             for (int j = 0; j < lenof(ssh2_hostkey_algs); j++) {
                 const ssh_keyalg *a = ssh2_hostkey_algs[j].alg;
                 bool dup = false;
+                /* the pin migration: every type above the line the
+                 * server lists, stored or not (the store is not used) */
                 if (ssh2_hostkey_algs[j].id != id || a->is_certificate ||
                     !kitty_hk_listed(server_hk, n_server_hk, j) ||
-                    have_ssh_host_key(s->savedhost, s->savedport,
-                                      a->cache_id))
+                    (!s->kitty_mig_pinned &&
+                     have_ssh_host_key(s->savedhost, s->savedport,
+                                       a->cache_id)))
                     continue;
                 for (int m = 0; m < s->kitty_mig_nn; m++)
                     if (!strcmp(s->kitty_mig_new[m]->cache_id, a->cache_id))
@@ -3717,7 +4141,12 @@ static bool kitty_verify_target(struct ssh2_transport_state *s,
     if (s->kitty_verify_newalg) {
         struct kitty_migcheck_ctx c = { s, server_hk, n_server_hk };
         s->kitty_mig_n = s->kitty_mig_ci = 0;
-        kitty_stored_types(s->savedhost, s->savedport, kitty_migcheck_fn, &c);
+        if (s->kitty_mig_pinned)
+            kitty_pinned_types(s->conf, s->savedhost, s->savedport,
+                               kitty_migcheck_fn, &c);
+        else
+            kitty_stored_types(s->savedhost, s->savedport,
+                               kitty_migcheck_fn, &c);
         return true;
     }
     line = dupstr(KT_HKMIG_NO_NEW);
@@ -3743,7 +4172,8 @@ static void kitty_mig_next(struct ssh2_transport_state *s)
         s->cross_certifying = NULL;
         s->hostkey_alg = a;
         snprintf(s->kitty_mig_reason, sizeof(s->kitty_mig_reason),
-                 "checking the stored %s key, host key migration", a->ssh_id);
+                 "checking the %s %s key, host key migration",
+                 s->kitty_mig_pinned ? "pinned" : "stored", a->ssh_id);
         s->rekey_reason = s->kitty_mig_reason;
         s->rekey_class = RK_NORMAL;
     } else if (s->kitty_verify_state == KHKV_ST_XCERT) {
@@ -3768,8 +4198,9 @@ bool ssh2_transport_kitty_mig_checked(struct ssh2_transport_state *s,
                                       ssh_key *hkey, const char *keystr)
 {
     if (ssh_key_alg(hkey)->is_certificate ||
-        check_stored_host_key(s->savedhost, s->savedport,
-                              ssh_key_cache_id(hkey), keystr) != 0)
+        (s->kitty_mig_pinned ? !ssh2_transport_kitty_pin_match(s, hkey) :
+         check_stored_host_key(s->savedhost, s->savedport,
+                               ssh_key_cache_id(hkey), keystr) != 0))
         return false;
     s->kitty_mig_ci++;
     if (s->kitty_mig_ci >= s->kitty_mig_n)
@@ -3828,6 +4259,23 @@ void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
 
     s->kitty_verify_state = KHKV_ST_NONE;
     s->cross_certifying = NULL;
+    if (s->kitty_mig_pinned) {
+        /* the pin migration: the key kept for the session, nothing
+         * stored. The last rekey done: the saved session written. */
+        line = dupprintf(KT_HKMIG_PIN_OK, s->kitty_verify_newalg->ssh_id,
+                         s->kitty_verify_alg ?
+                         s->kitty_verify_alg->ssh_id : "?");
+        ppl_logevent("%s", line);
+        kitty_weak_line_to_stderr(line);
+        sfree(line);
+        if (++s->kitty_mig_ni < s->kitty_mig_nn) {
+            s->kitty_verify_newalg = s->kitty_mig_new[s->kitty_mig_ni];
+            s->kitty_verify_state = KHKV_ST_XCERT;
+            return;
+        }
+        kitty_pin_write(s);
+        return;
+    }
     if (!stored)
         return;
     line = dupprintf(KT_HKMIG_OK,

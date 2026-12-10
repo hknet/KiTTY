@@ -76,6 +76,17 @@ struct kitty_hk00_store {
      * ordering. `conf`: the session's Conf. */
     bool (*pinned)(struct conf_tag *conf, const char *host, int port,
                    const char *keytype);
+    /* one manual host key (a pin) is of this type: a full key of the
+     * type, or a fingerprint of a stored key of the type. NULL: no pin
+     * typing (no pinned host key migration). */
+    bool (*pin_is)(const char *pin, const char *host, int port,
+                   const char *keytype);
+    /* the pin migration: a saved session read into conf (true: it
+     * exists). Written from conf: an error message (caller frees) or NULL.
+     * The settings layer, not linked into every program of the SSH
+     * layer. */
+    bool (*session_load)(const char *session, struct conf_tag *conf);
+    char *(*session_save)(const char *session, struct conf_tag *conf);
 };
 void kitty_hk00_set_store(const struct kitty_hk00_store *store);
 const struct kitty_hk00_store *kitty_hk00_get_store(void);

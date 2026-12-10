@@ -4729,6 +4729,22 @@
  * types, or no host key type above the warning line */
 #define KT_HKMIG_NOT_POSSIBLE                        "Host key migration not possible: the server has no host key of a stored type"
 #define KT_HKMIG_NO_NEW                              "Host key migration not possible: the server has no host key type above the warning line"
+/* the pinned host key migration (kitty/kitty_hkverify.h) */
+#define KT_HKMIG_PIN_TITLE                           "Migrate pinned host key"
+#define KT_HKMIG_PIN_L_SESSION                       "Session"
+#define KT_HKMIG_PIN_L_PINNED                        "Pinned host keys, all below the warning line:"
+#define KT_HKMIG_PIN_L_SERVER                        "Server host keys above the warning line: not known before the connection"
+#define KT_HKMIG_PIN_PLAN                            "Host key migration: connection checked against every pinned key above, login, the server's keys above the warning line pinned in the session, pinned keys above removed."
+#define KT_HKMIG_PIN_QUESTION                        "Migrate pinned host key?"
+#define KT_HKMIG_PIN_START                           "Host key migration: first key exchange with the pinned host key types %s"
+#define KT_HKMIG_PIN_OK                              "Host key migration: %s pinned, server verified with the pinned %s key"
+#define KT_HKMIG_PIN_FAIL                            "Host key migration: the server's %s key does not match the pinned key. Session unchanged."
+#define KT_HKMIG_PIN_REMOVED                         "Host key migration: pinned %s key removed"
+#define KT_HKMIG_PIN_SAVED                           "Host key migration: session %s saved"
+#define KT_HKMIG_PIN_NOT_SAVED                       "Host key migration: session %s not saved: %s"
+#define KT_HKMIG_PIN_GONE                            "no session file"
+#define KT_HKMIG_PIN_OPTION                          "Host key migration of the pinned keys: option -migrate-hostkey with -load %s"
+#define KT_HKMIG_PIN_HINT                            "Pinned host key type %s: below the warning line. Change: Connection > SSH > Host keys, Host keys or fingerprints to accept."
 /* each stored key of a weak type, removed after the new key is stored: %s
  * the key type */
 #define KT_HKMIG_REMOVED                             "Host key migration: %s key removed"

@@ -660,7 +660,9 @@ char default_init_file_content[] =
 ;    the message box \"Migrate host key\", klink, kscp and ksftp the option\n\
 ;    -migrate-hostkey. The migration checks the server against every stored\n\
 ;    key, stores the server's new keys (every type above the line) after\n\
-;    the login and removes the stored keys below the line. yes (the\n\
+;    the login and removes the stored keys below the line. Pinned host\n\
+;    keys of a saved session, all below the line: the same against the\n\
+;    pins, the saved session written (\"Migrate pinned host key\"). yes (the\n\
 ;    default) or no: no message box, no notice, -migrate-hostkey ends the\n\
 ;    connection. Application -> Security -> Host Keys -> Settings. Also a\n\
 ;    Group Policy.\n\

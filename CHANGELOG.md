@@ -115,6 +115,19 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   key migration from weak stored keys" (`hostkeymigration`, also a Group
   Policy). `weakcrypto=refuse` from an enforced Group Policy behaves as the
   user setting.
+- **Pinned host key migration** (Connection > SSH > Host keys, "Host keys
+  or fingerprints to accept"): a saved session whose pins of known type are
+  all below the warning line (a full key, or a fingerprint of a stored key).
+  kitty.exe: message box "Migrate pinned host key", Yes restarts the
+  session as the migration connection. klink, kscp, ksftp: `-migrate-hostkey`
+  with `-load <session>`. The server's keys are checked against the pins,
+  then the saved session pins the server's keys above the line, its pins
+  below the line are removed. Pins of unknown type (a fingerprint without a
+  stored key) stay. The host key store is not changed. Pins from
+  `-hostkey`, a session without a saved file, `hostkeymigration=no`: the
+  line "Pinned host key type <type>: below the warning line. Change:
+  Connection > SSH > Host keys, Host keys or fingerprints to accept.". Was:
+  no host key migration for pinned keys.
 - **Algorithm baseline** (Application > Security > Algorithms):
   "Apply the algorithm baseline to all sessions" (`cryptobaseline`,
   default `no`) with four lists Cipher, MAC, Key exchange and Host key

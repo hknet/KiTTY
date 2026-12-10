@@ -1019,13 +1019,16 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
              * KiTTY: host key migration (kitty/kitty_hkverify.h).
              * A migration connection: the server signed with a stored
              * type. Equal to the stored key, or the connection ends: no
-             * replace offer, nothing stored, nothing removed.
+             * replace offer, nothing stored, nothing removed. The pin
+             * migration: equal to a pin of the session.
              */
             if (s->kitty_verify_state == KHKV_ST_FIRST) {
                 if (!ssh_key_alg(s->hkey)->is_certificate &&
-                    check_stored_host_key(s->savedhost, s->savedport,
-                                          ssh_key_cache_id(s->hkey),
-                                          s->keystr) == 0) {
+                    (s->kitty_mig_pinned ?
+                     ssh2_transport_kitty_pin_match(s, s->hkey) :
+                     check_stored_host_key(s->savedhost, s->savedport,
+                                           ssh_key_cache_id(s->hkey),
+                                           s->keystr) == 0)) {
                     ssh2_free_all_fingerprints(fingerprints);
                     s->kitty_verify_state = KHKV_ST_CHECK;
                     goto host_key_ok;
@@ -1034,7 +1037,8 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                              fingerprints[fptype_default]);
                 ssh2_free_all_fingerprints(fingerprints);
                 *aborted = true;
-                ssh_sw_abort(s->ppl.ssh, KT_HKMIG_FAIL,
+                ssh_sw_abort(s->ppl.ssh, s->kitty_mig_pinned ?
+                             KT_HKMIG_PIN_FAIL : KT_HKMIG_FAIL,
                              ssh_key_alg(s->hkey)->ssh_id);
                 return;
             }
@@ -1138,7 +1142,13 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
             assert(s->hkey);
             assert(ssh_key_alg(s->hkey) == s->cross_certifying);
 
-            if (kitty_ro) {
+            if (s->kitty_verify_state == KHKV_ST_XCERT &&
+                s->kitty_mig_pinned) {
+                /* KiTTY: the pin migration - the new key kept for the
+                 * saved session, the store not touched
+                 * (kitty/kitty_hkverify.h) */
+                ssh2_transport_kitty_pin_collect(s, s->hkey);
+            } else if (kitty_ro) {
                 /* KiTTY: readonly=yes - the additional key is used for
                  * this connection and not stored */
                 ppl_logevent_always(KT_STORE_RO_NOT_SAVED, kitty_store_ro_reason());
@@ -1155,7 +1165,8 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
             if (s->kitty_verify_state == KHKV_ST_XCERT) {
                 /* KiTTY: the migration connection's new key stored, the
                  * weak keys removed (kitty/kitty_hkverify.h) */
-                ssh2_transport_kitty_verify_stored(s, !kitty_ro, s->keystr);
+                ssh2_transport_kitty_verify_stored(
+                    s, s->kitty_mig_pinned || !kitty_ro, s->keystr);
             }
             /*
              * Don't forget to store the new key as the one we'll be
@@ -1175,7 +1186,8 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 ppl_logevent("Host key presented: %s", fp);
                 sfree(fp);
                 *aborted = true;
-                ssh_sw_abort(s->ppl.ssh, KT_HKMIG_FAIL,
+                ssh_sw_abort(s->ppl.ssh, s->kitty_mig_pinned ?
+                             KT_HKMIG_PIN_FAIL : KT_HKMIG_FAIL,
                              ssh_key_alg(s->hkey)->ssh_id);
                 return;
             }

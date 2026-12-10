@@ -410,36 +410,55 @@ static bool hk00_pin_matches_stored(const char *pin, const char *host,
     return found;
 }
 
+/* One manual host key (a pin) is of this type: a full key whose blob
+ * carries the type, or a fingerprint of a stored key of the type for host
+ * and port. A fingerprint without a stored key: of no type. */
+static bool hk00_pin_is(const char *pin, const char *host, int port,
+                        const char *keytype)
+{
+    bool fingerprint = strstartswith(pin, "SHA256:") ||
+                       (strlen(pin) == 16*3 - 1 && pin[2] == ':');
+    if (!fingerprint) {
+        strbuf *blob = base64_decode_sb(ptrlen_from_asciz(pin));
+        BinarySource src[1];
+        BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(blob));
+        ptrlen name = get_string(src);
+        const ssh_keyalg *alg = get_err(src) ? NULL : find_pubkey_alg_len(name);
+        bool same = alg && alg->cache_id && !strcmp(alg->cache_id, keytype);
+        strbuf_free(blob);
+        return same;
+    }
+    return hk00_pin_matches_stored(pin, host, port, keytype);
+}
+
 /* The session's manual host keys (CONF_ssh_manual_hostkeys) hold a key of
- * this type: a full key whose blob carries the type, or a fingerprint of a
- * stored key of the type for host and port. */
+ * this type (hk00_pin_is). */
 static bool hk00_pinned(Conf *conf, const char *host, int port,
                         const char *keytype)
 {
     const char *pin;
     for (int i = 0;
          (pin = conf_get_str_nthstrkey(conf, CONF_ssh_manual_hostkeys, i)) != NULL;
-         i++) {
-        bool fingerprint = strstartswith(pin, "SHA256:") ||
-                           (strlen(pin) == 16*3 - 1 && pin[2] == ':');
-        if (!fingerprint) {
-            strbuf *blob = base64_decode_sb(ptrlen_from_asciz(pin));
-            BinarySource src[1];
-            BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(blob));
-            ptrlen name = get_string(src);
-            const ssh_keyalg *alg = get_err(src) ? NULL : find_pubkey_alg_len(name);
-            bool same = alg && alg->cache_id && !strcmp(alg->cache_id, keytype);
-            strbuf_free(blob);
-            if (same)
-                return true;
-        } else if (hk00_pin_matches_stored(pin, host, port, keytype)) {
+         i++)
+        if (hk00_pin_is(pin, host, port, keytype))
             return true;
-        }
-    }
     return false;
+}
+
+/* the pin migration (ssh/transport2.c): the saved session read and
+ * written as Save does */
+static bool hk00_session_load(const char *session, Conf *conf)
+{
+    return load_settings(session, conf);
+}
+
+static char *hk00_session_save(const char *session, Conf *conf)
+{
+    return save_settings(session, conf);
 }
 
 const struct kitty_hk00_store kitty_hostkeys_hk00_store = {
     hk00_readonly, hk00_count, hk00_text, hk00_fingerprint, hk00_first_seen,
     hk00_last_written, hk00_store, kitty_hostkey_delete_nth, hk00_pinned,
+    hk00_pin_is, hk00_session_load, hk00_session_save,
 };

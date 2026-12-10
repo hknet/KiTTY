@@ -3589,6 +3589,32 @@ line stops the connection attempt. Manual host keys of the session
 connection attempt, message \q{Pinned host key type ssh-dss: below the
 warning line (weakcrypto=refuse)}. The pin is not overridden.
 
+A pin's type: a full key has its own type, a fingerprint of a stored key
+that key's type. A fingerprint without a stored key has no known type
+and does not count. A saved session whose pins of known type are all
+below the line: kitty.exe shows the \q{Migrate pinned host key} message
+box before the connection: session name, host and port, \q{Pinned host
+keys, all below the warning line:} with each pin's type and fingerprint,
+\q{Server host keys above the warning line: not known before the
+connection}, the procedure, \q{Migrate pinned host key?}. With
+\q{Refuse} and \q{Prompt}, once per host and port in a kitty.exe
+process.
+
+\b Yes: the session restarts for the pinned host key migration
+(\k{using-cmdline-migrate-hostkey}). The saved session then pins the
+server's keys above the line, its pins below the line are removed. The
+running session takes the new pins.
+
+\b No: the connection goes on as without the message box (\q{Refuse}:
+it ends with the message above).
+
+klink, kscp and ksftp under \q{Refuse}: the message above, then
+\q{Host key migration of the pinned keys: option -migrate-hostkey with
+-load web01} (the session's name). Pins from \c{-hostkey}, a session
+without a saved file, or \c{hostkeymigration=no}: no migration, the line
+\q{Pinned host key type ssh-dss: below the warning line. Change:
+Connection > SSH > Host keys, Host keys or fingerprints to accept.}
+
 A server known only by stored host keys of types below the line: the
 prompt for the server's new key shows \q{Stored host key below the
 warning line, not offered (weakcrypto=refuse):} with the stored key's

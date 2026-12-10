@@ -273,6 +273,13 @@ struct ssh2_transport_state {
     const ssh_keyalg *kitty_mig_new[HK_MAX];
     int kitty_mig_nn, kitty_mig_ni;
     bool kitty_mig_found;
+    /* KiTTY: the pin migration (kitty/kitty_hkverify.h): compared with the
+     * session's pins, not with the store. kitty_pin_new: the new keys of
+     * the rekeys after the login (base64 public blobs, the pins the saved
+     * session takes), kitty_pin_nnew of them. */
+    bool kitty_mig_pinned;
+    char *kitty_pin_new[HK_MAX];
+    int kitty_pin_nnew;
 #ifndef NO_GSSAPI
     Ssh_gss_buf gss_buf;
     Ssh_gss_buf gss_rcvtok, gss_sndtok;
@@ -335,6 +342,14 @@ void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
  * further stored type, equal to the stored key (true) or not */
 bool ssh2_transport_kitty_mig_checked(struct ssh2_transport_state *s,
                                       ssh_key *hkey, const char *keystr);
+/* KiTTY: the pin migration. The server's key equal to one of the
+ * session's pins (fingerprint or full key, as ssh/common.c compares). */
+bool ssh2_transport_kitty_pin_match(struct ssh2_transport_state *s,
+                                    ssh_key *key);
+/* KiTTY: the pin migration, a rekey after the login: its new key kept for
+ * the saved session, nothing stored */
+void ssh2_transport_kitty_pin_collect(struct ssh2_transport_state *s,
+                                      ssh_key *key);
 /* KiTTY: host key migration (ssh/transport2.c). Stored keys all of weak
  * types (kitty_hktype_weak, ssh.h). Their fingerprints, one per line
  * (caller frees). */

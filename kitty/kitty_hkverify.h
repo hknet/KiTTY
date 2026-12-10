@@ -40,6 +40,24 @@
  * the weak cached host key confirmation (No: that confirmation), the
  * console tools show the confirmation only.
  *
+ * Pinned host keys (the session's manual host keys, Connection > SSH >
+ * Host keys): the pin migration. A pin's type: a full key's own type, a
+ * fingerprint of a stored key that key's type, else unknown. The case:
+ * one pin of known type or more, every one below the warning line. Only
+ * for the pins of a saved session (the session file read again, its pins
+ * equal to the connection's: no -hostkey pins), hostkeymigration=yes.
+ * Otherwise the hint line only. The steps as above, compared with the
+ * pins, not with the store: first key exchange with the pinned weak types
+ * only, login, one key exchange per further pinned weak type the server
+ * lists, one key exchange per key type above the line the server lists
+ * (none: the connection ends before the login). Nothing stored. All
+ * match: the saved session written (every new key pinned as a full key,
+ * every pin of a weak type removed, pins of unknown type kept), the host
+ * key store unchanged. kitty.exe: the "Migrate pinned host key" message
+ * box before the first key exchange (refuse and prompt), Yes restarts
+ * the session as the migration connection, the running session's pins
+ * updated after the write (pins_saved).
+ *
  * No Windows or PuTTY headers: the SSH layer and the programs' UIs share it.
  */
 #ifndef KITTY_HKVERIFY_H
@@ -56,7 +74,11 @@ struct kitty_hkverify_question {
     int port;
     const char *newtype;   /* the server's key type (ssh_id) */
     const char *newfp;     /* NULL: not known yet */
-    const char *stored;    /* the stored keys, one fingerprint per line */
+    const char *stored;    /* the stored keys, one fingerprint per line.
+                            * pinned: the pins of weak types, "<type>
+                            * <fingerprint>" per line */
+    const char *session;   /* pinned: the saved session's name */
+    bool pinned;           /* the "Migrate pinned host key" message box */
 };
 
 /* The answers. PENDING: the answer comes later through done(ctx, answer),
@@ -75,6 +97,9 @@ struct kitty_hkverify_ui {
      * restart is on its way (this connection is closed by it). NULL or
      * false: no restart, the host key question follows. */
     bool (*restart)(struct Seat *seat);
+    /* the pin migration wrote the saved session: the running session takes
+     * the session's pins. NULL: nothing to update (console tools). */
+    void (*pins_saved)(struct Seat *seat, const char *session);
 };
 
 /* ssh/transport2.c. NULL (no UI installed): no question, the host key

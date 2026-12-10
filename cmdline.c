@@ -733,7 +733,12 @@ int cmdline_process_param(CmdlineArg *arg, CmdlineArg *nextarg,
         {
             /* KiTTY (hknet/KiTTY#55): a path, or a bare name in one folder. */
             char *sessname = kitty_cmdline_session_name(value);
-            do_defaults(sessname, conf);
+            /* the saved session's name in the Conf, as kitty.exe's load
+             * hook sets it: the pin migration writes that session
+             * (kitty/kitty_hkverify.h) */
+            if (do_defaults(sessname, conf) &&
+                strcmp(sessname, "Default Settings"))
+                conf_set_str(conf, CONF_sessionname, sessname);
             kitty_wev_session_name(sessname);   /* the Event Log records */
             sfree(sessname);
         }

@@ -15366,6 +15366,38 @@ bool kitty_hkverify_restart(Seat *seat)
 #endif
 }
 
+/* KiTTY: the pin migration wrote the saved session (kitty_hkverify.h): the
+ * running session takes the session's pins, so Restart Session, Save and
+ * Change Settings go on with them */
+void kitty_hkverify_pins_saved(Seat *seat, const char *session)
+{
+    WinGuiSeat *wgs;
+    Conf *saved;
+    const char *k;
+    if (seat && is_tempseat(seat))
+        seat = tempseat_get_real(seat);
+    if (!seat || seat->vt != &win_seat_vt || !session)
+        return;
+    wgs = container_of(seat, WinGuiSeat, seat);
+    if (!wgs->conf)
+        return;
+    saved = conf_new();
+    if (load_settings(session, saved)) {
+        while ((k = conf_get_str_nthstrkey(wgs->conf,
+                                           CONF_ssh_manual_hostkeys,
+                                           0)) != NULL) {
+            char *gone = dupstr(k);
+            conf_del_str_str(wgs->conf, CONF_ssh_manual_hostkeys, gone);
+            sfree(gone);
+        }
+        for (int i = 0; (k = conf_get_str_nthstrkey(
+                             saved, CONF_ssh_manual_hostkeys, i)) != NULL;
+             i++)
+            conf_set_str_str(wgs->conf, CONF_ssh_manual_hostkeys, k, "");
+    }
+    conf_free(saved);
+}
+
 /* Another window of ours starts a move or a resize by the mouse or the
  * keyboard (the Event Log, a notice, any modeless box). Windows' move/size
  * loop then owns the thread until it ends, and our main loop - where network

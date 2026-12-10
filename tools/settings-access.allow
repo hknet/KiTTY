@@ -118,6 +118,7 @@ FLAG | kitty/kitty_xfer.c | kh_store_put | a panel, box or command: greys a cont
 FLAG | ssh/ca-config.c | ca_store_refused | the SSH layer's host-key and CA store: the refusal named in the prompt or the Event Log
 FLAG | ssh/common.c | verify_ssh_host_key | the SSH layer's host-key and CA store: the refusal named in the prompt or the Event Log
 FLAG | ssh/kex2-client.c | ssh2kex_coroutine | the SSH layer's host-key and CA store: the refusal named in the prompt or the Event Log
+FLAG | ssh/transport2.c | kitty_pin_write | the SSH layer's host-key and CA store: the refusal named in the prompt or the Event Log
 FLAG | windows/console.c | console_confirm_ssh_host_key | the SSH layer's host-key and CA store: the refusal named in the prompt or the Event Log
 FLAG | windows/dialog.c | kitty_inline_confirm | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | windows/dialog.c | kitty_inline_confirm_changed | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses

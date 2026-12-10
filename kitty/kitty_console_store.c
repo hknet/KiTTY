@@ -150,7 +150,7 @@ void kitty_console_store_init(void)
     }
     {
         static const struct kitty_hkverify_ui console_hkverify_ui = {
-            console_hkverify_ask, NULL, NULL };
+            console_hkverify_ask, NULL, NULL, NULL };
         kitty_hkverify_ui = &console_hkverify_ui;
     }
 

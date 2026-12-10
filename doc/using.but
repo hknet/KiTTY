@@ -1201,6 +1201,25 @@ The host key update after login (\k{config-ssh-kitty-update-hostkeys})
 does not run in this connection: \q{Host keys not updated (host key
 migration in this connection)}.
 
+Pinned host keys (\k{config-ssh-kex-manual-hostkeys}) of the session
+loaded with \c{-load}, every pin of known type below the line (a full
+key, or a fingerprint of a stored key): the pinned host key migration.
+The same steps, each key compared with the pins instead of the store:
+first key exchange with the pinned weak types, login, one key exchange
+per further pinned weak type the server lists, one key exchange per key
+type above the line the server lists. Any mismatch: the connection ends,
+the session is unchanged. All match: the saved session is written. Every
+new key is pinned as a full key, every pin of a weak type is removed
+(also of a type the server no longer lists), a pin of unknown type (a
+fingerprint without a stored key) is kept. The host key store is not
+changed. Event Log: \q{Host key migration: ssh-ed25519 pinned, server
+verified with the pinned ssh-rsa key}, \q{Host key migration: pinned
+ssh-rsa key removed}, \q{Host key migration: session web01 saved}. With
+\c{readonly=yes} the session is not written. No migration, only the line
+\q{Pinned host key type ssh-rsa: below the warning line. Change:
+Connection > SSH > Host keys, Host keys or fingerprints to accept.}:
+pins from \c{-hostkey}, a session without a saved file.
+
 Works with \c{-batch}. Under \q{Prompt} the option counts as the
 confirmation for the weak stored host key. A host with a stored key of a
 type above the line: the option has no effect. \q{Host key migration
