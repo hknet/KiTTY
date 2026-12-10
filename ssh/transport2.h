@@ -37,7 +37,7 @@ struct kexinit_algorithm {
         struct {
             const ssh2_macalg *mac;
             bool etm;
-            bool warn;   /* KiTTY: below the MAC list's warning line */
+            bool warn;   /* KiTTY: below "warn below here" in the MAC list */
         } mac;
         struct {
             const ssh_compression_alg *comp;
@@ -133,7 +133,7 @@ typedef struct transport_direction {
     const ssh_cipheralg *cipher;
     const ssh2_macalg *mac;
     bool etm_mode;
-    bool mac_warn;   /* KiTTY: the MAC is below the list's warning line */
+    bool mac_warn;   /* KiTTY: MAC below "warn below here" */
     const ssh_compression_alg *comp;
     bool comp_delayed;
     int mkkey_adjust;
@@ -258,8 +258,8 @@ struct ssh2_transport_state {
      * algorithm each, checked by a rekey after the login. kitty_mig_ci: the
      * next one. kitty_mig_authed: the login is done, the rekeys run.
      * kitty_mig_reason: the rekey reason of a check. kitty_mig_new: the
-     * key types above the warning line the server lists and the store
-     * lacks, one algorithm per key type, each stored by its own rekey
+     * key types above the "warn below here" entry the server lists and the
+     * store lacks, one algorithm per key type, each stored by its own rekey
      * (kitty_verify_newalg the one due). kitty_mig_ni: its index.
      * kitty_mig_found: every new key so far found in the store again. */
     const ssh_keyalg *kitty_verify_alg;

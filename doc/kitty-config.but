@@ -3558,44 +3558,44 @@ settings.
 \S{kitty-cfg-algorithms} The Algorithms panel
 
 Application > Security > Algorithms. Two groups: \q{Algorithms below
-the warning line} and \q{Algorithm baseline}.
+"warn below here"} and \q{Algorithm baseline}.
 
-\q{Algorithms below the warning line:}, \q{Prompt} by default. With
+\q{Algorithms below "warn below here":}, \q{Prompt} by default. With
 \q{Refuse}, a terminal window, klink, kscp and ksftp do not offer the
-entries below the warning line of the session's Kex, Host keys, Cipher
-and MAC lists. The server then uses a common entry above the line. The
-Terminal Window's Event Log shows the entries left out:
+entries below the \q{warn below here} entry of the session's Kex, Host
+keys, Cipher and MAC lists. The server uses a common entry above the
+line. The Terminal Window's Event Log shows the entries left out:
 
-\c Not offered, below the warning line (weakcrypto=refuse):
+\c Not offered, below "warn below here" (weakcrypto=refuse):
 \c ssh-dss,diffie-hellman-group1-sha1,...
 
 A server with no common entry above the line: the connection ends. The
 Terminal Window's Event Log (and standard error of klink, kscp and
 ksftp) shows the cause:
 
-\c Refused: no common host key algorithm above the warning line
+\c Refused: no common host key algorithm above "warn below here"
 \c (weakcrypto=refuse). Not offered: ssh-rsa,...
 
 (These are single lines in the Terminal Window's Event Log. They are
 wrapped here.)
 
 A list with no entry above the line: no connection attempt, message
-\q{No cipher above the warning line (weakcrypto=refuse)} (the same for
+\q{No cipher above "warn below here" (weakcrypto=refuse)} (the same for
 key exchange, host key and MAC). The MAC list is checked also when
 every cipher above the line is an AEAD cipher (AES-GCM,
 ChaCha20-Poly1305) that uses no MAC: a MAC list with no entry above the
 line stops the connection attempt. Manual host keys of the session
 (\k{config-ssh-kex-manual-hostkeys}) all of types below the line: no
-connection attempt, message \q{Pinned host key type ssh-dss: below the
-warning line (weakcrypto=refuse)}. The pin is not overridden.
+connection attempt, message \q{Pinned host key type DSA: below
+"warn below here" (weakcrypto=refuse)}. The pin is not overridden.
 
 A pin's type: a full key has its own type, a fingerprint of a stored key
 that key's type. A fingerprint without a stored key has no known type
 and does not count. A saved session whose pins of known type are all
 below the line: kitty.exe shows the \q{Migrate pinned host key} message
 box before the connection: session name, host and port, \q{Pinned host
-keys, all below the warning line:} with each pin's type and fingerprint,
-\q{Server host keys above the warning line: not known before the
+keys, all below "warn below here":} with each pin's type and fingerprint,
+\q{Server host keys above "warn below here": not known before the
 connection}, the procedure, \q{Migrate pinned host key?}. With
 \q{Refuse} and \q{Prompt}, once per host and port in a kitty.exe
 process.
@@ -3612,16 +3612,16 @@ klink, kscp and ksftp under \q{Refuse}: the message above, then
 \q{Host key migration of the pinned keys: option -migrate-hostkey with
 -load web01} (the session's name). Pins from \c{-hostkey}, a session
 without a saved file, or \c{hostkeymigration=no}: no migration, the line
-\q{Pinned host key type ssh-dss: below the warning line. Change:
+\q{Pinned host key type DSA: below "warn below here". Change:
 Connection > SSH > Host keys, Host keys or fingerprints to accept.}
 
 A server known only by stored host keys of types below the line: the
-prompt for the server's new key shows \q{Stored host key below the
-warning line, not offered (weakcrypto=refuse):} with the stored key's
-fingerprint. When the server also offers a stored type, the
+prompt for the server's new key shows \q{Stored host key below
+"warn below here", not offered (weakcrypto=refuse):} with the stored
+key's fingerprint. When the server also offers a stored type, the
 \q{Migrate host key} message box comes first: host and port, \q{Stored
-host keys, all below the warning line:} with each stored key and its
-fingerprint, \q{Server host key above the warning line, not stored:}
+host keys, all below "warn below here":} with each stored key and its
+fingerprint, \q{Server host key above "warn below here", not stored:}
 with the server's key, the procedure, \q{Migrate host key?}. Once per
 host and port in a kitty.exe process.
 
@@ -3630,9 +3630,9 @@ host and port in a kitty.exe process.
 offers is checked, a new key of every type above the line the server
 lists is stored, the stored keys below the line are removed. Any
 mismatch: the connection ends, nothing is stored, nothing is removed.
-The Event Log shows \q{Host key migration: ssh-ed25519 stored, server
-verified with the stored ssh-dss key} and \q{Host key migration: ssh-dss
-key removed}.
+The Event Log shows \q{Host key migration: Ed25519 stored, server
+verified with the stored DSA key} and \q{Host key migration: DSA key
+removed}.
 
 \b No: the usual host key prompt.
 
@@ -3655,7 +3655,7 @@ that confirmation.
 The Terrapin confirmation (\k{config-ssh-kex-strict}) ends the
 connection instead. \c{klink -scan} is not affected: it still requests
 every type. A stored key of a type below the line shows \q{stored,
-below the warning line} there (\k{plink-option-scan}).
+below "warn below here"} there (\k{plink-option-scan}).
 
 Change Settings with new Kex, Cipher or MAC lists that leave no common
 algorithm with the server above the line: the message box \q{Apply
@@ -3666,13 +3666,14 @@ applied. With \q{Prompt}: no message box.
 The session's lists still decide which algorithms are above the line.
 It is stored per installation, as \c{weakcrypto} in \c{kitty.ini}
 (\c{prompt} or \c{refuse}). A Group Policy can set it (\q{Algorithms
-below the warning line}). The setting is then greyed.
+below "warn below here"}). The setting is then greyed.
 
 Group \q{Algorithm baseline}:
 \q{Apply the algorithm baseline to all sessions}, off by default. On: in
-every session an algorithm below the warning line of the baseline's list
-is below the session's warning line, in saved sessions too. The session
-lists show it there, with the note \q{Below the warning line by the
+every session an algorithm below the \q{warn below here} entry of the
+baseline's list is below the session's \q{warn below here} entry, in
+saved sessions too. The session lists show it there, with the note
+\q{Below "warn below here" by the
 algorithm baseline (Application > Security > Algorithms)}. It
 cannot move above the line. The order above the line stays the
 session's. Saved session files are not changed. The baseline counts for

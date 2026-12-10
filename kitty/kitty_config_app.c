@@ -28,6 +28,7 @@
 #include "kitty_migrate.h" /* Application > Migration: the session importer */
 #include "kitty_text.h"    /* the words the panels show */
 #include "kitty_inikeys.h" /* KI_*: the kitty.ini key names */
+#include "kitty_algbaseline.h" /* kitty_hostkey_type_name: the Type column */
 #include "kitty_globalsettings.h"   /* a policy key's savemode */
 #include "kitty_inifile.h"          /* kitty_store_ro_by_policy */
 static void scb_policy_lines(struct controlbox *b);
@@ -558,7 +559,8 @@ static void hk_show_detail(struct hk_data *hk, dlgparam *dlg,
         struct hk_verdict *v = hk_verdict_find(hk, e);
         char *klink = hk_klink_line(e);
         char *first = dupstr(hk_stamp(e->first_seen, false));
-        put_fmt(sb, KT_HK_DETAIL, e->host, e->port, e->type_display, e->bits,
+        put_fmt(sb, KT_HK_DETAIL, e->host, e->port,
+                kitty_hostkey_type_name(e->keytype), e->bits,
                 e->sha256[0] ? e->sha256 : "-", e->md5[0] ? e->md5 : "-",
                 first, hk_stamp(e->last_written, false));
         if (e->of >= 2)                 /* two or more keys of its type */
@@ -590,8 +592,9 @@ static char *hk_row_text(struct hk_data *hk, const struct kitty_hostkey_entry *e
     const char *sha = e->sha256[0] ? e->sha256 : "-";
     char *first = dupstr(hk_stamp(e->first_seen, true));
     char *mark = e->of >= 2 ? dupprintf(KT_HK_KEY_N, e->nth, e->of) : dupstr("");
-    char *type = e->bits ? dupprintf("%s%s %d", mark, e->type_display, e->bits) :
-                           dupprintf("%s%s", mark, e->type_display);
+    const char *name = kitty_hostkey_type_name(e->keytype);
+    char *type = e->bits ? dupprintf("%s%s %d", mark, name, e->bits) :
+                           dupprintf("%s%s", mark, name);
     char *row;
     if (!strncmp(sha, "SHA256:", 7)) sha += 7;
     row = dupprintf("%s:%d\t%s\t%s\t%s\t%s\t%s", e->host, e->port, type, sha, first,
@@ -618,7 +621,8 @@ static int hk_sort_cmp(const void *av, const void *bv)
     const struct kitty_hostkey_entry *b = &hk->keys->items[*(const int *)bv];
     int c = 0;
     switch (hk->sort_col) {
-      case 1: c = hk_cmp_str(a->type_display, b->type_display);
+      case 1: c = hk_cmp_str(kitty_hostkey_type_name(a->keytype),
+                             kitty_hostkey_type_name(b->keytype));
               if (!c) c = a->bits - b->bits;
               break;
       case 2: c = strcmp(a->sha256, b->sha256); break;
@@ -634,7 +638,8 @@ static int hk_sort_cmp(const void *av, const void *bv)
     /* host, port, type, key number: the default order, also for every tie */
     if (!c) c = hk_cmp_str(a->host, b->host);
     if (!c) c = a->port - b->port;
-    if (!c) c = hk_cmp_str(a->type_display, b->type_display);
+    if (!c) c = hk_cmp_str(kitty_hostkey_type_name(a->keytype),
+                           kitty_hostkey_type_name(b->keytype));
     if (!c) c = a->nth - b->nth;
     return hk->sort_desc ? -c : c;
 }
@@ -666,6 +671,7 @@ static bool hk_matches(struct hk_data *hk, const struct kitty_hostkey_entry *e)
     hp = dupprintf("%s:%d", e->host, e->port);
     md5 = dupprintf("MD5:%s", e->md5);
     hit = hk_contains(hp, f) || hk_contains(e->type_display, f) ||
+        hk_contains(kitty_hostkey_type_name(e->keytype), f) ||
         hk_contains(e->sha256, f) || hk_contains(md5, f);
     sfree(hp);
     sfree(md5);
@@ -1228,10 +1234,11 @@ static void kitty_hk_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int ev
                     /* one of two or more keys of its type: the others stay */
                     char *hp = dupprintf("%s:%d", e->host, e->port);
                     q = dupprintf(KT_HK_CONFIRM_DELETE_KEEP, e->nth, e->of,
-                                  e->type_display, hp);
+                                  kitty_hostkey_type_name(e->keytype), hp);
                     sfree(hp);
                 } else {
-                    char *hp = dupprintf("%s:%d (%s)", e->host, e->port, e->type_display);
+                    char *hp = dupprintf("%s:%d (%s)", e->host, e->port,
+                                         kitty_hostkey_type_name(e->keytype));
                     q = dupprintf(KT_HK_CONFIRM_DELETE, hp);
                     sfree(hp);
                 }

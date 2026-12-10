@@ -93,8 +93,8 @@ static const ssh_cipheralg ssh_rijndael_lysator = {
 };
 
 /* KiTTY: the CBC modes are a list entry of their own (CIPHER_AESCBC), so
- * they can sit below the warning line while the CTR modes stay above it.
- * Within each list the order of key sizes is upstream's. */
+ * they can sit below the "warn below here" entry while the CTR modes stay
+ * above it. Within each list the order of key sizes is upstream's. */
 static const ssh_cipheralg *const aes_list[] = {
     &ssh_aes256_sdctr,
     &ssh_aes192_sdctr,

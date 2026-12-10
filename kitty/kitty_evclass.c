@@ -63,7 +63,7 @@ static const char *const kitty_evclass_notable[] = {
     "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: *",
     /* an algorithm split out of a list entry in 0.85.1.24 is below the line
      * (ssh/transport2.c): why a server that connected silently now prompts */
-    "'*' is below the warning line since KiTTY++ *: entry \"*\" on the * panel",
+    "'*' is below the \"warn below here\" entry since KiTTY++ *: entry \"*\" on the * panel",
     /* [KiTTY] weakcrypto=refuse ended the connection */
     "Refused: * (weakcrypto=refuse)",
     /* the server refused an environment variable */

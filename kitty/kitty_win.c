@@ -637,9 +637,9 @@ static bool kitty_algbaseline_read(int key, int *out, int n)
 }
 
 /* [KiTTY] weakcrypto: refuse ends a connection that would prompt for an
- * algorithm below the warning line (ssh/transport2.c). A policy holds it
- * through ReadParameterN. Read at each prompt, so a change applies to the
- * next connection. */
+ * algorithm below the "warn below here" entry (ssh/transport2.c). A policy
+ * holds it through ReadParameterN. Read at each prompt, so a change applies to
+ * the next connection. */
 static bool kitty_weakcrypto_refuse(void)
 {
     char cfg[16];

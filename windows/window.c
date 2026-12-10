@@ -7143,10 +7143,10 @@ static void kitty_clipblock_answer(int yes, void *ctx)
 /*
  * KiTTY: weakcrypto=refuse, Change Settings' Apply (kitty_config_session.c
  * kitty_reconf_apply_check). New Kex, Cipher or MAC lists with no common
- * algorithm with the server above the warning line: the key exchange Apply
- * starts ends the session. Confirmation first, No the default. The box runs
- * inside the pumped Change Settings box: the session keeps running. No:
- * Change Settings stays open, nothing applied.
+ * algorithm with the server above the "warn below here" entry: the key
+ * exchange Apply starts ends the session. Confirmation first, No the default.
+ * The box runs inside the pumped Change Settings box: the session keeps
+ * running. No: Change Settings stays open, nothing applied.
  */
 extern bool (*kitty_reconf_apply_check)(Conf *conf);
 static WinGuiSeat *kitty_reconf_check_wgs = NULL;

@@ -44,11 +44,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   "Pageant" window and no agent pipe is not used. The Terminal Window's
   Event Log (klink, kscp, ksftp: `-v`) shows "Agent: a "Pageant" window
   exists, but window messages are off". Default: on.
-- **Refuse algorithms below the warning line** (Application > Security >
-  Algorithms, `[KiTTY] weakcrypto`, Group Policy): `refuse` ends a connection
-  that would use an algorithm below the warning line of the session's lists or
-  that is open to the Terrapin attack. No confirmation. Applies to the
-  terminal, klink, kscp and ksftp. Default: `prompt` (confirmation).
+- **Refuse algorithms below the "warn below here" entry** (Application >
+  Security > Algorithms, `[KiTTY] weakcrypto`, Group Policy): `refuse` ends a
+  connection that would use an algorithm below the "warn below here" entry of
+  the session's lists or that is open to the Terrapin attack. No confirmation.
+  Applies to the terminal, klink, kscp and ksftp. Default: `prompt`
+  (confirmation).
 - **ML-DSA user keys (post-quantum signatures)**: composite key types
   `ssh-mldsa44-ed25519` (OpenSSH 10.6) and `ssh-mldsa87-p384`.
   - kittygen: key type **ML-DSA**. kittygen-cli: `-t mldsa44-ed25519`,
@@ -61,7 +62,7 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
     vectors and OpenSSH: [docs/MLDSA.md](docs/MLDSA.md).
 - **ML-DSA host keys** (Connection > SSH > Host keys), three new entries:
   - **ML-DSA-44 + Ed25519** and **ML-DSA-87 + ECDSA P-384**: after RSA,
-    above the warning line, as in OpenSSH 10.6.
+    above the "warn below here" entry, as in OpenSSH 10.6.
   - **ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)**: the name of those two
     releases for the same signature, after the other two entries.
   - Saved sessions get the entries at the same places. A server with a
@@ -99,35 +100,35 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   loads. kageant signs through the device. Login:
   kitty.exe, klink, kscp and ksftp. [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
 - **Host key migration from weak stored keys**: the store holds only keys of
-  weak types (no algorithm of the key type above the warning line), the server
-  also offers a type above the line. One connection: key exchange with the
-  stored types only, the server's key equal to the stored key, login, one key
-  exchange per further stored type the server lists (each key compared with the
-  store), then one key exchange per type above the line the server lists stores
-  its key (as "Cache new host key type") and every stored key of a weak type is
-  removed. Any mismatch: the connection ends, nothing stored, nothing removed.
-  kitty.exe: message box "Migrate host key" (`weakcrypto=refuse`,
-  and with `prompt` before the weak cached host key confirmation), Yes restarts
-  the session for the migration. klink, kscp, ksftp under `refuse`: notice
-  "Host key migration with the stored key: option -migrate-hostkey".
-  `-migrate-hostkey` (klink, kscp, ksftp, also with `-batch`): the migration
-  without a question. Off: Application > Security > Host Keys > Settings, "Host
-  key migration from weak stored keys" (`hostkeymigration`, also a Group
-  Policy). `weakcrypto=refuse` from an enforced Group Policy behaves as the
-  user setting.
+  weak types (no algorithm of the key type above the "warn below here" entry),
+  the server also offers a type above the line. One connection: key exchange
+  with the stored types only, the server's key equal to the stored key, login,
+  one key exchange per further stored type the server lists (each key compared
+  with the store), then one key exchange per type above the line the server
+  lists stores its key (as "Cache new host key type") and every stored key of a
+  weak type is removed. Any mismatch: the connection ends, nothing stored,
+  nothing removed. kitty.exe: message box "Migrate host key"
+  (`weakcrypto=refuse`, with `prompt` before the weak cached host key
+  confirmation), Yes restarts the session for the migration. klink, kscp, ksftp
+  under `refuse`: notice "Host key migration with the stored key: option
+  -migrate-hostkey". `-migrate-hostkey` (klink, kscp, ksftp, also with
+  `-batch`): the migration without a question. Off: Application > Security >
+  Host Keys > Settings, "Host key migration from weak stored keys"
+  (`hostkeymigration`, also a Group Policy). `weakcrypto=refuse` from an
+  enforced Group Policy behaves as the user setting.
 - **Pinned host key migration** (Connection > SSH > Host keys, "Host keys
   or fingerprints to accept"): a saved session whose pins of known type are
-  all below the warning line (a full key, or a fingerprint of a stored key).
-  kitty.exe: message box "Migrate pinned host key", Yes restarts the
-  session as the migration connection. klink, kscp, ksftp: `-migrate-hostkey`
-  with `-load <session>`. The server's keys are checked against the pins,
-  then the saved session pins the server's keys above the line, its pins
-  below the line are removed. Pins of unknown type (a fingerprint without a
-  stored key) stay. The host key store is not changed. Pins from
-  `-hostkey`, a session without a saved file, `hostkeymigration=no`: the
-  line "Pinned host key type <type>: below the warning line. Change:
-  Connection > SSH > Host keys, Host keys or fingerprints to accept.". Was:
-  no host key migration for pinned keys.
+  all below the "warn below here" entry (a full key, or a fingerprint of a
+  stored key). kitty.exe: message box "Migrate pinned host key", Yes restarts
+  the session as the migration connection. klink, kscp, ksftp:
+  `-migrate-hostkey` with `-load <session>`. The server's keys are checked
+  against the pins, then the saved session pins the server's keys above the
+  line, its pins below the line are removed. Pins of unknown type (a
+  fingerprint without a stored key) stay. The host key store is not changed.
+  Pins from `-hostkey`, a session without a saved file, `hostkeymigration=no`:
+  the line "Pinned host key type <type>: below "warn below here". Change:
+  Connection > SSH > Host keys, Host keys or fingerprints to accept.". Was: no
+  host key migration for pinned keys.
 - **Host key rows** (Connection > SSH > Host keys): "Host keys or
   fingerprints to accept" shows each entry as
   "<key type>  SHA256:<fingerprint>". A fingerprint entry: the type of the
@@ -144,30 +145,39 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   default `no`) with four lists Cipher, MAC, Key exchange and Host key
   (`baselinecipher`, `baselinemac`, `baselinekex`, `baselinehostkey`,
   default KiTTY++'s default lists) and "Reset to KiTTY++ defaults". On:
-  in every session an algorithm below the baseline's warning line is below
-  the session's warning line, in saved sessions too. It cannot move above
-  the line. The order above the line stays the session's. Saved session files
-  are not changed. All five are also Group Policies.
+  in every session an algorithm below the baseline's "warn below here" entry is
+  below the session's "warn below here" entry, in saved sessions too. It cannot
+  move above the line. The order above the line stays the session's. Saved
+  session files are not changed. All five are also Group Policies.
 
 ### Changed
 
-- **`weakcrypto=refuse`: entries below the warning line not offered**
-  (Application > Security > Algorithms, Group Policy): kex, host key, cipher
-  and MAC entries below the line are left out of the offer. The server uses a
-  common entry above the line. Was: offered, then the connection ended after
-  the negotiation, also with a better common entry (a stored DSA host key
-  offered first). No common entry: "Refused: no common ... above the warning
-  line". Event Log: the entries not offered. A stored host key type left out:
+- **`weakcrypto=refuse`: entries below the "warn below here" entry not
+  offered** (Application > Security > Algorithms, Group Policy): kex, host key,
+  cipher and MAC entries below the line are left out of the offer. The server
+  uses a common entry above the line. Was: offered, then the connection ended
+  after the negotiation, also with a better common entry (a stored DSA host key
+  offered first). No common entry: "Refused: no common ... above "warn below
+  here"". Event Log: the entries not offered. A stored host key type left out:
   the new-host-key prompt shows it. A list with no entry above the line, or
   manual host keys only of types below it: no connection attempt. The MAC list
   also when every cipher above the line is AEAD (AES-GCM, ChaCha20-Poly1305).
   Change Settings with new lists that leave no common entry above the line:
   message box "Apply settings" before Apply.
-- **`klink -scan`: key types below the warning line marked**: a stored
-  key of such a type reads "stored, below the warning line". `-json`:
-  field `below_warning_line` (`true`/`false`) in every row. The line: the
-  host key list of the `-load` session, else Default Settings, with the
-  algorithm baseline's line. Was: "stored" only.
+- **`klink -scan`: key types below the "warn below here" entry marked**: a
+  stored key of such a type reads "stored, below "warn below here"". `-json`:
+  field `below_warning_line` (`true`/`false`) in every row. The entry: the host
+  key list of the `-load` session, else Default Settings, with the algorithm
+  baseline's entry. Was: "stored" only.
+- **Host key type names** (Connection > SSH > Host keys, Scan/Edit,
+  Application > Security > Host Keys, host key migration messages): the
+  names of the session's host key list, for example "RSA", "ECDSA P-256",
+  "ML-DSA-44 + Ed25519". Was: "ssh-rsa", "ecdsa-sha2-nistp256", in the
+  migration messages also "rsa-sha2-512". The store, `-json`, `-hostkey`
+  and the key exchange lines of the Event Log keep the protocol names.
+- **Scan/Edit status** (Connection > SSH > Host keys, Scan/Edit): "stored,
+  pinned", "pinned, not stored", ", weak" after the status of a key type
+  with every signature below "warn below here". Was: "stored" or "new".
 - **Session "Accept new host keys" under the global setting**
   (Connection > SSH > Host keys): with "Accept new host keys in every
   session" on, the checkbox is shown checked and greyed. Was: unchecked
@@ -211,10 +221,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Key exchange list in Change Settings**: Apply starts a key exchange
   immediately, as for the cipher list. Was: the new list applied at the
   next rekey only, up to an hour later.
-- **SHA-1 and CBC below the warning line** (Connection > SSH > Kex, Host
-  keys, Cipher): five entries held a SHA-1 or CBC algorithm next to a
-  stronger one. These algorithms are now separate entries below the
-  warning line, also in saved sessions:
+- **SHA-1 and CBC below the "warn below here" entry** (Connection > SSH > Kex,
+  Host keys, Cipher): five entries held a SHA-1 or CBC algorithm next to a
+  stronger one. These algorithms are now separate entries below the "warn below
+  here" entry, also in saved sessions:
   - "Diffie-Hellman group exchange (SHA-1)"
   - "Diffie-Hellman group 14 (2048-bit, SHA-1)"
   - "RSA-based key exchange (1024-bit, SHA-1)"
@@ -233,10 +243,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **MAC list (message authentication code, the integrity check of each
   packet)** (Connection > SSH > Cipher, "Integrity check (MAC) selection
   policy:", session key `MAC`): the HMAC algorithms in order of preference,
-  with a warning line. Not used with AES-GCM or ChaCha20-Poly1305 (these
-  ciphers carry their own check). Default: HMAC-SHA1-96 and HMAC-MD5 below the
-  line, `-etm@openssh.com` forms first, as in OpenSSH.
-  Was: a fixed list, MD5 included, `-etm` forms last.
+  with a "warn below here" entry. Not used with AES-GCM or ChaCha20-Poly1305
+  (these ciphers carry their own check). Default: HMAC-SHA1-96 and HMAC-MD5
+  below the line, `-etm@openssh.com` forms first, as in OpenSSH. Was: a fixed
+  list, MD5 included, `-etm` forms last.
 - **Agent forwarding names of RFC 9987** (the terminal, klink, kscp,
   ksftp): a server that announces `agent-forward` in its EXT_INFO (OpenSSH
   since v10.6) receives the request as `agent-req` and may open agent channels
@@ -304,12 +314,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   Terminal Window's Event Log shows "Cannot sign with this private key"
   with the reason. FIDO key files sign through kageant.
 - **Host key update removed a stored key the server still offered**
-  (since 0.85.1.20): a stored key of a type below the session's warning
-  line, or a DSA key, was not taken from the server's list. The update then
-  removed it as "no longer offered". Fix: such a key stays stored. An
-  update that does not run (`updatehostkeys=no`, `readonly=yes`, a manual
-  host key, Connect Once, a certificate) logs its reason in the Terminal
-  Window's Event Log.
+  (since 0.85.1.20): a stored key of a type below the session's "warn below
+  here" entry, or a DSA key, was not taken from the server's list. The update
+  then removed it as "no longer offered". Fix: such a key stays stored. An
+  update that does not run (`updatehostkeys=no`, `readonly=yes`, a manual host
+  key, Connect Once, a certificate) logs its reason in the Terminal Window's
+  Event Log.
 - **Font size reset** (Ctrl+Num 0, `[Shortcuts] fontreset`): the terminal
   window crashed. Fix: the reset restores the font size from before the
   first Font Up or Font Down. New menu item: Window > Font Reset.

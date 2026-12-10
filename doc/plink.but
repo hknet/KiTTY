@@ -332,11 +332,12 @@ MD5 fingerprints and its status against the klink host-key store:
 \b \c{MISMATCH}: a different key is stored. Its fingerprints are
 printed too.
 
-A stored key of a type below the warning line shows \c{stored, below
-the warning line}. The line is the one of the host key list of the
-session \c{\-load} names, else of Default Settings. With the algorithm
-baseline on, the baseline's line counts too. \c{weakcrypto=refuse} does
-not change the scan: a type below the line is still requested.
+A stored key of a type below the \q{warn below here} entry shows
+\c{stored, below "warn below here"}. The entry is the one of the host
+key list of the session \c{\-load} names, else of Default Settings. With
+the algorithm baseline on, the baseline's entry counts too.
+\c{weakcrypto=refuse} does not change the scan: a type below the line is still
+requested.
 
 A type the server does not have shows \c{not offered}. A host that does
 not answer shows \c{unreachable}.
@@ -373,8 +374,8 @@ of the readable lines, for scripts. PowerShell reads it with
 store's text form), \c{status}, \c{first_seen}, \c{last_written},
 \c{stored_sha256} and \c{stored_md5} (set on a MISMATCH) and
 \c{error}. A field without a value holds \c{-}. \c{\-scan} adds
-\c{below_warning_line}: \c{true} for a key type below the warning
-line, else \c{false}. Diagnostics go to standard error.
+\c{below_warning_line}: \c{true} for a key type below the \q{warn below
+here} entry, else \c{false}. Diagnostics go to standard error.
 
 \S2{plink-option-antispoof} \I{-no-antispoof-klink}\c{\-no\-antispoof}: turn off authentication spoofing protection prompt
 

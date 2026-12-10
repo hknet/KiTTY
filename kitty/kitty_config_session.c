@@ -4814,13 +4814,60 @@ static void hks_row_set_status(struct hks_row *r, const char *status)
     r->status = dupstr(status);
 }
 
-static char *hks_row_text(const struct hks_row *r)
+static char *hk_pin_full(const char *pin, char **type);
+static bool hk_pin_matches(const struct kitty_hostkey_entry *e,
+                           const char *pin, const char *pinfp);
+
+/* The presented key is one of the session's pins */
+static bool hks_row_pinned(const struct hks_data *d, const struct hks_row *r)
+{
+    struct kitty_hostkey_entry e;
+    const char *pin;
+    bool pinned = false;
+    if (!d->conf || !r->sha256 || !r->sha256[0])
+        return false;
+    memset(&e, 0, sizeof(e));
+    e.sha256 = r->sha256;
+    e.md5 = r->md5;
+    for (int k = 0; !pinned && (pin = conf_get_str_nthstrkey(
+                                    d->conf, CONF_ssh_manual_hostkeys,
+                                    k)) != NULL; k++) {
+        char *type, *fp = hk_pin_full(pin, &type);
+        pinned = hk_pin_matches(&e, pin, fp);
+        sfree(type);
+        sfree(fp);
+    }
+    return pinned;
+}
+
+/* The Status column: "stored, pinned", "pinned, not stored", the scan's
+ * status otherwise. ", weak": every signature of the key type below
+ * "warn below here" in the session's host key list. Caller frees. */
+static char *hks_status_text(const struct hks_data *d, const struct hks_row *r)
+{
+    const char *st = r->status;
+    bool weak;
+    if (!strcmp(st, KT_HKS_STATUS_SCANNING) || !strcmp(st, "unreachable"))
+        return dupstr(st);
+    if (hks_row_pinned(d, r)) {
+        if (!strcmp(st, "stored")) st = KT_HKS_STATUS_STORED_PINNED;
+        else if (!strcmp(st, "new")) st = KT_HKS_STATUS_PINNED_NOT_STORED;
+    }
+    weak = d->conf && kitty_hktype_weak(d->conf, r->keytype);
+    return dupprintf("%s%s", st, weak ? KT_HKS_STATUS_WEAK : "");
+}
+
+static char *hks_row_text(const struct hks_data *d, const struct hks_row *r)
 {
     const char *sha = r->sha256 && r->sha256[0] ? r->sha256 : "-";
-    char bits[16];
+    char bits[16], *status, *row;
     if (!strncmp(sha, "SHA256:", 7)) sha += 7;
     if (r->bits) sprintf(bits, "%d", r->bits); else strcpy(bits, "-");
-    return dupprintf("%s\t%s\t%s\t%s", r->type_display, bits, sha, r->status);
+    status = hks_status_text(d, r);
+    row = dupprintf("%s\t%s\t%s\t%s", kitty_hostkey_type_name(r->keytype),
+                    bits, sha, status);
+    sfree(status);
+    return row;
 }
 
 static void hks_fill(struct hks_data *d, dlgparam *dlg)
@@ -4830,7 +4877,7 @@ static void hks_fill(struct hks_data *d, dlgparam *dlg)
     dlg_listbox_clear(d->listbox, dlg);
     dlg_listbox_addwithid(d->listbox, dlg, KT_HKS_COL_HEAD, -1);
     for (i = 0; i < d->nrows; i++) {
-        char *row = hks_row_text(&d->rows[i]);
+        char *row = hks_row_text(d, &d->rows[i]);
         dlg_listbox_addwithid(d->listbox, dlg, row, i);
         sfree(row);
     }
@@ -4845,7 +4892,7 @@ static void hks_update_row(struct hks_data *d, int idx)
     n = (int)SendMessage(h, LB_GETCOUNT, 0, 0);
     for (r = 1; r < n; r++) {
         if ((int)SendMessage(h, LB_GETITEMDATA, r, 0) == idx) {
-            char *row = hks_row_text(&d->rows[idx]);
+            char *row = hks_row_text(d, &d->rows[idx]);
             bool sel = SendMessage(h, LB_GETSEL, r, 0) > 0;
             SendMessage(h, WM_SETREDRAW, FALSE, 0);
             SendMessage(h, LB_DELETESTRING, r, 0);
@@ -4892,7 +4939,9 @@ static void hks_show_detail(struct hks_data *d, dlgparam *dlg, int idx)
         const struct hks_row *r = &d->rows[idx];
         bool stored = !strcmp(r->status, "stored");
         struct kitty_hostkey_list *l = kitty_hostkeys_enumerate();
-        put_fmt(sb, "%s  %s", r->type_display, r->status);
+        char *status = hks_status_text(d, r);
+        put_fmt(sb, "%s  %s", kitty_hostkey_type_name(r->keytype), status);
+        sfree(status);
         if (r->sha256 && r->sha256[0])
             put_fmt(sb, "\r\n" KT_HKS_DETAIL_PRESENTED, r->sha256, r->md5);
         /* every stored key of the type (hostkeyspertype): with the key
@@ -5080,7 +5129,8 @@ static void kitty_hks_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int e
             if (!strcmp(r->status, "MISMATCH")) {
                 /* the man-in-the-middle question: never one click, once per key */
                 char *was = hks_stored_sha256(d, r->keytype);
-                char *q = dupprintf(KT_HKS_CONFIRM_REPLACE, d->host, d->port, r->type_display,
+                char *q = dupprintf(KT_HKS_CONFIRM_REPLACE, d->host, d->port,
+                                    kitty_hostkey_type_name(r->keytype),
                                     was[0] ? was : "-", r->sha256);
                 int answer = MessageBoxA(kitty_cfg_modal_owner(), q, KT_CAP_KITTY,
                                          MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
@@ -5121,7 +5171,7 @@ static void kitty_hks_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int e
             struct hks_row *r = &d->rows[sel[k]];
             if (!r->stored_sha256 || !r->stored_sha256[0]) continue;
             if (nstored++) put_dataz(types, ", ");
-            put_dataz(types, r->type_display);
+            put_dataz(types, kitty_hostkey_type_name(r->keytype));
         }
         if (!nstored) {
             dlg_label_change(d->banner, dlg, KT_HKS_NONE_STORED);
@@ -5176,6 +5226,7 @@ static void kitty_hks_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int e
                 pinned++;
             }
             sfree(fp);
+            hks_update_row(d, sel[k]);  /* the Status column: pinned */
         }
         d->pinned += pinned;
         if (pinned || listed) {
@@ -5214,10 +5265,10 @@ static void hks_setup(struct controlbox *b, void *ctx)
     d->listbox->listbox.rowink = hks_row_ink;
     d->listbox->listbox.ncols = 4;
     d->listbox->listbox.percentages = snewn(4, int);
-    d->listbox->listbox.percentages[0] = 30;   /* Type */
-    d->listbox->listbox.percentages[1] = 10;   /* Bits */
-    d->listbox->listbox.percentages[2] = 40;   /* SHA256 */
-    d->listbox->listbox.percentages[3] = 20;   /* Status */
+    d->listbox->listbox.percentages[0] = 24;   /* Type: "ML-DSA-87 + ECDSA P-384" */
+    d->listbox->listbox.percentages[1] = 7;    /* Bits */
+    d->listbox->listbox.percentages[2] = 41;   /* SHA256 */
+    d->listbox->listbox.percentages[3] = 28;   /* Status: "..., weak" */
     d->detail = ctrl_editbox_multiline(s, NULL, NO_SHORTCUT, 4, true,
                                        HELPCTX(kitty_ssh_hostscan),
                                        kitty_hks_handler, P(d), P(NULL));
@@ -5299,7 +5350,7 @@ static char *hk_pin_full(const char *pin, char **type)
     strbuf *blob;
     BinarySource src[1];
     ptrlen t;
-    char *fp, *sp;
+    char *fp, *sp, *raw;
 
     *type = NULL;
     if (strchr(pin, ':'))
@@ -5311,7 +5362,9 @@ static char *hk_pin_full(const char *pin, char **type)
         strbuf_free(blob);
         return NULL;
     }
-    *type = mkstr(t);
+    raw = mkstr(t);                     /* the protocol name: ssh-rsa */
+    *type = dupstr(kitty_hostkey_type_name(raw));
+    sfree(raw);
     fp = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob), SSH_FPTYPE_SHA256);
     strbuf_free(blob);
     sp = strrchr(fp, ' ');              /* "<type> <bits> SHA256:..." */
@@ -5359,7 +5412,7 @@ static char *hk_pin_row(const char *pin, const char *host, int port,
             hk_pin_matches(&l->items[i], pin, fp))
             hit = &l->items[i];
     row = dupprintf("%s%s  %s",
-                    type ? type : hit ? hit->type_display :
+                    type ? type : hit ? kitty_hostkey_type_name(hit->keytype) :
                     KT_HKPIN_TYPE_UNKNOWN,
                     hit ? "" : KT_HKPIN_NOT_STORED, fp ? fp : pin);
     sfree(type);
@@ -5422,7 +5475,7 @@ static void hkscan_refresh_line(dlgparam *dlg, Conf *conf)
                 sfree(type);
                 sfree(fp);
             }
-            row = dupprintf("%s%s  %s", e->type_display,
+            row = dupprintf("%s%s  %s", kitty_hostkey_type_name(e->keytype),
                             pinned ? KT_HKSCAN_PINNED : "",
                             *e->sha256 ? e->sha256 : e->md5);
             dlg_listbox_add(hkscan_list, dlg, row);

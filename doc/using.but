@@ -1165,9 +1165,10 @@ host key, verify the server against it, store the server's new host key
 after the login.
 
 Case: the store holds keys of the host only of weak types (no algorithm
-of the key type above the warning line). \q{Algorithms below the warning
-line:} \q{Refuse} or \q{Prompt} (\c{weakcrypto}, \k{kitty-cfg-algorithms}).
-One connection, the order of OpenSSH's host key update:
+of the key type above the \q{warn below here} entry). \q{Algorithms
+below "warn below here":} \q{Refuse} or \q{Prompt} (\c{weakcrypto},
+\k{kitty-cfg-algorithms}). One connection, the order of OpenSSH's host key
+update:
 
 \b First key exchange with only the stored weak types as host key
 types: the server takes the first it has. The server's key must equal
@@ -1188,12 +1189,12 @@ nothing is removed.
 \b Then one key exchange per key type above the line the server lists
 and the store lacks, in the session's host key order. Each key is
 stored, as with \q{Cache new host key type} (\k{using-specials}). Event
-Log, once per key type: \q{Host key migration: ssh-ed25519 stored,
-server verified with the stored ssh-rsa key}.
+Log, once per key type: \q{Host key migration: Ed25519 stored, server
+verified with the stored RSA key}.
 
 \b Every new key found in the store again: every stored key of a weak
 type of the host is removed, also of a type the server no longer lists.
-Event Log: \q{Host key migration: ssh-rsa key removed}. With
+Event Log: \q{Host key migration: RSA key removed}. With
 \c{readonly=yes} nothing is stored and nothing is removed. The first new
 key type is used for the connection. No further key exchange.
 
@@ -1212,11 +1213,11 @@ the session is unchanged. All match: the saved session is written. Every
 new key is pinned as a full key, every pin of a weak type is removed
 (also of a type the server no longer lists), a pin of unknown type (a
 fingerprint without a stored key) is kept. The host key store is not
-changed. Event Log: \q{Host key migration: ssh-ed25519 pinned, server
-verified with the pinned ssh-rsa key}, \q{Host key migration: pinned
-ssh-rsa key removed}, \q{Host key migration: session web01 saved}. With
+changed. Event Log: \q{Host key migration: Ed25519 pinned, server
+verified with the pinned RSA key}, \q{Host key migration: pinned RSA
+key removed}, \q{Host key migration: session web01 saved}. With
 \c{readonly=yes} the session is not written. No migration, only the line
-\q{Pinned host key type ssh-rsa: below the warning line. Change:
+\q{Pinned host key type RSA: below "warn below here". Change:
 Connection > SSH > Host keys, Host keys or fingerprints to accept.}:
 pins from \c{-hostkey}, a session without a saved file.
 

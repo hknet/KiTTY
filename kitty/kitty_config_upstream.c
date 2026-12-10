@@ -610,11 +610,12 @@ void numeric_keypad_handler(dlgcontrol *ctrl, dlgparam *dlg,
 /*
  * KiTTY: the four algorithm lists under the algorithm baseline
  * (kitty_algbaseline.h). A session's list shows the effective order: an
- * entry below the baseline's warning line stands below the session's
- * line. A move writes the session's own list back with those entries in
- * their own slots, so a session saved unchanged is saved as it was loaded.
- * An entry moved above the line goes back below it. The baseline panel's
- * lists (kab_raw_conf, during its call) are shown and stored as they are.
+ * entry below the baseline's "warn below here" entry stands below the
+ * session's "warn below here" entry. A move writes the session's own list
+ * back with those entries in their own slots, so a session saved unchanged
+ * is saved as it was loaded. An entry moved above the "warn below here"
+ * entry goes back below it. The baseline panel's lists (kab_raw_conf,
+ * during its call) are shown and stored as they are.
  */
 static Conf *kab_raw_conf;
 

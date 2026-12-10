@@ -644,41 +644,40 @@
 ;agentwmcopydata=yes
 
 ; weakcrypto: what happens when a connection would use an algorithm below
-;    the warning line of the session's Kex, Host keys or Cipher list, or
-;    is open to the Terrapin attack. prompt (the default): a confirmation.
-;    refuse: the terminal, klink, kscp and ksftp do not offer the entries
-;    below the line (Kex, Host keys, Cipher, MAC). No common entry above
-;    the line, or the Terrapin attack: the connection ends. Application ->
-;    Security -> Algorithms. Also a Group Policy.
+;    the "warn below here" entry of the session's Kex, Host keys or Cipher
+;    list, or is open to the Terrapin attack. prompt (the default): a
+;    confirmation. refuse: the terminal, klink, kscp and ksftp do not offer the
+;    entries below the line (Kex, Host keys, Cipher, MAC). No common entry
+;    above the line, or the Terrapin attack: the connection ends. Application
+;    -> Security -> Algorithms. Also a Group Policy.
 ;weakcrypto=prompt
 
 ; hostkeymigration: host key migration from weak stored keys. A server
-;    known only by stored host keys below the warning line: kitty.exe shows
-;    the message box "Migrate host key", klink, kscp and ksftp the option
-;    -migrate-hostkey. The migration checks the server against every stored
-;    key, stores the server's new keys (every type above the line) after
-;    the login and removes the stored keys below the line. Pinned host
-;    keys of a saved session, all below the line: the same against the
-;    pins, the saved session written ("Migrate pinned host key"). yes (the
-;    default) or no: no message box, no notice, -migrate-hostkey ends the
-;    connection. Application -> Security -> Host Keys -> Settings. Also a
-;    Group Policy.
+;    known only by stored host keys below the "warn below here" entry:
+;    kitty.exe shows the message box "Migrate host key", klink, kscp and ksftp
+;    the option -migrate-hostkey. The migration checks the server against every
+;    stored key, stores the server's new keys (every type above the line) after
+;    the login and removes the stored keys below the line. Pinned host keys of
+;    a saved session, all below the line: the same against the pins, the saved
+;    session written ("Migrate pinned host key"). yes (the default) or no: no
+;    message box, no notice, -migrate-hostkey ends the connection. Application
+;    -> Security -> Host Keys -> Settings. Also a Group Policy.
 ;hostkeymigration=yes
 
 ; cryptobaseline: the algorithm baseline. yes: in every session an algorithm
-;    below the warning line of the baseline's list is below the session's
-;    warning line, in saved sessions too. The order above the line stays the
-;    session's. Saved session files are not changed. no (the default): the
-;    session's own lists only. Application -> Security -> Algorithms.
-;    Also a Group Policy.
+;    below the "warn below here" entry of the baseline's list is below the
+;    session's "warn below here" entry, in saved sessions too. The order above
+;    the line stays the session's. Saved session files are not changed. no (the
+;    default): the session's own lists only. Application -> Security ->
+;    Algorithms. Also a Group Policy.
 ;cryptobaseline=no
 
 ; baselinecipher, baselinemac, baselinekex, baselinehostkey: the baseline's
 ;    lists (Cipher, MAC, Key exchange, Host key) in the format of the session
-;    values Cipher, MAC, KEX and HostKey. WARN is the warning line. An
-;    algorithm left out is added as in a session's list. Unset: KiTTY++'s
-;    default lists, as below. Application -> Security -> Algorithms,
-;    button "Reset to KiTTY++ defaults". Also a Group Policy.
+;    values Cipher, MAC, KEX and HostKey. WARN is the "warn below here" entry.
+;    An algorithm left out is added as in a session's list. Unset: KiTTY++'s
+;    default lists, as below. Application -> Security -> Algorithms, button
+;    "Reset to KiTTY++ defaults". Also a Group Policy.
 ;baselinecipher=aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour
 ;baselinemac=hmac-sha2-256,hmac-sha2-512,hmac-sha1,WARN,hmac-sha1-96,hmac-md5
 ;baselinekex=mlkem1024-nist,mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-gex-legacy-sha1,dh-group14-legacy-sha1,rsa1024-sha1,dh-group1-sha1

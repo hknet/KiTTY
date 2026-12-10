@@ -13,6 +13,7 @@
 #include "transport2.h"
 #include "mpint.h"
 #include "kitty/kitty_inifile.h"   /* KiTTY: kitty_store_readonly */
+#include "kitty/kitty_algbaseline.h" /* KiTTY: kitty_hostkey_type_name */
 #include "kitty/kitty_text.h"      /* KiTTY: KT_STORE_RO_NOT_SAVED */
 #include "kitty/kitty_winevent.h"  /* KiTTY: host keys in the Windows Event Log */
 #include "kitty/kitty_hostkeys00.h" /* KiTTY: the host key update */
@@ -1039,7 +1040,8 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 *aborted = true;
                 ssh_sw_abort(s->ppl.ssh, s->kitty_mig_pinned ?
                              KT_HKMIG_PIN_FAIL : KT_HKMIG_FAIL,
-                             ssh_key_alg(s->hkey)->ssh_id);
+                             kitty_hostkey_type_name(
+                                 ssh_key_alg(s->hkey)->cache_id));
                 return;
             }
             /*
@@ -1188,7 +1190,8 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 *aborted = true;
                 ssh_sw_abort(s->ppl.ssh, s->kitty_mig_pinned ?
                              KT_HKMIG_PIN_FAIL : KT_HKMIG_FAIL,
-                             ssh_key_alg(s->hkey)->ssh_id);
+                             kitty_hostkey_type_name(
+                                 ssh_key_alg(s->hkey)->cache_id));
                 return;
             }
             strbuf_clear(s->hostkeyblob);

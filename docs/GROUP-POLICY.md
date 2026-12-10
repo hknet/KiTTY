@@ -21,8 +21,8 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 | added | Algorithm baseline: Key exchange | KiTTY++ - Default Settings (users can override) | `baselinekex` | - | REG_SZ: up to 1024 characters |
 | added | Algorithm baseline: MAC | KiTTY++ | `baselinemac` | - | REG_SZ: up to 1024 characters |
 | added | Algorithm baseline: MAC | KiTTY++ - Default Settings (users can override) | `baselinemac` | - | REG_SZ: up to 1024 characters |
-| added | Algorithms below the warning line | KiTTY++ | `weakcrypto` | - | REG_SZ: prompt, refuse |
-| added | Algorithms below the warning line | KiTTY++ - Default Settings (users can override) | `weakcrypto` | - | REG_SZ: prompt, refuse |
+| added | Algorithms below "warn below here" | KiTTY++ | `weakcrypto` | - | REG_SZ: prompt, refuse |
+| added | Algorithms below "warn below here" | KiTTY++ - Default Settings (users can override) | `weakcrypto` | - | REG_SZ: prompt, refuse |
 | added | Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
 | added | Apply the algorithm baseline to all sessions | KiTTY++ - Default Settings (users can override) | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
 | added | Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `target*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\ForwardTargets |
@@ -516,7 +516,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | REG_DWORD: 5 to 300, default 60 | yes |
 | Busy agent pipe: maximum wait (seconds) | KiTTY++ | `agentpipewait` | REG_DWORD: 0 to 60, default 5 | yes |
 | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ | `agentwmcopydata` | REG_SZ: yes, no | yes |
-| Algorithms below the warning line | KiTTY++ | `weakcrypto` | REG_SZ: prompt, refuse | yes |
+| Algorithms below "warn below here" | KiTTY++ | `weakcrypto` | REG_SZ: prompt, refuse | yes |
 | Host key migration from weak stored keys | KiTTY++ | `hostkeymigration` | REG_SZ: yes, no | yes |
 | Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | REG_SZ: yes, no | yes |
 | Algorithm baseline: Cipher | KiTTY++ | `baselinecipher` | REG_SZ: up to 1024 characters | yes |

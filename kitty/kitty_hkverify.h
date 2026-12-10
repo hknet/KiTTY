@@ -1,12 +1,12 @@
 /*
- * kitty_hkverify.h: host key migration from stored keys below the warning
- * line.
+ * kitty_hkverify.h: host key migration from stored keys below the "warn below
+ * here" entry.
  *
  * Case: the store holds keys of this host only of weak types (no algorithm
- * of the key type above the warning line). weakcrypto=refuse leaves those
- * types out of the offer, so the server presents a key of another type,
- * unknown to the store. weakcrypto=prompt: the server presents the stored
- * weak key, the weak cached host key confirmation follows.
+ * of the key type above the "warn below here" entry). weakcrypto=refuse leaves
+ * those types out of the offer, so the server presents a key of another type,
+ * unknown to the store. weakcrypto=prompt: the server presents the stored weak
+ * key, the weak cached host key confirmation follows.
  *
  * The migration connection (ssh/transport2.c, ssh/kex2-client.c), the
  * order of the "Cache new host key type" special command and of OpenSSH's
@@ -43,20 +43,19 @@
  * Pinned host keys (the session's manual host keys, Connection > SSH >
  * Host keys): the pin migration. A pin's type: a full key's own type, a
  * fingerprint of a stored key that key's type, else unknown. The case:
- * one pin of known type or more, every one below the warning line. Only
- * for the pins of a saved session (the session file read again, its pins
+ * one pin of known type or more, every one below the "warn below here" entry.
+ * Only for the pins of a saved session (the session file read again, its pins
  * equal to the connection's: no -hostkey pins), hostkeymigration=yes.
- * Otherwise the hint line only. The steps as above, compared with the
- * pins, not with the store: first key exchange with the pinned weak types
- * only, login, one key exchange per further pinned weak type the server
- * lists, one key exchange per key type above the line the server lists
- * (none: the connection ends before the login). Nothing stored. All
- * match: the saved session written (every new key pinned as a full key,
- * every pin of a weak type removed, pins of unknown type kept), the host
- * key store unchanged. kitty.exe: the "Migrate pinned host key" message
- * box before the first key exchange (refuse and prompt), Yes restarts
- * the session as the migration connection, the running session's pins
- * updated after the write (pins_saved).
+ * Otherwise the hint line only. The steps as above, compared with the pins,
+ * not with the store: first key exchange with the pinned weak types only,
+ * login, one key exchange per further pinned weak type the server lists, one
+ * key exchange per key type above the line the server lists (none: the
+ * connection ends before the login). Nothing stored. All match: the saved
+ * session written (every new key pinned as a full key, every pin of a weak
+ * type removed, pins of unknown type kept), the host key store unchanged.
+ * kitty.exe: the "Migrate pinned host key" message box before the first key
+ * exchange (refuse and prompt), Yes restarts the session as the migration
+ * connection, the running session's pins updated after the write (pins_saved).
  *
  * No Windows or PuTTY headers: the SSH layer and the programs' UIs share it.
  */
@@ -67,14 +66,15 @@
 
 struct Seat;
 
-/* The question's facts. Fingerprints in the form "ssh-ed25519 255
- * SHA256:...". */
+/* The question's facts. Fingerprints in the form "Ed25519 255
+ * SHA256:...": the key type's name (kitty_hostkey_type_name). */
 struct kitty_hkverify_question {
     const char *host;
     int port;
-    const char *newtype;   /* the server's key type (ssh_id) */
+    const char *newtype;   /* the server's key type ("Ed25519") */
     const char *newfp;     /* NULL: not known yet */
-    const char *stored;    /* the stored keys, one fingerprint per line.
+    const char *stored;    /* the stored keys, one fingerprint per line
+                            * ("RSA 3072 SHA256:...").
                             * pinned: the pins of weak types, "<type>
                             * <fingerprint>" per line */
     const char *session;   /* pinned: the saved session's name */

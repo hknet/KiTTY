@@ -190,7 +190,8 @@ const ssh_kex ssh_diffiehellman_group14_sha1 = {
 };
 
 /* KiTTY: the SHA-1 variant is a list entry of its own (KEX_DHGROUP14_SHA1),
- * so it can sit below the warning line while SHA-256 stays above it */
+ * so it can sit below the "warn below here" entry while SHA-256 stays
+ * above it */
 static const ssh_kex *const group14_list[] = {
     &ssh_diffiehellman_group14_sha256,
 };

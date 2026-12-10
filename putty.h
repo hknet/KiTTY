@@ -394,7 +394,7 @@ enum {
     KEX_MLKEM_NIST_HYBRID,
     /* KiTTY: the SHA-1 variants split out of KEX_DHGEX, KEX_DHGROUP14 and
      * KEX_RSA (which now hold the SHA-256 variants only), so a list can put
-     * them below the warning line on their own */
+     * them below the "warn below here" entry on their own */
     KEX_DHGEX_SHA1,
     KEX_DHGROUP14_SHA1,
     KEX_RSA1024_SHA1,
@@ -439,8 +439,8 @@ enum {
 
 enum {
     /*
-     * KiTTY: SSH-2 MAC algorithms, a preference list with a warning line
-     * like the cipher list. Each entry offers its -etm@openssh.com form
+     * KiTTY: SSH-2 MAC algorithms, a preference list with a "warn below here"
+     * entry like the cipher list. Each entry offers its -etm@openssh.com form
      * too (ssh/transport2.c). Not used with AES-GCM or ChaCha20-Poly1305,
      * which bring their own MAC.
      */

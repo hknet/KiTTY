@@ -20,7 +20,8 @@
 /* seconds to wait for a busy agent pipe, 0-60 (agent-client.c agent_pipe_open) */
 #define KI_AGENTPIPEWAIT                    "agentpipewait"
 #define KI_AGENTWMCOPYDATA                  "agentwmcopydata"
-/* prompt|refuse: an algorithm below the warning line (ssh/transport2.c) */
+/* prompt|refuse: an algorithm below the "warn below here" entry
+ * (ssh/transport2.c) */
 #define KI_WEAKCRYPTO                       "weakcrypto"
 /* yes|no: host key migration from weak stored keys (ssh/transport2.c) */
 #define KI_HOSTKEYMIGRATION                 "hostkeymigration"

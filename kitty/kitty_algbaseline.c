@@ -41,7 +41,7 @@ bool kitty_algbaseline_on(void)
     return kab_on;
 }
 
-/* id below the warning line of list l of the baseline */
+/* id below the "warn below here" entry of list l of the baseline */
 static bool kab_below(int l, int id)
 {
     for (int i = 0; i < kab_lists[l].n; i++) {
@@ -53,7 +53,7 @@ static bool kab_below(int l, int id)
     return id != kab_lists[l].warn;
 }
 
-/* id below the session's own warning line in list l */
+/* id below the session's own "warn below here" entry in list l */
 static bool kab_session_below(Conf *conf, int l, int id)
 {
     for (int i = 0; i < kab_lists[l].n; i++) {
@@ -113,4 +113,40 @@ int kitty_alglist_get(Conf *conf, int key, int i)
             return v;
     }
     return conf_get_int_int(conf, key, i);   /* not reached */
+}
+
+const char *kitty_hostkey_type_name(const char *type)
+{
+    static const struct { const char *id, *name; } names[] = {
+        { "ssh-ed25519", "Ed25519" },
+        { "ssh-ed448", "Ed448" },
+        { "ecdsa-sha2-nistp256", "ECDSA P-256" },
+        { "ecdsa-sha2-nistp384", "ECDSA P-384" },
+        { "ecdsa-sha2-nistp521", "ECDSA P-521" },
+        { "rsa2", "RSA" },
+        { "ssh-rsa", "RSA" },
+        { "rsa-sha2-256", "RSA" },
+        { "rsa-sha2-512", "RSA" },
+        { "dss", "DSA" },
+        { "ssh-dss", "DSA" },
+        { "ssh-mldsa44-ed25519", "ML-DSA-44 + Ed25519" },
+        { "ssh-mldsa44-ed25519@openssh.com",
+          "ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)" },
+        { "ssh-mldsa87-p384", "ML-DSA-87 + ECDSA P-384" },
+    };
+    if (!type)
+        return "";
+    for (size_t i = 0; i < lenof(names); i++)
+        if (!strcmp(type, names[i].id))
+            return names[i].name;
+    return type;
+}
+
+char *kitty_hostkey_fp_named(const char *fp)
+{
+    size_t n = strcspn(fp, " ");
+    char *type = dupprintf("%.*s", (int)n, fp);
+    char *out = dupprintf("%s%s", kitty_hostkey_type_name(type), fp + n);
+    sfree(type);
+    return out;
 }

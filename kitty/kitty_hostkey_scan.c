@@ -334,9 +334,9 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
             want[nwant++] = all[i];
     }
 
-    /* the warning line of the loaded session's host key list (Default
-     * Settings without -load), the algorithm baseline's line as well: read
-     * once, also for a host that is never reached */
+    /* the "warn below here" entry of the loaded session's host key list
+     * (Default Settings without -load), the algorithm baseline's line as well:
+     * read once, also for a host that is never reached */
     kitty_algbaseline_refresh();
     stored = kitty_hostkeys_enumerate();
     if (json) printf("[");
@@ -345,8 +345,8 @@ int kitty_hostkey_scan_main(const char *hostspec, const char *types, bool json,
         struct kitty_hostkey_entry e;
         const struct kitty_hostkey_entry *have = stored_entry(stored, host, port, want[i], 1);
         const char *status, *error = NULL;
-        /* the type below the warning line: weakcrypto at any value, the
-         * scan still requests the type */
+        /* the type below the "warn below here" entry: weakcrypto at any value,
+         * the scan still requests the type */
         bool below = base && kitty_hktype_weak(base, want[i]);
 
         memset(&e, 0, sizeof(e));

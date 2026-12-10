@@ -1186,14 +1186,14 @@
 /* [KiTTY] agentwmcopydata (agent-client.c agent_query, agent_exists) */
 #define KT_SECURITY_AGENT_WMCOPYDATA                 "Agent over window messages (Pageant before 0.75)"
 /* [KiTTY] weakcrypto (ssh/transport2.c kitty_weakcrypto_refused) */
-#define KT_SECURITY_WEAKCRYPTO                       "Algorithms below the warning line:"
+#define KT_SECURITY_WEAKCRYPTO                       "Algorithms below \"warn below here\":"
 #define KT_SECURITY_WEAKCRYPTO_PROMPT                "Prompt"
 #define KT_SECURITY_WEAKCRYPTO_REFUSE                "Refuse"
 /* [KiTTY] hostkeymigration (ssh/transport2.c, kitty/kitty_hkverify.h) */
 #define KT_SECURITY_HOSTKEYMIGRATION                 "Host key migration from weak stored keys"
 /* Application > Security > Algorithms (kitty_algbaseline.h) */
 #define KT_ALGBASELINE_TITLE                         "Algorithms"
-#define KT_ALGORITHMS_WEAK_GROUP                     "Algorithms below the warning line"
+#define KT_ALGORITHMS_WEAK_GROUP                     "Algorithms below \"warn below here\""
 #define KT_ALGBASELINE_GROUP                         "Algorithm baseline"
 #define KT_ALGBASELINE_APPLY                         "Apply the algorithm baseline to all sessions"
 #define KT_ALGBASELINE_CIPHER                        "Cipher"
@@ -1202,7 +1202,7 @@
 #define KT_ALGBASELINE_HOSTKEY                       "Host key"
 #define KT_ALGBASELINE_RESET                         "Reset to KiTTY++ defaults"
 /* under each session list while the baseline applies */
-#define KT_ALGBASELINE_NOTE                          "Below the warning line by the algorithm baseline (Application > Security > Algorithms)"
+#define KT_ALGBASELINE_NOTE                          "Below \"warn below here\" by the algorithm baseline (Application > Security > Algorithms)"
 #define KT_SECURITY_WINDOWS_SUPPORTED_FEATURES       "Windows: supported features"
 #define KT_SECURITY_NOTIFY_UNSUPPORTED_LIBS          "Report missing Windows features in terminal"
 #define KT_SECURITY_MISSING_CAN_LIMIT                "Missing libraries can limit:"
@@ -1603,6 +1603,9 @@
 #define KT_HKS_INTRO                                 "What %s:%d presents now, against the store. Accept stores a key. Delete stored removes it."
 #define KT_HKS_COL_HEAD                              "Type\tBits\tSHA256\tStatus"
 #define KT_HKS_STATUS_SCANNING                       "scanning"
+#define KT_HKS_STATUS_STORED_PINNED                  "stored, pinned"
+#define KT_HKS_STATUS_PINNED_NOT_STORED              "pinned, not stored"
+#define KT_HKS_STATUS_WEAK                           ", weak"
 #define KT_HKS_SCANNING                              "Scanning: %d of %d key types answered ..."
 #define KT_HKS_DONE                                  "%d stored, %d new, %d MISMATCH."
 #define KT_HKS_DETAIL_NONE                           "Select a row to see the fingerprints in full."
@@ -4697,24 +4700,24 @@
 #define KT_HOSTKEY_ACCEPTNEW_OTHER                   "Host key not stored (accept-new): a key of another type (%s) is stored for %s port %d"
 /* the unknown-key question: the types already stored for this host and port */
 #define KT_HOSTKEY_OTHER_TYPES_STORED                "A key of another type is stored for this server: %s."
-/* weakcrypto=refuse: stored host keys of types below the warning line are
- * left out of the offer (%s: their fingerprints, comma-separated).
+/* weakcrypto=refuse: stored host keys of types below the "warn below here"
+ * entry are left out of the offer (%s: their fingerprints, comma-separated).
  * New-host-key prompt and Event Log. */
-#define KT_WEAKCRYPTO_STORED_NOT_OFFERED             "Stored host key below the warning line, not offered (weakcrypto=refuse): %s."
-/* weakcrypto=refuse: the first KEXINIT has no entry above the warning line
- * in a list (%s: "cipher", "MAC", ...). The connection ends. */
-#define KT_WEAKCRYPTO_NONE_ABOVE                     "No %s above the warning line (weakcrypto=refuse)"
+#define KT_WEAKCRYPTO_STORED_NOT_OFFERED             "Stored host key below \"warn below here\", not offered (weakcrypto=refuse): %s."
+/* weakcrypto=refuse: the first KEXINIT has no entry above the "warn below
+ * here" entry in a list (%s: "cipher", "MAC", ...). The connection ends. */
+#define KT_WEAKCRYPTO_NONE_ABOVE                     "No %s above \"warn below here\" (weakcrypto=refuse)"
 /* weakcrypto=refuse: every manual host key of the session is of a type
- * below the warning line. The connection ends. */
-#define KT_WEAKCRYPTO_PINNED_BELOW                   "Pinned host key type %s: below the warning line (weakcrypto=refuse)"
-/* Host key migration from stored keys below the warning line
+ * below the "warn below here" entry. The connection ends. */
+#define KT_WEAKCRYPTO_PINNED_BELOW                   "Pinned host key type %s: below \"warn below here\" (weakcrypto=refuse)"
+/* Host key migration from stored keys below the "warn below here" entry
  * (kitty_hkverify.h). kitty.exe's "Migrate host key" message box: host and
  * port, L_STORED with one stored key per line, L_SERVER with the server's
  * key, PLAN (%s: the server's type), QUESTION. */
 #define KT_HKMIG_TITLE                               "Migrate host key"
-#define KT_HKMIG_L_STORED                            "Stored host keys, all below the warning line:"
-#define KT_HKMIG_L_SERVER                            "Server host key above the warning line, not stored:"
-#define KT_HKMIG_PLAN                                "Host key migration: connection checked against every stored key above, login, %s key stored, stored keys above removed."
+#define KT_HKMIG_L_STORED                            "Stored host keys, all below \"warn below here\":"
+#define KT_HKMIG_L_SERVER                            "Server host key above \"warn below here\", not stored:"
+#define KT_HKMIG_PLAN                                "Host key migration: connection checked against every stored key listed above, login, %s key stored, stored keys listed above removed."
 #define KT_HKMIG_QUESTION                            "Migrate host key?"
 /* klink, kscp, ksftp without -migrate-hostkey: the notice before the host
  * key question */
@@ -4728,15 +4731,15 @@
 #define KT_HKMIG_OK                                  "Host key migration: %s stored, server verified with the stored %s key"
 #define KT_HKMIG_FAIL                                "Host key migration: the server's %s key does not match the stored key. Nothing stored, nothing removed."
 /* the migration ends before the login: the server lists none of the stored
- * types, or no host key type above the warning line */
+ * types, or no host key type above the "warn below here" entry */
 #define KT_HKMIG_NOT_POSSIBLE                        "Host key migration not possible: the server has no host key of a stored type"
-#define KT_HKMIG_NO_NEW                              "Host key migration not possible: the server has no host key type above the warning line"
+#define KT_HKMIG_NO_NEW                              "Host key migration not possible: the server has no host key type above the \"warn below here\" entry"
 /* the pinned host key migration (kitty/kitty_hkverify.h) */
 #define KT_HKMIG_PIN_TITLE                           "Migrate pinned host key"
 #define KT_HKMIG_PIN_L_SESSION                       "Session"
-#define KT_HKMIG_PIN_L_PINNED                        "Pinned host keys, all below the warning line:"
-#define KT_HKMIG_PIN_L_SERVER                        "Server host keys above the warning line: not known before the connection"
-#define KT_HKMIG_PIN_PLAN                            "Host key migration: connection checked against every pinned key above, login, the server's keys above the warning line pinned in the session, pinned keys above removed."
+#define KT_HKMIG_PIN_L_PINNED                        "Pinned host keys, all below \"warn below here\":"
+#define KT_HKMIG_PIN_L_SERVER                        "Server host keys above \"warn below here\": not known before the connection"
+#define KT_HKMIG_PIN_PLAN                            "Host key migration: connection checked against every pinned key listed above, login, the server's keys above the \"warn below here\" entry pinned in the session, pinned keys listed above removed."
 #define KT_HKMIG_PIN_QUESTION                        "Migrate pinned host key?"
 #define KT_HKMIG_PIN_START                           "Host key migration: first key exchange with the pinned host key types %s"
 #define KT_HKMIG_PIN_OK                              "Host key migration: %s pinned, server verified with the pinned %s key"
@@ -4746,17 +4749,18 @@
 #define KT_HKMIG_PIN_NOT_SAVED                       "Host key migration: session %s not saved: %s"
 #define KT_HKMIG_PIN_GONE                            "no session file"
 #define KT_HKMIG_PIN_OPTION                          "Host key migration of the pinned keys: option -migrate-hostkey with -load %s"
-#define KT_HKMIG_PIN_HINT                            "Pinned host key type %s: below the warning line. Change: Connection > SSH > Host keys, Host keys or fingerprints to accept."
+#define KT_HKMIG_PIN_HINT                            "Pinned host key type %s: below \"warn below here\". Change: Connection > SSH > Host keys, Host keys or fingerprints to accept."
 /* each stored key of a weak type, removed after the new key is stored: %s
  * the key type */
 #define KT_HKMIG_REMOVED                             "Host key migration: %s key removed"
 /* -migrate-hostkey with hostkeymigration=no: the connection ends */
 #define KT_HKMIG_DISABLED                            "Host key migration disabled (hostkeymigration=no)"
 /* weakcrypto=refuse, Change Settings: the new lists leave no common
- * algorithm with the server above the warning line. %s: the list kind. */
+ * algorithm with the server above the "warn below here" entry. %s: the list
+ * kind. */
 #define KT_WEAKCRYPTO_REKEY_TITLE                    "Apply settings"
-#define KT_WEAKCRYPTO_REKEY_CONFIRM                  "No common %s with the server above the warning line (weakcrypto=refuse).\n\nYes: apply the settings.\nNo: back to the settings."
-#define KT_HKSCAN_STORED_BELOW                       "stored, below the warning line"
+#define KT_WEAKCRYPTO_REKEY_CONFIRM                  "No common %s with the server above the \"warn below here\" entry (weakcrypto=refuse).\n\nYes: apply the settings.\nNo: back to the settings."
+#define KT_HKSCAN_STORED_BELOW                       "stored, below \"warn below here\""
 #define KT_WEAKCRYPTO_REKEY_WARN                     "The key exchange after Apply ends the session."
 /* readonly=yes: accept-new uses the key for this connection only */
 #define KT_HOSTKEY_ACCEPTNEW_RO                      "Host key not stored (readonly=yes): %s, %s port %d"

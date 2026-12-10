@@ -372,8 +372,8 @@ fingerprint the human confirmed (block 10).
   algorithm), `unreachable` (no key came for another reason: the `error`
   field holds it), `not signing` (one more stored key of the same type. The
   server does not sign with it now).
-- `below_warning_line`: `true` when the key type is below the warning line
-  of the host key list of the session `-load` names (else Default
+- `below_warning_line`: `true` when the key type is below the "warn below here"
+  entry of the host key list of the session `-load` names (else Default
   Settings), the algorithm baseline's line as well. Else `false`.
 - `sha256`: the fingerprint of the key the server presented. In a
   `not signing` row: the stored key. `stored_sha256`: the stored key of a
@@ -1973,8 +1973,8 @@ error.
   algorithm), `unreachable` (no key came for another reason: the `error`
   field holds it), `not signing` (one more stored key of the same type. The
   server does not sign with it now).
-- `below_warning_line`: `true` when the key type is below the warning line
-  of the host key list of the session `-load` names (else Default
+- `below_warning_line`: `true` when the key type is below the "warn below here"
+  entry of the host key list of the session `-load` names (else Default
   Settings), the algorithm baseline's line as well. Else `false`.
 - `sha256`, `md5`: the key the server presented. In a `not signing` row:
   the stored key. `stored_sha256`, `stored_md5`: the stored key of a

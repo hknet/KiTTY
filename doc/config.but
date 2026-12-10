@@ -2566,8 +2566,8 @@ hash function.
 
 \b \q{Group 14 (2048-bit, SHA-256)}: a well-known 2048-bit group,
 used with the SHA-256 hash function. \q{Group 14 (2048-bit, SHA-1)} is
-the same group with SHA-1, a list entry of its own below the warning
-line.
+the same group with SHA-1, a list entry of its own below the \q{warn below
+here} entry.
 
 \b \q{Group 1}: a well-known 1024-bit group, used with the SHA-1
 hash function. Neither the KiTTY++ authors nor current SSH standards
@@ -2582,14 +2582,14 @@ Diffie-Hellman key exchange. The server can avoid groups known to be
 weak and introduce new ones over time, without any change to KiTTY++'s
 configuration. \q{Diffie-Hellman
 group exchange (SHA-256)} uses the SHA-256 hash. \q{Diffie-Hellman group
-exchange (SHA-1)} uses SHA-1, a list entry of its own below the warning
-line.
+exchange (SHA-1)} uses SHA-1, a list entry of its own below the \q{warn below
+here} entry.
 
 \b \q{\i{RSA-based key exchange} (2048-bit)}: this needs much less
 computation on the client and somewhat less on the server than
 Diffie-Hellman key exchange. It uses a 2048-bit
 key with SHA-256. \q{RSA-based key exchange (1024-bit, SHA-1)} is the
-older form, a list entry of its own below the warning line.
+older form, a list entry of its own below the \q{warn below here} entry.
 
 \b \q{GSSAPI key exchange}: see \k{config-ssh-gssapi-kex}.
 
@@ -2600,7 +2600,7 @@ selection (see \k{config-ssh-encryption}).
 The default order puts \q{ML-KEM-1024 / NIST P-384 hybrid} first.
 OpenSSH has no ML-KEM-1024: an OpenSSH server gets \q{ML-KEM-768 /
 Curve25519 hybrid}, OpenSSH's own default. The three SHA-1 entries and
-\q{Group 1} are below the warning line.
+\q{Group 1} are below the \q{warn below here} entry.
 
 \S2{config-ssh-split-entries} The entries split out in 0.85.1.24
 
@@ -2614,21 +2614,22 @@ RSA-based key exchange
 
 \b the CBC modes in the AES cipher entry.
 
-Each is now a list entry of its own, below the warning line. A saved session gains these entries directly
-below its warning line. Its other entries keep their places.
+Each is now a list entry of its own, below the \q{warn below here} entry.
+A saved session gains these entries directly below its \q{warn below
+here} entry. Its other entries keep their places.
 
 A server that offers only such an algorithm connected without a prompt
 before. It now gets the weak-crypto confirmation. klink, kscp and ksftp
 with \c{-batch} end the connection. The Terminal Window's Event Log shows
 the entry (klink, kscp and ksftp write the line to standard error):
 
-\c 'ssh-rsa' is below the warning line since KiTTY++ 0.85.1.24:
+\c 'ssh-rsa' is below the "warn below here" entry since KiTTY++ 0.85.1.24:
 \c entry "RSA (SHA-1, ssh-rsa)" on the Host keys panel
 
 (This is one line in the Terminal Window's Event Log. It is wrapped here.)
 To connect to such a server without the prompt, move that entry above
-the warning line in the server's own session. Every other session keeps
-its lists. The entries and their words in session files:
+the \q{warn below here} entry in the server's own session. Every other session
+keeps its lists. The entries and their words in session files:
 
 \b \c{dh-gex-legacy-sha1}: \q{Diffie-Hellman group exchange (SHA-1)},
 Kex panel
@@ -2760,10 +2761,11 @@ The Terminal Window's Event Log then records
 
 and a confirmation box offers to continue or to close the connection.
 klink, kscp and ksftp with \c{-batch} close it. When moving ChaCha20
-below the warning line of the cipher list (\k{config-ssh-encryption})
-would avoid the attack with this server, the box mentions it. The line
-in the Terminal Window's Event Log is notable: the badge at the top right of the terminal points to
-it. OpenSSH has no such warning: it relies on strict key exchange alone.
+below the \q{warn below here} entry of the cipher list
+(\k{config-ssh-encryption}) would avoid the attack with this server, the box
+mentions it. The line in the Terminal Window's Event Log is notable: the badge
+at the top right of the terminal points to it. OpenSSH has no such warning: it
+relies on strict key exchange alone.
 
 \S{config-ssh-kex-rekey} \ii{Repeat key exchange}
 
@@ -2867,13 +2869,14 @@ security level is higher than Ed25519.
 \i{NIST}-standardised elliptic curves.
 
 \b \q{DSA}: straightforward \i{DSA} using modular exponentiation. Its
-signatures use SHA-1. The default list puts it below the warning line.
+signatures use SHA-1. The default list puts it below the \q{warn below here}
+entry.
 
 \b \q{RSA (SHA-256, SHA-512)}: the ordinary \i{RSA} algorithm, with the
 signatures \c{rsa-sha2-512} and \c{rsa-sha2-256}.
 
 \b \q{RSA (SHA-1, ssh-rsa)}: RSA with \c{ssh-rsa} signatures, which use
-SHA-1. Below the warning line by default, see
+SHA-1. Below the \q{warn below here} entry by default, see
 \k{config-ssh-split-entries}.
 
 \b \q{ML-DSA-44 + Ed25519} and \q{ML-DSA-87 + ECDSA P-384}: composite
@@ -2884,7 +2887,7 @@ signatures must verify. After RSA by default, as in OpenSSH 10.6.
 \b \q{ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)}: the same key type
 under \c{ssh-mldsa44-ed25519@openssh.com}, the name of OpenSSH 10.4
 and 10.5 before the standard name. The same signature: above the
-warning line by default, after the two others.
+\q{warn below here} entry by default, after the two others.
 The store keeps the keys under the two names apart. A server that
 moves to OpenSSH 10.6 shows the new-key prompt once.
 
@@ -3189,10 +3192,10 @@ key: the stored key, or the prompt for a new host key.
 \b kageant's destination rules (\q{All servers of a host CA}) refuse a DSA
 host certificate.
 
-The setting does not change the host key order. DSA is below the warning
-line of \k{config-ssh-hostkey-order}: a DSA host key, certified or not,
-needs a confirmation. \c{-batch} refuses it. Move \q{DSA} above the line
-in the sessions that need it.
+The setting does not change the host key order. DSA is below the \q{warn below
+here} entry of \k{config-ssh-hostkey-order}: a DSA host key, certified or not,
+needs a confirmation. \c{-batch} refuses it. Move \q{DSA} above the line in the
+sessions that need it.
 
 Enable the setting only for a CA of a legacy setup whose servers still
 present DSA certificates. Disable it once those servers have other host
@@ -3209,8 +3212,13 @@ host for the keys it presents today:
 one connection per key type, ended before any login, so no
 credentials are sent. The box lists every type with its size,
 fingerprint and status: \q{stored} (the same key is in the store),
-\q{new} (nothing is stored for that type), \q{MISMATCH} in red (a
-different key is stored), \q{not offered} or \q{unreachable}.
+\q{stored, pinned} (stored, an entry of \q{Host keys or fingerprints
+to accept} matches it), \q{pinned, not stored} (such an entry matches
+it, nothing is stored for that type), \q{new} (nothing is stored for
+that type), \q{MISMATCH} in red (a different key is stored), \q{not
+offered} or \q{unreachable}. \q{, weak} after the status: \e{weak} is a
+key type with every signature below the \q{warn below here} entry of the
+session's host key list (\k{config-ssh-hostkey-order}).
 
 \b \q{Accept} stores the selected new key. On a MISMATCH it brings up
 one more prompt that shows both fingerprints, because a changed host
@@ -3262,7 +3270,7 @@ kitty.exe also shows a notice for each stored key. With
 confirmation first. Without an answer nothing changes. With
 \c{updatehostkeys=askremove} new keys are stored. A removal needs
 confirmation first. A key of a type the update does not take (DSA, a
-type below the warning line of the session) is neither stored nor
+type below the \q{warn below here} entry of the session) is neither stored nor
 removed.
 
 The update runs only when the connection's key matched the store or was
@@ -3309,7 +3317,7 @@ KiTTY++ supports the following algorithms:
 256 or 128-bit GCM (\q{AES-GCM}) (SSH-2 only)
 
 \b AES-CBC: 256, 192 or 128-bit CBC (SSH-2 only). A list entry of its
-own below the warning line, see \k{config-ssh-split-entries}
+own below the \q{warn below here} entry, see \k{config-ssh-split-entries}
 
 \b \i{Arcfour} (RC4): 256 or 128-bit stream cipher (SSH-2 only)
 
@@ -3331,8 +3339,8 @@ This warns that the first available encryption is not very secure.
 Usually the \q{warn below here} line sits between the encryptions
 considered secure and the ones considered substandard. By default,
 KiTTY++ supplies a preference order that balances security and
-speed. The default list puts AES-CBC and Triple-DES below the warning
-line.
+speed. The default list puts AES-CBC and Triple-DES below the \q{warn below
+here} entry.
 
 In SSH-2, the encryption algorithm is negotiated independently for
 each direction of the connection. KiTTY++ does not support separate
@@ -3350,7 +3358,7 @@ recommended ciphers.
 \q{Integrity check (MAC) selection policy:}, under the cipher list, works
 the same way for the \i{MAC} (message authentication code) algorithms: HMAC-SHA2-256,
 HMAC-SHA2-512, HMAC-SHA1, HMAC-SHA1-96 and HMAC-MD5. The default puts
-HMAC-SHA1-96 and HMAC-MD5 below the warning line. Each entry also
+HMAC-SHA1-96 and HMAC-MD5 below the \q{warn below here} entry. Each entry also
 offers its \c{-etm@openssh.com} (encrypt-then-MAC) form. KiTTY++ offers
 those forms first, as OpenSSH does. A MAC is used only with AES-CTR,
 AES-CBC and the other ciphers without their own authentication.

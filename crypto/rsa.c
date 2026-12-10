@@ -1180,7 +1180,8 @@ static const ssh_kex ssh_rsa_kex_sha256 = {
 };
 
 /* KiTTY: rsa1024-sha1 is a list entry of its own (KEX_RSA1024_SHA1), so it
- * can sit below the warning line while rsa2048-sha256 stays above it */
+ * can sit below the "warn below here" entry while rsa2048-sha256 stays
+ * above it */
 static const ssh_kex *const rsa_kex_list[] = {
     &ssh_rsa_kex_sha256,
 };

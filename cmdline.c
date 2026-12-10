@@ -820,8 +820,8 @@ int cmdline_process_param(CmdlineArg *arg, CmdlineArg *nextarg,
         conf_set_bool(conf, CONF_ssh_accept_new_hostkeys, true);
     }
     if (!strcmp(p, "-migrate-hostkey")) {
-        /* KiTTY: host key migration from stored keys below the warning
-         * line, no question (kitty/kitty_hkverify.h). klink, kscp and
+        /* KiTTY: host key migration from stored keys below the "warn below
+         * here" entry, no question (kitty/kitty_hkverify.h). klink, kscp and
          * ksftp only: kitty.exe has the "Migrate host key" message box */
         RETURN(1);
         UNAVAILABLE_IN(TOOLTYPE_NONNETWORK | TOOLTYPE_GUI);

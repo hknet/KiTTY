@@ -647,41 +647,40 @@ char default_init_file_content[] =
 ;agentwmcopydata=yes\n\
 \n\
 ; weakcrypto: what happens when a connection would use an algorithm below\n\
-;    the warning line of the session's Kex, Host keys or Cipher list, or\n\
-;    is open to the Terrapin attack. prompt (the default): a confirmation.\n\
-;    refuse: the terminal, klink, kscp and ksftp do not offer the entries\n\
-;    below the line (Kex, Host keys, Cipher, MAC). No common entry above\n\
-;    the line, or the Terrapin attack: the connection ends. Application ->\n\
-;    Security -> Algorithms. Also a Group Policy.\n\
+;    the \"warn below here\" entry of the session's Kex, Host keys or Cipher\n\
+;    list, or is open to the Terrapin attack. prompt (the default): a\n\
+;    confirmation. refuse: the terminal, klink, kscp and ksftp do not offer the\n\
+;    entries below the line (Kex, Host keys, Cipher, MAC). No common entry\n\
+;    above the line, or the Terrapin attack: the connection ends. Application\n\
+;    -> Security -> Algorithms. Also a Group Policy.\n\
 ;weakcrypto=prompt\n\
 \n\
 ; hostkeymigration: host key migration from weak stored keys. A server\n\
-;    known only by stored host keys below the warning line: kitty.exe shows\n\
-;    the message box \"Migrate host key\", klink, kscp and ksftp the option\n\
-;    -migrate-hostkey. The migration checks the server against every stored\n\
-;    key, stores the server's new keys (every type above the line) after\n\
-;    the login and removes the stored keys below the line. Pinned host\n\
-;    keys of a saved session, all below the line: the same against the\n\
-;    pins, the saved session written (\"Migrate pinned host key\"). yes (the\n\
-;    default) or no: no message box, no notice, -migrate-hostkey ends the\n\
-;    connection. Application -> Security -> Host Keys -> Settings. Also a\n\
-;    Group Policy.\n\
+;    known only by stored host keys below the \"warn below here\" entry:\n\
+;    kitty.exe shows the message box \"Migrate host key\", klink, kscp and ksftp\n\
+;    the option -migrate-hostkey. The migration checks the server against every\n\
+;    stored key, stores the server's new keys (every type above the line) after\n\
+;    the login and removes the stored keys below the line. Pinned host keys of\n\
+;    a saved session, all below the line: the same against the pins, the saved\n\
+;    session written (\"Migrate pinned host key\"). yes (the default) or no: no\n\
+;    message box, no notice, -migrate-hostkey ends the connection. Application\n\
+;    -> Security -> Host Keys -> Settings. Also a Group Policy.\n\
 ;hostkeymigration=yes\n\
 \n\
 ; cryptobaseline: the algorithm baseline. yes: in every session an algorithm\n\
-;    below the warning line of the baseline's list is below the session's\n\
-;    warning line, in saved sessions too. The order above the line stays the\n\
-;    session's. Saved session files are not changed. no (the default): the\n\
-;    session's own lists only. Application -> Security -> Algorithms.\n\
-;    Also a Group Policy.\n\
+;    below the \"warn below here\" entry of the baseline's list is below the\n\
+;    session's \"warn below here\" entry, in saved sessions too. The order above\n\
+;    the line stays the session's. Saved session files are not changed. no (the\n\
+;    default): the session's own lists only. Application -> Security ->\n\
+;    Algorithms. Also a Group Policy.\n\
 ;cryptobaseline=no\n\
 \n\
 ; baselinecipher, baselinemac, baselinekex, baselinehostkey: the baseline's\n\
 ;    lists (Cipher, MAC, Key exchange, Host key) in the format of the session\n\
-;    values Cipher, MAC, KEX and HostKey. WARN is the warning line. An\n\
-;    algorithm left out is added as in a session's list. Unset: KiTTY++'s\n\
-;    default lists, as below. Application -> Security -> Algorithms,\n\
-;    button \"Reset to KiTTY++ defaults\". Also a Group Policy.\n\
+;    values Cipher, MAC, KEX and HostKey. WARN is the \"warn below here\" entry.\n\
+;    An algorithm left out is added as in a session's list. Unset: KiTTY++'s\n\
+;    default lists, as below. Application -> Security -> Algorithms, button\n\
+;    \"Reset to KiTTY++ defaults\". Also a Group Policy.\n\
 ;baselinecipher=aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour\n\
 ;baselinemac=hmac-sha2-256,hmac-sha2-512,hmac-sha1,WARN,hmac-sha1-96,hmac-md5\n\
 ;baselinekex=mlkem1024-nist,mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-gex-legacy-sha1,dh-group14-legacy-sha1,rsa1024-sha1,dh-group1-sha1\n\

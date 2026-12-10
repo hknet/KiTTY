@@ -120,15 +120,15 @@ static const ssh_keyalg *kitty_hkmig_prompt_newtype(
 static void kitty_mig_next(struct ssh2_transport_state *s);
 static bool kitty_mig_holds(struct ssh2_transport_state *s);
 /* KiTTY: weakcrypto=refuse - the stored host keys of the types the last
- * first KEXINIT left out (below the warning line): their fingerprints,
- * comma-separated, NULL = none. Read by the new-host-key prompt
+ * first KEXINIT left out (below the "warn below here" entry): their
+ * fingerprints, comma-separated, NULL = none. Read by the new-host-key prompt
  * (ssh/common.c). */
 char *kitty_refuse_stored_types = NULL;
 /* KiTTY: kitty/kitty_hkverify.h */
 const struct kitty_hkverify_ui *kitty_hkverify_ui = NULL;
 /* KiTTY: the reason a connection ends under [KiTTY] weakcrypto=refuse */
 #define KITTY_WEAKCRYPTO_REFUSED \
-    "Algorithm below the warning line refused (weakcrypto=refuse)"
+    "Algorithm below the \"warn below here\" entry refused (weakcrypto=refuse)"
 
 static const char *const kexlist_descr[NKEXLIST] = {
     "key exchange algorithm",
@@ -1027,7 +1027,7 @@ static void ssh2_write_kexinit_lists(
 
     /*
      * Be prepared to work around the buggy MAC problem. A server with the
-     * HMAC key bug keeps upstream's fixed list (no warning line).
+     * HMAC key bug keeps upstream's fixed list (no "warn below here" entry).
      */
     if (remote_bugs & BUG_SSH2_HMAC) {
         maclist = buggymacs;
@@ -1061,10 +1061,11 @@ static void ssh2_write_kexinit_lists(
         }
     } else {
         /*
-         * KiTTY: the session's MAC list (CONF_ssh_maclist) with its warning
-         * line. Offer order, as OpenSSH has it: the encrypt-then-MAC forms
-         * of the entries above the line, then their plain forms, then the
-         * same two groups of the entries below the line, marked to warn.
+         * KiTTY: the session's MAC list (CONF_ssh_maclist) with its "warn
+         * below here" entry. Offer order, as OpenSSH has it: the
+         * encrypt-then-MAC forms of the entries above the line, then their
+         * plain forms, then the same two groups of the entries below the line,
+         * marked to warn.
          */
         const ssh2_macalg *prefmacs[MAC_MAX];
         int nprefmacs = 0, nabove = -1;
@@ -1136,10 +1137,10 @@ static void ssh2_write_kexinit_lists(
     }
 
     /*
-     * KiTTY: [KiTTY] weakcrypto=refuse - entries below the warning line are
-     * not offered (kex, host key, cipher, MAC). The negotiation then picks
-     * a common entry above the line or ends with "Couldn't agree". A stored
-     * host key of a type left out: kitty_refuse_stored_types, for the
+     * KiTTY: [KiTTY] weakcrypto=refuse - entries below the "warn below here"
+     * entry are not offered (kex, host key, cipher, MAC). The negotiation then
+     * picks a common entry above the line or ends with "Couldn't agree". A
+     * stored host key of a type left out: kitty_refuse_stored_types, for the
      * new-host-key prompt (ssh/common.c). klink -scan: not filtered, it
      * fetches a key and does not log in.
      */
@@ -1213,7 +1214,13 @@ static void ssh2_write_kexinit_lists(
                         NULL;
                     if (stored->len)
                         put_datapl(stored, PTRLEN_LITERAL(", "));
-                    put_dataz(stored, fp ? fp : ka->ssh_id);
+                    if (fp) {
+                        char *named = kitty_hostkey_fp_named(fp);
+                        put_dataz(stored, named);
+                        sfree(named);
+                    } else
+                        put_dataz(stored,
+                                  kitty_hostkey_type_name(ka->cache_id));
                     sfree(fp);
                 }
             }
@@ -1227,10 +1234,10 @@ static void ssh2_write_kexinit_lists(
     /*
      * KiTTY: the migration connection's first key exchange
      * (kitty/kitty_hkverify.h): as host key types only the stored types
-     * below the warning line, in the session's host key order, every
-     * algorithm of each (rsa: three names), no warning for them. The key
-     * exchange, cipher and MAC lists stay as above. A session with pins
-     * (the pin migration): the pinned types below the line instead.
+     * below the "warn below here" entry, in the session's host key order,
+     * every algorithm of each (rsa: three names), no warning for them. The key
+     * exchange, cipher and MAC lists stay as above. A session with pins (the
+     * pin migration): the pinned types below the line instead.
      */
     if (kitty_hk_only) {
         struct kexinit_algorithm_list *l = &kexlists[KEXLIST_HOSTKEY];
@@ -1848,7 +1855,7 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
         s->kitty_refuse_dropped,
         !s->got_session_id && s->kitty_verify_state == KHKV_ST_FIRST);
     if (s->kitty_refuse_dropped->len && !s->got_session_id)
-        ppl_logevent("Not offered, below the warning line "
+        ppl_logevent("Not offered, below \"warn below here\" "
                      "(weakcrypto=refuse): %s", s->kitty_refuse_dropped->s);
     if (!s->got_session_id && kitty_refuse_stored_types)
         ppl_logevent(KT_WEAKCRYPTO_STORED_NOT_OFFERED,
@@ -1954,7 +1961,7 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
             } else if (skr.error == SKR_NO_AGREEMENT &&
                        s->kitty_refuse_dropped->len) {
                 char *line = dupprintf(
-                    "Refused: no common %s above the warning line "
+                    "Refused: no common %s above \"warn below here\" "
                     "(weakcrypto=refuse). Not offered: %s", skr.kind,
                     s->kitty_refuse_dropped->s);
                 ppl_logevent("%s", line);
@@ -2150,10 +2157,10 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
     }
 
     /*
-     * KiTTY: a MAC below the MAC list's warning line, in a direction whose
-     * cipher uses it (AES-GCM and ChaCha20-Poly1305 bring their own MAC and
-     * ignore the negotiated one). The same confirmation as for a cipher,
-     * once per MAC and connection.
+     * KiTTY: a MAC below the MAC list's "warn below here" entry, in a
+     * direction whose cipher uses it (AES-GCM and ChaCha20-Poly1305 bring
+     * their own MAC and ignore the negotiated one). The same confirmation as
+     * for a cipher, once per MAC and connection.
      */
     if (s->cstrans->mac_warn && s->cstrans->mac &&
         !s->cstrans->cipher->required_mac) {
@@ -3149,9 +3156,9 @@ static void ssh2_transport_reconfigure(PacketProtocolLayer *ppl, Conf *conf)
 /*
  * KiTTY: Change Settings under [KiTTY] weakcrypto=refuse. A changed Kex,
  * Cipher or MAC list starts a key exchange at once (above). When the new
- * lists leave no common algorithm above the warning line with the server's
- * last KEXINIT, that key exchange ends the session. Returns the kind of
- * list with no common entry ("key exchange algorithm", ...), dupstr'd, or
+ * lists leave no common algorithm above the "warn below here" entry with the
+ * server's last KEXINIT, that key exchange ends the session. Returns the kind
+ * of list with no common entry ("key exchange algorithm", ...), dupstr'd, or
  * NULL: no conflict, no list changed, refuse off, no key exchange yet.
  */
 char *ssh2_transport_kitty_refuse_conflict(PacketProtocolLayer *ppl,
@@ -3260,8 +3267,8 @@ static SeatPromptResult ssh2_transport_confirm_weak_crypto_primitive(
 
 /*
  * KiTTY: 0.85.1.24 split the SHA-1 and CBC algorithms out of five list
- * entries and put the new entries below the warning line, in saved sessions
- * too. A server that offers only such an algorithm connected silently
+ * entries and put the new entries below the "warn below here" entry, in saved
+ * sessions too. A server that offers only such an algorithm connected silently
  * before and prompts now. One line shows the entry that moves it back above
  * the line: in the Event Log (notable, kitty_evclass.c) and, in klink, kscp
  * and ksftp, on standard error before the prompt or the -batch refusal.
@@ -3282,9 +3289,9 @@ static void kitty_weak_line_to_stderr(const char *line)
 
 /*
  * KiTTY: [KiTTY] weakcrypto=refuse (also a Group Policy). Where KiTTY++
- * would prompt for an algorithm below the warning line, or for the Terrapin
- * vulnerability, the connection ends instead. One line gives the reason: in the
- * Event Log and, in klink, kscp and ksftp, on standard error.
+ * would prompt for an algorithm below the "warn below here" entry, or for the
+ * Terrapin vulnerability, the connection ends instead. One line gives the
+ * reason: in the Event Log and, in klink, kscp and ksftp, on standard error.
  */
 bool (*ssh_weakcrypto_refuse_hook)(void) = NULL;
 
@@ -3420,7 +3427,8 @@ static void kitty_pinhint_fn(void *vctx, const ssh_keyalg *a)
 {
     struct kitty_pinhint_ctx *c = (struct kitty_pinhint_ctx *)vctx;
     PacketProtocolLayer *ppl = &c->s->ppl; /* for ppl_logevent */
-    char *line = dupprintf(KT_HKMIG_PIN_HINT, a->ssh_id);
+    char *line = dupprintf(KT_HKMIG_PIN_HINT,
+                           kitty_hostkey_type_name(a->cache_id));
     ppl_logevent("%s", line);
     if (c->more)
         put_fmt(c->more, "\n%s", line);
@@ -3469,11 +3477,13 @@ static char *kitty_pin_list(Conf *conf, const char *host, int port)
         if (!a || !kitty_hktype_weak(conf, a->cache_id))
             continue;
         if (kitty_pin_is_fingerprint(pin)) {
-            fp = dupprintf("%s %s", a->ssh_id, pin);
+            fp = dupprintf("%s %s", kitty_hostkey_type_name(a->cache_id), pin);
         } else {
             strbuf *blob = base64_decode_sb(ptrlen_from_asciz(pin));
-            fp = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob),
-                                       SSH_FPTYPE_DEFAULT);
+            char *raw = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob),
+                                              SSH_FPTYPE_DEFAULT);
+            fp = kitty_hostkey_fp_named(raw);
+            sfree(raw);
             strbuf_free(blob);
         }
         if (out->len)
@@ -3595,7 +3605,7 @@ static void kitty_pin_write(struct ssh2_transport_state *s)
             sgrowarray(drop, dropsize, ndrop);
             sgrowarray(droptype, typesize, ndrop);
             drop[ndrop] = dupstr(pin);
-            droptype[ndrop++] = a->ssh_id;
+            droptype[ndrop++] = kitty_hostkey_type_name(a->cache_id);
         }
         for (size_t i = 0; i < ndrop; i++)
             conf_del_str_str(saved, CONF_ssh_manual_hostkeys, drop[i]);
@@ -3631,10 +3641,10 @@ static void kitty_pin_write(struct ssh2_transport_state *s)
 
 /*
  * KiTTY: weakcrypto=refuse, the first KEXINIT built. A list with no entry
- * above the warning line (kex, host key, cipher, MAC), or a session whose
- * manual host keys are all of types below the line: the connection ends
- * before the KEXINIT is sent. An empty list is not sent (OpenSSH has no
- * empty list either). A pin is never overridden. true: ended.
+ * above the "warn below here" entry (kex, host key, cipher, MAC), or a session
+ * whose manual host keys are all of types below the line: the connection ends
+ * before the KEXINIT is sent. An empty list is not sent (OpenSSH has no empty
+ * list either). A pin is never overridden. true: ended.
  */
 static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
 {
@@ -3682,7 +3692,7 @@ static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
             if (in)
                 offered = true;
             else if (!dropped)
-                dropped = a->ssh_id;
+                dropped = kitty_hostkey_type_name(a->cache_id);
         }
         if (!offered && dropped) {
             line = dupprintf(KT_WEAKCRYPTO_PINNED_BELOW, dropped);
@@ -3727,9 +3737,9 @@ static bool kitty_refuse_offer_check(struct ssh2_transport_state *s)
 
 /*
  * KiTTY: host key migration (kitty/kitty_hkverify.h). A stored key type is
- * weak when no algorithm of it is above the warning line of the session's
- * host key list: one stored RSA key serves rsa (above the line by default)
- * and rsa-sha1 (below it), so it is not weak by default.
+ * weak when no algorithm of it is above the "warn below here" entry of the
+ * session's host key list: one stored RSA key serves rsa (above the line by
+ * default) and rsa-sha1 (below it), so it is not weak by default.
  */
 bool kitty_hktype_weak(Conf *conf, const char *cache_id)
 {
@@ -3773,7 +3783,7 @@ static void kitty_typenames_fn(void *vctx, const ssh_keyalg *a)
     strbuf *out = (strbuf *)vctx;
     if (out->len)
         put_datapl(out, PTRLEN_LITERAL(", "));
-    put_dataz(out, a->ssh_id);
+    put_dataz(out, kitty_hostkey_type_name(a->cache_id));
 }
 
 struct kitty_allweak_ctx { Conf *conf; int weak, strong; };
@@ -3806,7 +3816,12 @@ static void kitty_weaklist_fn(void *vctx, const ssh_keyalg *a)
             kst->fingerprint(c->host, c->port, a->cache_id, i) : NULL;
         if (c->out->len)
             put_byte(c->out, '\n');
-        put_dataz(c->out, fp ? fp : a->ssh_id);
+        if (fp) {
+            char *named = kitty_hostkey_fp_named(fp);
+            put_dataz(c->out, named);
+            sfree(named);
+        } else
+            put_dataz(c->out, kitty_hostkey_type_name(a->cache_id));
         sfree(fp);
     }
 }
@@ -3824,8 +3839,8 @@ char *kitty_hkmig_stored_list(const char *host, int port)
  * KiTTY: first key exchange, the server's host key list read
  * (kitty/kitty_hkverify.h). weakcrypto=refuse: the candidate for the
  * "Migrate host key" question is a type the server lists, of a key stored
- * for this host, whose type the offer left out (below the warning line).
- * The first in the session's host key order. None for a session with
+ * for this host, whose type the offer left out (below the "warn below here"
+ * entry). The first in the session's host key order. None for a session with
  * manual host keys (the pin decides) or with hostkeymigration=no.
  */
 static void kitty_verify_candidate(struct ssh2_transport_state *s,
@@ -3878,23 +3893,26 @@ SeatPromptResult ssh2_transport_kitty_hkmig_ask(
     struct ssh2_transport_state *s, const char *newtype, const char *newfp)
 {
     struct kitty_hkverify_question q;
-    char *stored;
+    char *stored, *named = NULL;
     void *handle = NULL;
     int ans;
 
     if (!kitty_hkverify_ui || !kitty_hkverify_ui->ask)
         return SPR_USER_ABORT;
     stored = kitty_hkmig_stored_list(s->savedhost, s->savedport);
+    if (newfp)
+        named = kitty_hostkey_fp_named(newfp);
     memset(&q, 0, sizeof(q));
     q.host = s->savedhost;
     q.port = s->savedport;
-    q.newtype = newtype;
-    q.newfp = newfp;
+    q.newtype = kitty_hostkey_type_name(newtype);
+    q.newfp = named;
     q.stored = stored;
     ans = kitty_hkverify_ui->ask(s->ppl.seat, &q,
                                  ssh2_transport_kitty_verify_answer, s,
                                  &handle);
     sfree(stored);
+    sfree(named);
     if (ans == KHKV_ANS_PENDING) {
         s->kitty_verify_handle = handle;
         return SPR_INCOMPLETE;
@@ -3904,11 +3922,11 @@ SeatPromptResult ssh2_transport_kitty_hkmig_ask(
 
 /*
  * weakcrypto=prompt, kitty.exe (kitty/kitty_hkverify.h): the first key
- * exchange chose a stored host key type below the warning line, the server
- * lists types above it that are not stored (uncert_hostkeys). The type the
- * migration would store: the first of them in the session's host key
- * order. NULL: no migration case (manual host keys, hostkeymigration=no,
- * a stored key of a type above the line, no UI that restarts).
+ * exchange chose a stored host key type below the "warn below here" entry, the
+ * server lists types above it that are not stored (uncert_hostkeys). The type
+ * the migration would store: the first of them in the session's host key
+ * order. NULL: no migration case (manual host keys, hostkeymigration=no, a
+ * stored key of a type above the line, no UI that restarts).
  */
 static const ssh_keyalg *kitty_hkmig_prompt_newtype(
     struct ssh2_transport_state *s)
@@ -4094,12 +4112,12 @@ static void kitty_migcheck_fn(void *vctx, const ssh_keyalg *a)
 
 /*
  * A migration connection, the server's KEXINIT read: the types the rekeys
- * after the login store. Every key type above the warning line of the
- * session's host key list, not a certificate, listed by the server, not
+ * after the login store. Every key type above the "warn below here" entry of
+ * the session's host key list, not a certificate, listed by the server, not
  * stored: one algorithm each (the first of the key type in the session's
- * order: the RSA algorithms share one key), in the session's order. None,
- * or a server that cannot rekey: the connection ends before the user
- * authentication (false). Also the further stored types to check.
+ * order: the RSA algorithms share one key), in the session's order. None, or a
+ * server that cannot rekey: the connection ends before the user authentication
+ * (false). Also the further stored types to check.
  */
 static bool kitty_verify_target(struct ssh2_transport_state *s,
                                 const int *server_hk, int n_server_hk)
@@ -4226,21 +4244,13 @@ static void kitty_migrm_fn(void *vctx, const ssh_keyalg *a)
         return;
     n = kst->count(s->savedhost, s->savedport, a->cache_id);
     for (int i = n; i >= 1; i--) {
-        /* the key type as the store shows it (ssh-rsa, not rsa-sha2-512):
-         * the first word of the stored key's fingerprint */
-        char *fp = kst->fingerprint ?
-            kst->fingerprint(s->savedhost, s->savedport, a->cache_id, i) :
-            NULL;
-        if (fp)
-            fp[strcspn(fp, " ")] = '\0';
         if (kst->remove(s->savedhost, s->savedport, a->cache_id, i)) {
             char *line = dupprintf(KT_HKMIG_REMOVED,
-                                   fp && *fp ? fp : a->ssh_id);
+                                   kitty_hostkey_type_name(a->cache_id));
             ppl_logevent("%s", line);
             kitty_weak_line_to_stderr(line);
             sfree(line);
         }
-        sfree(fp);
     }
 }
 
@@ -4262,9 +4272,11 @@ void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
     if (s->kitty_mig_pinned) {
         /* the pin migration: the key kept for the session, nothing
          * stored. The last rekey done: the saved session written. */
-        line = dupprintf(KT_HKMIG_PIN_OK, s->kitty_verify_newalg->ssh_id,
-                         s->kitty_verify_alg ?
-                         s->kitty_verify_alg->ssh_id : "?");
+        line = dupprintf(KT_HKMIG_PIN_OK,
+                         kitty_hostkey_type_name(
+                             s->kitty_verify_newalg->cache_id),
+                         s->kitty_verify_alg ? kitty_hostkey_type_name(
+                             s->kitty_verify_alg->cache_id) : "?");
         ppl_logevent("%s", line);
         kitty_weak_line_to_stderr(line);
         sfree(line);
@@ -4279,8 +4291,9 @@ void ssh2_transport_kitty_verify_stored(struct ssh2_transport_state *s,
     if (!stored)
         return;
     line = dupprintf(KT_HKMIG_OK,
-                     s->kitty_verify_newalg->ssh_id,
-                     s->kitty_verify_alg ? s->kitty_verify_alg->ssh_id : "?");
+                     kitty_hostkey_type_name(s->kitty_verify_newalg->cache_id),
+                     s->kitty_verify_alg ? kitty_hostkey_type_name(
+                         s->kitty_verify_alg->cache_id) : "?");
     ppl_logevent("%s", line);
     kitty_weak_line_to_stderr(line);
     sfree(line);
@@ -4308,7 +4321,7 @@ static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
         return false;
     char *line = (wcr == WCR_BELOW_THRESHOLD) ?
         dupprintf("Refused: the first %s supported by the server is %s, "
-                  "below the warning line (weakcrypto=refuse)",
+                  "below the \"warn below here\" entry (weakcrypto=refuse)",
                   type, name ? name : "?") :
         dupprintf("Refused: the %s %s is open to the Terrapin attack "
                   "(weakcrypto=refuse)", type, name ? name : "?");
@@ -4344,8 +4357,8 @@ static void kitty_weak_split_hint(struct ssh2_transport_state *s,
         if (strcmp(name, splits[i].wire))
             continue;
         char *line = dupprintf(
-            "'%s' is below the warning line since KiTTY++ 0.85.1.24: "
-            "entry \"%s\" on the %s panel",
+            "'%s' is below the \"warn below here\" entry since "
+            "KiTTY++ 0.85.1.24: entry \"%s\" on the %s panel",
             name, splits[i].entry, splits[i].panel);
         ppl_logevent("%s", line);
         kitty_weak_line_to_stderr(line);
@@ -4419,8 +4432,8 @@ static const char *terrapin_vulnerable(
  * anyway.
  *
  * (KiTTY: the MAC list offers the ETM forms first, as OpenSSH does. A CBC
- * cipher sits below the cipher list's warning line, so the CBC case needs
- * a CBC cipher accepted at its own confirmation first. Demoting ChaCha20
+ * cipher sits below the cipher list's "warn below here" entry, so the CBC case
+ * needs a CBC cipher accepted at its own confirmation first. Demoting ChaCha20
  * stays the one change tried here.)
  */
 static bool try_to_avoid_terrapin(const struct ssh2_transport_state *s)

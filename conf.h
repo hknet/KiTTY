@@ -485,7 +485,7 @@ CONF_OPTION(ssh_accept_new_hostkeys,
     SAVE_KEYWORD("AcceptNewHostKeys"),
 )
 /* KiTTY: -migrate-hostkey (klink, kscp, ksftp) - host key migration from
- * stored keys below the warning line, without a question
+ * stored keys below the "warn below here" entry, without a question
  * (kitty/kitty_hkverify.h). kitty.exe sets it in memory for one restart.
  * NOT_SAVED: a run's own setting. */
 CONF_OPTION(ssh_migrate_hostkey,

@@ -115,12 +115,12 @@ For an algorithm that an entry of its own put below the line in
 standard error) also shows which entry to move. For example:
 
 ```
-'ssh-rsa' is below the warning line since KiTTY++ 0.85.1.24: entry "RSA (SHA-1, ssh-rsa)" on the Host keys panel
+'ssh-rsa' is below the "warn below here" entry since KiTTY++ 0.85.1.24: entry "RSA (SHA-1, ssh-rsa)" on the Host keys panel
 ```
 
 **Does not:** the line does not switch anything off. An algorithm below the
 line is still offered and still used when the server supports nothing
-better, after the confirmation. **Algorithms below the warning line:**
+better, after the confirmation. **Algorithms below "warn below here":**
 **Refuse** (Application > Security > Algorithms, `[KiTTY]
 weakcrypto=refuse`, also a Group Policy): entries below the line are not
 offered. No common entry above the line: the connection ends. A list with no
@@ -140,11 +140,11 @@ ever: Refuse plus the migration off, both enforced by Group Policy.
 **Algorithm baseline** (Application > Security > Algorithms, `[KiTTY]
 cryptobaseline=yes` with the lists `baselinecipher`, `baselinemac`,
 `baselinekex` and `baselinehostkey`, also Group Policies): in every session
-an algorithm below the baseline's warning line is below the session's
-warning line, in saved sessions too. The order above the line stays the
-session's. Saved session files are not changed. No weak algorithm ever:
-Refuse, the baseline on and the migration off, all enforced by Group Policy.
-The GSSAPI key exchange methods are outside every list (below).
+an algorithm below the baseline's "warn below here" entry is below the
+session's "warn below here" entry, in saved sessions too. The order above the
+line stays the session's. Saved session files are not changed. No weak
+algorithm ever: Refuse, the baseline on and the migration off, all enforced by
+Group Policy. The GSSAPI key exchange methods are outside every list (below).
 
 ### Why these algorithms are below the line
 
@@ -177,9 +177,8 @@ as weak. The line follows the documents above, not the BSI lists.
 
 ### Why this order above the line
 
-Checked on 2026-12-06. Above the warning line the order decides what a
-server that supports several algorithms gets: in SSH the client's order
-wins.
+Checked on 2026-12-06. Above the "warn below here" entry the order decides what
+a server that supports several algorithms gets: in SSH the client's order wins.
 
 - **Key exchange.** ML-KEM-1024 with P-384 first: the NSA's CNSA 2.0
   approves only ML-KEM-1024. OpenSSH 10.6p2 has no ML-KEM-1024. An OpenSSH
@@ -268,10 +267,10 @@ warning.
 **Attempt GSSAPI key exchange** (session key `AuthGSSAPIKEX`, on by
 default) takes effect only when the user holds Kerberos V5 credentials.
 Then the GSSAPI methods (`gss-...` names, among them a group 1 SHA-1 form)
-are put before the whole list, outside the warning line. The Kerberos
-exchange then verifies the server instead of the host key: no host key
-prompt appears. Its order is fixed. See the manual, Kex panel, "GSSAPI-based
-key exchange".
+are put before the whole list. The "warn below here" entry does not apply to
+them. The Kerberos exchange verifies the server instead of the host key: no
+host key prompt appears. Its order is fixed. See the manual, Kex panel,
+"GSSAPI-based key exchange".
 
 **Warn if Key Exchange is not post-quantum secure** (session key
 `SshWarnPreQuantum`, on by default): after the first key exchange with a
@@ -423,7 +422,8 @@ no longer offers. This lets a server rotate its key without a changed-key
 warning. **Does not:** it runs only when the connection was verified by the
 store (not for Connect Once, a manual host key, a certificate or
 `readonly=yes`). The Event Log then shows the reason. A DSA key and a key
-of a type below the warning line are neither stored nor removed this way. The manual, Host Keys panel, "Host key update".
+of a type below the "warn below here" entry are neither stored nor removed
+this way. The manual, Host Keys panel, "Host key update".
 
 **Read-only store** (`[KiTTY] readonly=yes`, also a Group Policy). No
 program writes to the settings store: a new host key is accepted for one
@@ -783,9 +783,9 @@ For the whole installation:
 Group Policy cannot set per-session settings: the algorithm lists, the
 post-quantum warning and the Auth settings stay in each session
 ([GROUP-POLICY.md](GROUP-POLICY.md), "How policies apply"). The policy
-`weakcrypto` = `refuse` (below) still makes the warning line binding: an
-algorithm below it can no longer be accepted. An administrator provisions
-the lists themselves:
+`weakcrypto` = `refuse` (below) still makes the "warn below here" entry
+binding: an algorithm below it can no longer be accepted. An administrator
+provisions the lists themselves:
 
 - Default Settings with the lists above, before users create sessions.
 - `[KiTTY] inheritdefaultsettings=yes`: a session that leaves a setting out
@@ -803,9 +803,9 @@ Group Policy enforces the global settings
 | `restrictacl` = `yes` | process ACL |
 | `readonly` = `yes` | read-only settings store, no host key stored |
 | `agentwmcopydata` = `no` | agent pipes only |
-| `weakcrypto` = `refuse` | entries below the warning line are not offered. No common entry above the line, or open to the Terrapin attack: the connection ends instead of the confirmation |
-| `hostkeymigration` = `no` | no host key migration from stored keys below the warning line: no "Migrate host key" message box, `-migrate-hostkey` ends the connection |
-| `cryptobaseline` = `yes`, `baselinecipher`, `baselinemac`, `baselinekex`, `baselinehostkey` | the algorithm baseline: an algorithm below its warning line is below the warning line in every session |
+| `weakcrypto` = `refuse` | entries below the "warn below here" entry are not offered. No common entry above the line, or open to the Terrapin attack: the connection ends instead of the confirmation |
+| `hostkeymigration` = `no` | no host key migration from stored keys below the "warn below here" entry: no "Migrate host key" message box, `-migrate-hostkey` ends the connection |
+| `cryptobaseline` = `yes`, `baselinecipher`, `baselinemac`, `baselinekex`, `baselinehostkey` | the algorithm baseline: an algorithm below its "warn below here" entry is below the "warn below here" entry in every session |
 | `agentpipewait` | busy pipe wait |
 | `pipeclients` = `trusted`, subkey `TrustedAgents` | kageant serves known programs only |
 | `ConfirmKeyUse`, `HelloConfirm`, `BlockForwardedChanges`, `AllowWmCopyData` | kageant |
@@ -880,7 +880,7 @@ marks work that is not in a release.
 | `ssh-mldsa87-p384` | not supported | host key, user key, certificate and CA since 0.85.1.24 | differs |
 | Ed448 certificates | not supported (OpenSSH has no Ed448) | `ssh-ed448-cert` (IETF draft draft-ietf-sshm-cert) and `ssh-ed448-cert-v01@openssh.com` (the AsyncSSH library's name) since 0.85.1.24 | differs |
 | Ciphers | ChaCha20, AES-GCM, AES-CTR only | AES-CBC an entry of its own below the line, 3DES below the line (new sessions) | matches |
-| MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a warning line, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
+| MACs | UMAC and `-etm` first, no MD5, no `-96` | a list with a "warn below here" entry, `-etm` first, MD5 and `-96` below the line, no UMAC | differs (UMAC) |
 | Certificates without names | valid for no host (since 10.3) | the same | matches |
 | `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
 | `session-bind@openssh.com`, destination rules | ssh-agent | kageant | matches |
@@ -904,7 +904,7 @@ it. The released 0.85.1.23 and older were not tested this way.
 
 | Server | Tested | What the test checks |
 |---|---|---|
-| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the warning line). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server. an `ssh-mldsa44-ed25519` user key logs in (also through kageant). a server with only an `ssh-mldsa44-ed25519` host key: klink connects, the fingerprint is `ssh-keygen -l`'s, the key is stored and found in the store again. a server with both an Ed25519 and an ML-DSA host key: a stored Ed25519 key stays in use. `ssh-mldsa44-ed25519-cert`: a host certificate accepted through a trusted CA under `-batch` (refused without the CA), a user certificate logs in with the CA as the only line in `authorized_keys`. certificates from `ssh-keygen -s` checked by KiTTY++, certificates from KiTTY++ read by `ssh-keygen -L` (a changed byte refused), CAs of another key type both ways. RFC 4716 public key files: `ssh-keygen -i` reads kittygen-cli's file, kittygen-cli reads `ssh-keygen -e`'s file |
+| OpenSSH 10.6p2 | since 0.85.1.24 | every key exchange OpenSSH offers, one at a time (each connects, or is refused below the "warn below here" entry). strict key exchange. more than 1000 rekeys during a 20 MB transfer with each of five ciphers. the post-quantum warning in kitty.exe and klink. a rekey that falls back to a classical key exchange. Apply of a changed Kex list in Change Settings. the MAC list: the `-etm` form first, `hmac-md5` alone stops klink `-batch`. agent forwarding under the RFC 9987 name `agent-req`, the forwarded agent reachable on the server. an `ssh-mldsa44-ed25519` user key logs in (also through kageant). a server with only an `ssh-mldsa44-ed25519` host key: klink connects, the fingerprint is `ssh-keygen -l`'s, the key is stored and found in the store again. a server with both an Ed25519 and an ML-DSA host key: a stored Ed25519 key stays in use. `ssh-mldsa44-ed25519-cert`: a host certificate accepted through a trusted CA under `-batch` (refused without the CA), a user certificate logs in with the CA as the only line in `authorized_keys`. certificates from `ssh-keygen -s` checked by KiTTY++, certificates from KiTTY++ read by `ssh-keygen -L` (a changed byte refused), CAs of another key type both ways. RFC 4716 public key files: `ssh-keygen -i` reads kittygen-cli's file, kittygen-cli reads `ssh-keygen -e`'s file |
 | OpenSSH 10.6p2, standard strict key exchange names only | since 0.85.1.24 | strict key exchange under `kex-strict-s` (draft-ietf-sshm-strict-kex) |
 | OpenSSH 10.6p2 without strict key exchange | since 0.85.1.24 | the Terrapin warning: klink with `-batch` stops, kitty.exe shows the confirmation. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
 | OpenSSH 10.5p1 (the ML-DSA names of 10.4 and 10.5) | since 0.85.1.24 | `ssh-mldsa44-ed25519-cert-v01@openssh.com`: a host certificate from an ML-DSA-44 CA accepted through a trusted CA under `-batch` (refused without the CA). an Ed25519 host certificate and an Ed25519 user certificate from a CA key `ssh-mldsa44-ed25519@openssh.com`. certificates from `ssh-keygen -s` checked by KiTTY++, certificates from KiTTY++ read by `ssh-keygen -L` (a changed byte refused), CAs of another key type both ways. 10.5p1 enables ML-DSA in none of its default lists: the test server enables it |
@@ -912,8 +912,8 @@ it. The released 0.85.1.23 and older were not tested this way.
 | OpenSSH 7.4p1 (CentOS 7 era) | since 0.85.1.24 | login with the defaults. a server limited to `diffie-hellman-group1-sha1` gets the weak-crypto confirmation. agent forwarding under the older name `auth-agent-req@openssh.com` |
 | OpenSSH 6.6p1 (Ubuntu 14.04 era) | since 0.85.1.24 | the same as 7.4p1 |
 | OpenSSH 5.3p1 (CentOS 6 era) | since 0.85.1.24 | `ssh-rsa` host key: the weak-crypto confirmation and the line naming "RSA (SHA-1, ssh-rsa)". a session with that entry above the line connects without a question. a server limited to `blowfish-cbc`. `weakcrypto=refuse`: klink and kitty.exe end the connection with the "Refused" line, no confirmation |
-| Dropbear 2016.74 | since 0.85.1.24 | login with the defaults. a session whose cipher list starts with the warning line |
-| AsyncSSH 2.24.1 (Python) | since 0.85.1.24 | the key exchange `mlkem1024nistp384-sha384`, chosen also when the server lists ML-KEM-768 first. an Ed448 host key (the fingerprint checked) and an Ed448 user key. `curve448-sha512`. every key exchange, cipher, MAC and host key algorithm AsyncSSH offers, one at a time: each connects, is refused below the warning line, or gets "Couldn't agree" when KiTTY++ does not have it. all at once: the server reports KiTTY++'s first choice of each kind. Ed448 certificates (`ssh-ed448-cert-v01@openssh.com`, AsyncSSH's name): a host certificate accepted through a trusted CA, a user certificate logs in. certificates from AsyncSSH checked by KiTTY++, certificates from KiTTY++ read by AsyncSSH (a changed byte refused) |
+| Dropbear 2016.74 | since 0.85.1.24 | login with the defaults. a session whose cipher list starts with the "warn below here" entry |
+| AsyncSSH 2.24.1 (Python) | since 0.85.1.24 | the key exchange `mlkem1024nistp384-sha384`, chosen also when the server lists ML-KEM-768 first. an Ed448 host key (the fingerprint checked) and an Ed448 user key. `curve448-sha512`. every key exchange, cipher, MAC and host key algorithm AsyncSSH offers, one at a time: each connects, is refused below the "warn below here" entry, or gets "Couldn't agree" when KiTTY++ does not have it. all at once: the server reports KiTTY++'s first choice of each kind. Ed448 certificates (`ssh-ed448-cert-v01@openssh.com`, AsyncSSH's name): a host certificate accepted through a trusted CA, a user certificate logs in. certificates from AsyncSSH checked by KiTTY++, certificates from KiTTY++ read by AsyncSSH (a changed byte refused) |
 
 The old servers use OpenSSL 1.0.2u, the last release of that line. For each
 server the test records which algorithms were negotiated. A server that
@@ -992,7 +992,7 @@ Post-quantum cryptography (NIST):
 - [RFC 9964: ML-DSA for JOSE and COSE](https://www.rfc-editor.org/rfc/rfc9964)
 - [Rivest, Silverman: Are 'Strong' Primes Needed for RSA?](https://eprint.iacr.org/2001/007)
 
-Algorithms below the warning line (NIST, attacks):
+Algorithms below "warn below here" (NIST, attacks):
 
 - [FIPS 186-5: Digital Signature Standard (DSS)](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf) (DSA no longer approved for signing)
 - [NIST SP 800-131A Rev. 2: Transitioning the Use of Cryptographic Algorithms and Key Lengths](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar2.pdf) (Triple DES)

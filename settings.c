@@ -609,8 +609,8 @@ static const struct keyvalwhere *kitty_alglist_map(int key, int *nvals,
 }
 
 /* A list in the session file's words into `out` (every entry once, the
- * warning line included, as a saved session's list is read). NULL or "":
- * the default list. */
+ * "warn below here" entry included, as a saved session's list is read). NULL
+ * or "": the default list. */
 void kitty_alglist_parse(int key, const char *text, int *out)
 {
     const char *def;
