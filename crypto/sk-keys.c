@@ -151,6 +151,15 @@ static void sk_freekey(ssh_key *key)
     sfree(sk);
 }
 
+/* A private security key (key file, agent add) only for an SSH application
+ * ("ssh:" prefix, as OpenSSH requires): another application string makes
+ * the device sign a web site's WebAuthn assertion. */
+static bool sk_application_ok(sk_key *sk)
+{
+    return ptrlen_startswith(ptrlen_from_strbuf(sk->application),
+                             PTRLEN_LITERAL("ssh:"), NULL);
+}
+
 static ssh_key *sk_new_pub(const ssh_keyalg *alg, ptrlen data)
 {
     BinarySource src[1];
@@ -179,7 +188,7 @@ static ssh_key *sk_new_priv(const ssh_keyalg *alg, ptrlen pub, ptrlen priv)
     sk_key *sk = sk_read_public(alg, src);
     if (!sk)
         return NULL;
-    if (get_avail(src)) {
+    if (get_avail(src) || !sk_application_ok(sk)) {
         sk_freekey(&sk->sshk);
         return NULL;
     }
@@ -210,7 +219,7 @@ static ssh_key *sk_new_priv_openssh(const ssh_keyalg *alg, BinarySource *src)
     unsigned char flags = get_byte(src);
     ptrlen handle = get_string(src);
     ptrlen reserved = get_string(src);
-    if (get_err(src) || handle.len == 0) {
+    if (get_err(src) || handle.len == 0 || !sk_application_ok(sk)) {
         sk_freekey(&sk->sshk);
         return NULL;
     }

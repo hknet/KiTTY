@@ -335,6 +335,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   showed the bare app ID kappernet.KiTTY as the title. Fix: in registry
   mode kitty.exe registers the display name "kapper.net KiTTY++". The
   uninstaller removes it.
+- **FIDO security key with an application other than "ssh:"** (kitty.exe,
+  klink, kscp, ksftp, kageant, kittygen, kittygen-cli): a key file (.ppk or
+  OpenSSH format) or a key added to kageant with a web site's application
+  string loaded and signed. Such a signature is valid as a WebAuthn
+  assertion for that web site. Fix: such a key is refused.
 
 ## 0.85.1.23-beta — 2026-11-30
 
