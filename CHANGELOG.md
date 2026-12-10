@@ -340,6 +340,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   OpenSSH format) or a key added to kageant with a web site's application
   string loaded and signed. Such a signature is valid as a WebAuthn
   assertion for that web site. Fix: such a key is refused.
+- **Key file of an unknown key type** (kitty.exe, klink, kscp, ksftp,
+  kageant, kittygen, kittygen-cli): error "file format error". Fix: error
+  "unknown key type: <type>", the type as printable ASCII, at most 64
+  characters.
 
 ## 0.85.1.23-beta — 2026-11-30
 

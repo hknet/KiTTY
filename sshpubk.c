@@ -617,6 +617,21 @@ static const char *ppk_key_type_name(const ssh_keyalg *alg)
     return alg->ssh_id;
 }
 
+/* KiTTY: the loader's error for a key type this build does not know, with
+ * the type (printable ASCII, at most 64 characters). The error strings are
+ * not freed by the callers: one static buffer. */
+static const char *ppk_unknown_type_error(const char *name)
+{
+    static char msg[96];
+    char t[65];
+    size_t n = 0;
+    for (; name[n] && n < sizeof(t) - 1; n++)
+        t[n] = (name[n] > ' ' && name[n] < 0x7F) ? name[n] : '?';
+    t[n] = '\0';
+    snprintf(msg, sizeof(msg), "unknown key type: %s", t);
+    return msg;
+}
+
 static const ssh_keyalg *ppk_find_key_type(const char *name)
 {
     for (size_t i = 0; i < lenof(kitty_ppk_names); i++) {
@@ -829,6 +844,7 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
     /* Select key algorithm structure. */
     alg = ppk_find_key_type(b);
     if (!alg) {
+        error = ppk_unknown_type_error(b);   /* KiTTY */
         sfree(b);
         goto error;
     }
@@ -1355,6 +1371,8 @@ bool ppk_loadpub_s(BinarySource *src, char **algorithm, BinarySink *bs,
         goto error;
     /* Select key algorithm structure. */
     alg = ppk_find_key_type(b);
+    if (!alg)
+        error = ppk_unknown_type_error(b);   /* KiTTY */
     sfree(b);
     if (!alg) {
         goto error;
