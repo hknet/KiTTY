@@ -1377,6 +1377,10 @@ static void scb_panel_hostkey_settings(struct controlbox *b)
     /* hostkeyspertype: 1-32 */
     ctrl_editbox(s, KT_HK_PERTYPE, NO_SHORTCUT, 25, HELPCTX(kitty_host_key_settings),
                  kitty_kset_handler, P((void *)kset_find(KI_HOSTKEYSPERTYPE)), ED_STR);
+    /* [KiTTY] hostkeymigration, greyed when a policy sets it */
+    ctrl_checkbox(s, KT_SECURITY_HOSTKEYMIGRATION, NO_SHORTCUT,
+                  HELPCTX(kitty_host_key_settings), kitty_kset_handler,
+                  KSET(KI_HOSTKEYMIGRATION));
 }
 
 /* ---- the splitter between the list and the detail box ---------------------- */
@@ -2406,16 +2410,6 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_SECURITY_AGENT_WMCOPYDATA, NO_SHORTCUT,
                   HELPCTX(kitty_verifyagent), kitty_kset_handler,
                   KSET(KI_AGENTWMCOPYDATA));
-    /* [KiTTY] weakcrypto: a drop-down (KSET_DROPLIST is defined further
-     * down), greyed when a policy sets it. The box takes 30% of the row:
-     * at 55% the label was cut (screenshot at 200%, 12-04). */
-    ctrl_droplist(s, KT_SECURITY_WEAKCRYPTO, NO_SHORTCUT, 30,
-                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
-                  KSET(KI_WEAKCRYPTO));
-    /* [KiTTY] hostkeymigration, greyed when a policy sets it */
-    ctrl_checkbox(s, KT_SECURITY_HOSTKEYMIGRATION, NO_SHORTCUT,
-                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
-                  KSET(KI_HOSTKEYMIGRATION));
 
     /* What this Windows is too old to provide. On the Security panel because
      * most of what goes missing on an old system protects something - Windows
@@ -2462,13 +2456,21 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_KSET_TW_DEBUG, NO_SHORTCUT, HELPCTX(kitty_verifyagent),
                   kitty_kset_handler, P((void *)kset_find(KI_DEBUG)));
 
-    /* Security > Algorithm baseline ([KiTTY] cryptobaseline and the four
-     * lists, kitty_algbaseline.h): each list greyed with its Up and Down
-     * when a policy holds it */
+    /* Security > Algorithms. Group one: [KiTTY] weakcrypto, a drop-down
+     * (KSET_DROPLIST is defined further down), greyed when a policy sets
+     * it. The box takes 30% of the row: at 55% the label was cut
+     * (screenshot at 200%, 12-04). Group two: the algorithm baseline
+     * ([KiTTY] cryptobaseline and the four lists, kitty_algbaseline.h),
+     * each list greyed with its Up and Down when a policy holds it. */
     ctrl_settitle(b, KCFG_PATH_ALGBASELINE,
                   KT_ALGBASELINE_TITLE);
+    s = ctrl_getset(b, KCFG_PATH_ALGBASELINE, "weak",
+                    KT_ALGORITHMS_WEAK_GROUP);
+    ctrl_droplist(s, KT_SECURITY_WEAKCRYPTO, NO_SHORTCUT, 30,
+                  HELPCTX(kitty_verifyagent), kitty_kset_handler,
+                  KSET(KI_WEAKCRYPTO));
     s = ctrl_getset(b, KCFG_PATH_ALGBASELINE, "main",
-                    NULL);
+                    KT_ALGBASELINE_GROUP);
     ctrl_checkbox(s, KT_ALGBASELINE_APPLY, NO_SHORTCUT,
                   HELPCTX(kitty_verifyagent), kitty_kset_handler,
                   KSET(KI_CRYPTOBASELINE));

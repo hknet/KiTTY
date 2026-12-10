@@ -915,7 +915,7 @@ void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg,
 }
 
 /*
- * KiTTY: Application > Security > Algorithm baseline. One list: context
+ * KiTTY: Application > Security > Algorithms. One list: context
  * the kset row of its kitty.ini key, context2 the list (CONF_ssh_*list).
  * Shown and moved like a session's list (the handlers above, on a Conf of
  * its own), stored in the session file's words at each move. A list a

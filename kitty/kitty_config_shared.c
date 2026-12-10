@@ -938,7 +938,7 @@ static const struct kset_key kset_keys[] = {
       NULL, NULL, kset_weakcrypto_choices, lenof(kset_weakcrypto_choices) },
     /* read at each connection (kitty_win.c, the console tools) */
     { INIT_SECTION, KI_HOSTKEYMIGRATION, KSET_BOOL, false, NULL, NULL, NULL, 0, 0, 1 },
-    /* Security > Algorithm baseline: read at each connection and when the
+    /* Security > Algorithms: read at each connection and when the
      * configuration window opens outside a session (kitty_algbaseline.h).
      * The lists have their own handler (kitty_config_upstream.c). */
     { INIT_SECTION, KI_CRYPTOBASELINE, KSET_BOOL, false, NULL, NULL, NULL, 0, 0, 0 },

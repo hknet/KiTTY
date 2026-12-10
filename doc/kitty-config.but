@@ -3452,115 +3452,6 @@ installation, as \c{agentwmcopydata} in \c{kitty.ini}. A Group Policy
 can set it (\q{Use window messages when no agent pipe exists (Pageant
 before 0.75)}).
 
-\q{Algorithms below the warning line:}, \q{Prompt} by default. With
-\q{Refuse}, a terminal window, klink, kscp and ksftp do not offer the
-entries below the warning line of the session's Kex, Host keys, Cipher
-and MAC lists. The server then uses a common entry above the line. The
-Terminal Window's Event Log shows the entries left out:
-
-\c Not offered, below the warning line (weakcrypto=refuse):
-\c ssh-dss,diffie-hellman-group1-sha1,...
-
-A server with no common entry above the line: the connection ends. The
-Terminal Window's Event Log (and standard error of klink, kscp and
-ksftp) shows the cause:
-
-\c Refused: no common host key algorithm above the warning line
-\c (weakcrypto=refuse). Not offered: ssh-rsa,...
-
-(These are single lines in the Terminal Window's Event Log. They are
-wrapped here.)
-
-A list with no entry above the line: no connection attempt, message
-\q{No cipher above the warning line (weakcrypto=refuse)} (the same for
-key exchange, host key and MAC). The MAC list is checked also when
-every cipher above the line is an AEAD cipher (AES-GCM,
-ChaCha20-Poly1305) that uses no MAC: a MAC list with no entry above the
-line stops the connection attempt. Manual host keys of the session
-(\k{config-ssh-kex-manual-hostkeys}) all of types below the line: no
-connection attempt, message \q{Pinned host key type ssh-dss: below the
-warning line (weakcrypto=refuse)}. The pin is not overridden.
-
-A server known only by stored host keys of types below the line: the
-prompt for the server's new key shows \q{Stored host key below the
-warning line, not offered (weakcrypto=refuse):} with the stored key's
-fingerprint. When the server also offers a stored type, the
-\q{Migrate host key} message box comes first: host and port, \q{Stored
-host keys, all below the warning line:} with each stored key and its
-fingerprint, \q{Server host key above the warning line, not stored:}
-with the server's key, the procedure, \q{Migrate host key?}. Once per
-host and port in a kitty.exe process.
-
-\b Yes: the session restarts for the host key migration
-(\k{using-cmdline-migrate-hostkey}). Every stored key the server still
-offers is checked, the new key is stored, the stored keys below the line
-are removed. Any mismatch: the connection ends, nothing is stored,
-nothing is removed. The Event Log shows \q{Host key migration:
-ssh-ed25519 stored, server verified with the stored ssh-dss key} and
-\q{Host key migration: ssh-dss key removed}.
-
-\b No: the usual host key prompt.
-
-klink, kscp and ksftp show no question, only the stored keys and
-\q{Host key migration with the stored key: option -migrate-hostkey},
-then the usual host key prompt. Without the migration the stored key
-stays in the store: the host key update after login
-(\k{config-ssh-kitty-update-hostkeys}) removes it when the server no
-longer offers it. The migration without the question (also with
-\c{-batch}): \c{-migrate-hostkey}. \c{-batch} without that option: the
-connection ends, standard error shows both keys. \c{weakcrypto=refuse}
-from an enforced Group Policy behaves as the user setting.
-
-With \q{Prompt}, kitty.exe shows the \q{Migrate host key} message box
-before the confirmation for a weak stored host key: Yes restarts the
-session for the migration, No shows that confirmation. klink, kscp and
-ksftp show the confirmation as before. \c{-migrate-hostkey} counts as
-that confirmation.
-
-\q{Host key migration from weak stored keys}, on by default. Off: no
-\q{Migrate host key} message box, no notice in klink, kscp and ksftp,
-\c{-migrate-hostkey} ends the connection with \q{Host key migration
-disabled (hostkeymigration=no)}. It is stored per installation, as
-\c{hostkeymigration} in \c{kitty.ini}. A Group Policy can set it (\q{Host
-key migration from weak stored keys}). No weak host key ever: an
-enforced \q{Refuse} plus this setting off, enforced.
-
-The Terrapin confirmation (\k{config-ssh-kex-strict}) ends the
-connection instead. \c{klink -scan} is not affected: it still requests
-every type. A stored key of a type below the line shows \q{stored,
-below the warning line} there (\k{plink-option-scan}).
-
-Change Settings with new Kex, Cipher or MAC lists that leave no common
-algorithm with the server above the line: the message box \q{Apply
-settings} before Apply. Yes: the settings are applied. The key exchange
-after Apply ends the session. No: back to the settings, nothing
-applied. With \q{Prompt}: no message box.
-
-The session's lists still decide which algorithms are above the line.
-It is stored per installation, as \c{weakcrypto} in \c{kitty.ini}
-(\c{prompt} or \c{refuse}). A Group Policy can set it (\q{Algorithms
-below the warning line}). The setting is then greyed.
-
-\q{Algorithm baseline} (Application > Security > Algorithm baseline):
-\q{Apply the algorithm baseline to all sessions}, off by default. On: in
-every session an algorithm below the warning line of the baseline's list
-is below the session's warning line, in saved sessions too. The session
-lists show it there, with the note \q{Below the warning line by the
-algorithm baseline (Application > Security > Algorithm baseline)}. It
-cannot move above the line. The order above the line stays the
-session's. Saved session files are not changed. The baseline counts for
-\q{Refuse} and \q{Prompt}, the host key migration and Change Settings
-alike. The four lists Cipher, MAC, Key exchange and Host key take Up and
-Down like a session's list. \q{Reset to KiTTY++ defaults} sets KiTTY++'s
-default lists. A running session keeps the baseline of its connection
-start. The session lists of an open configuration window show the
-baseline read when the window opened. Stored per installation, as
-\c{cryptobaseline}, \c{baselinecipher}, \c{baselinemac},
-\c{baselinekex} and \c{baselinehostkey} in \c{kitty.ini}. A Group
-Policy can set each of them. The setting is then greyed. No weak
-algorithm ever: \q{Refuse}, the baseline on and the host key migration
-off, all enforced.
-
 \q{Diagnostics}, at the bottom of the panel: \q{Extra tracing in the
 Terminal Window's Event Log} logs session lookups, the automatic
 command, key remappings and the helper command lines. It traces more
@@ -3663,6 +3554,112 @@ change the size, for example to 50 MB:
 \c{wevtutil sl KiTTY++_Session /ms:52428800}. A major upgrade keeps the
 size set. In the Application log, size and retention are Windows
 settings.
+
+\S{kitty-cfg-algorithms} The Algorithms panel
+
+Application > Security > Algorithms. Two groups: \q{Algorithms below
+the warning line} and \q{Algorithm baseline}.
+
+\q{Algorithms below the warning line:}, \q{Prompt} by default. With
+\q{Refuse}, a terminal window, klink, kscp and ksftp do not offer the
+entries below the warning line of the session's Kex, Host keys, Cipher
+and MAC lists. The server then uses a common entry above the line. The
+Terminal Window's Event Log shows the entries left out:
+
+\c Not offered, below the warning line (weakcrypto=refuse):
+\c ssh-dss,diffie-hellman-group1-sha1,...
+
+A server with no common entry above the line: the connection ends. The
+Terminal Window's Event Log (and standard error of klink, kscp and
+ksftp) shows the cause:
+
+\c Refused: no common host key algorithm above the warning line
+\c (weakcrypto=refuse). Not offered: ssh-rsa,...
+
+(These are single lines in the Terminal Window's Event Log. They are
+wrapped here.)
+
+A list with no entry above the line: no connection attempt, message
+\q{No cipher above the warning line (weakcrypto=refuse)} (the same for
+key exchange, host key and MAC). The MAC list is checked also when
+every cipher above the line is an AEAD cipher (AES-GCM,
+ChaCha20-Poly1305) that uses no MAC: a MAC list with no entry above the
+line stops the connection attempt. Manual host keys of the session
+(\k{config-ssh-kex-manual-hostkeys}) all of types below the line: no
+connection attempt, message \q{Pinned host key type ssh-dss: below the
+warning line (weakcrypto=refuse)}. The pin is not overridden.
+
+A server known only by stored host keys of types below the line: the
+prompt for the server's new key shows \q{Stored host key below the
+warning line, not offered (weakcrypto=refuse):} with the stored key's
+fingerprint. When the server also offers a stored type, the
+\q{Migrate host key} message box comes first: host and port, \q{Stored
+host keys, all below the warning line:} with each stored key and its
+fingerprint, \q{Server host key above the warning line, not stored:}
+with the server's key, the procedure, \q{Migrate host key?}. Once per
+host and port in a kitty.exe process.
+
+\b Yes: the session restarts for the host key migration
+(\k{using-cmdline-migrate-hostkey}). Every stored key the server still
+offers is checked, the new key is stored, the stored keys below the line
+are removed. Any mismatch: the connection ends, nothing is stored,
+nothing is removed. The Event Log shows \q{Host key migration:
+ssh-ed25519 stored, server verified with the stored ssh-dss key} and
+\q{Host key migration: ssh-dss key removed}.
+
+\b No: the usual host key prompt.
+
+klink, kscp and ksftp show no question, only the stored keys and
+\q{Host key migration with the stored key: option -migrate-hostkey},
+then the usual host key prompt. Without the migration the stored key
+stays in the store: the host key update after login
+(\k{config-ssh-kitty-update-hostkeys}) removes it when the server no
+longer offers it. The migration without the question (also with
+\c{-batch}): \c{-migrate-hostkey}. \c{-batch} without that option: the
+connection ends, standard error shows both keys. \c{weakcrypto=refuse}
+from an enforced Group Policy behaves as the user setting.
+
+With \q{Prompt}, kitty.exe shows the \q{Migrate host key} message box
+before the confirmation for a weak stored host key: Yes restarts the
+session for the migration, No shows that confirmation. klink, kscp and
+ksftp show the confirmation as before. \c{-migrate-hostkey} counts as
+that confirmation.
+
+The Terrapin confirmation (\k{config-ssh-kex-strict}) ends the
+connection instead. \c{klink -scan} is not affected: it still requests
+every type. A stored key of a type below the line shows \q{stored,
+below the warning line} there (\k{plink-option-scan}).
+
+Change Settings with new Kex, Cipher or MAC lists that leave no common
+algorithm with the server above the line: the message box \q{Apply
+settings} before Apply. Yes: the settings are applied. The key exchange
+after Apply ends the session. No: back to the settings, nothing
+applied. With \q{Prompt}: no message box.
+
+The session's lists still decide which algorithms are above the line.
+It is stored per installation, as \c{weakcrypto} in \c{kitty.ini}
+(\c{prompt} or \c{refuse}). A Group Policy can set it (\q{Algorithms
+below the warning line}). The setting is then greyed.
+
+Group \q{Algorithm baseline}:
+\q{Apply the algorithm baseline to all sessions}, off by default. On: in
+every session an algorithm below the warning line of the baseline's list
+is below the session's warning line, in saved sessions too. The session
+lists show it there, with the note \q{Below the warning line by the
+algorithm baseline (Application > Security > Algorithms)}. It
+cannot move above the line. The order above the line stays the
+session's. Saved session files are not changed. The baseline counts for
+\q{Refuse} and \q{Prompt}, the host key migration and Change Settings
+alike. The four lists Cipher, MAC, Key exchange and Host key take Up and
+Down like a session's list. \q{Reset to KiTTY++ defaults} sets KiTTY++'s
+default lists. A running session keeps the baseline of its connection
+start. The session lists of an open configuration window show the
+baseline read when the window opened. Stored per installation, as
+\c{cryptobaseline}, \c{baselinecipher}, \c{baselinemac},
+\c{baselinekex} and \c{baselinehostkey} in \c{kitty.ini}. A Group
+Policy can set each of them. The setting is then greyed. No weak
+algorithm ever: \q{Refuse}, the baseline on and the host key migration
+off, all enforced.
 
 \S{kitty-cfg-host-cas} The Certificate Authorities panel
 
@@ -3956,12 +3953,12 @@ The \q{Configure host CAs} button on a session's Host keys panel now
 opens \k{kitty-cfg-host-cas} here: certificate authorities, like host
 keys, belong to the installation.
 
-The three settings for every session are on the leaf \q{Settings}
+The four settings for every session are on the leaf \q{Settings}
 (\k{kitty-cfg-host-key-settings}).
 
 \S{kitty-cfg-host-key-settings} The Host Key Settings panel
 
-Three settings for every session, on the leaf \q{Settings} under
+Four settings for every session, on the leaf \q{Settings} under
 \q{Host Keys}.
 
 \b \q{Accept new host keys in every session}:
@@ -3988,7 +3985,15 @@ this is not used. Its new keys of that type are proven first, so the
 Event Log line lists only keys the server proved. \c{hostkeyspertype}
 in \c{[KiTTY]}.
 
-All three are stored like the other KiTTY++ settings: in the registry or
+\b \q{Host key migration from weak stored keys}, on by default. Off: no
+\q{Migrate host key} message box, no notice in klink, kscp and ksftp,
+\c{-migrate-hostkey} ends the connection with \q{Host key migration
+disabled (hostkeymigration=no)}. It is stored per installation, as
+\c{hostkeymigration} in \c{kitty.ini}. A Group Policy can set it (\q{Host
+key migration from weak stored keys}). No weak host key ever: an
+enforced \q{Refuse} plus this setting off, enforced.
+
+All four are stored like the other KiTTY++ settings: in the registry or
 in \c{kitty.ini}, depending on the store in use. kitty.exe, klink, kscp
 and ksftp read them when they start.
 

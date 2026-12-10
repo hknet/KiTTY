@@ -16,7 +16,7 @@
 /* The panel paths more than one of these files uses. Everything under
  * "Application/" is the second tab; KSET_PATH is a KiTTY++ Settings leaf. */
 #define KCFG_PATH_SECURITY      "Application/Security"
-#define KCFG_PATH_ALGBASELINE   "Application/Security/Algorithm baseline"
+#define KCFG_PATH_ALGBASELINE   "Application/Security/Algorithms"
 #define KCFG_PATH_HOSTKEYS      "Application/Security/Host Keys"
 #define KCFG_PATH_HOSTKEY_SETTINGS "Application/Security/Host Keys/Settings"
 #define KCFG_PATH_APPLICATIONS  "Application/Security/Applications"
@@ -134,7 +134,8 @@ void loggingbuttons_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int eve
 void numeric_keypad_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void cipherlist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);      /* kitty_config_upstream.c */
-/* Application > Security > Algorithm baseline (kitty_config_upstream.c):
+/* Application > Security > Algorithms, the algorithm baseline
+ * (kitty_config_upstream.c):
  * the four lists (Cipher, MAC, Key exchange, Host key) and the Reset
  * button, whose context is this */
 struct kitty_algbaseline_panel { dlgcontrol *list[4]; };

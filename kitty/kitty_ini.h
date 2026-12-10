@@ -652,7 +652,7 @@ char default_init_file_content[] =
 ;    refuse: the terminal, klink, kscp and ksftp do not offer the entries\n\
 ;    below the line (Kex, Host keys, Cipher, MAC). No common entry above\n\
 ;    the line, or the Terrapin attack: the connection ends. Application ->\n\
-;    Security, group SSH key authentication. Also a Group Policy.\n\
+;    Security -> Algorithms. Also a Group Policy.\n\
 ;weakcrypto=prompt\n\
 \n\
 ; hostkeymigration: host key migration from weak stored keys. A server\n\
@@ -662,14 +662,14 @@ char default_init_file_content[] =
 ;    key, stores the server's new key after the login and removes the\n\
 ;    stored keys below the line. yes (the default) or no: no message box,\n\
 ;    no notice, -migrate-hostkey ends the connection. Application ->\n\
-;    Security, group SSH key authentication. Also a Group Policy.\n\
+;    Security -> Host Keys -> Settings. Also a Group Policy.\n\
 ;hostkeymigration=yes\n\
 \n\
 ; cryptobaseline: the algorithm baseline. yes: in every session an algorithm\n\
 ;    below the warning line of the baseline's list is below the session's\n\
 ;    warning line, in saved sessions too. The order above the line stays the\n\
 ;    session's. Saved session files are not changed. no (the default): the\n\
-;    session's own lists only. Application -> Security -> Algorithm baseline.\n\
+;    session's own lists only. Application -> Security -> Algorithms.\n\
 ;    Also a Group Policy.\n\
 ;cryptobaseline=no\n\
 \n\
@@ -677,7 +677,7 @@ char default_init_file_content[] =
 ;    lists (Cipher, MAC, Key exchange, Host key) in the format of the session\n\
 ;    values Cipher, MAC, KEX and HostKey. WARN is the warning line. An\n\
 ;    algorithm left out is added as in a session's list. Unset: KiTTY++'s\n\
-;    default lists, as below. Application -> Security -> Algorithm baseline,\n\
+;    default lists, as below. Application -> Security -> Algorithms,\n\
 ;    button \"Reset to KiTTY++ defaults\". Also a Group Policy.\n\
 ;baselinecipher=aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour\n\
 ;baselinemac=hmac-sha2-256,hmac-sha2-512,hmac-sha1,WARN,hmac-sha1-96,hmac-md5\n\

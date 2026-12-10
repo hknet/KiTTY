@@ -34,9 +34,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   - Agent log: use and confirmation of a forwarded key (event IDs 165,
     166), a refused or silent target (164).
   - Windows Vista and later.
-  - Setup per agent:
-    [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md). KeePassXC adds
-    its keys to kageant instead: [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
+  - Setup per agent: [docs/AGENT-FORWARDING.md](docs/AGENT-FORWARDING.md).
+    KeePassXC adds its keys to kageant instead:
+    [docs/AGENT-INTEROP.md](docs/AGENT-INTEROP.md).
 - **Agent over window messages (Pageant before 0.75)** (Application >
   Security > SSH key authentication, `[KiTTY] agentwmcopydata`, Group
   Policy): off = the terminal, klink, kscp and ksftp send no agent requests
@@ -44,9 +44,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   "Pageant" window and no agent pipe is not used. The Terminal Window's
   Event Log (klink, kscp, ksftp: `-v`) shows "Agent: a "Pageant" window
   exists, but window messages are off". Default: on.
-- **Refuse algorithms below the warning line** (Application > Security,
-  `[KiTTY] weakcrypto`, Group Policy): `refuse` ends a connection that
-  would use an algorithm below the warning line of the session's lists or
+- **Refuse algorithms below the warning line** (Application > Security >
+  Algorithms, `[KiTTY] weakcrypto`, Group Policy): `refuse` ends a connection
+  that would use an algorithm below the warning line of the session's lists or
   that is open to the Terrapin attack. No confirmation. Applies to the
   terminal, klink, kscp and ksftp. Default: `prompt` (confirmation).
 - **ML-DSA user keys (post-quantum signatures)**: composite key types
@@ -98,24 +98,24 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   kittygen-cli (`--certificate`) add it to a .ppk file, which kageant
   loads. kageant signs through the device. Login:
   kitty.exe, klink, kscp and ksftp. [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
-- **Host key migration from weak stored keys**: the store holds only keys
-  of weak types (no algorithm of the key type above the warning line), the
-  server also offers a type above the line. One connection: key exchange
-  with the stored types only, the server's key equal to the stored key,
-  login, one key exchange per further stored type the server lists (each
-  key compared with the store), then a key exchange stores the new key
-  (as "Cache new host key type") and every stored key of a weak type is
-  removed. Any mismatch: the connection ends, nothing stored, nothing
-  removed. kitty.exe: message box "Migrate host key" (`weakcrypto=refuse`,
-  and with `prompt` before the weak cached host key confirmation), Yes
-  restarts the session for the migration. klink, kscp, ksftp under
-  `refuse`: notice "Host key migration with the stored key: option
-  -migrate-hostkey". `-migrate-hostkey` (klink, kscp, ksftp, also with
-  `-batch`): the migration without a question. Off: Application >
-  Security, "Host key migration from weak stored keys" (`hostkeymigration`,
-  also a Group Policy). `weakcrypto=refuse` from an enforced Group Policy
-  behaves as the user setting.
-- **Algorithm baseline** (Application > Security > Algorithm baseline):
+- **Host key migration from weak stored keys**: the store holds only keys of
+  weak types (no algorithm of the key type above the warning line), the server
+  also offers a type above the line. One connection: key exchange with the
+  stored types only, the server's key equal to the stored key, login, one key
+  exchange per further stored type the server lists (each key compared with the
+  store), then a key exchange stores the new key (as "Cache new host key type")
+  and every stored key of a weak type is removed. Any mismatch: the connection
+  ends, nothing stored, nothing removed. kitty.exe: message box "Migrate host
+  key" (`weakcrypto=refuse`,
+  and with `prompt` before the weak cached host key confirmation), Yes restarts
+  the session for the migration. klink, kscp, ksftp under `refuse`: notice
+  "Host key migration with the stored key: option -migrate-hostkey".
+  `-migrate-hostkey` (klink, kscp, ksftp, also with `-batch`): the migration
+  without a question. Off: Application > Security > Host Keys > Settings, "Host
+  key migration from weak stored keys" (`hostkeymigration`, also a Group
+  Policy). `weakcrypto=refuse` from an enforced Group Policy behaves as the
+  user setting.
+- **Algorithm baseline** (Application > Security > Algorithms):
   "Apply the algorithm baseline to all sessions" (`cryptobaseline`,
   default `no`) with four lists Cipher, MAC, Key exchange and Host key
   (`baselinecipher`, `baselinemac`, `baselinekex`, `baselinehostkey`,
@@ -128,18 +128,17 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 ### Changed
 
 - **`weakcrypto=refuse`: entries below the warning line not offered**
-  (Application > Security, Group Policy): kex, host key, cipher and MAC
-  entries below the line are left out of the offer. The server uses a
-  common entry above the line. Was: offered, then the connection ended
-  after the negotiation, also with a better common entry (a stored DSA
-  host key offered first). No common entry: "Refused: no common ...
-  above the warning line". Event Log: the entries not offered. A stored
-  host key type left out: the new-host-key prompt shows it. A list with
-  no entry above the line, or manual host keys only of types below it:
-  no connection attempt. The MAC list also when every cipher above the
-  line is AEAD (AES-GCM, ChaCha20-Poly1305). Change Settings with new
-  lists that leave no common entry above the line: message box "Apply
-  settings" before Apply.
+  (Application > Security > Algorithms, Group Policy): kex, host key, cipher
+  and MAC entries below the line are left out of the offer. The server uses a
+  common entry above the line. Was: offered, then the connection ended after
+  the negotiation, also with a better common entry (a stored DSA host key
+  offered first). No common entry: "Refused: no common ... above the warning
+  line". Event Log: the entries not offered. A stored host key type left out:
+  the new-host-key prompt shows it. A list with no entry above the line, or
+  manual host keys only of types below it: no connection attempt. The MAC list
+  also when every cipher above the line is AEAD (AES-GCM, ChaCha20-Poly1305).
+  Change Settings with new lists that leave no common entry above the line:
+  message box "Apply settings" before Apply.
 - **`klink -scan`: key types below the warning line marked**: a stored
   key of such a type reads "stored, below the warning line". `-json`:
   field `below_warning_line` (`true`/`false`) in every row. The line: the
@@ -227,9 +226,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
     name (`agent: C:\Program Files\GnuPG\bin\gpg-agent.exe`).
   - The line under the list shows path and full hash of the selected
     entry. Entries stored by older versions show "unknown file".
-  - Group Policy list "Trusted agents and pipe clients": each entry has a
-    name chosen by the administrator.
-    [docs/GROUP-POLICY.md, "Trusted agents"](docs/GROUP-POLICY.md#trusted-agents).
+  - Group Policy list "Trusted agents and pipe clients": each entry has a name
+    chosen by the administrator. [docs/GROUP-POLICY.md, "Trusted
+    agents"](docs/GROUP-POLICY.md#trusted-agents).
 - **.ppk passphrase protection** (kittygen, kittygen-cli): Argon2id with
   64 MiB of memory and about 500 ms (was: 8 MiB, about 100 ms). 64 MiB is
   the second recommended setting of RFC 9106. The first (2 GiB) cannot be

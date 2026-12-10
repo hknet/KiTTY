@@ -1160,13 +1160,13 @@ is used for this connection only and not stored. See
 migration from weak stored keys
 
 klink, kscp and ksftp only. kitty.exe shows the \q{Migrate host key}
-message box instead (\k{kitty-cfg-security}). Connect with the stored
+message box instead (\k{kitty-cfg-algorithms}). Connect with the stored
 host key, verify the server against it, store the server's new host key
 after the login.
 
 Case: the store holds keys of the host only of weak types (no algorithm
 of the key type above the warning line). \q{Algorithms below the warning
-line:} \q{Refuse} or \q{Prompt} (\c{weakcrypto}, \k{kitty-cfg-security}).
+line:} \q{Refuse} or \q{Prompt} (\c{weakcrypto}, \k{kitty-cfg-algorithms}).
 One connection, the order of OpenSSH's host key update:
 
 \b First key exchange with only the stored weak types as host key

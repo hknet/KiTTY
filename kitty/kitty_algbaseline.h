@@ -1,6 +1,6 @@
 /*
  * kitty_algbaseline.h: the algorithm baseline (Application > Security >
- * Algorithm baseline, [KiTTY] cryptobaseline and baselinecipher,
+ * Algorithms, [KiTTY] cryptobaseline and baselinecipher,
  * baselinemac, baselinekex, baselinehostkey).
  *
  * With cryptobaseline=yes an algorithm below the baseline's warning line
