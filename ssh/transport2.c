@@ -3300,6 +3300,20 @@ static bool kitty_refuse_active(void)
     return ssh_weakcrypto_refuse_hook && ssh_weakcrypto_refuse_hook();
 }
 
+/* weakcrypto=refuse and SSH-1 (ssh.h): every SSH-1 algorithm is below the
+ * "warn below here" entry (CRC-32 integrity, RSA1 host keys, 3DES,
+ * Blowfish, DES), so the connection ends at the server's first packet,
+ * before host key check and login. */
+char *kitty_weakcrypto_ssh1_refusal(Conf *conf)
+{
+    if (!kitty_refuse_for(conf))
+        return NULL;
+    char *line = dupstr("Refused: SSH protocol version 1 "
+                        "(weakcrypto=refuse)");
+    kitty_weak_line_to_stderr(line);
+    return line;
+}
+
 /* [KiTTY] hostkeymigration (ssh.h): on unless the hook answers false */
 bool (*ssh_hostkey_migration_hook)(void) = NULL;
 

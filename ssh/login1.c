@@ -246,6 +246,20 @@ static void ssh1_login_process_queue(PacketProtocolLayer *ppl)
 
     crMaybeWaitUntilV((pktin = ssh1_login_pop(s)) != NULL);
 
+    {
+        /* KiTTY: weakcrypto=refuse ends SSH-1 (ssh.h). Here, after the
+         * first packet: an abort on the first call tears the layers down
+         * under ssh_got_ssh_version (ssh.c), which then uses ssh->cl. */
+        char *refused = kitty_weakcrypto_ssh1_refusal(s->conf);
+        if (refused) {
+            ppl_logevent("%s", refused);
+            sfree(refused);
+            ssh_sw_abort(s->ppl.ssh, "SSH protocol version 1 refused "
+                         "(weakcrypto=refuse)");
+            return;
+        }
+    }
+
     if (pktin->type != SSH1_SMSG_PUBLIC_KEY) {
         ssh_proto_error(s->ppl.ssh, "Public key packet not received");
         return;

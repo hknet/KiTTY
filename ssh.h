@@ -1419,6 +1419,10 @@ extern bool ssh_weak_split_hint_to_stderr;
  * and the console tools install it (kitty_win.c,
  * kitty_agentcheck_console.c). */
 extern bool (*ssh_weakcrypto_refuse_hook)(void);
+/* KiTTY: weakcrypto=refuse and SSH-1 (ssh/login1.c): the refusal line, also
+ * on standard error in the console tools, or NULL = not refused. The
+ * caller frees it. */
+char *kitty_weakcrypto_ssh1_refusal(Conf *conf);
 /* KiTTY: [KiTTY] hostkeymigration (also a Group Policy): false = no host
  * key migration from weak stored keys (kitty/kitty_hkverify.h). NULL: on.
  * kitty.exe and the console tools install it (kitty_win.c,
