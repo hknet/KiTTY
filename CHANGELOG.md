@@ -128,6 +128,17 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   line "Pinned host key type <type>: below the warning line. Change:
   Connection > SSH > Host keys, Host keys or fingerprints to accept.". Was:
   no host key migration for pinned keys.
+- **Host key rows** (Connection > SSH > Host keys): "Host keys or
+  fingerprints to accept" shows each entry as
+  "<key type>  SHA256:<fingerprint>". A fingerprint entry: the type of the
+  stored key it matches, else "type unknown". "(not stored)" after the key
+  type: no stored key matches. The saved session keeps the entry as
+  entered. "This host's keys": one row per stored key, "(pinned)" after the
+  key type of a key an entry of the session matches. Both lists share the
+  free height of the panel in a taller configuration window: each gets the
+  rows it needs up to an equal share, the rest goes to the other list, 2
+  rows each at least. Was: the entry as entered, 2 rows. "This host's
+  keys": one line with the stored key types.
 - **Algorithm baseline** (Application > Security > Algorithms):
   "Apply the algorithm baseline to all sessions" (`cryptobaseline`,
   default `no`) with four lists Cipher, MAC, Key exchange and Host key

@@ -177,6 +177,10 @@ struct manual_hostkey_data {
     dlgcontrol *addbutton, *rembutton, *listbox, *keybox;
 };
 void manual_hostkey_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
+void kitty_manual_hk_fill(dlgcontrol *ctrl, dlgparam *dlg, Conf *conf);   /* kitty_config_session.c: the pins' rows */
+void kitty_hkscan_refresh(dlgparam *dlg);   /* kitty_config_session.c: "This host's keys" again */
+dlgcontrol *kitty_manual_hk_fill_ctrl(void);   /* kitty_config_session.c: the Host keys panel's fill control */
+void kitty_hk_lists_distribute(void);   /* kitty_config_session.c: the Host keys panel's two lists share the height */
 void clipboard_control(struct controlset *s, const char *label, char shortcut, int percentage, HelpCtx helpctx, int setting, int strsetting);   /* kitty_config_upstream.c */
 void serial_parity_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
 void serial_flow_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */

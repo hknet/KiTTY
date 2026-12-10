@@ -204,6 +204,10 @@ static dlgcontrol *hook_ta_fill(void) { return kitty_ta_fill_ctrl(); }
 static dlgcontrol *hook_sc_fill(void) { return kitty_sc_fill_ctrl(false); }
 static dlgcontrol *hook_sc_autotext_fill(void) { return kitty_sc_fill_ctrl(true); }
 
+/* Connection > SSH > Host keys: the pin list, 2 rows at least */
+static dlgcontrol *hook_mhk_fill(void) { return kitty_manual_hk_fill_ctrl(); }
+static void hook_mhk_placed(void) { kitty_hk_lists_distribute(); }
+
 static const struct kitty_panel_hook kitty_panel_hooks[] = {
     { "Session",              hook_session_fill,     hook_session_placed, NULL },
     { KCFG_PATH_INIVIEW,      hook_iniview_fill,     hook_iniview_placed, NULL },
@@ -213,6 +217,7 @@ static const struct kitty_panel_hook kitty_panel_hooks[] = {
     { KCFG_PATH_TRUSTED_AGENTS, hook_ta_fill,        NULL,                NULL },
     { KCFG_PATH_SHORTCUTS,    hook_sc_fill,          NULL,                NULL },
     { KCFG_PATH_AUTOTEXT,     hook_sc_autotext_fill, NULL,                NULL },
+    { "Connection/SSH/Host keys", hook_mhk_fill,     hook_mhk_placed,     NULL },
 };
 
 static const struct kitty_panel_hook *kitty_panel_hook_for(const char *path)

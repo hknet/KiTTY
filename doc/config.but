@@ -2955,9 +2955,17 @@ See \k{config-loghost}.
 
 To configure manual host keys in the GUI, enter text that describes
 the host key into the edit box in the \q{Manually configure host keys
-for this connection} container. Press the \q{Add} button. The text
-appears in the \q{Host keys or fingerprints to accept} list box.
-The \q{Remove} button removes keys again.
+for this connection} container. Press the \q{Add} button. The entry
+appears in the \q{Host keys or fingerprints to accept} list box as
+its key type and its SHA-256 fingerprint. A fingerprint entry shows
+the type of the stored key it matches, else \q{type unknown}. An MD5
+fingerprint shows as entered. \q{(not stored)} after the key type: no
+stored key of this host matches the entry. The session keeps each entry
+as entered. This list and the list of \q{This host's keys}
+(\k{config-ssh-kitty-scan}) share the free height of the panel in a
+taller configuration window: each list gets the rows it needs up to an
+equal share, a list that needs fewer gives the rest to the other. 2 rows
+each at least. The \q{Remove} button removes keys again.
 
 The text that describes a host key can have one of these formats:
 
@@ -3192,9 +3200,12 @@ keys.
 
 \S{config-ssh-kitty-scan} \q{This host's keys} and \q{Scan/Edit} (KiTTY++)
 
-The lines under the manual host keys show what the store holds for this
-session's host and port: the number of keys and, on the next line,
-their types. \q{Scan/Edit} queries the host for the keys it presents today:
+The line under the manual host keys shows the number of keys the store
+holds for this session's host and port. The list below it shows each
+stored key: its key type and its SHA-256 fingerprint. \q{(pinned)}
+after the key type: an entry of \q{Host keys or fingerprints to accept}
+matches the key (full key or fingerprint). \q{Scan/Edit} queries the
+host for the keys it presents today:
 one connection per key type, ended before any login, so no
 credentials are sent. The box lists every type with its size,
 fingerprint and status: \q{stored} (the same key is in the store),

@@ -1636,17 +1636,9 @@ void manual_hostkey_handler(dlgcontrol *ctrl, dlgparam *dlg,
 
     if (event == EVENT_REFRESH) {
         if (ctrl == mh->listbox) {
-            char *key, *val;
-            dlg_update_start(ctrl, dlg);
-            dlg_listbox_clear(ctrl, dlg);
-            for (val = conf_get_str_strs(conf, CONF_ssh_manual_hostkeys,
-                                         NULL, &key);
-                 val != NULL;
-                 val = conf_get_str_strs(conf, CONF_ssh_manual_hostkeys,
-                                         key, &key)) {
-                dlg_listbox_add(ctrl, dlg, key);
-            }
-            dlg_update_done(ctrl, dlg);
+            /* KiTTY: "<key type>  SHA256:<fingerprint>" per pin, the
+             * session keeps the pin as entered */
+            kitty_manual_hk_fill(ctrl, dlg, conf);
         }
     } else if (event == EVENT_ACTION) {
         if (ctrl == mh->addbutton) {
@@ -1670,6 +1662,7 @@ void manual_hostkey_handler(dlgcontrol *ctrl, dlgparam *dlg,
 
             sfree(key);
             dlg_refresh(mh->listbox, dlg);
+            kitty_hkscan_refresh(dlg);
         } else if (ctrl == mh->rembutton) {
             int i = dlg_listbox_index(mh->listbox, dlg);
             if (i < 0) {
@@ -1685,6 +1678,7 @@ void manual_hostkey_handler(dlgcontrol *ctrl, dlgparam *dlg,
                 }
             }
             dlg_refresh(mh->listbox, dlg);
+            kitty_hkscan_refresh(dlg);
         }
     }
 }

@@ -5280,52 +5280,269 @@ static bool kitty_hostkey_scan_box(const char *host, int port, Conf *conf, int *
     return changed;
 }
 
-/* ---- the panel side: the line and the button ---------------------------- */
+/* ---- the panel side: the line, the list and the button ------------------ */
 
 static dlgcontrol *hkscan_line;         /* "Stored keys for host:port: n" */
-static dlgcontrol *hkscan_types;        /* the types on the next line(s), or blank */
+static dlgcontrol *hkscan_list;         /* one row per stored key of the host */
+static dlgcontrol *hkscan_button;       /* Scan/Edit */
+
+/*
+ * The rows of "Host keys or fingerprints to accept" and of "This host's
+ * keys": "<key type>  SHA256:<fingerprint>". The session keeps each pin as
+ * entered (a full key or a fingerprint). Only the row shows it this way.
+ */
+
+/* A full-key pin: its SHA256 fingerprint ("SHA256:..."), its key type in
+ * *type. NULL: a fingerprint pin (a ':' is not in base64). Caller frees. */
+static char *hk_pin_full(const char *pin, char **type)
+{
+    strbuf *blob;
+    BinarySource src[1];
+    ptrlen t;
+    char *fp, *sp;
+
+    *type = NULL;
+    if (strchr(pin, ':'))
+        return NULL;
+    blob = base64_decode_sb(ptrlen_from_asciz(pin));
+    BinarySource_BARE_INIT_PL(src, ptrlen_from_strbuf(blob));
+    t = get_string(src);
+    if (get_err(src) || !t.len) {
+        strbuf_free(blob);
+        return NULL;
+    }
+    *type = mkstr(t);
+    fp = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob), SSH_FPTYPE_SHA256);
+    strbuf_free(blob);
+    sp = strrchr(fp, ' ');              /* "<type> <bits> SHA256:..." */
+    if (sp) {
+        char *last = dupstr(sp + 1);
+        sfree(fp);
+        fp = last;
+    }
+    return fp;
+}
+
+/* A pin matches a stored key: the full key's fingerprint (pinfp) or the
+ * fingerprint pin equals the key's SHA256 or MD5 fingerprint. */
+static bool hk_pin_matches(const struct kitty_hostkey_entry *e,
+                           const char *pin, const char *pinfp)
+{
+    const char *m, *p;
+    if (e->sha256 && *e->sha256 && !strcmp(e->sha256, pinfp ? pinfp : pin))
+        return true;
+    if (pinfp || !e->md5 || !*e->md5)
+        return false;
+    m = strncmp(e->md5, "MD5:", 4) ? e->md5 : e->md5 + 4;
+    p = strncmp(pin, "MD5:", 4) ? pin : pin + 4;
+    return !stricmp(m, p);              /* hex digits: any case */
+}
+
+static bool hk_entry_is_host(const struct kitty_hostkey_entry *e,
+                             const char *host, int port)
+{
+    return host && *host && e->port == port && !strcmp(e->host, host);
+}
+
+/* The pin's row: the key type (a fingerprint pin: of the stored key it
+ * matches, else "type unknown"), "(not stored)" without a matching stored
+ * key, the fingerprint. The mark before the fingerprint: a narrow window
+ * cuts the row's end. */
+static char *hk_pin_row(const char *pin, const char *host, int port,
+                        const struct kitty_hostkey_list *l)
+{
+    char *type, *fp = hk_pin_full(pin, &type), *row;
+    const struct kitty_hostkey_entry *hit = NULL;
+
+    for (int i = 0; i < l->n && !hit; i++)
+        if (hk_entry_is_host(&l->items[i], host, port) &&
+            hk_pin_matches(&l->items[i], pin, fp))
+            hit = &l->items[i];
+    row = dupprintf("%s%s  %s",
+                    type ? type : hit ? hit->type_display :
+                    KT_HKPIN_TYPE_UNKNOWN,
+                    hit ? "" : KT_HKPIN_NOT_STORED, fp ? fp : pin);
+    sfree(type);
+    sfree(fp);
+    return row;
+}
+
+/* "Host keys or fingerprints to accept": one row per pin, in the order of
+ * the session's pins (Remove takes the row's index). */
+void kitty_manual_hk_fill(dlgcontrol *ctrl, dlgparam *dlg, Conf *conf)
+{
+    struct kitty_hostkey_list *l = kitty_hostkeys_enumerate();
+    const char *host = conf_get_str(conf, CONF_host);
+    int port = conf_get_int(conf, CONF_port);
+    const char *pin;
+
+    dlg_update_start(ctrl, dlg);
+    dlg_listbox_clear(ctrl, dlg);
+    for (int i = 0; (pin = conf_get_str_nthstrkey(
+                         conf, CONF_ssh_manual_hostkeys, i)) != NULL; i++) {
+        char *row = hk_pin_row(pin, host, port, l);
+        dlg_listbox_add(ctrl, dlg, row);
+        sfree(row);
+    }
+    dlg_update_done(ctrl, dlg);
+    kitty_hostkeys_free(l);
+    kitty_hk_lists_distribute();        /* the row counts changed */
+}
 
 static void hkscan_refresh_line(dlgparam *dlg, Conf *conf)
 {
     const char *host = conf_get_str(conf, CONF_host);
     int port = conf_get_int(conf, CONF_port);
-    char *line, *typeline;
+    char *line;
     if (!hkscan_line) return;
+    if (hkscan_list) {
+        dlg_update_start(hkscan_list, dlg);
+        dlg_listbox_clear(hkscan_list, dlg);
+    }
     if (!host || !*host) {
         line = dupstr(KT_HKSCAN_NO_HOST);
-        typeline = dupstr(" ");
     } else {
         struct kitty_hostkey_list *l = kitty_hostkeys_enumerate();
-        strbuf *types = strbuf_new();
         int n = 0;
         for (int i = 0; i < l->n; i++) {
             const struct kitty_hostkey_entry *e = &l->items[i];
-            if (e->port == port && !strcmp(e->host, host)) {
-                /* every key counts. A type with two keys is listed once. */
-                if (e->nth <= 1) {
-                    if (types->len) put_dataz(types, ", ");
-                    put_dataz(types, e->type_display);
-                }
-                n++;
+            const char *pin;
+            bool pinned = false;
+            char *row;
+            if (!hk_entry_is_host(e, host, port))
+                continue;
+            n++;                        /* every key counts */
+            if (!hkscan_list)
+                continue;
+            for (int k = 0; !pinned && (pin = conf_get_str_nthstrkey(
+                                            conf, CONF_ssh_manual_hostkeys,
+                                            k)) != NULL; k++) {
+                char *type, *fp = hk_pin_full(pin, &type);
+                pinned = hk_pin_matches(e, pin, fp);
+                sfree(type);
+                sfree(fp);
             }
+            row = dupprintf("%s%s  %s", e->type_display,
+                            pinned ? KT_HKSCAN_PINNED : "",
+                            *e->sha256 ? e->sha256 : e->md5);
+            dlg_listbox_add(hkscan_list, dlg, row);
+            sfree(row);
         }
         line = n ? dupprintf(KT_HKSCAN_STORED, host, port, n)
                  : dupprintf(KT_HKSCAN_NONE, host, port);
-        typeline = dupstr(n ? types->s : " ");
-        strbuf_free(types);
         kitty_hostkeys_free(l);
     }
+    if (hkscan_list)
+        dlg_update_done(hkscan_list, dlg);
     dlg_label_change(hkscan_line, dlg, line);
-    if (hkscan_types) dlg_label_change(hkscan_types, dlg, typeline);
-    sfree(line); sfree(typeline);
+    sfree(line);
+    kitty_hk_lists_distribute();        /* the row counts changed */
+}
+
+/*
+ * The Host keys panel's two lists share their height: "Host keys or
+ * fingerprints to accept" (the fill control: the panel's free height comes
+ * to it first) and the list of "This host's keys". Each list gets the rows
+ * it needs up to an equal share, a list that needs fewer gives the rest to
+ * the other. Rows neither list needs go to the first list (it had the
+ * free height before). 2 rows each at least.
+ * Called after the layout (the panel's placed hook) and after either list
+ * is filled again (Add key, Remove, Pin, a session loaded). The sum of both
+ * heights stays: what lies between the lists moves, the group box around
+ * each list follows its list. A list box keeps whole rows, so the heights
+ * are set in whole rows and the second list takes what the first left.
+ */
+void kitty_hk_lists_distribute(void)
+{
+    HWND hp = kitty_manual_hk_list ? kitty_cfg_ctrl_hwnd(kitty_manual_hk_list) : NULL;
+    HWND hs = hkscan_list ? kitty_cfg_ctrl_hwnd(hkscan_list) : NULL;
+    HWND parent, item;
+    RECT pr, sr, pc;
+    int ih, border, total, rows, np, ns, p, s, left, k, newhp, dp;
+
+    if (!hp || !hs || !(parent = GetParent(hp)) || GetParent(hs) != parent ||
+        !GetWindowRect(hp, &pr) || !GetWindowRect(hs, &sr) ||
+        !GetClientRect(hp, &pc))
+        return;
+    MapWindowPoints(NULL, parent, (POINT *)&pr, 2);
+    MapWindowPoints(NULL, parent, (POINT *)&sr, 2);
+    ih = (int)SendMessage(hp, LB_GETITEMHEIGHT, 0, 0);
+    if (ih <= 0 || sr.top <= pr.bottom)
+        return;
+    border = (pr.bottom - pr.top) - (pc.bottom - pc.top);
+    total = (pr.bottom - pr.top) + (sr.bottom - sr.top);
+    rows = (total - 2 * border) / ih;
+    if (rows < 4)
+        return;                         /* 2 rows each: nothing to share */
+    np = (int)SendMessage(hp, LB_GETCOUNT, 0, 0);
+    ns = (int)SendMessage(hs, LB_GETCOUNT, 0, 0);
+    p = max(2, min(np, rows - rows / 2));
+    s = max(2, min(ns, rows / 2));
+    left = rows - p - s;
+    if (np > p) {
+        k = min(left, np - p);
+        p += k;
+        left -= k;
+    }
+    if (ns > s) {
+        k = min(left, ns - s);
+        s += k;
+        left -= k;
+    }
+    p += left;                          /* rows neither list needs */
+    newhp = border + p * ih;
+    dp = newhp - (pr.bottom - pr.top);
+    if (!dp)
+        return;
+    /* the second list's new top and height, the first list's height */
+    for (item = GetWindow(parent, GW_CHILD); item;
+         item = GetWindow(item, GW_HWNDNEXT)) {
+        RECT r;
+        if (!GetWindowRect(item, &r))
+            continue;
+        MapWindowPoints(NULL, parent, (POINT *)&r, 2);
+        if (item == hp || (r.top < pr.top && r.bottom > pr.bottom &&
+                           r.bottom < sr.top)) {
+            /* the first list, or its group box: taller or shorter */
+            SetWindowPos(item, NULL, 0, 0, r.right - r.left,
+                         r.bottom - r.top + dp,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        } else if (item == hs || (r.top < sr.top && r.bottom > sr.bottom &&
+                                  r.top > pr.bottom)) {
+            /* the second list, or its group box: moved, the other way */
+            SetWindowPos(item, NULL, r.left, r.top + dp, r.right - r.left,
+                         r.bottom - r.top - dp,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        } else if (r.top >= pr.bottom && r.bottom <= sr.top) {
+            /* between the lists: moved */
+            SetWindowPos(item, NULL, r.left, r.top + dp, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+    InvalidateRect(parent, NULL, TRUE);
+}
+
+/* The Host keys panel's fill control: the pin list (none mid-session) */
+dlgcontrol *kitty_manual_hk_fill_ctrl(void)
+{
+    return kitty_manual_hk_list;
+}
+
+/* The pins changed (Add key, Remove): the "pinned" marks again */
+void kitty_hkscan_refresh(dlgparam *dlg)
+{
+    if (hkscan_list)
+        dlg_refresh(hkscan_list, dlg);
 }
 
 static void kitty_hkscan_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event)
 {
     Conf *conf = (Conf *)data;
+    /* the list's handler fills the line and the list, the button's acts */
     if (event == EVENT_REFRESH) {
-        hkscan_refresh_line(dlg, conf);
-    } else if (event == EVENT_ACTION) {
+        if (ctrl == hkscan_list)
+            hkscan_refresh_line(dlg, conf);
+    } else if (event == EVENT_ACTION && ctrl == hkscan_button) {
         const char *host = conf_get_str(conf, CONF_host);
         if (!host || !*host) {
             dlg_label_change(hkscan_line, dlg, KT_HKSCAN_NO_HOST);
@@ -8725,6 +8942,7 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
          * as we enforce that the host key for rekeys is the
          * same as that used at the start of the session.
          */
+        kitty_manual_hk_list = NULL;   /* none mid-session: no panel fill */
         if (!midsession) {
             s = ctrl_getset(b, "Connection/SSH/Host keys", "hostkeys",
                             KT_HOST_KEYS_MANUALLY_CONFIGURE_HOST_KEYS);
@@ -8745,10 +8963,10 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
             mh->listbox = ctrl_listbox(s, NULL, NO_SHORTCUT,
                                        HELPCTX(ssh_kex_manual_hostkeys),
                                        manual_hostkey_handler, P(mh));
-            /* This list box can't be very tall, because there's not
-             * much room in the pane on Windows at least. This makes
-             * it become really unhelpful if a horizontal scrollbar
-             * appears, so we suppress that. */
+            /* KiTTY: 2 rows at least. A taller configuration window gives
+             * the list the panel's free height (kitty_config.c, the
+             * panel's fill control). No horizontal scroll bar: the rows
+             * are "<key type>  SHA256:<fingerprint>". */
             mh->listbox->listbox.height = 2;
             mh->listbox->listbox.hscroll = false;
             kitty_manual_hk_list = mh->listbox;   /* refreshed after a Pin from the scan box */
@@ -8799,15 +9017,18 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
          * store's side of this panel (kitty_hostkey_scan_box). */
         s = ctrl_getset(b, "Connection/SSH/Host keys", "scan", KT_HKSCAN_GROUP);
         hkscan_line = ctrl_text(s, " ", HELPCTX(kitty_ssh_hostscan));
-        /* The types line is laid out for the LONGEST list there can be
-         * (every type KiTTY knows), so it never gets clipped when the
-         * real list wraps onto a second line; the refresh puts the
-         * real text in. */
-        hkscan_types = ctrl_text(s, KT_HKSCAN_TYPES_WORST, HELPCTX(kitty_ssh_hostscan));
+        /* one row per stored key, "pinned" on a key a pin of this session
+         * matches. Its handler fills the line and the list. */
+        hkscan_list = ctrl_listbox(s, NULL, NO_SHORTCUT,
+                                   HELPCTX(kitty_ssh_hostscan),
+                                   kitty_hkscan_handler, P(NULL));
+        hkscan_list->listbox.height = 2;   /* more: kitty_hk_lists_distribute */
+        hkscan_list->listbox.hscroll = false;
         ctrl_columns(s, 3, 34, 33, 33);
         c = ctrl_pushbutton(s, KT_HKSCAN_BUTTON, NO_SHORTCUT, HELPCTX(kitty_ssh_hostscan),
                             kitty_hkscan_handler, P(NULL));
         c->column = 2;
+        hkscan_button = c;
         ctrl_columns(s, 1, 100);
 
         if (!midsession || !(protcfginfo == 1 || protcfginfo == -1)) {
