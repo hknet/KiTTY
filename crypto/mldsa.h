@@ -86,6 +86,13 @@ bool mldsa_sign_rnd(BinarySink *sig, const mldsa_params *params, ptrlen sk,
 void mldsa_decompose_for_test(int32_t r, int32_t gamma2,
                               int32_t *r1, int32_t *r0);
 
+/* The secret arithmetic of one signing attempt on one polynomial (N =
+ * 256 coefficients each), for testsc.c's constant-time check */
+void mldsa_sign_ops_for_test(const int32_t *s, const int32_t *y,
+                             const int32_t *chat, int32_t bound_z,
+                             int32_t gamma2, int32_t bound_r,
+                             int32_t *z, unsigned *reject);
+
 /* Entry k of the NTT table, for test_mldsa.c's check of the table */
 int32_t mldsa_zeta_for_test(unsigned k);
 

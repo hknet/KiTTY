@@ -433,7 +433,8 @@ static void rej_bounded_poly(poly *a, int eta, const unsigned char *rhop,
                     a->c[j++] = 4 - b;
             }
         }
-        z = 0;
+        smemclr(halves, sizeof(halves));
+        smemclr(&z, sizeof(z));
     }
     shake_xof_free(x);
 }
@@ -532,6 +533,39 @@ void mldsa_decompose_for_test(int32_t r, int32_t gamma2,
     decompose(r, gamma2, r1, r0);
 }
 
+static int32_t lowbits(int32_t r, int32_t gamma2);
+
+/*
+ * The secret arithmetic of one signing attempt on one polynomial, for
+ * testsc.c: NTT(s), the product with c^, NTT^-1, z = y + <<c s>>, the
+ * check ||z|| >= gamma1 - beta, r = y - <<c s>> and the check
+ * ||LowBits(r)|| >= gamma2 - beta. The same helpers and order as
+ * mldsa_sign_internal(). chat is public (c^ is part of the signature).
+ */
+void mldsa_sign_ops_for_test(const int32_t *s, const int32_t *y,
+                             const int32_t *chat, int32_t bound_z,
+                             int32_t gamma2, int32_t bound_r,
+                             int32_t *z, unsigned *reject)
+{
+    poly sh, ch, tmp;
+    unsigned rej = 0;
+    memcpy(sh.c, s, sizeof(sh.c));
+    memcpy(ch.c, chat, sizeof(ch.c));
+    ntt(&sh);
+    pointwise_mont(&tmp, &ch, &sh, false);
+    invntt(&tmp);
+    for (unsigned j = 0; j < N; j++) {
+        int32_t cs = centre(caddq(tmp.c[j]));
+        z[j] = y[j] + cs;
+        rej |= at_least(absval(z[j]), bound_z);
+        int32_t r = freeze(y[j] - cs);
+        rej |= at_least(absval(lowbits(r, gamma2)), bound_r);
+    }
+    *reject = rej;
+    smemclr(&sh, sizeof(sh));
+    smemclr(&tmp, sizeof(tmp));
+}
+
 /* HighBits (algorithm 37), r in [0, q) */
 static int32_t highbits(int32_t r, int32_t gamma2)
 {
@@ -571,6 +605,7 @@ static void w1_encode_poly(BinarySink *out, const poly *w1, unsigned bits)
     for (unsigned i = 0; i < N; i++)
         v[i] = (uint32_t)w1->c[i];
     pack_bits(out, v, bits);
+    smemclr(v, sizeof(v));
 }
 
 /* ----------------------------------------------------------------------

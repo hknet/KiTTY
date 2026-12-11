@@ -211,6 +211,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   - kitty, klink, kscp, ksftp: the login password of a session closed
     during the password exchange, an SSH-1 key the server refused.
   - kitty.exe: the `-bundlepwfile` password after its last use.
+- **ML-KEM and ML-DSA hardening**: ML-KEM decapsulation: the mask from the
+  ciphertext compare is volatile, no branch on the compare result.
+  ML-DSA signing and ML-KEM encryption: temporary values cleared after use.
 - **Default order of ciphers and ECDSA host keys**: new sessions use
   AES-GCM (256-bit first), AES-CTR, ChaCha20 (was: AES-CTR, ChaCha20,
   AES-GCM). ECDSA host keys: P-384, P-521, P-256 (was: P-256 first), also

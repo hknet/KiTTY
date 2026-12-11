@@ -846,6 +846,7 @@ bool mlkem_encaps_internal(
     mlkem_byte_encode_compressed(c + 32 * params->k * params->d_u,
                                  v->data, params->d_v, 1);
     put_data(c_out, c, 32 * (params->k * params->d_u + params->d_v));
+    smemclr(c, sizeof(c));
 
     /*
      * The output shared secret is just half of the hash of m (the
@@ -1000,8 +1001,9 @@ bool mlkem_decaps(BinarySink *k_out, const mlkem_params *params,
      * Now replace k with k_reject if the ciphertexts didn't match.
      */
     assert((void *)c_sink->out == (void *)(c_regen + c.len));
-    unsigned match = smemeq(c.ptr, c_regen, c.len);
-    unsigned mask = match - 1;
+    /* KiTTY: mask volatile, as in mp_cond_swap(): no branch on the
+     * compare result */
+    volatile unsigned mask = smemeq(c.ptr, c_regen, c.len) - 1;
     for (size_t i = 0; i < 32; i++)
         k[i] ^= mask & (k[i] ^ k_reject[i]);
 

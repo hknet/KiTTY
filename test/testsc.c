@@ -83,6 +83,7 @@
 #include "crypto/ecc.h"
 #include "crypto/ntru.h"
 #include "crypto/mlkem.h"
+#include "crypto/mldsa.h"
 #include "test.h"
 
 static NORETURN PRINTF_LIKE(1, 2) void fatal_error(const char *p, ...)
@@ -371,6 +372,7 @@ VOLATILE_WRAPPED_DEFN(static, size_t, looplimit, (size_t x))
     X(mlkem512)                                 \
     X(mlkem768)                                 \
     X(mlkem1024)                                \
+    X(mldsa_sign_ops)                           \
     X(rfc6979_setup)                            \
     X(rfc6979_attempt)                          \
     /* end of list */
@@ -1738,6 +1740,40 @@ static void test_mlkem(const mlkem_params *params)
 static void test_mlkem512(void) { test_mlkem(&mlkem_params_512); }
 static void test_mlkem768(void) { test_mlkem(&mlkem_params_768); }
 static void test_mlkem1024(void) { test_mlkem(&mlkem_params_1024); }
+
+/*
+ * ML-DSA signing (FIPS 204): the secret arithmetic of one attempt, ML-DSA-87
+ * values (eta 2, gamma1 2^19, gamma2 (q-1)/32, beta 120). The number of
+ * attempts and SampleInBall depend on public values or leak only the
+ * count of rejections, as the standard allows: not part of this test.
+ */
+static void test_mldsa_sign_ops(void)
+{
+    const int32_t q = 8380417, gamma1 = 1 << 19, gamma2 = (q - 1) / 32;
+    const int32_t beta = 120;
+    int32_t s[256], y[256], chat[256], z[256];
+    uint32_t rnd[256];
+    unsigned reject;
+
+    /* c^ is public: the same for every run */
+    random_read(rnd, sizeof(rnd));
+    for (size_t j = 0; j < 256; j++)
+        chat[j] = (int32_t)(rnd[j] % (uint32_t)q);
+
+    for (size_t i = 0; i < looplimit(32); i++) {
+        testrandom_advance_counter();
+        random_read(rnd, sizeof(rnd));
+        for (size_t j = 0; j < 256; j++) {
+            s[j] = (int32_t)(rnd[j] % 5) - 2;
+            y[j] = (int32_t)((rnd[j] >> 8) & (2 * gamma1 - 1)) - gamma1 + 1;
+        }
+
+        log_start();
+        mldsa_sign_ops_for_test(s, y, chat, gamma1 - beta, gamma2,
+                                gamma2 - beta, z, &reject);
+        log_end();
+    }
+}
 
 static void test_rfc6979_setup(void)
 {

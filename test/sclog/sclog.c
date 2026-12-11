@@ -598,7 +598,7 @@ DR_EXPORT void dr_client_main(client_id_t id, int argc, const char **argv)
     drsym_error_t symstatus = drsym_init(0);
     DR_ASSERT(symstatus == DRSYM_SUCCESS);
 
-    dr_register_exit_event(exit_event);
+    drmgr_register_exit_event(exit_event);
 
     drreg_options_t ops = { sizeof(ops), 3, false };
     drreg_status_t regstatus = drreg_init(&ops);

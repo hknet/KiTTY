@@ -19,6 +19,13 @@
 
 #define NO_SHORTCUT '\0'
 
+#ifndef _WIN32
+/* KiTTY: the Windows handle types of the fields and prototypes below, as
+ * opaque pointers on other platforms. The fields keep their size. */
+typedef void *HICON;
+typedef void *HWND;
+#endif
+
 enum {
     CTRL_TEXT,                         /* just a static line of text */
     CTRL_EDITBOX,                      /* label plus edit box */
