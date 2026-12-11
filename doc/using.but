@@ -619,6 +619,35 @@ starts the program again. When it ends, the terminal shows
 Synchronized output (\c{CSI ? 2026 h}) has no effect. Sixel images
 are dropped.
 
+\H{using-mremoteng} Using KiTTY++ in \i{mRemoteNG}
+
+mRemoteNG, a connection manager, shows PuTTY sessions as tabs of its
+own window. It starts the program set as custom PuTTY path (Options >
+Advanced) and takes that program's window into a tab. mRemoteNG
+nightly builds from February 2026 on take only a window of the Windows
+class \c{PuTTY}.
+KiTTY++'s class is \c{KiTTY}: as shipped, kitty.exe runs in a window of
+its own and the mRemoteNG tab stays empty.
+
+Two ways give kitty.exe the class \c{PuTTY}:
+
+\b Per connection: \c{-classname PuTTY} in the connection's \q{SSH
+Options} field. Sessions, settings and host keys stay KiTTY++'s.
+
+\b For a copy of kitty.exe kept for mRemoteNG: \c{KiClassName=PuTTY} in
+the \c{[KiTTY]} section of the kitty.ini beside that copy. Every
+connection of mRemoteNG gets the class. The copy then also reads and
+writes PuTTY's sessions (\c{HKCU\\Software\\SimonTatham\\PuTTY}): the
+same list mRemoteNG shows as \q{PuTTY Sessions}.
+
+Embedded, the window keeps its caption strip in the tab. Messages
+carry the class name: a connection error reads \q{PuTTY Fatal Error}.
+mRemoteNG ends a tab by ending the process: a session log loses what
+was not yet written.
+
+Tested with mRemoteNG nightly 1.78.2 (20261002, 64-bit). mRemoteNG
+1.76.20 and older take any window: no class setting needed.
+
 \H{using-cmdline} The KiTTY++ command line
 
 \I{command-line arguments}Command-line arguments (for example from a \i{command prompt
