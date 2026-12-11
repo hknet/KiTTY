@@ -363,6 +363,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   opening**: all panels built in the background, about 1300 hidden controls
   in one window. Windows' access key search failed with a beep. Fix: one
   container window per panel, hidden while the panel is not on screen.
+- **Configuration window: access keys on every panel**: Alt+letter on
+  602 of 639 controls. Was: 210, none on most KiTTY++ panels. Letters:
+  one table for every control, kitty/kitty_config_accels.h. Rule for a
+  new letter: first letter of a word in the label, otherwise any letter
+  of the label, never twice on one panel. Reserved on every panel: O
+  (Open), A (Start), H (Help), C (Cancel in a session). Also: Session >
+  Logging, "None": Alt+N. Was: no access key (letter T, not in the
+  label).
 - **Manual host key of a type offered later refused the login**
   (Connection > SSH > Host keys, "Host keys or fingerprints to accept",
   `-hostkey`): the offer to the server ignored the manual list. The server

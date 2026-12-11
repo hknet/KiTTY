@@ -39,6 +39,10 @@ int kitty_cfgtree_get_fold(const char *path);
 void kitty_cfgtree_set_fold(const char *path, int expanded, int default_expanded);
 void kitty_config_end_folder_rename(struct dlgparam *dp);
 struct dlgcontrol *kitty_config_panel_fill_ctrl(const char *path);
+/* The access keys of the configuration box (kitty_config_accels.c). */
+struct controlbox;
+void kitty_config_accels_apply(struct controlbox *b);
+bool kitty_config_accels_dump(void);
 void kitty_config_panel_placed(const char *path);
 void kitty_config_panel_shown(const char *path, bool show);
 bool kitty_config_select_root_folder(struct dlgparam *dp);

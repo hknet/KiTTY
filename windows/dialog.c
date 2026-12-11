@@ -5014,13 +5014,26 @@ void kitty_dlg_mark_quickconnect(dlgparam *dp, int on)
     }
 }
 
+/* KiTTY: the access keys of the configuration box -
+ * kitty/kitty_config_accels.c, stubbed in the stock variants */
+void kitty_config_accels_apply(struct controlbox *b);
+bool kitty_config_accels_dump(void);
+
 bool do_config(Conf *conf)
 {
     bool ret;
-    PortableDialogStuff *pds = pds_new(2);
+    PortableDialogStuff *pds;
+
+    /* KiTTY, test builds: KITTY_ACCEL_DUMP=<file> - the access key list,
+     * no window (kitty_config_accels.c) */
+    if (kitty_config_accels_dump())
+        return false;
+    pds = pds_new(2);
 
     setup_config_box(pds->ctrlbox, false, 0, 0);
     win_setup_config_box(pds->ctrlbox, &pds->dp->hwnd, has_help(), false, 0);
+    /* KiTTY: the access keys, from one table (kitty_config_accels.c) */
+    kitty_config_accels_apply(pds->ctrlbox);
 
     /* Tag the title in portable (file-storage) mode so the user can tell a
      * portable KiTTY from an installed one at a glance. */
@@ -5053,8 +5066,6 @@ bool do_config(Conf *conf)
 
     dlg_auto_set_fixed_pitch_flag(pds->dp);
 
-    pds->dp->shortcuts['g'] = true;          /* the treeview: `Cate&gory' */
-
     ret = ShinyDialogBox(hinst, MAKEINTRESOURCE(IDD_MAINBOX), "PuTTYConfigBox",
                          NULL, GenericMainDlgProc, pds);
 
@@ -5082,6 +5093,7 @@ bool do_reconfig(HWND hwnd, Conf *conf, int protcfginfo)
     setup_config_box(pds->ctrlbox, true, protocol, protcfginfo);
     win_setup_config_box(pds->ctrlbox, &pds->dp->hwnd, has_help(),
                          true, protocol);
+    kitty_config_accels_apply(pds->ctrlbox);   /* KiTTY: the access keys */
 
     {
         extern int kitty_storage_is_portable(void);
@@ -5104,8 +5116,6 @@ bool do_reconfig(HWND hwnd, Conf *conf, int protcfginfo)
     pds->dp->data = backup_conf;
 
     dlg_auto_set_fixed_pitch_flag(pds->dp);
-
-    pds->dp->shortcuts['g'] = true;          /* the treeview: `Cate&gory' */
 
     /* KiTTY: the terminal's network, helper and callback events are served
      * while the box is open, so output keeps arriving */

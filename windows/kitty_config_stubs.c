@@ -32,6 +32,9 @@ int kitty_cfgbox_size_locked(void) { return 0; }   /* no [ConfigBox] fixedsizewi
  * button column is a KiTTY arrangement. */
 void kitty_config_panel_placed(const char *path) { (void)path; }
 struct dlgcontrol *kitty_config_panel_fill_ctrl(const char *path) { (void)path; return 0; }
+/* The stock box keeps the letters of its control definitions. */
+void kitty_config_accels_apply(struct controlbox *b) { (void)b; }
+bool kitty_config_accels_dump(void) { return false; }
 
 /* No named-proxy panel here, so nothing on it can be unsaved. */
 bool kitty_proxy_panel_dirty(void) { return false; }
