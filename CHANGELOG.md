@@ -182,6 +182,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   (Connection > SSH > Host keys): with "Accept new host keys in every
   session" on, the checkbox is shown checked and greyed. Was: unchecked
   and changeable, without effect.
+- **Configuration window: animated panel scroll**: mouse wheel and
+  scroll-bar arrow or page clicks scroll the panel area over 200 ms
+  (ease-out). Was: one jump per notch or click. Thumb drag, panel switch
+  and resize: one jump as before. On: `[ConfigBox] animate=yes`.
+  Default: off.
 - **FIDO: security key only**: kageant and kittygen request a security key
   (USB, NFC, Bluetooth) from Windows. Windows skips its choice between
   security key, phone and other device and shows the PIN and touch prompt

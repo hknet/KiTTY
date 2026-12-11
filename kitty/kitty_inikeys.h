@@ -193,6 +193,7 @@ static inline void kitty_ext_dot(char *v, unsigned size)
 #define KI_ZMODEM                           "zmodem"
 
 /* [ConfigBox] */
+#define KI_CONFIGBOX_ANIMATE                "animate"
 #define KI_CONFIGBOX_APPLICATIONPANEL       "applicationpanel"
 #define KI_CONFIGBOX_APPLICATIONSETTINGS    "applicationsettings"
 #define KI_CONFIGBOX_CATEGORYEXPAND         "categoryexpand"

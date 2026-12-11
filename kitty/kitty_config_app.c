@@ -1860,6 +1860,20 @@ static void kitty_cfgwin_flag_handler(dlgcontrol *ctrl, dlgparam *dlg,
         return;
     }
 
+    /* read at every scroll (windows/dialog.c), no running copy */
+    if (!strcmp(key, KI_CONFIGBOX_ANIMATE)) {
+        if (event == EVENT_REFRESH) {
+            char v[16] = "";
+            ReadParameterN(KI_SECTION_CONFIGBOX, KI_CONFIGBOX_ANIMATE,
+                           v, sizeof(v));
+            dlg_checkbox_set(ctrl, dlg, !stricmp(v, "yes"));
+        } else if (event == EVENT_VALCHANGE)
+            /* store-pairs: write param ConfigBox KI_CONFIGBOX_ANIMATE - the one key of this branch */
+            WriteParameter(KI_SECTION_CONFIGBOX, (char *)key,
+                           dlg_checkbox_get(ctrl, dlg) ? "yes" : "no");
+        return;
+    }
+
     if (!strcmp(key, KI_CONFIGBOX_FILTER))              cur = GetSessionFilterFlag();
     else if (!strcmp(key, KI_CONFIGBOX_FOLDERNAVIGATION)) cur = GetFolderNavigationFlag();
     else if (!strcmp(key, KI_CONFIGBOX_SUPDUP))          cur = GetConfigBoxSupdupFlag();
@@ -2214,6 +2228,14 @@ static void scb_panel_config_window(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_CONFIG_WINDOW_DISPLAY_RLOGIN, NO_SHORTCUT,
                   HELPCTX(kitty_theme), kitty_cfgwin_flag_handler,
                   P(KI_CONFIGBOX_RLOGIN));
+    /* [ConfigBox] animate: windows/dialog.c reads it at each scroll.
+     * Hidden until every scrolling part of the program scrolls smoothly,
+     * the Category tree first. Until then kitty.ini only. */
+#if KITTY_CFG_ANIMATE_CONTROL
+    ctrl_checkbox(s, KT_CONFIG_WINDOW_ANIMATED_SCROLLING, NO_SHORTCUT,
+                  HELPCTX(kitty_theme), kitty_cfgwin_flag_handler,
+                  P(KI_CONFIGBOX_ANIMATE));
+#endif
 
     s = ctrl_getset(b, "Application/Config Window", "size", KT_CONFIG_WINDOW_SIZE);
     /* PIXELS. dialog.c multiplies these by the DPI scale and gives the window

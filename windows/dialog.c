@@ -1723,9 +1723,184 @@ static void kitty_cfg_relayout_fill_panels(void)
                 kitty_cfg_panels[i] == kitty_cfg_active_panel);
 }
 
-/* Scroll the host to a position, clamped to what there is to see. */
+/*
+ * Animated panel scroll: wheel notches and scroll-bar line/page clicks move
+ * the host over KITTY_PANEL_SCROLL_MS with an ease-out instead of one jump.
+ * A new request during the animation retargets it from the current
+ * position. Every other scroll (thumb drag, panel switch, resize, focus)
+ * stays one jump and ends a running animation.
+ * On: [ConfigBox] animate=yes. Default: off while the checkbox "Animated
+ * scrolling" is hidden (kitty.ini only). The Windows client-area animation
+ * setting is not read: a
+ * remote session forces it off, the checkbox then had no effect.
+ */
+#define KITTY_PANEL_SCROLL_TIMER 8732
+#define KITTY_PANEL_SCROLL_MS 200
+static struct {
+    bool on;
+    int from, to;
+    LONGLONG start;             /* QueryPerformanceCounter ticks */
+    struct kitty_cfg_panel *p;
+} kitty_cfg_anim;
+
+/*
+ * Frame pacing. WM_TIMER follows the system timer resolution, 15.6 ms by
+ * default: about 12 uneven frames in KITTY_PANEL_SCROLL_MS, seen as a jump.
+ * While an animation runs the resolution is raised to 1 ms (winmm, loaded
+ * on first use: nothing else in the program links it), the timer then
+ * fires every 10 ms (USER_TIMER_MINIMUM). Time comes from the performance
+ * counter, not GetTickCount (15.6 ms steps).
+ */
+typedef UINT (WINAPI *kitty_timeperiod_fn)(UINT);
+static kitty_timeperiod_fn kitty_time_begin, kitty_time_end;
+static bool kitty_time_raised;
+
+static void kitty_cfg_anim_period(bool raise)
+{
+    static bool loaded;
+    if (!loaded) {
+        HMODULE wm = LoadLibraryA("winmm.dll");
+        loaded = true;
+        if (wm) {
+            kitty_time_begin =
+                (kitty_timeperiod_fn)GetProcAddress(wm, "timeBeginPeriod");
+            kitty_time_end =
+                (kitty_timeperiod_fn)GetProcAddress(wm, "timeEndPeriod");
+        }
+    }
+    if (raise && !kitty_time_raised && kitty_time_begin && kitty_time_end) {
+        kitty_time_begin(1);
+        kitty_time_raised = true;
+    } else if (!raise && kitty_time_raised) {
+        kitty_time_end(1);
+        kitty_time_raised = false;
+    }
+}
+
+static LONGLONG kitty_cfg_anim_now(void)
+{
+    LARGE_INTEGER c;
+    QueryPerformanceCounter(&c);
+    return c.QuadPart;
+}
+
+/* Milliseconds since the animation started. */
+static double kitty_cfg_anim_elapsed(void)
+{
+    static LONGLONG freq;
+    if (!freq) {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        freq = f.QuadPart ? f.QuadPart : 1;
+    }
+    return (double)(kitty_cfg_anim_now() - kitty_cfg_anim.start) * 1000.0 /
+           (double)freq;
+}
+
+static void kitty_cfg_anim_stop(HWND hwnd)
+{
+    kitty_cfg_anim.on = false;
+    KillTimer(hwnd, KITTY_PANEL_SCROLL_TIMER);
+    kitty_cfg_anim_period(false);
+}
+
+static void kitty_cfg_panel_scroll_step(HWND hwnd, struct kitty_cfg_panel *p,
+                                        int newy);
+
+/* Scroll the host to a position in one step, clamped to what there is to
+ * see. Ends a running animation. */
 static void kitty_cfg_panel_scroll_to(HWND hwnd, struct kitty_cfg_panel *p,
                                       int newy)
+{
+    if (kitty_cfg_anim.on)
+        kitty_cfg_anim_stop(hwnd);
+    kitty_cfg_panel_scroll_step(hwnd, p, newy);
+}
+
+/* The position a relative scroll starts from: the target of a running
+ * animation, else the host's position. */
+static int kitty_cfg_scroll_base(void)
+{
+    return kitty_cfg_anim.on ? kitty_cfg_anim.to : kitty_cfg_scroll_y;
+}
+
+/* kitty.c, a weak default further down (builds without kitty.c) */
+int ReadParameterN(const char *key, const char *name, char *value, size_t size);
+
+/* [ConfigBox] animate: read at each scroll request, so a change takes
+ * effect in the same window. */
+static bool kitty_cfg_scroll_animated(void)
+{
+    char v[16] = "";
+    ReadParameterN(KI_SECTION_CONFIGBOX, KI_CONFIGBOX_ANIMATE, v, sizeof(v));
+    return !stricmp(v, "yes");
+}
+
+/* Scroll the host to a position over KITTY_PANEL_SCROLL_MS (one step when
+ * animation is off). */
+static void kitty_cfg_panel_scroll_anim(HWND hwnd, struct kitty_cfg_panel *p,
+                                        int newy)
+{
+    RECT area;
+    int maxy;
+
+    if (!kitty_cfg_panel_host)
+        return;
+    if (!kitty_cfg_scroll_animated()) {
+        kitty_cfg_panel_scroll_to(hwnd, p, newy);
+        return;
+    }
+    kitty_cfg_panel_rect(hwnd, &area);
+    maxy = p->content_h - (area.bottom - area.top);
+    if (maxy < 0)
+        maxy = 0;
+    if (newy < 0)
+        newy = 0;
+    if (newy > maxy)
+        newy = maxy;
+    if (newy == kitty_cfg_scroll_y) {
+        if (kitty_cfg_anim.on)
+            kitty_cfg_panel_scroll_to(hwnd, p, newy);
+        return;
+    }
+    kitty_cfg_anim.from = kitty_cfg_scroll_y;
+    kitty_cfg_anim.to = newy;
+    kitty_cfg_anim.start = kitty_cfg_anim_now();
+    kitty_cfg_anim.p = p;
+    if (!kitty_cfg_anim.on) {
+        kitty_cfg_anim.on = true;
+        kitty_cfg_anim_period(true);
+        SetTimer(hwnd, KITTY_PANEL_SCROLL_TIMER, USER_TIMER_MINIMUM, NULL);
+    }
+}
+
+/* One animation tick: ease-out (1 - (1-t)^2) from `from` to `to`. The
+ * square, not the cube: the cube puts a sixth of the distance into the
+ * first 10 ms frame, the square a tenth. */
+static void kitty_cfg_panel_scroll_tick(HWND hwnd)
+{
+    double el, t, e;
+    int y;
+
+    if (!kitty_cfg_anim.on || kitty_cfg_anim.p != kitty_cfg_active_panel) {
+        kitty_cfg_anim_stop(hwnd);
+        return;
+    }
+    el = kitty_cfg_anim_elapsed();
+    if (el >= KITTY_PANEL_SCROLL_MS) {
+        kitty_cfg_panel_scroll_to(hwnd, kitty_cfg_anim.p, kitty_cfg_anim.to);
+        return;
+    }
+    t = el / KITTY_PANEL_SCROLL_MS;
+    e = 1.0 - (1.0 - t) * (1.0 - t);
+    y = kitty_cfg_anim.from +
+        (int)((kitty_cfg_anim.to - kitty_cfg_anim.from) * e +
+              (kitty_cfg_anim.to > kitty_cfg_anim.from ? 0.5 : -0.5));
+    kitty_cfg_panel_scroll_step(hwnd, kitty_cfg_anim.p, y);
+}
+
+static void kitty_cfg_panel_scroll_step(HWND hwnd, struct kitty_cfg_panel *p,
+                                        int newy)
 {
     RECT area;
     int maxy, delta;
@@ -2555,6 +2730,8 @@ static void kitty_cfg_panel_cache_reset(void)
     kitty_cfg_panels = NULL;
     kitty_cfg_npanels = kitty_cfg_panelsize = 0;
     kitty_cfg_active_panel = NULL;
+    kitty_cfg_anim.on = false;    /* its timer dies with the box */
+    kitty_cfg_anim_period(false);
 }
 
 /*
@@ -4352,10 +4529,20 @@ static INT_PTR GenericMainDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
             kitty_cfg_panel_rect(hwnd, &area);
             page = area.bottom - area.top;
             switch (LOWORD(wParam)) {
-              case SB_LINEUP:        y -= 16;        break;
-              case SB_LINEDOWN:      y += 16;        break;
-              case SB_PAGEUP:        y -= page;      break;
-              case SB_PAGEDOWN:      y += page;      break;
+              /* line and page: animated, relative to a running
+               * animation's target */
+              case SB_LINEUP:
+                kitty_cfg_panel_scroll_anim(hwnd, p, kitty_cfg_scroll_base() - 16);
+                return 0;
+              case SB_LINEDOWN:
+                kitty_cfg_panel_scroll_anim(hwnd, p, kitty_cfg_scroll_base() + 16);
+                return 0;
+              case SB_PAGEUP:
+                kitty_cfg_panel_scroll_anim(hwnd, p, kitty_cfg_scroll_base() - page);
+                return 0;
+              case SB_PAGEDOWN:
+                kitty_cfg_panel_scroll_anim(hwnd, p, kitty_cfg_scroll_base() + page);
+                return 0;
               case SB_TOP:           y = 0;          break;
               case SB_BOTTOM:        y = p->content_h; break;
               case SB_THUMBTRACK:
@@ -4416,13 +4603,17 @@ static INT_PTR GenericMainDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
                 amount = wheel_remainder / WHEEL_DELTA;
                 wheel_remainder -= amount * WHEEL_DELTA;
                 if (amount)
-                    kitty_cfg_panel_scroll_to(hwnd, kitty_cfg_active_panel,
-                                              kitty_cfg_scroll_y - amount);
+                    kitty_cfg_panel_scroll_anim(hwnd, kitty_cfg_active_panel,
+                                                kitty_cfg_scroll_base() - amount);
                 return 0;
             }
         }
         return 0;
       case WM_TIMER:
+        if ((UINT_PTR)wParam == KITTY_PANEL_SCROLL_TIMER) {
+            kitty_cfg_panel_scroll_tick(hwnd);
+            return 0;
+        }
         if ((UINT_PTR)wParam == KITTY_PANEL_WARMUP_TIMER) {
             if (!kitty_cfg_warmup_step(pds)) {
                 KillTimer(hwnd, KITTY_PANEL_WARMUP_TIMER);

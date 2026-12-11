@@ -406,6 +406,7 @@ static void ksm_copy_pair(const char *key, const char *val, void *vctx)
  * tools/check-store-pairs.py fails the build when this list and the
  * [ConfigBox] / [Launcher] keys the code keeps in the registry differ. */
 static const struct { const char *section, *key; } ksm_section_keys[] = {
+    { KI_SECTION_CONFIGBOX, KI_CONFIGBOX_ANIMATE },
     { KI_SECTION_CONFIGBOX, KI_CONFIGBOX_APPLICATIONPANEL },
     { KI_SECTION_CONFIGBOX, KI_CONFIGBOX_CATEGORYEXPAND },
     { KI_SECTION_CONFIGBOX, KI_CONFIGBOX_COLLAPSED },

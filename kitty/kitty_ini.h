@@ -44,6 +44,11 @@ char default_init_file_content[] =
 ;    misrenders through the off-screen path.\n\
 ;switchpaint=\n\
 \n\
+; animate: animated scroll of the panel area (mouse wheel, scroll-bar\n\
+;    arrows and page clicks: 200 ms, ease-out). \"yes\": on. Default: off,\n\
+;    one jump per scroll.\n\
+;animate=\n\
+\n\
 ; dblclick: what a double-click on a saved session does\n\
 ;    - open: load it and open it in this window (like the Open button)\n\
 ;    - start: launch it in a new window and keep the configuration box open\n\

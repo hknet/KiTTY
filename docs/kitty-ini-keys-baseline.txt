@@ -39,6 +39,7 @@ Agent setsshauthsock
 Agent sshauthsockvalue
 Agent startupkey1
 Agent unloadonremove
+ConfigBox animate
 ConfigBox applicationpanel
 ConfigBox applicationsettings
 ConfigBox categoryexpand

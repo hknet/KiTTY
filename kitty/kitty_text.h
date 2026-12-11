@@ -1157,6 +1157,9 @@
 #define KT_CONFIG_WINDOW_CATEGORY_TREE_OPENS_SHOWING "Levels of the trees to open:"
 #define KT_CONFIG_WINDOW_DISPLAY_SUPDUP              "Display SUPDUP"
 #define KT_CONFIG_WINDOW_DISPLAY_RLOGIN              "Display Rlogin"
+#define KT_CONFIG_WINDOW_ANIMATED_SCROLLING          "Animated scrolling"
+/* 0: the checkbox above is hidden (kitty/kitty_config_app.c) */
+#define KITTY_CFG_ANIMATE_CONTROL 0
 #define KT_CONFIG_WINDOW_SIZE                        "Size"
 #define KT_CONFIG_WINDOW_WINDOW_HEIGHT_IN_PIXELS_BLANK "Window height, in pixels (blank = default):"
 #define KT_CONFIG_WINDOW_WINDOW_WIDTH_IN_PIXELS_BLANK "Window width, in pixels (blank = default):"
