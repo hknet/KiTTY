@@ -7,8 +7,8 @@ do, then the strictest configuration KiTTY++ offers and its cost. The
 manual remains the reference for every single setting: this page links its
 sections by title (`kitty.chm`).
 
-KiTTY++ is built on PuTTY 0.85. The SSH protocol code is PuTTY's. KiTTY++
-adds the host key store tools, the post-quantum warning, kageant's
+KiTTY++ is built on PuTTY 0.85. The SSH protocol code comes from PuTTY.
+KiTTY++ adds the host key store tools, the post-quantum warning, kageant's
 destination rules, the agent checks and the Group Policy template.
 
 - [1. The layers of an SSH connection](#1-the-layers-of-an-ssh-connection)
@@ -558,6 +558,12 @@ such list gets an `ssh-rsa` signature with SHA-1, without a warning. A
 FIDO key keeps its secret on the device. Each login needs the touch, plus
 the PIN for a key made with `verify-required`. See
 [FIDO-KEYS.md](FIDO-KEYS.md).
+
+Over Remote Desktop, Windows forwards security key requests and Windows
+Hello prompts to the client PC (WebAuthn redirection, Windows 11 or Windows
+Server 2022 or later on the remote PC). The security key stays at the
+client. Windows Hello verifies at the client.
+See [FEATURES.md](../FEATURES.md#kageant-fido-security-keys).
 
 ### Which user key type: sources and choices
 

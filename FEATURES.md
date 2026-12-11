@@ -720,6 +720,13 @@ covering further unlocks (default 60, `0` requires a gesture every time).
 confirmation instead of a click. Windows Hello must be set up in Windows. On
 a machine without it, protected keys open through their recovery door.
 
+**Over Remote Desktop:** the Windows Hello prompt of a Remote Desktop
+session runs at the client PC: the client's face, fingerprint or PIN
+(Windows' WebAuthn redirection). No KiTTY++ setting. Client: Remote Desktop
+Connection > Local Resources > More > *WebAuthn (Windows Hello or security
+keys)* on (`redirectwebauthn:i:1` in the .rdp file). Remote PC: Windows 11
+or Windows Server 2022 or later.
+
 **Re-encrypt idle keys** (kageant): a decrypted key returns to its
 encrypted state a set time after it was decrypted or last signed, whichever
 is later. The next use requires the passphrase and the clock restarts. The encrypted copy stays in memory, so
@@ -823,6 +830,14 @@ the agent's log. On older Windows kageant refuses to add such a key.
 kageant also reads the key file itself: Add Key, its command line and the
 startup keys take it, so the key is back after a restart. kageant prompts for
 a passphrase on the file as for any key file.
+
+**Over Remote Desktop:** kageant, kittygen and kittygen-cli in a Remote
+Desktop session use the security key plugged into the client PC. Windows
+forwards each request (WebAuthn redirection): the touch and the PIN happen at
+the client. No KiTTY++ setting. Client: Remote Desktop Connection > Local
+Resources > More > *WebAuthn (Windows Hello or security keys)* on
+(`redirectwebauthn:i:1` in the .rdp file). Remote PC: Windows 11 or Windows
+Server 2022 or later.
 
 kittygen creates such a key on the device: Parameters > **FIDO**, the type
 (Ed25519, NIST p256 or NIST p384) and **PIN required (verify-required)**, then
