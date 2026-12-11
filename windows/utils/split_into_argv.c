@@ -166,16 +166,9 @@
  * backslashes immediately followed by two-or-more double quotes, so no
  * real command line is affected in practice.
  *
- * This also explains a confusing test result: windows/test/test_split_into_argv.c
- * carries both expected-value tables under its own "#if MOD3", but MOD3 is
- * #defined only in THIS file, so in the test's translation unit it is
- * undefined (= 0) and the test compiles the mod-2 table. Under MinGW the
- * code runs mod-3 while the test checks mod-2, so roughly half of
- * test_split_into_argv's cases "fail". This is a pre-existing upstream
- * harness quirk under a non-MSVC compiler, not a KiTTY change and not a
- * runtime bug; do not chase it. A proper fix belongs upstream: derive the
- * test's MOD3 the same way this file does (e.g. gate its tables on
- * _MSC_VER) so code and expectations always match.
+ * windows/test/test_split_into_argv.c selects its expectation table by the
+ * same _MSC_VER rule as this file. Was: MOD3 defined only here, the test
+ * checked the mod-2 table against the mod-3 code (51 of 92 cases failed).
  */
 #if _MSC_VER < 1400
 #define MOD3 1

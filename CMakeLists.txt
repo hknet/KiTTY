@@ -600,14 +600,10 @@ endforeach()
 
 # KiTTY: CTest registration (see the note by enable_testing at the top). Every
 # name here is a program that runs with no arguments and reports by exit code.
-# Left out on purpose: testcrypt (driven by test/cryptsuite.py), bidi_test,
-# test_screenshot and test_unicode_norm (take arguments - the last one wants
-# Unicode's NormalizationTest.txt, which is not in the tree), test_hello_gui
-# (a hands-on diagnostic window), bench_term (a benchmark, not a test), and
-# test_split_into_argv: under MinGW the code compiles the mod-3 algorithm
-# while the test compiles the mod-2 expectation table (see the note in
-# windows/utils/split_into_argv.c), so about half its cases fail by
-# construction. A test that is red for ever is a test nobody reads.
+# Left out on purpose: testcrypt (driven by test/cryptsuite.py), bidi_test
+# and test_screenshot (take arguments), test_hello_gui (a hands-on diagnostic
+# window), bench_term (a benchmark, not a test). test_unicode_norm: only with
+# KITTY_UNICODE_TEST_DATA (Unicode's NormalizationTest.txt, not in the tree).
 foreach(t
     test_host_strfoo test_decode_utf8 test_tree234
     test_wildcard test_cert_expr test_bpp test_lineedit test_terminal
@@ -620,9 +616,18 @@ foreach(t
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
     test_hostkey_blob
     test_auditparse test_auditchain test_eventids test_evclass
-    test_commentlinks)
+    test_commentlinks test_split_into_argv)
   kitty_add_test(${t})
 endforeach()
+# KiTTY: the folder of Unicode's NormalizationTest.txt (version of
+# unicode/version.h), as the test program opens it. Empty: no test.
+set(KITTY_UNICODE_TEST_DATA "" CACHE STRING
+    "Folder with Unicode's NormalizationTest.txt for test_unicode_norm")
+if(KITTY_UNICODE_TEST_DATA AND TARGET test_unicode_norm AND
+   (NOT CMAKE_CROSSCOMPILING OR KITTY_CTEST_CROSS))
+  add_test(NAME test_unicode_norm COMMAND test_unicode_norm
+           "${KITTY_UNICODE_TEST_DATA}/NormalizationTest.txt")
+endif()
 kitty_add_test(test_far2l_keys)   # KiTTY: far2l key and mouse events
 kitty_add_test(test_far2l_images) # KiTTY: far2l images
 kitty_add_test(test_gfx)          # KiTTY: kitty graphics protocol core

@@ -4,6 +4,14 @@
 
 #include "putty.h"
 
+/* KiTTY: the expectation table of the algorithm split_into_argv.c compiles,
+ * selected by the same _MSC_VER rule. MinGW: _MSC_VER undefined, mod 3. */
+#if _MSC_VER < 1400
+#define MOD3 1
+#else
+#define MOD3 0
+#endif
+
 const struct argv_test {
     const char *cmdline;
     const char *argv[10];
