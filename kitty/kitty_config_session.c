@@ -5559,8 +5559,8 @@ static void hkscan_refresh_line(dlgparam *dlg, Conf *conf)
  * fingerprints to accept" (the fill control: the panel's free height comes
  * to it first) and the list of "This host's keys". Each list gets the rows
  * it needs up to an equal share, a list that needs fewer gives the rest to
- * the other. Rows neither list needs go to the first list (it had the
- * free height before). 2 rows each at least.
+ * the other. Rows neither list needs: half to each, an odd row to the
+ * first list. 2 rows each at least.
  * Called after the layout (the panel's placed hook) and after either list
  * is filled again (Add key, Remove, Pin, a session loaded). The sum of both
  * heights stays: what lies between the lists moves, the group box around
@@ -5604,7 +5604,8 @@ void kitty_hk_lists_distribute(void)
         s += k;
         left -= k;
     }
-    p += left;                          /* rows neither list needs */
+    s += left / 2;                      /* rows neither list needs */
+    p += left - left / 2;
     newhp = border + p * ih;
     dp = newhp - (pr.bottom - pr.top);
     if (!dp)

@@ -2165,6 +2165,33 @@ void editbutton(struct ctlpos *cp, const char *stext, int slines, int sid,
  * a duplicate shortcut fails an assertion (winctrl_add_shortcuts). */
 static bool prefslist_noaccel = false;
 
+/*
+ * KiTTY: a drag list exactly `lines` rows high. The dialog units give a
+ * row 9 units (LISTINCREMENT), a list row in the box's font is shorter:
+ * from about 9 rows on, the list showed a spare empty row (Host keys: 13
+ * entries in 14 rows). The list box is cut to its rows plus its border,
+ * *listheight (dialog units) follows, rounded up: the list box keeps whole
+ * rows, so the rounding never adds one.
+ */
+static void kitty_prefslist_fit(struct ctlpos *cp, HWND ctl, int lines,
+                                int *listheight)
+{
+    RECT wr, cr, u = { 0, 0, 4, 1000 };
+    int ih, want;
+
+    if (!ctl || lines < 1 ||
+        (ih = (int)SendMessage(ctl, LB_GETITEMHEIGHT, 0, 0)) <= 0 ||
+        !GetWindowRect(ctl, &wr) || !GetClientRect(ctl, &cr) ||
+        !MapDialogRect(cp->hwnd, &u) || u.bottom <= 0)
+        return;
+    want = (wr.bottom - wr.top) - (cr.bottom - cr.top) + lines * ih;
+    if (want >= wr.bottom - wr.top)
+        return;
+    SetWindowPos(ctl, NULL, 0, 0, wr.right - wr.left, want,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    *listheight = (want * 1000 + u.bottom - 1) / u.bottom;
+}
+
 void prefslist(struct prefslist *hdl, struct ctlpos *cp, int lines,
                const char *stext, int sid, int listid, int upbid, int dnbid)
 {
@@ -2217,6 +2244,14 @@ void prefslist(struct prefslist *hdl, struct ctlpos *cp, int lines,
                              WS_EX_CLIENTEDGE,
                              "", listid);
             p_MakeDragList(ctl);
+            kitty_prefslist_fit(cp, ctl, lines, &listheight);
+            if (listheight > BTNSHEIGHT) {
+                totalheight = listheight;
+                buttonpos = (listheight - BTNSHEIGHT) / 2;
+            } else {
+                totalheight = BTNSHEIGHT;
+                buttonpos = 0;
+            }
             break;
           }
 
