@@ -148,9 +148,11 @@ sessions. They can be opened, edited and deleted. The button opens
 \k{kitty-cfg-migration}, where they can be imported.
 
 \c{showforeignsessions} in \c{kitty.ini} controls this. \c{auto} (the
-default) shows them only while this KiTTY++ has no sessions of its own.
-They disappear once KiTTY++ has its own sessions. \c{yes} and \c{no}
-force either state. The same switch decides whether such a session still
+default, the same as an unset key) is decided once, at the first start
+of kitty.exe: the old sessions are listed while this KiTTY++ has no
+sessions of its own. With old sessions present, the answer is stored:
+they stay listed after the first session of KiTTY++'s own. \c{yes}
+and \c{no} force either state. The same switch decides whether such a session still
 loads by name (\c{-load}, \c{@name}, the launcher, the console tools).
 See \k{kitty-cfg-migration}.
 
@@ -4077,8 +4079,9 @@ sessions visible in the saved-session list, where they can be opened,
 edited and deleted. The setting behind the checkbox
 (\c{showforeignsessions} in \c{kitty.ini}) has \e{three} states, one
 more than a checkbox can show. Until the box is changed, it stands on
-\c{auto}. \c{auto} shows the old sessions only while this KiTTY++ has
-none of its own. They disappear once KiTTY++ has its own sessions.
+\c{auto}. \c{auto} is decided once, at the first start of kitty.exe:
+the old sessions are listed while this KiTTY++ has none of its own.
+With old sessions present, the answer is stored: they stay listed.
 Ticking or clearing the box replaces \c{auto} with a fixed \c{yes} or
 \c{no}. To restore \c{auto}, edit the ini line. See also
 \k{kitty-cfg-old-sessions}.
@@ -4088,10 +4091,8 @@ from the old stores. While the old sessions are hidden here, a name
 that exists only in an older KiTTY's hive or in PuTTY's is not found
 by \c{-load}, by \c{@name}, by the launcher, or by the console tools
 \c{klink}, \c{kscp} and \c{ksftp}, which read the same
-\c{showforeignsessions} line. With \c{auto}, the old stores therefore
-also stop serving loads as soon as this KiTTY++ has sessions of its
-own. Import the sessions still in use, or set \c{yes} to keep loading
-them. Only KiTTY++ itself records that one-time \c{auto} decision. The
+\c{showforeignsessions} line. Only KiTTY++ itself records the
+one-time \c{auto} decision. The
 console tools evaluate it and change nothing. The importer below is not
 affected by the switch. It always sees both hives.
 

@@ -214,6 +214,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **ML-KEM and ML-DSA hardening**: ML-KEM decapsulation: the mask from the
   ciphertext compare is volatile, no branch on the compare result.
   ML-DSA signing and ML-KEM encryption: temporary values cleared after use.
+- **kitty.ini `showforeignsessions=auto`**: the same rule as an unset key.
+  Decided once, at the first start of kitty.exe. With old sessions present,
+  the answer is stored: the old sessions stay listed after the first session
+  of KiTTY++'s own. Was: decided again at every start, the old sessions
+  hidden after the first session of KiTTY++'s own.
 - **Default order of ciphers, ECDH and host keys**: stronger before weaker,
   as OpenSSH's development version.
   - Ciphers, new sessions: AES-GCM (256-bit first), AES-CTR, ChaCha20. Was:

@@ -320,14 +320,8 @@ int kitty_get_show_foreign_sessions(void)
         } else {
             /*
              * No stored choice. kitty.ini decides: [KiTTY] showforeignsessions
-             * = auto (the DEFAULT), yes, or no.
-             *
-             * "auto" is the behaviour KiTTY has always had: show the old 9bis
-             * or PuTTY sessions only while this KiTTY has none of its own, so
-             * that someone upgrading does not open onto an apparently empty
-             * list, and stop showing them once there are real sessions here.
-             * The key exists so the answer can be PINNED either way - it is
-             * not there to change what happens by default.
+             * = auto (the default, the same as unset), yes, or no. yes and no
+             * pin the answer. auto: the rule below.
              */
             char ini[32];
             ini[0] = '\0';
@@ -337,21 +331,19 @@ int kitty_get_show_foreign_sessions(void)
              * settings library, without the fork's define, and kitty.h then
              * spells INIT_SECTION "PuTTY": a read through that macro looked
              * in the wrong section and never saw the line. */
-            if ((ReadParameterN(KI_SECTION_KITTY, KI_SHOWFOREIGNSESSIONS,
-                                ini, sizeof(ini)) && ini[0]) ||
-                (kitty_showforeign_ini_read(ini, sizeof(ini)) && ini[0])) {
-                if (!_stricmp(ini, "auto"))
-                    kitty_show_foreign =
-                        (!kitty_root_is_putty() &&
-                         kitty_primary_session_count() == 0) ? 1 : 0;
-                else
-                    kitty_show_foreign =
-                        (!_stricmp(ini, "yes") || !_stricmp(ini, "1") ||
-                         !_stricmp(ini, "true") || !_stricmp(ini, "on"))
-                        ? 1 : 0;
+            if (((ReadParameterN(KI_SECTION_KITTY, KI_SHOWFOREIGNSESSIONS,
+                                 ini, sizeof(ini)) && ini[0]) ||
+                 (kitty_showforeign_ini_read(ini, sizeof(ini)) && ini[0])) &&
+                _stricmp(ini, "auto")) {
+                kitty_show_foreign =
+                    (!_stricmp(ini, "yes") || !_stricmp(ini, "1") ||
+                     !_stricmp(ini, "true") || !_stricmp(ini, "on"))
+                    ? 1 : 0;
             } else {
                 /*
-                 * auto: the historical adaptive rule - but ANSWERED ONCE
+                 * auto or unset: show the old 9bis or PuTTY sessions while
+                 * this KiTTY has none of its own (an upgrade never opens onto
+                 * an apparently empty list) - ANSWERED ONCE
                  * rather than decided again on every start. Re-deciding meant
                  * the session list could change on its own: save your first
                  * session here and the old hive's sessions were gone at the

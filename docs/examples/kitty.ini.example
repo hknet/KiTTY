@@ -1103,11 +1103,12 @@
 ; showforeignsessions: also list the sessions kept by an OLDER KiTTY (the
 ;    9bis hive) or by stock PuTTY, so they can be opened, edited and deleted
 ;    from KiTTY++'s own saved-session list. Registry save modes only: a
-;    portable store has no foreign hive. Values: auto (the default), yes or no.
-;    "auto" shows them only while this KiTTY++ has no sessions of its own. An
-;    upgrade then never opens on an apparently empty list. The old sessions
-;    disappear from the list once KiTTY++ has its own. Set yes to keep them
-;    listed permanently, or no to hide them. The switch is in the
+;    portable store has no foreign hive. Values: auto (the default, the same
+;    as unset), yes or no. auto: decided once, at the first start of
+;    kitty.exe. Listed while this KiTTY++ has no sessions of its own. An
+;    upgrade then never opens on an apparently empty list. With old sessions
+;    present, the answer is stored: they stay listed after the first session
+;    of KiTTY++'s own. yes: always listed. no: never listed. The switch is in the
 ;    configuration box under Application > Migration. Ticking it records an
 ;    explicit choice, which then overrides this key.
 ;showforeignsessions=auto

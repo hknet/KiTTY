@@ -164,10 +164,13 @@ KiTTY++ lists them beside its own sessions, where they can be opened, edited
 and deleted. It applies to registry save modes only. A portable store has no
 foreign hive to read.
 
-* `auto`: the default. List them only while this KiTTY++ has no sessions of
-  its own. An upgrade thus never opens on an apparently empty list. The old
-  sessions drop out of the list once the user has sessions of their own. This
-  was the behaviour of KiTTY++ before the key existed.
+* `auto`: the default, the same as an unset key. Decided once, at the first
+  start of kitty.exe: listed while this KiTTY++ has no sessions of its own. An
+  upgrade thus never opens on an apparently empty list. With old sessions
+  present, the answer is stored: they stay listed after the first session of
+  KiTTY++'s own. Was (0.85.1.23): `auto` decided again at every start. The
+  old sessions dropped out of the list after the first session of KiTTY++'s
+  own.
 * `yes`: always list them.
 * `no`: never list them.
 
