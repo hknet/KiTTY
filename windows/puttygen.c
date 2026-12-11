@@ -2872,6 +2872,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 unsigned char *raw_entropy_buf;
                 BOOL ok;
 
+                /* KiTTY: the old key wiped while ssh2 and keytype still
+                 * describe it (an SSH-1 key took the SSH-2 branch) */
+                burn_key_state(state);
+
                 state->key_bits = GetDlgItemInt(hwnd, IDC_BITS, &ok, false);
                 if (!ok)
                     state->key_bits = DEFAULT_KEY_BITS;

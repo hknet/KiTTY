@@ -384,6 +384,7 @@ EdwardsPoint *eddsa_public(mp_int *private_key, const ssh_keyalg *alg)
 
     EdwardsPoint *toret = ecc_edwards_multiply(curve->e.G, exponent);
     mp_free(exponent);
+    smemclr(hash, sizeof(hash));    /* KiTTY: the hash of the private seed */
 
     return toret;
 }
@@ -1258,6 +1259,7 @@ static void eddsa_sign(ssh_key *key, ptrlen data,
     ssh_hash_final(h, hash);
     mp_int *log_r_unreduced = mp_from_bytes_le(
         make_ptrlen(hash, extra->hash->hlen));
+    smemclr(hash, sizeof(hash));    /* KiTTY: the nonce hash */
     mp_int *log_r = mp_mod(log_r_unreduced, ek->curve->e.G_order);
     mp_free(log_r_unreduced);
     EdwardsPoint *r = ecc_edwards_multiply(ek->curve->e.G, log_r);

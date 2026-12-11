@@ -126,7 +126,8 @@ char *strbuf_to_str(strbuf *buf_o)
 }
 strbuf *strbuf_new_for_agent_query(void)
 {
-    strbuf *buf = strbuf_new();
+    /* KiTTY: _nm, a query can carry a private key (ADD_IDENTITY) */
+    strbuf *buf = strbuf_new_nm();
     strbuf_append(buf, 4);
     return buf;
 }

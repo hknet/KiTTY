@@ -193,6 +193,7 @@ static void ssh1_login_free(PacketProtocolLayer *ppl)
     sfree(s->rsabuf);
     sfree(s->username);
     burnstr(s->kitty_pw_candidate);   /* KiTTY */
+    freersakey(&s->key);              /* KiTTY: private parts wiped */
     sfree(s->kitty_wev_fp);           /* KiTTY */
     if (s->publickey_blob)
         strbuf_free(s->publickey_blob);
@@ -841,6 +842,7 @@ static void ssh1_login_process_queue(PacketProtocolLayer *ppl)
                                   != NULL);
                 if (pktin->type == SSH1_SMSG_FAILURE) {
                     ppl_printf("Server refused our public key.\r\n");
+                    freersapriv(&s->key);   /* KiTTY */
                     continue;          /* go and try something else */
                 }
                 if (pktin->type != SSH1_SMSG_AUTH_RSA_CHALLENGE) {

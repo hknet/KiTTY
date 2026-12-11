@@ -1417,6 +1417,7 @@ static ssh2_userkey *openssh_new_read(
             if (key->private.len % 16 != 0) {
                 errmsg = "private key container length is not a"
                     " multiple of AES block size";
+                smemclr(keybuf, sizeof(keybuf));   /* KiTTY */
                 goto error;
             }
             {
@@ -1460,6 +1461,7 @@ static ssh2_userkey *openssh_new_read(
                                    key->private.len);
                 ssh_cipher_free(cipher);
             }
+            smemclr(keybuf, sizeof(keybuf));   /* KiTTY: AES key and IV */
             break;
           default:
             unreachable("Bad cipher enumeration value");

@@ -72,6 +72,15 @@ static int kitty_cli_xfer = 0;
  * job to place and remove it.) The DPAPI switch is for a scripted local backup,
  * which needs no password at all because the bundle never leaves the machine. */
 static char *kitty_cli_bundlepw = NULL;
+/* the -bundlepwfile password wiped after its last use (the secret store
+ * keeps its own copy) */
+static void kitty_cli_bundlepw_burn(void)
+{
+    if (kitty_cli_bundlepw) {
+        burnstr(kitty_cli_bundlepw);
+        kitty_cli_bundlepw = NULL;
+    }
+}
 static bool kitty_cli_bundle_thispc = false;
 /* do-and-exit / pre-window utility switches (kitty modules; putty.c lacks kitty.h) */
 extern void CreateSSHHandler(int force, int peruser, int assume_yes,
@@ -553,11 +562,12 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                         if (!pw || !pw[0])
                             cmdline_error(KT_CLI_BUNDLEPW_READ_FAILED, path);
                         else {
-                            sfree(kitty_cli_bundlepw);
+                            if (kitty_cli_bundlepw)
+                                burnstr(kitty_cli_bundlepw);
                             kitty_cli_bundlepw = pw;
                             pw = NULL;
                         }
-                        if (pw) sfree(pw);
+                        if (pw) burnstr(pw);
                     }
                 }
             } else if (!strcmp(p, "-bundlethispc")) {
@@ -916,6 +926,7 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
         }
         if (kitty_cli_bundle_thispc) kitty_set_bundle_dpapi_only(1);
         else                         kitty_set_bundle_passphrase(kitty_cli_bundlepw);
+        kitty_cli_bundlepw_burn();
         n = kitty_export_all_to_dir(kitty_cli_exportdir, &fail);
         /* a password left out (its wrap failed) is a partial result, as a
          * failed session is: listed, and the run exits 1 */
@@ -959,6 +970,7 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
         if (kitty_cli_bundlepw) {
             kitty_set_bundle_import(1);
             kitty_set_bundle_passphrase(kitty_cli_bundlepw);
+            kitty_cli_bundlepw_burn();
         }
         n = kitty_import_dir(kitty_cli_importdir, &fail, &prox, NULL, 1);
         kitty_clear_bundle_context();
@@ -1038,6 +1050,7 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
         kitty_portable_copy_core(kitty_cli_portablecopy,
                                  kitty_cli_bundle_thispc ? NULL : kitty_cli_bundlepw,
                                  kitty_cli_bundle_thispc, &r, &msg);
+        kitty_cli_bundlepw_burn();
         kitty_cli_result(KT_CAP_PORTABLE_COPY, msg ? msg : "", r.fail);
         sfree(msg);
         cleanup_exit(r.fail ? 1 : 0);
@@ -1053,6 +1066,7 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
         }
         kitty_take_folder_core(kitty_cli_takefolder, kitty_cli_bundlepw, 1,
                                &r, &msg);
+        kitty_cli_bundlepw_burn();
         kitty_notify_launcher_sessions_changed();
         kitty_cli_result(KT_CAP_TAKE_FOLDER, msg ? msg : "", r.fail);
         sfree(msg);

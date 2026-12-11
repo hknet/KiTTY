@@ -418,6 +418,8 @@ static void ssh2_userauth_free(PacketProtocolLayer *ppl)
     if (s->authplugin_incoming_msg)
         strbuf_free(s->authplugin_incoming_msg);
     kitty_userauth_drop_candidate(s);   /* KiTTY */
+    if (s->password)
+        burnstr(s->password);           /* KiTTY: closed mid-exchange */
     sfree(s);
 }
 
@@ -2380,6 +2382,7 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                             s->cur_prompt = NULL;
                             smemclr(s->password, strlen(s->password));
                             sfree(s->password);
+                            s->password = NULL; /* KiTTY: ssh2_userauth_free */
                             ssh_bpp_queue_disconnect(
                                 s->ppl.bpp, "Unable to authenticate",
                                 SSH2_DISCONNECT_AUTH_CANCELLED_BY_USER);
@@ -2472,6 +2475,7 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                  */
                 smemclr(s->password, strlen(s->password));
                 sfree(s->password);
+                s->password = NULL; /* KiTTY: ssh2_userauth_free */
 
             } else {
                 /* KiTTY: event 221/321 - once, when nothing is left to

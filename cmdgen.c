@@ -1325,6 +1325,8 @@ int main(int argc, char **argv)
                 }
             }
         } else {
+            if (old_passphrase)
+                burnstr(old_passphrase);   /* KiTTY: from the file */
             old_passphrase = NULL;
         }
 

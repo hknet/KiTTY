@@ -201,6 +201,16 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   ML-KEM-768 / NIST P-256. A server with ML-KEM-1024 uses it. Current OpenSSH
   has no ML-KEM-1024 and keeps ML-KEM-768 / Curve25519. Saved sessions get the
   new entry at the top.
+- **Secrets wiped after use**, cleared before the memory is released:
+  - Ed25519 and Ed448: the hash of the private seed and the nonce hash, at
+    every signature (all programs, kageant included).
+  - OpenSSH key files: the AES key and IV derived from the passphrase.
+  - kageant: the request with a key sent by `kageant file.ppk`.
+  - kittygen: an SSH-1 key replaced by a new Generate.
+  - kittygen-cli: the `--old-passphrase` file content.
+  - kitty, klink, kscp, ksftp: the login password of a session closed
+    during the password exchange, an SSH-1 key the server refused.
+  - kitty.exe: the `-bundlepwfile` password after its last use.
 - **Default order of ciphers and ECDSA host keys**: new sessions use
   AES-GCM (256-bit first), AES-CTR, ChaCha20 (was: AES-CTR, ChaCha20,
   AES-GCM). ECDSA host keys: P-384, P-521, P-256 (was: P-256 first), also
