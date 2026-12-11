@@ -132,17 +132,18 @@ above. The details are in the KiTTY++ additions chapter
 (\k{kitty-features}). In brief:
 
 \b \e{Two launch buttons.} \q{Open} starts the chosen session in the
-current window. The configuration box closes. \q{Start} (the same as
-Enter on a highlighted session) starts it in a \e{new} window. The box
-stays open for the next session.
-A double click on a session still starts it. With
-\c{dblclick=start} in \c{kitty.ini}'s \c{[ConfigBox]} section the
-double click acts like \q{Start}.
+current window. The configuration box closes. \q{Start} starts it in a
+\e{new} window. The box stays open for the next session.
+A double click on a session or Enter in the session list acts like
+\q{Open}. Open is the default button. With \c{dblclick=start} in
+\c{kitty.ini}'s \c{[ConfigBox]} section (Application > Config Window >
+Session Panel, \q{Double-click a session to}) both act like \q{Start}.
+Start is then the default button.
 
 \b \e{Search while typing.} Typing in the \q{Saved Sessions} box
 filters the session list live (prefix and word matches rank above
 substring matches). Up/Down moves into the filtered list. Enter
-starts the highlighted session. \e{Ctrl+F} anywhere in the box
+loads the highlighted session. A second Enter starts it. \e{Ctrl+F} anywhere in the box
 returns to this panel with the search field focused. \e{Ctrl+G}
 does the same but first clears any folder filter, so that the search
 covers every saved session. \c{filter=no} in \c{[ConfigBox]}

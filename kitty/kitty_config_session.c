@@ -1932,16 +1932,46 @@ static bool load_session_at(struct sessionsaver_data *ssd, dlgparam *dlg,
  * rule lives, so Open and Start can never drift apart. (The Enter-while-
  * searching case handles the filter itself before calling this - first
  * Enter selects, second starts.) */
+/* KiTTY (hknet/KiTTY#102): the name field above the list shows the row
+ * selected in the list. That row is not the loaded session. Enter in
+ * the name field then means that row, as Enter in the list does. A folder
+ * row, no selection, or the loaded session itself: false (the loaded
+ * session, with any unsaved changes, stays the target). */
+static bool sessionsaver_namebox_shows_other_row(
+    struct sessionsaver_data *ssd, dlgparam *dlg, Conf *conf)
+{
+    const char *row, *loaded;
+    int i, id;
+
+    if (ssd->selected_folder || !ssd->savedsession)
+        return false;
+    i = dlg_listbox_index(ssd->listbox, dlg);
+    if (i < 0)
+        return false;
+    id = dlg_listbox_getid(ssd->listbox, dlg, i);
+    if (id < 0 || id >= ssd->sesslist.nsessions)
+        return false;
+    row = ssd->sesslist.sessions[id];
+    if (strcmp(ssd->savedsession, row))
+        return false;
+    loaded = ssd->loaded_from ? ssd->loaded_from :
+        conf_get_str(conf, CONF_sessionname);
+    return !loaded || strcmp(loaded, row);
+}
+
 static bool sessionsaver_resolve_launch_target(
     struct sessionsaver_data *ssd, dlgparam *dlg, Conf *conf, dlgcontrol *ctrl)
 {
     /*
      * Both ways of resolving the target read the saved-sessions list, and
-     * NEITHER is meaningful unless that list is on screen: the config box
-     * physically destroys the controls of every panel except the visible one
-     * (see the comment on dlg_is_visible()), so ssd->listbox does not exist
-     * while the user is on any other panel - and dlg_listbox_index() asserts
-     * on a control it cannot find.
+     * NEITHER is meaningful unless that list is on screen. With the panel
+     * cache the list exists on every panel (hidden), so dlg_is_visible() is
+     * true everywhere: a row selected in the list, then a switch to another
+     * panel, then Open or Start launched that row instead of the loaded
+     * session the panels show (hknet/KiTTY#102). kitty_dlg_on_screen() is
+     * true only while the Session panel is the one on screen. (Before the
+     * cache the list did not exist off its panel. dlg_listbox_index()
+     * asserted on it.)
      *
      * Start and Open live in the always-present action area, so they can be
      * pressed from anywhere. Typing a session name arms the search filter, and
@@ -1951,7 +1981,8 @@ static bool sessionsaver_resolve_launch_target(
      * displayed there is nothing highlighted to prefer, so the right answer is
      * to launch the current settings as they stand.
      */
-    if (ssd->midsession || !ssd->listbox || !dlg_is_visible(ssd->listbox, dlg))
+    if (ssd->midsession || !ssd->listbox ||
+        !kitty_dlg_on_screen(ssd->listbox, dlg))
         return true;
 
     if (ssd->searchfilter && ssd->searchfilter[0]) {
@@ -1961,7 +1992,9 @@ static bool sessionsaver_resolve_launch_target(
         }
         return true;
     }
-    if (dlg_last_focused(ctrl, dlg) == ssd->listbox) {
+    if (dlg_last_focused(ctrl, dlg) == ssd->listbox ||
+        (dlg_last_focused(ctrl, dlg) == ssd->editbox &&
+         sessionsaver_namebox_shows_other_row(ssd, dlg, conf))) {
         if (!load_selected_session(ssd, dlg, conf, NULL)) {
             dlg_beep(dlg);
             return false;
@@ -3489,6 +3522,56 @@ static char *sessionsaver_save_target(struct sessionsaver_data *ssd,
     return dupprintf("%s\\%s", cur, name);
 }
 
+/* KiTTY (hknet/KiTTY#101): Enter presses the default button - Open, or Start
+ * with [ConfigBox] dblclick=start. Both buttons handle Enter the same way
+ * before they launch anything: a tag typed in Session > Startup's "New tag:"
+ * is added, a highlighted folder row is entered, a live search loads its
+ * match (a second Enter launches it). Returns true when Enter was one of
+ * these. `btn` is the button pressed. */
+static bool sessionsaver_enter_first(struct sessionsaver_data *ssd,
+                                     dlgcontrol *btn, dlgparam *dlg,
+                                     Conf *conf)
+{
+    dlgcontrol *last = dlg_last_focused(btn, dlg);
+
+    /* Enter only: an access key (Alt+O, Alt+A), a click or Enter on the
+     * button itself is a plain button press. */
+    if (dlg_is_focused(btn, dlg) || GetKeyState(VK_RETURN) >= 0)
+        return false;
+    if (kitty_tags_enter(btn, dlg, conf))
+        return true;
+    if (ssd->midsession)
+        return false;
+    /* Enter with a folder row highlighted steps into it, exactly as a
+     * double-click does - before the search branch, so that Enter in the
+     * name box reaches a folder the filter has narrowed to. */
+    if (last == ssd->listbox && sessionsaver_enter_selected_folder(ssd, dlg))
+        return true;
+    if ((last == ssd->editbox || last == ssd->listbox) &&
+        ssd->searchfilter && ssd->searchfilter[0]) {
+        if (load_selected_session(ssd, dlg, conf, NULL))
+            dlg_set_focus(ssd->editbox, dlg);
+        else
+            dlg_beep(dlg);
+        return true;
+    }
+    return false;
+}
+
+/* Open or Start as the default button, per [ConfigBox] dblclick (Enter and
+ * the marked border follow the double-click action). */
+void kitty_session_sync_default_button(dlgparam *dlg)
+{
+    struct sessionsaver_data *ssd = session_filter_ssd;
+
+    if (!ssd || ssd->midsession || !ssd->startbutton)
+        return;
+    if (GetDblClickFlag() == 1)
+        kitty_dlg_set_default_button(dlg, ssd->startbutton, ssd->okbutton);
+    else
+        kitty_dlg_set_default_button(dlg, ssd->okbutton, ssd->startbutton);
+}
+
 static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                                  void *data, int event)
 {
@@ -4611,51 +4694,23 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                 kitty_notify_launcher_sessions_changed();
             }
         } else if (ctrl == ssd->okbutton) {
-            /* Enter in Session > Startup's "New tag:" adds the tag. */
-            if (kitty_tags_enter(ctrl, dlg, conf))
-                return;
-            /* Enter with a folder row highlighted steps into it, exactly as a
-             * double-click does. This has to come before the keyboard-hub flow
-             * below, which would otherwise try to launch the highlighted row -
-             * and before the search-filter branch, so that Enter in the name
-             * box reaches a folder the filter has narrowed to. */
-            if (!ssd->midsession &&
-                dlg_last_focused(ctrl, dlg) == ssd->listbox &&
-                sessionsaver_enter_selected_folder(ssd, dlg))
+            /* a tag, a folder row, a live search: see the function */
+            if (sessionsaver_enter_first(ssd, ctrl, dlg, conf))
                 return;
             if (!ssd->midsession &&
                 (dlg_last_focused(ctrl, dlg) == ssd->editbox ||
                  dlg_last_focused(ctrl, dlg) == ssd->listbox)) {
-                if (dlg_is_focused(ctrl, dlg)) {
-                    /* The user went to the Open button itself (mouse click,
-                     * or Tab + activate): classic Open - the resolved target
-                     * opens in THIS window and the config box closes. */
-                    if (!sessionsaver_resolve_launch_target(ssd, dlg, conf,
-                                                            ctrl))
-                        return;
-                    if (conf_launchable(conf))
-                        dlg_end(dlg, 1);
-                    else
-                        dlg_beep(dlg);
-                    return;
-                }
-                /* Enter from the name box or the list: the keyboard hub
-                 * flow - sessions start in a new window, the box stays. */
-                if (ssd->searchfilter && ssd->searchfilter[0]) {
-                    /* Enter while searching selects (loads), it does not
-                     * launch; a second Enter starts the loaded session. */
-                    bool loaded = load_selected_session(ssd, dlg, conf, NULL);
-                    if (loaded)
-                        dlg_set_focus(ssd->editbox, dlg);
-                    else
-                        dlg_beep(dlg);
-                    return;
-                }
+                /* Open, from a click on the button, Tab + Space, or Enter
+                 * while Open is the default button ([ConfigBox]
+                 * dblclick=open): the resolved target opens in THIS window
+                 * and the config box closes. Enter from the name box or the
+                 * list ran Start here (hknet/KiTTY#101): Start is the default
+                 * button with dblclick=start. */
                 if (!sessionsaver_resolve_launch_target(ssd, dlg, conf,
                                                         ctrl))
                     return;
                 if (conf_launchable(conf))
-                    RunConfig(conf);
+                    dlg_end(dlg, 1);
                 else
                     dlg_beep(dlg);
                 return;
@@ -4679,7 +4734,8 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
              * valid host name in it, then load it and go.
              */
             if (dlg_last_focused(ctrl, dlg) == ssd->listbox &&
-                !conf_launchable(conf) && dlg_is_visible(ssd->listbox, dlg)) {
+                !conf_launchable(conf) &&
+                kitty_dlg_on_screen(ssd->listbox, dlg)) {
                 Conf *conf2 = conf_new();
                 bool mbl = false;
                 if (!load_selected_session(ssd, dlg, conf2, &mbl)) {
@@ -4713,7 +4769,11 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
             /* Launch in a new window; keep box open. Shares the launch-intent
              * rule with the Open button: a highlighted search match or a
              * just-selected list row is loaded first, anything else starts
-             * the current settings as they are. */
+             * the current settings as they are. Also Enter while Start is
+             * the default button ([ConfigBox] dblclick=start), with the
+             * same Enter handling as Open first. */
+            if (sessionsaver_enter_first(ssd, ctrl, dlg, conf))
+                return;
             if (!sessionsaver_resolve_launch_target(ssd, dlg, conf, ctrl))
                 return;
             if (conf_launchable(conf))
@@ -5659,15 +5719,18 @@ void scb_panel_session(struct controlbox *b, bool midsession)
                                     (char)(midsession ? 'a' : 'o'),
                                     HELPCTX(no_help),
                                     sessionsaver_handler, P(ssd));
-    ssd->okbutton->button.isdefault = true;
+    /* the default button (Enter, the marked border) follows the
+     * double-click action: Start with [ConfigBox] dblclick=start */
+    ssd->okbutton->button.isdefault = midsession || GetDblClickFlag() != 1;
     ssd->okbutton->column = 3;
     /* KiTTY "Start": launch the session in a new window without closing the
      * config box (only when launchable). col 2 is free in this 5-col row. */
     if (!midsession) {
-        ssd->startbutton = ctrl_pushbutton(s, KT_KITTY_START, NO_SHORTCUT,
+        ssd->startbutton = ctrl_pushbutton(s, KT_KITTY_START, 'a',
                                            HELPCTX(no_help),
                                            sessionsaver_handler, P(ssd));
         ssd->startbutton->column = 2;
+        ssd->startbutton->button.isdefault = GetDblClickFlag() == 1;
     } else {
         ssd->startbutton = NULL;
     }

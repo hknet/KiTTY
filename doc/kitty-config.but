@@ -2011,7 +2011,9 @@ window opens on \q{Default Settings} with the cursor already in \q{Host
 Name}. Type an address and press Enter.
 
 \b \q{Double-click a session to} sets the action of a double-click in
-the list: load the session, or open it.
+the session list. The same action: Enter in the session list or in the
+name field above it, the default button. \q{Open Terminal and close
+Config}: Open (default). \q{Start Terminal in new window}: Start.
 
 \b \q{Show the proxy chooser} controls whether sessions offer the
 named-proxy droplist at all. \q{Never} also hides the \q{Edit} button

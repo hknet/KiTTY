@@ -766,6 +766,15 @@ bool kitty_dlg_confirm(dlgparam *dp, const char *title, const char *msg);
 /* KiTTY (Windows): the window of a control in THIS dialog (the main box or a
  * secondary one), or NULL. kitty_cfg_ctrl_hwnd knows the main box only. */
 HWND kitty_dlg_ctrl_hwnd(dlgparam *dp, dlgcontrol *ctrl);
+/* KiTTY (Windows): is this control on the panel on screen? dlg_is_visible
+ * only reports that the control exists: with the panel cache, the controls
+ * of a hidden panel exist too. A control of no panel (the button row) is on
+ * screen. */
+bool kitty_dlg_on_screen(dlgcontrol *ctrl, dlgparam *dp);
+/* KiTTY (Windows): `def` becomes the dialog's default button (Enter, the
+ * marked border), `other` loses the mark. Either may be NULL. */
+void kitty_dlg_set_default_button(dlgparam *dp, dlgcontrol *def,
+                                  dlgcontrol *other);
 /* KiTTY: a radio handler that stores its int the way conf_radiobutton_handler
  * does, and so may be swept by kitty_conf_validate. Registered rather than
  * named there, because windows/dialog.c is linked into the stock targets too

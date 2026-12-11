@@ -3795,6 +3795,40 @@ void dlg_editbox_show_end(dlgcontrol *ctrl, dlgparam *dp)
  * panels too). Otherwise the panel shows it when it comes up. */
 bool (*kitty_cfg_on_screen_hook)(struct winctrl *c) = NULL;
 
+bool kitty_dlg_on_screen(dlgcontrol *ctrl, dlgparam *dp)
+{
+    struct winctrl *c = ctrl && dp ? dlg_findbyctrl(dp, ctrl) : NULL;
+    if (!c)
+        return false;
+    return !kitty_cfg_on_screen_hook || kitty_cfg_on_screen_hook(c);
+}
+
+static void kitty_button_type(HWND h, LONG_PTR type)
+{
+    LONG_PTR st = GetWindowLongPtr(h, GWL_STYLE);
+    SendMessage(h, BM_SETSTYLE, (WPARAM)((st & ~(LONG_PTR)BS_TYPEMASK) | type),
+                TRUE);
+}
+
+void kitty_dlg_set_default_button(dlgparam *dp, dlgcontrol *def,
+                                  dlgcontrol *other)
+{
+    HWND hd = kitty_dlg_ctrl_hwnd(dp, def);
+    HWND ho = kitty_dlg_ctrl_hwnd(dp, other);
+    /* the flags too: a rebuilt button row reads them */
+    if (def)
+        def->button.isdefault = true;
+    if (other)
+        other->button.isdefault = false;
+    if (ho)
+        kitty_button_type(ho, BS_PUSHBUTTON);
+    if (hd) {
+        /* Q67655: the dialog must know the default button too */
+        SendMessage(dp->hwnd, DM_SETDEFID, (WPARAM)GetDlgCtrlID(hd), 0);
+        kitty_button_type(hd, BS_DEFPUSHBUTTON);
+    }
+}
+
 void dlg_ctrl_show(dlgcontrol *ctrl, dlgparam *dp, bool shown)
 {
     struct winctrl *c = dlg_findbyctrl(dp, ctrl);

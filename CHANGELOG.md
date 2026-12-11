@@ -344,6 +344,21 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Enter in the session list ran Start while Open was the default button**
+  (hknet/KiTTY#101): Enter in the session list or in the name field above it
+  started the session in a new window. The configuration window stayed open.
+  Fix: Enter follows Application > Config Window > Session Panel, "Double-click
+  a session to". Default button: Open (`dblclick=open`, default) or Start
+  (`dblclick=start`). Also: Start button access key Alt+A. About button:
+  no access key. Was: Alt+A for About, none for Start. Alt+O and
+  Alt+A: same as a click on the button. Was: Alt+O ran the Enter handling
+  (search text: match loaded only, otherwise a new window).
+- **Open or Start on another panel launched the row selected in the session
+  list** (hknet/KiTTY#102): a session selected in the list, then a switch to
+  another panel. Open or Start launched the selected session, not the loaded
+  session shown on the panels. Fix: the selected row counts only while the
+  Session panel is on screen. Also: Enter in the name field above the list
+  launches the selected row the field shows. Was: the loaded session.
 - **Manual host key of a type offered later refused the login**
   (Connection > SSH > Host keys, "Host keys or fingerprints to accept",
   `-hostkey`): the offer to the server ignored the manual list. The server

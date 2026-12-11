@@ -315,6 +315,9 @@ void kitty_sp_endings_offer(HWND owner);
 void kitty_config_session_store_changed(void);
 void kitty_config_session_store_reread(void);   /* the same, no broadcast */
 extern struct sessionsaver_data *session_filter_ssd;   /* kitty_config_session.c */
+/* Open or Start as the default button, per [ConfigBox] dblclick: called by
+ * the setting's handler (Application > Config Window > Session Panel). */
+void kitty_session_sync_default_button(dlgparam *dlg);
 void scb_panel_session(struct controlbox *b, bool midsession);   /* kitty_config_session.c */
 void scb_panel_logging(struct controlbox *b, bool midsession, int protocol);   /* kitty_config_session.c */
 void scb_panel_scripting(struct controlbox *b, bool midsession);   /* kitty_config_session.c */

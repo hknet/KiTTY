@@ -2094,6 +2094,7 @@ static void kitty_cfgwin_dblclick_handler(dlgcontrol *ctrl, dlgparam *dlg,
         if (idx >= 0 && idx < 2) {
             WriteParameter(KI_SECTION_CONFIGBOX, KI_CONFIGBOX_DBLCLICK, (char *)keys[idx]);
             SetDblClickFlag(idx);
+            kitty_session_sync_default_button(dlg);
         }
     }
 }
@@ -6021,6 +6022,8 @@ static void scb_panel_session_parameter(struct controlbox *b, bool midsession)
               HELPCTX(kitty_quickconnect));
     ctrl_droplist(s, KT_SESSION_PARAMETER_DOUBLE_CLICK_A_SESSION, NO_SHORTCUT, 55,
                   HELPCTX(kitty_quickconnect), kitty_cfgwin_dblclick_handler, P(NULL));
+    /* Enter and the default button follow the same setting (hknet/KiTTY#101) */
+    ctrl_text(s, KT_SESSION_PARAMETER_DOUBLE_CLICK_ENTER_TOO, HELPCTX(kitty_quickconnect));
 
     s = ctrl_getset(b, "Application/Config Window/Session Panel", "proxy", KT_SESSION_PARAMETER_PROXY);
     ctrl_droplist(s, KT_SESSION_PARAMETER_SHOW_THE_PROXY_CHOOSER, NO_SHORTCUT, 55,

@@ -2071,6 +2071,8 @@
 #define KT_SESSION_PARAMETER_QUICK_CONNECT_STARTS_EVERY_KITTY "Quick connect starts every KiTTY++ on Default Settings with the " \
         "cursor already in Host Name: type an address and press Enter."
 #define KT_SESSION_PARAMETER_DOUBLE_CLICK_A_SESSION  "Double-click a session to:"
+#define KT_SESSION_PARAMETER_DOUBLE_CLICK_ENTER_TOO  "Also for Enter in the session list or in the name field above " \
+        "it. Default button: Open or Start, to match."
 #define KT_SESSION_PARAMETER_PROXY                   "Proxy"
 #define KT_SESSION_PARAMETER_SHOW_THE_PROXY_CHOOSER  "Show the proxy chooser:"
 #define KT_SESSION_PARAMETER_NEVER_ALSO_HIDES_THE_EDIT "Never also hides the Edit button. Definitions stay on " \
