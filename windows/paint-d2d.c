@@ -2567,6 +2567,71 @@ static HRESULT dcomp_create(D2DPainter *d, IDXGIFactory2 *fac,
  * too often (force_warp). 0, or the step that
  * failed (the numbers are kitty_painter_d2d_new's, for KiTTY.renderer.fail),
  * with nothing left half made. */
+#ifdef KITTY_TEST_BUILD_LABEL
+/*
+ * Test builds only: the default hardware device failed. Trace lines: the
+ * error, every DXGI adapter in enumeration order, per hardware adapter the
+ * result of a device created on it explicitly. The probe
+ * devices are released at once: the painter goes on to WARP as in a release
+ * build, nothing it draws changes.
+ */
+typedef HRESULT (WINAPI *d2d_dxgifactory1_t)(REFIID, void **);
+static void d2d_probe_adapters(D2DPainter *d, HRESULT hr_default)
+{
+    HMODULE dxgi;
+    d2d_dxgifactory1_t mk;
+    IDXGIFactory1 *f = NULL;
+    IDXGIAdapter1 *a;
+
+    D2D_TRACE("hardware device not created: 0x%08lx",
+              (unsigned long)(DWORD)hr_default);
+    dxgi = LoadLibraryExA("dxgi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    mk = dxgi ? (d2d_dxgifactory1_t)GetProcAddress(dxgi, "CreateDXGIFactory1")
+              : NULL;
+    if (!mk || FAILED(mk(&IID_IDXGIFactory1, (void **)&f))) {
+        D2D_TRACE("adapter probe: no DXGI factory");
+        if (dxgi)
+            FreeLibrary(dxgi);
+        return;
+    }
+    for (UINT i = 0;
+         IDXGIFactory1_EnumAdapters1(f, i, &a) != DXGI_ERROR_NOT_FOUND; i++) {
+        DXGI_ADAPTER_DESC1 ad;
+        char *name;
+        if (FAILED(IDXGIAdapter1_GetDesc1(a, &ad))) {
+            IDXGIAdapter1_Release(a);
+            continue;
+        }
+        name = kitty_wide_to_acp_dup(ad.Description);
+        if (ad.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) {
+            D2D_TRACE("adapter probe %u: %s vendor=0x%04x device=0x%04x "
+                      "software, not tried", i, name ? name : "?",
+                      (unsigned)ad.VendorId, (unsigned)ad.DeviceId);
+        } else {
+            ID3D11Device *dev = NULL;
+            ID3D11DeviceContext *ctx = NULL;
+            HRESULT hr = d->create_d3d((IDXGIAdapter *)a,
+                                       D3D_DRIVER_TYPE_UNKNOWN, NULL,
+                                       D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                       NULL, 0, D3D11_SDK_VERSION,
+                                       &dev, NULL, &ctx);
+            D2D_TRACE("adapter probe %u: %s vendor=0x%04x device=0x%04x "
+                      "device 0x%08lx", i, name ? name : "?",
+                      (unsigned)ad.VendorId, (unsigned)ad.DeviceId,
+                      (unsigned long)(DWORD)hr);
+            if (ctx)
+                ID3D11DeviceContext_Release(ctx);
+            if (dev)
+                ID3D11Device_Release(dev);
+        }
+        sfree(name);
+        IDXGIAdapter1_Release(a);
+    }
+    IDXGIFactory1_Release(f);
+    FreeLibrary(dxgi);
+}
+#endif
+
 static int create_device(D2DPainter *d)
 {
     IDXGIDevice *dxgidev = NULL;
@@ -2585,6 +2650,10 @@ static int create_device(D2DPainter *d)
                            D3D11_CREATE_DEVICE_BGRA_SUPPORT, NULL, 0,
                            D3D11_SDK_VERSION, &d->d3d, NULL, &d->d3dctx);
     if (FAILED(hr)) {
+#ifdef KITTY_TEST_BUILD_LABEL
+        if (!d->force_warp)
+            d2d_probe_adapters(d, hr);
+#endif
         d->warp = true;
         hr = d->create_d3d(NULL, D3D_DRIVER_TYPE_WARP, NULL,
                            D3D11_CREATE_DEVICE_BGRA_SUPPORT, NULL, 0,
