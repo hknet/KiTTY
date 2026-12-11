@@ -1176,6 +1176,9 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
              */
             strbuf_clear(s->hostkeyblob);
             ssh_key_public_blob(s->hkey, BinarySink_UPCAST(s->hostkeyblob));
+            /* KiTTY: one rekey cross-certifies. Later rekeys compare the
+             * key with this one, also after "Cache new host key type". */
+            s->cross_certifying = NULL;
         } else if (s->kitty_verify_state == KHKV_ST_CHECK &&
                    s->kitty_mig_ci < s->kitty_mig_n &&
                    !strcmp(ssh_key_alg(s->hkey)->cache_id,

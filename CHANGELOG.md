@@ -344,6 +344,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   kageant, kittygen, kittygen-cli): error "file format error". Fix: error
   "unknown key type: <type>", the type as printable ASCII, at most 64
   characters.
+- **Host key after "Cache new host key type"** (window menu > Special
+  Command > Cache new host key type): every later rekey in the same
+  connection stored the server's key without comparison. Fix: one rekey
+  stores the key of the new type. Later rekeys compare the key with the
+  stored one. Different key: connection aborted, "Host key was different".
 
 ## 0.85.1.23-beta — 2026-11-30
 
