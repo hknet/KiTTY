@@ -68,6 +68,24 @@ FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
 END
 
+/*
+ * KiTTY: one panel's container, a child of the panel host. One container
+ * per cached panel. Visible: only the container of the panel on screen.
+ * Windows' access key search (Alt+letter) walks every control inside a
+ * visible WS_EX_CONTROLPARENT window, hidden controls included. Above
+ * about 1100 controls the search fails. All panels in the host as one
+ * flat list: about 1300 controls once the background build ends, Alt+O
+ * and Alt+A without effect from about 10 s after the box opened. A
+ * hidden container: skipped with its controls. Created hidden (no
+ * WS_VISIBLE).
+ */
+IDD_PANEL DIALOGEX DISCARDABLE 0, 0, 10, 10
+STYLE DS_CONTROL | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+END
+
 /* Accelerators used: aco */
 /* KiTTY: WS_THICKFRAME in place of DS_MODALFRAME - the box resizes. The two
  * are alternatives, not additions: DS_MODALFRAME asks for the fixed dialog

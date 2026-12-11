@@ -359,6 +359,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   session shown on the panels. Fix: the selected row counts only while the
   Session panel is on screen. Also: Enter in the name field above the list
   launches the selected row the field shows. Was: the loaded session.
+- **Configuration window: Alt+O and Alt+A without effect about 10 s after
+  opening**: all panels built in the background, about 1300 hidden controls
+  in one window. Windows' access key search failed with a beep. Fix: one
+  container window per panel, hidden while the panel is not on screen.
 - **Manual host key of a type offered later refused the login**
   (Connection > SSH > Host keys, "Host keys or fingerprints to accept",
   `-hostkey`): the offer to the server ignored the manual list. The server

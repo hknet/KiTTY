@@ -1269,6 +1269,7 @@ enum {
 struct kitty_cfg_panel {
     char *path;                     /* treeview path, the cache key */
     int base_id;                    /* this panel's dialog-id block */
+    HWND host;                      /* its container (IDD_PANEL) */
     struct winctrl **ctrls;         /* members, in creation order */
     size_t nctrls, ctrlsize;
     /*
@@ -1322,6 +1323,7 @@ static int kitty_cfg_buttonrow_top = 0;
  */
 extern HWND kitty_cfg_panel_host;   /* defined in windows/controls.c */
 HWND kitty_cfg_item(HWND dlg, int id);
+HWND kitty_cfg_host_item(int id);   /* a panel control, any panel */
 
 /*
  * How far the HOST is scrolled - one number for the window, not one per
@@ -1557,6 +1559,13 @@ static void kitty_cfg_panel_windows(struct dlgparam *dp,
             }
         }
     }
+    /* The container last when showing, first when hiding: Windows' access
+     * key search skips the controls of a hidden one (IDD_PANEL). */
+    if (p->host)
+        SetWindowPos(p->host, NULL, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                     SWP_NOACTIVATE | SWP_NOREDRAW |
+                     (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     kitty_config_panel_shown(p->path, show);
 }
 
@@ -1637,16 +1646,16 @@ static int kitty_cfg_panel_measure(struct kitty_cfg_panel *p)
 {
     int bottom = 0;
 
-    if (!kitty_cfg_panel_host)
+    if (!p->host)
         return 0;
     for (size_t i = 0; i < p->nctrls; i++) {
         struct winctrl *c = p->ctrls[i];
         for (int k = 0; k < c->num_ids; k++) {
-            HWND item = GetDlgItem(kitty_cfg_panel_host, c->base_id + k);
+            HWND item = GetDlgItem(p->host, c->base_id + k);
             RECT r;
             if (!item || !GetWindowRect(item, &r))
                 continue;
-            MapWindowPoints(NULL, kitty_cfg_panel_host, (POINT *)&r, 2);
+            MapWindowPoints(NULL, p->host, (POINT *)&r, 2);
             if (r.bottom > bottom)
                 bottom = r.bottom;
         }
@@ -1672,12 +1681,12 @@ static void kitty_cfg_panel_fill(struct kitty_cfg_panel *p)
     RECT host, lr;
     int natural, delta;
 
-    if (!fill || !kitty_cfg_panel_host)
+    if (!fill || !kitty_cfg_panel_host || !p->host)
         return;
     hfill = kitty_cfg_ctrl_list_hwnd(fill);
     if (!hfill || !GetWindowRect(hfill, &lr))
         return;
-    MapWindowPoints(NULL, kitty_cfg_panel_host, (POINT *)&lr, 2);
+    MapWindowPoints(NULL, p->host, (POINT *)&lr, 2);
     GetClientRect(kitty_cfg_panel_host, &host);
     natural = kitty_cfg_panel_measure(p);
     delta = (host.bottom - host.top) - natural;
@@ -1687,11 +1696,11 @@ static void kitty_cfg_panel_fill(struct kitty_cfg_panel *p)
     for (size_t i = 0; i < p->nctrls; i++) {
         struct winctrl *c = p->ctrls[i];
         for (int k = 0; k < c->num_ids; k++) {
-            HWND item = GetDlgItem(kitty_cfg_panel_host, c->base_id + k);
+            HWND item = GetDlgItem(p->host, c->base_id + k);
             RECT r;
             if (!item || !GetWindowRect(item, &r))
                 continue;
-            MapWindowPoints(NULL, kitty_cfg_panel_host, (POINT *)&r, 2);
+            MapWindowPoints(NULL, p->host, (POINT *)&r, 2);
             if (item == hfill || (r.top < lr.top && r.bottom > lr.bottom)) {
                 /* the list itself, or a frame around it: taller */
                 SetWindowPos(item, NULL, 0, 0, r.right - r.left,
@@ -2199,39 +2208,24 @@ static void kitty_cfg_winctrls_refresh(struct dlgparam *dp,
 }
 
 /*
- * Move one panel's windows by dy, without touching anything else in the host.
- *
- * A panel is always LAID OUT at its unscrolled position, because ctlposinit
- * works in the host's client coordinates and knows nothing about scrolling.
- * That is fine when the host is at the top, and wrong the moment it is not:
- * the panel being created lands dy pixels below every other child, and the
- * next reset - which scrolls the whole host back by a blit - carries it that
- * far past the top, leaving a blank band exactly as tall as the offset was.
- * A panel can be created while scrolled by either road: switching to one that
- * has never been shown, or the background warm-up building the rest.
- *
- * So the new panel is brought into line with the host as soon as it exists.
- * Its windows are still hidden at that point, so nothing flickers.
+ * Place a panel's container in the host before its controls are laid out:
+ * the host's width, at the host's current scroll offset, taller than any
+ * panel. Scrolling moves every container at once (ScrollWindowEx with
+ * SW_SCROLLCHILDREN on the host), so a panel built while the host is
+ * scrolled has to start where the others are. The controls are laid out in
+ * the container's own coordinates, which never scroll.
  */
-static void kitty_cfg_panel_offset(struct kitty_cfg_panel *p, int dy)
+#define KITTY_PANEL_CONTAINER_H 0x3FFF
+static void kitty_cfg_panel_place(struct kitty_cfg_panel *p)
 {
-    if (!dy || !kitty_cfg_panel_host)
+    RECT host;
+
+    if (!p->host || !kitty_cfg_panel_host ||
+        !GetClientRect(kitty_cfg_panel_host, &host))
         return;
-    for (size_t i = 0; i < p->nctrls; i++) {
-        struct winctrl *c = p->ctrls[i];
-        for (int j = 0; j < c->num_ids; j++) {
-            HWND h = GetDlgItem(kitty_cfg_panel_host, c->base_id + j);
-            RECT r;
-            POINT pt;
-            if (!h)
-                continue;
-            GetWindowRect(h, &r);
-            pt.x = r.left; pt.y = r.top;
-            ScreenToClient(kitty_cfg_panel_host, &pt);
-            SetWindowPos(h, NULL, pt.x, pt.y + dy, 0, 0,
-                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-    }
+    SetWindowPos(p->host, NULL, 0, -kitty_cfg_scroll_y,
+                 host.right - host.left, KITTY_PANEL_CONTAINER_H,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
 }
 
 /* Create a panel's controls (visible, shortcuts registered - creation IS
@@ -2258,7 +2252,8 @@ static void kitty_cfg_panel_build(PortableDialogStuff *pds,
      * sideways the first time a panel is scrolled. A few units of white space
      * on the panels that do not scroll is the cheaper of the two.
      */
-    ctlposinit(&cp, kitty_cfg_panel_host, 0, CFGBOX_SCROLLGUTTER_DU, 0);
+    kitty_cfg_panel_place(p);
+    ctlposinit(&cp, p->host, 0, CFGBOX_SCROLLGUTTER_DU, 0);
     /*
      * Tell doctl's push-button rule how wide this panel WOULD be at the
      * template size: a push button is held at that width unless it spans the
@@ -2329,8 +2324,8 @@ static void kitty_cfg_panel_build(PortableDialogStuff *pds,
 
         if (c->num_ids < 2)
             continue;
-        lbl = GetDlgItem(kitty_cfg_panel_host, c->base_id);
-        cmb = GetDlgItem(kitty_cfg_panel_host, c->base_id + 1);
+        lbl = GetDlgItem(p->host, c->base_id);
+        cmb = GetDlgItem(p->host, c->base_id + 1);
         if (!lbl || !cmb)
             continue;
         if (!GetClassNameA(lbl, cls, sizeof(cls)) || stricmp(cls, "STATIC"))
@@ -2349,7 +2344,7 @@ static void kitty_cfg_panel_build(PortableDialogStuff *pds,
             if (!dy)
                 continue;
             pt.x = lr.left; pt.y = lr.top + dy;
-            ScreenToClient(kitty_cfg_panel_host, &pt);
+            ScreenToClient(p->host, &pt);
             SetWindowPos(lbl, NULL, pt.x, pt.y, 0, 0,
                          SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
@@ -2371,11 +2366,11 @@ static void kitty_cfg_panel_build(PortableDialogStuff *pds,
         struct { HWND h; RECT r; size_t row; } *rows = NULL;
         size_t nrows = 0, rowsize = 0;
         RECT du = { 0, 0, 4, 20 };
-        MapDialogRect(kitty_cfg_panel_host, &du); /* du.bottom: 20 DLU in px */
+        MapDialogRect(p->host, &du); /* du.bottom: 20 DLU in px */
         for (size_t i = 0; i < p->nctrls; i++) {
             struct winctrl *c = p->ctrls[i];
             for (int k = 0; k < c->num_ids; k++) {
-                HWND h = GetDlgItem(kitty_cfg_panel_host, c->base_id + k);
+                HWND h = GetDlgItem(p->host, c->base_id + k);
                 RECT r;
                 char cls[32];
                 if (!h || !GetWindowRect(h, &r))
@@ -2430,7 +2425,7 @@ static void kitty_cfg_panel_build(PortableDialogStuff *pds,
                 if (!dy)
                     continue;
                 pt.x = rows[i].r.left; pt.y = rows[i].r.top + dy;
-                ScreenToClient(kitty_cfg_panel_host, &pt);
+                ScreenToClient(p->host, &pt);
                 SetWindowPos(rows[i].h, NULL, pt.x, pt.y, 0, 0,
                              SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                 (void)h;
@@ -2446,10 +2441,8 @@ static void kitty_cfg_panel_build(PortableDialogStuff *pds,
      */
     kitty_cfg_panel_fill(p);          /* the spare height, if any, first */
     kitty_config_panel_placed(p->path);
-    /* Measured now, while the controls are at their unscrolled positions. */
+    /* Container coordinates: unscrolled, whatever the host's offset. */
     p->content_h = kitty_cfg_panel_measure(p);
-    /* ... and only then brought into line with a host that is scrolled. */
-    kitty_cfg_panel_offset(p, -kitty_cfg_scroll_y);
 }
 
 static struct kitty_cfg_panel *kitty_cfg_panel_create(
@@ -2461,10 +2454,26 @@ static struct kitty_cfg_panel *kitty_cfg_panel_create(
         (int)kitty_cfg_npanels * KITTY_PANEL_ID_STRIDE;
     p->ctrls = NULL;
     p->nctrls = p->ctrlsize = 0;
+    /* Its container, hidden (IDD_PANEL), in the host's font - the same
+     * font the controls are laid out and drawn in. */
+    p->host = CreateDialog(hinst, MAKEINTRESOURCE(IDD_PANEL),
+                           kitty_cfg_panel_host, PanelHostProc);
+    if (p->host)
+        SendMessage(p->host, WM_SETFONT,
+                    SendMessage(kitty_cfg_panel_host, WM_GETFONT, 0, 0),
+                    MAKELPARAM(FALSE, 0));
     sgrowarray(kitty_cfg_panels, kitty_cfg_panelsize, kitty_cfg_npanels);
     kitty_cfg_panels[kitty_cfg_npanels++] = p;
     kitty_cfg_on_screen_hook = kitty_cfg_winctrl_on_screen;
     kitty_cfg_panel_build(pds, p);
+    {
+        /* Built to be shown (the panel selected): its container too. */
+        extern bool kitty_cfg_create_hidden;
+        if (p->host && !kitty_cfg_create_hidden)
+            SetWindowPos(p->host, NULL, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                         SWP_NOACTIVATE | SWP_NOREDRAW | SWP_SHOWWINDOW);
+    }
     return p;
 }
 
@@ -3632,7 +3641,7 @@ HWND kitty_cfg_ctrl_hwnd(dlgcontrol *ctrl)
      * such window" while its dlgcontrol was perfectly valid.
      */
     for (int k = 0; k < c->num_ids; k++) {
-        HWND h = GetDlgItem(kitty_cfg_panel_host, c->base_id + k);
+        HWND h = kitty_cfg_host_item(c->base_id + k);
         if (h)
             return h;
     }
@@ -3655,7 +3664,7 @@ HWND kitty_cfg_ctrl_list_hwnd(dlgcontrol *ctrl)
     if (!c)
         return NULL;
     for (int k = 0; k < c->num_ids; k++) {
-        HWND h = GetDlgItem(kitty_cfg_panel_host, c->base_id + k);
+        HWND h = kitty_cfg_host_item(c->base_id + k);
         char cls[16];
         if (h && GetClassNameA(h, cls, sizeof(cls)) &&
             (!_stricmp(cls, "LISTBOX") || !_stricmp(cls, "SysListView32")))

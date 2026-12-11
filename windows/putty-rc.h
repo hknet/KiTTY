@@ -19,6 +19,8 @@
 /* KiTTY: the configuration box's panel host - an embedded child dialog the
  * panel controls are built into, so Windows clips and scrolls them. */
 #define IDD_PANELHOST    118
+/* KiTTY: one panel's container inside the panel host - created hidden. */
+#define IDD_PANEL        119
 
 #define IDN_LIST        1001
 #define IDN_COPY        1002

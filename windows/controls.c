@@ -70,18 +70,35 @@ static bool kitty_cfg_host_is_for(HWND dlg)
         GetParent(kitty_cfg_panel_host) == dlg;
 }
 
+/*
+ * A panel control by id. The controls sit one level down, in the container
+ * of their panel (IDD_PANEL), so the lookup tries each container in turn:
+ * GetDlgItem finds direct children only.
+ */
+HWND kitty_cfg_host_item(int id)
+{
+    if (!kitty_cfg_panel_host)
+        return NULL;
+    for (HWND c = GetWindow(kitty_cfg_panel_host, GW_CHILD); c;
+         c = GetWindow(c, GW_HWNDNEXT)) {
+        HWND h = GetDlgItem(c, id);
+        if (h)
+            return h;
+    }
+    return NULL;
+}
+
 static HWND kitty_cfg_owner(HWND dlg, int id)
 {
-    if (kitty_cfg_host_is_for(dlg) && GetDlgItem(kitty_cfg_panel_host, id))
-        return kitty_cfg_panel_host;
-    return dlg;
+    HWND h = kitty_cfg_host_is_for(dlg) ? kitty_cfg_host_item(id) : NULL;
+    return h ? GetParent(h) : dlg;
 }
 
 HWND kitty_cfg_item(HWND dlg, int id)
 {
     HWND h = NULL;
     if (kitty_cfg_host_is_for(dlg))
-        h = GetDlgItem(kitty_cfg_panel_host, id);
+        h = kitty_cfg_host_item(id);
     if (!h)
         h = GetDlgItem(dlg, id);
     return h;
