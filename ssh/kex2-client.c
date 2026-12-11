@@ -81,6 +81,11 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
              * much data.
              */
             s->pbits = 512 << ((s->nbits - 1) / 64);
+            /* KiTTY: preferred size at least 3072 bits, the size of the
+             * smallest fixed group above the "warn below here" entry
+             * (group 15). Was 1024 bits with a 128-bit cipher. */
+            if (s->pbits < 3072)
+                s->pbits = 3072;
             if (s->pbits < DH_MIN_SIZE)
                 s->pbits = DH_MIN_SIZE;
             if (s->pbits > DH_MAX_SIZE)
@@ -125,6 +130,16 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                          "modulus and hash %s with a server-supplied group",
                          dh_modulus_bit_size(s->dh_ctx),
                          ssh_hash_alg(s->exhash)->text_name);
+            /* KiTTY: the server's group below 3072 bits counts as the
+             * fixed group of its size (ssh2_transport_kitty_gex_size) */
+            s->spr = ssh2_transport_kitty_gex_size(
+                s, dh_modulus_bit_size(s->dh_ctx));
+            crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+            if (spr_is_abort(s->spr)) {
+                ssh_spr_close(s->ppl.ssh, s->spr, "kex warning");
+                *aborted = true;
+                return;
+            }
         } else {
             s->ppl.bpp->pls->kctx = SSH2_PKTCTX_DHGROUP;
             s->dh_ctx = dh_setup_group(s->kex_alg);
@@ -346,6 +361,16 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 return;
             }
             s->dh_ctx = dh_setup_gex(s->p, s->g);
+            /* KiTTY: the server's group below 3072 bits counts as the
+             * fixed group of its size (ssh2_transport_kitty_gex_size) */
+            s->spr = ssh2_transport_kitty_gex_size(
+                s, dh_modulus_bit_size(s->dh_ctx));
+            crMaybeWaitUntilV(s->spr.kind != SPRK_INCOMPLETE);
+            if (spr_is_abort(s->spr)) {
+                ssh_spr_close(s->ppl.ssh, s->spr, "kex warning");
+                *aborted = true;
+                return;
+            }
         } else {
             s->dh_ctx = dh_setup_group(s->kex_alg);
             ppl_logevent("Using GSSAPI (with Kerberos V5) Diffie-Hellman with"

@@ -64,6 +64,10 @@ static const char *const kitty_evclass_notable[] = {
     /* an algorithm split out of a list entry in 0.85.1.24 is below the line
      * (ssh/transport2.c): why a server that connected silently now prompts */
     "'*' is below the \"warn below here\" entry since KiTTY++ *: entry \"*\" on the * panel",
+    /* group 14 or RSA key exchange used above the line of a changed list,
+     * a small group from the server below the line (ssh/transport2.c) */
+    "Key exchange *: above the \"warn below here\" entry in this session, below it in the KiTTY++ default list",
+    "Diffie-Hellman group exchange: *-bit group from the server, below the \"warn below here\" entry as \"*\"",
     /* [KiTTY] weakcrypto=refuse ended the connection */
     "Refused: * (weakcrypto=refuse)",
     /* the server refused an environment variable */

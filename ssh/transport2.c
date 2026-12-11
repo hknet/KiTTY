@@ -283,6 +283,7 @@ static void ssh2_transport_free(PacketProtocolLayer *ppl)
     strbuf_free(s->outgoing_kexinit);
     strbuf_free(s->incoming_kexinit);
     strbuf_free(s->kitty_refuse_dropped);
+    sfree(s->kitty_gex_name);
     /* KiTTY: an open verification question goes without an answer */
     if (s->kitty_verify_handle && kitty_hkverify_ui &&
         kitty_hkverify_ui->cancel)
@@ -2052,6 +2053,14 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
             ssh_spr_close(s->ppl.ssh, s->spr, "kex warning");
             return;
         }
+    } else if (!s->got_session_id &&
+               (!strcmp(s->kex_alg->name, "diffie-hellman-group14-sha256") ||
+                !strcmp(s->kex_alg->name, "rsa2048-sha256"))) {
+        /* KiTTY: above the line in a list the user changed (the default
+         * has both below it since 0.85.1.24): no confirmation, one line */
+        ppl_logevent("Key exchange %s: above the \"warn below here\" entry "
+                     "in this session, below it in the KiTTY++ default list",
+                     s->kex_alg->name);
     }
 
     if (s->warn_hk) {
@@ -4418,6 +4427,44 @@ static bool kitty_weakcrypto_refused(struct ssh2_transport_state *s,
     kitty_weak_line_to_stderr(line);
     sfree(line);
     return true;
+}
+
+/* KiTTY: id below the "warn below here" entry of the session's effective
+ * key exchange list */
+static bool kitty_kex_below_warn(Conf *conf, int id)
+{
+    for (int i = 0; i < KEX_MAX; i++) {
+        int v = kitty_alglist_get(conf, CONF_ssh_kexlist, i);
+        if (v == id)
+            return false;
+        if (v == KEX_WARN)
+            return true;
+    }
+    return false;
+}
+
+SeatPromptResult ssh2_transport_kitty_gex_size(
+    struct ssh2_transport_state *s, int bits)
+{
+    /* the consent per class: one confirmation per connection */
+    static const char gex_below_3072[1], gex_below_2048[1];
+    PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+    bool small = bits < 2048;
+    int id = small ? KEX_DHGROUP1 : KEX_DHGROUP14;
+    const char *entry = small ? "Diffie-Hellman group 1 (1024-bit)" :
+        "Diffie-Hellman group 14 (2048-bit, SHA-256)";
+    if (bits >= 3072 || s->warn_kex || !kitty_kex_below_warn(s->conf, id))
+        return SPR_OK;
+    ppl_logevent("Diffie-Hellman group exchange: %d-bit group from the "
+                 "server, below the \"warn below here\" entry as \"%s\"",
+                 bits, entry);
+    sfree(s->kitty_gex_name);
+    s->kitty_gex_name = dupprintf("%s with a %d-bit group",
+                                  s->kex_alg->name, bits);
+    return ssh2_transport_confirm_weak_crypto_primitive(
+        s, "key-exchange algorithm", s->kitty_gex_name,
+        small ? (const void *)gex_below_2048 : (const void *)gex_below_3072,
+        WCR_BELOW_THRESHOLD);
 }
 
 static void kitty_weak_split_hint(struct ssh2_transport_state *s,

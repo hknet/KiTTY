@@ -289,7 +289,7 @@ add("BaselineMac", "baselinemac", "KiTTYpp", "text", 1024,
     "Registry value: baselinemac (REG_SZ).", True)
 add("BaselineKex", "baselinekex", "KiTTYpp", "text", 1024,
     "Algorithm baseline: Key exchange",
-    "The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the \"warn below here\" entry). Example: ecdh,dh-gex-sha1,dh-group14-sha1,rsa,WARN,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.\n\n"
+    "The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the \"warn below here\" entry). Example: ecdh,dh-gex-sha1,WARN,dh-group14-sha1,rsa,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.\n\n"
     "Registry value: baselinekex (REG_SZ).", True)
 add("BaselineHostKey", "baselinehostkey", "KiTTYpp", "text", 1024,
     "Algorithm baseline: Host key",

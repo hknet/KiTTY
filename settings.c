@@ -78,7 +78,10 @@ static const struct keyvalwhere kexnames[] = {
     { "dh-group14-sha1",    KEX_DHGROUP14,  -1, -1 },
     /* This one really is only SHA-1, though: */
     { "dh-group1-sha1",     KEX_DHGROUP1,   KEX_WARN, +1 },
-    { "rsa",                KEX_RSA,        KEX_WARN, -1 },
+    /* KiTTY: RSA key exchange (2048-bit) below WARN, as Diffie-Hellman
+     * group 14 (SHA-256): 112-bit strength, below the 120 bits of BSI
+     * TR-02102-4. */
+    { "rsa",                KEX_RSA,        KEX_WARN, +1 },
     /* Larger fixed DH groups: prefer the larger 15 and 16 over 14,
      * but by default the even larger 17 and 18 go below 16.
      * Rationale: diminishing returns of improving the DH strength are
@@ -602,7 +605,23 @@ static const char kitty_def_ciphers[] =
 static const char kitty_def_kexes[] =
     "ecdh,ecdh-p384,ecdh-p521,ecdh-curve25519,ecdh-p256,"
     "dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
-    "dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-group1-sha1";
+    "dh-group15-sha512,WARN,dh-group14-sha1,rsa,dh-gex-legacy-sha1,"
+    "dh-group14-legacy-sha1,rsa1024-sha1,dh-group1-sha1";
+/* KiTTY: the KEX list as earlier releases saved their default (PuTTY
+ * 0.68 to 0.85, KiTTY++ to 0.85.1.23). Read back unchanged: the
+ * current default list. */
+static const char *const kitty_kex_saved_defaults[] = {
+    /* PuTTY 0.68 to 0.77 */
+    "ecdh,dh-gex-sha1,dh-group14-sha1,rsa,WARN,dh-group1-sha1",
+    /* PuTTY 0.78 to 0.82 */
+    "ntru-curve25519,ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,"
+    "dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,WARN,"
+    "dh-group1-sha1",
+    /* PuTTY 0.83 to 0.85, KiTTY++ 0.85.1.1 to 0.85.1.23 */
+    "ntru-curve25519,mlkem-curve25519,mlkem-nist,ecdh,dh-gex-sha1,"
+    "dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+    "dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-group1-sha1",
+};
 static const char kitty_def_hostkeys[] = "ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa";
 
 static const struct keyvalwhere *kitty_alglist_map(int key, int *nvals,
@@ -1210,6 +1229,16 @@ void load_open_settings(settings_r *sesskey, Conf *conf)
             /* Untouched old default setting. */
             sfree(raw);
             raw = dupstr(normal_default);
+        } else {
+            /* KiTTY: an earlier release's default, unchanged: group 14
+             * and RSA key exchange below WARN */
+            for (size_t d = 0; d < lenof(kitty_kex_saved_defaults); d++) {
+                if (strcmp(raw, kitty_kex_saved_defaults[d]) == 0) {
+                    sfree(raw);
+                    raw = dupstr(normal_default);
+                    break;
+                }
+            }
         }
         /* (For the record: after 0.70, the default algorithm list
          * very briefly contained the string 'gss-sha1-krb5'; this was

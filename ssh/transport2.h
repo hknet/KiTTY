@@ -252,6 +252,9 @@ struct ssh2_transport_state {
     /* KiTTY: weakcrypto=refuse - the below-line entries left out of the
      * last KEXINIT, comma-separated (cause of a "Couldn't agree") */
     strbuf *kitty_refuse_dropped;
+    /* KiTTY: the name of the group exchange in its confirmation, with the
+     * size of the server's group (ssh2_transport_kitty_gex_size) */
+    char *kitty_gex_name;
     /* KiTTY: host key migration from stored keys of weak types
      * (kitty/kitty_hkverify.h).
      * kitty_verify_alg: a normal connection - the stored type the server
@@ -333,6 +336,13 @@ struct ssh2_transport_state {
  * restarts the session, this connection waits for its end. */
 enum { KHKV_ST_NONE = 0, KHKV_ST_FIRST, KHKV_ST_XCERT, KHKV_ST_RESTART,
        KHKV_ST_CHECK };
+/* KiTTY: Diffie-Hellman group exchange, the group the server sent: below
+ * 3072 bits it counts as the fixed group of its size (2048 bits and more:
+ * group 14, else group 1). That entry below the "warn below here" entry:
+ * the weak-crypto confirmation, as for a key exchange below the line.
+ * SPR_OK: no confirmation needed. */
+SeatPromptResult ssh2_transport_kitty_gex_size(
+    struct ssh2_transport_state *s, int bits);
 /* KiTTY: the migration question answered (ssh/transport2.c) */
 void ssh2_transport_kitty_verify_answer(void *vctx, int answer);
 /* KiTTY: the "Migrate host key" question (kitty_hkverify_ui): SPR_OK for

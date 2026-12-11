@@ -157,7 +157,8 @@ OpenSSH's own decisions. The quotes are verbatim.
 | `diffie-hellman-group-exchange-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.4: "The diffie-hellman-group1-sha1 and diffie-hellman-group-exchange-sha1 SHOULD NOT be implemented." |
 | `diffie-hellman-group14-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.4: "MAY be implemented, but should be put at the end of the list". Section 5: "All key exchange methods using the SHA-1 hash are to be considered as deprecated." |
 | `rsa1024-sha1` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.3: "This key exchange does NOT meet security requirements. This method MUST NOT be implemented." |
-| `rsa2048-sha256` | above | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.3: "This key exchange meets 112-bit minimum security strength. This method MAY be implemented." Section 5: no forward secrecy |
+| `rsa2048-sha256` | below | [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142), section 3.3: "This key exchange meets 112-bit minimum security strength. This method MAY be implemented." Section 5: no forward secrecy. [BSI TR-02102-4](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-4.pdf) (2026-01): not in table 2 "Recommended key exchange methods". Version 2023-01: "Increase of the security level to 120 bits" |
+| `diffie-hellman-group14-sha256` | below | 2048-bit modulus, 112-bit strength, as `rsa2048-sha256`. [BSI TR-02102-4](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-4.pdf) (2026-01): not in table 2 "Recommended key exchange methods" (groups 15 and 16 are). For group exchange: "The length of the prime number p should be at least 3000 bits" |
 | `ssh-rsa` (SHA-1 signature) | below | [RFC 8332](https://www.rfc-editor.org/rfc/rfc8332), section 5.2: "implementations SHOULD start to disable "ssh-rsa" in their default configurations". [OpenSSH 8.8](https://www.openssh.org/txt/release-8.8): chosen-prefix SHA-1 collisions for less than USD 50K ([Leurent, Peyrin 2020](https://eprint.iacr.org/2020/014)) |
 | `ssh-dss` (DSA) | below (new sessions) | [FIPS 186-5](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf), section 4: "This standard no longer approves the DSA for digital signature generation." [OpenSSH 10.0](https://www.openssh.org/txt/release-10.0) removed DSA |
 | AES-CBC | below | [CVE-2008-5161](https://www.cve.org/CVERecord?id=CVE-2008-5161): CBC mode "makes it easier for remote attackers to recover certain plaintext data". [OpenSSH 7.6](https://www.openssh.org/txt/release-7.6): "ssh(1): do not offer CBC ciphers by default." BSI TR-02102-4 recommends AES-GCM and AES-CTR only |
@@ -253,10 +254,21 @@ only. Up to 0.85.1.23 each covered both variants.
 The default order: ML-KEM-1024 / NIST P-384, ML-KEM-768 / Curve25519, NTRU
 Prime / Curve25519, ML-KEM-768 / NIST P-256, ECDH Curve448, P-384, P-521,
 Curve25519, P-256, group exchange
-(SHA-256), groups 18, 17, 16, 15, 14 (SHA-256), RSA-based (2048-bit), then
-the line, then group exchange (SHA-1), group 14 (SHA-1), RSA-based
-(1024-bit, SHA-1), group 1. A session saved by 0.85.1.23 or older keeps its
-own order (NTRU Prime first by default). It gains the three SHA-1 entries
+(SHA-256), groups 18, 17, 16, 15, then the line, then group 14 (SHA-256),
+RSA-based (2048-bit), group exchange (SHA-1), group 14 (SHA-1), RSA-based
+(1024-bit, SHA-1), group 1. A session with the unchanged default list of an
+earlier release (PuTTY 0.68 to 0.85, KiTTY++ to 0.85.1.23) gets the
+current default order. A changed list keeps its own order. A connection with
+group 14 (SHA-256) or RSA-based key exchange above the line of a changed
+list: Event Log line "Key exchange <name>: above the "warn below here" entry
+in this session, below it in the KiTTY++ default list". The line in every
+session: the algorithm baseline (`cryptobaseline`, Group Policy).
+
+Diffie-Hellman group exchange: the server's group below 3072 bits counts as
+the fixed group of its size. 2048 to 3071 bits: group 14 (SHA-256). Below
+2048 bits: group 1. That entry below the line: the weak-crypto confirmation,
+refused with `weakcrypto=refuse`. Request to the server: minimum 1024
+bits, preferred at least 3072 bits (was 1024 bits with a 128-bit cipher). It gains the three SHA-1 entries
 directly below the line, each directly after its SHA-256 form when that
 sits below the line. It gains ML-KEM-1024 / NIST P-384 at the top, or
 directly after ML-KEM-768 / NIST P-256 when that sits below the line.
@@ -902,7 +914,7 @@ marks work that is not in a release.
 | sntrup761 | both names | both names | matches |
 | First key exchange by default | `mlkem768x25519-sha256` | `mlkem768x25519-sha256` (new sessions) | matches |
 | SHA-1 key exchange, group 1 | supported, not in the defaults | entries of their own below the line | matches |
-| RSA key exchange | not supported | `rsa2048-sha256` above the line, `rsa1024-sha1` below | differs |
+| RSA key exchange | not supported | `rsa2048-sha256` and `rsa1024-sha1` below the line | differs |
 | `curve448-sha512` | not supported | offered in the ECDH entry | differs |
 | Post-quantum warning | three lines, INFO level, off when `KexAlgorithms` is set | the same lines, every verbosity, a checkbox | differs in detail (manual) |
 | Strict key exchange | `-v00@openssh.com` names | standard and `-v00@openssh.com` names | done |

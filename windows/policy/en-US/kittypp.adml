@@ -470,11 +470,11 @@ Registry value: baselinemac (REG_SZ).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="BaselineKex">Algorithm baseline: Key exchange</string>
-      <string id="BaselineKex_Help">The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the &quot;warn below here&quot; entry). Example: ecdh,dh-gex-sha1,dh-group14-sha1,rsa,WARN,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.
+      <string id="BaselineKex_Help">The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the &quot;warn below here&quot; entry). Example: ecdh,dh-gex-sha1,WARN,dh-group14-sha1,rsa,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.
 
 Registry value: baselinekex (REG_SZ).</string>
       <string id="BaselineKex_Recommended">Algorithm baseline: Key exchange</string>
-      <string id="BaselineKex_Recommended_Help">The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the &quot;warn below here&quot; entry). Example: ecdh,dh-gex-sha1,dh-group14-sha1,rsa,WARN,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.
+      <string id="BaselineKex_Recommended_Help">The algorithm baseline's Key exchange list, in the format of the session value (comma-separated names, WARN is the &quot;warn below here&quot; entry). Example: ecdh,dh-gex-sha1,WARN,dh-group14-sha1,rsa,dh-group1-sha1. An algorithm left out is added as in a session's list. It counts only while Apply the algorithm baseline to all sessions is on. If you do not configure this policy setting, the user's list applies, else KiTTY++'s default list.
 
 Registry value: baselinekex (REG_SZ).
 

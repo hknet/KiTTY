@@ -28,6 +28,8 @@ int main(void)
         "SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)",
         "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: \"curve25519-sha256\"",
         "'ssh-rsa' is below the \"warn below here\" entry since KiTTY++ 0.85.1.24: entry \"RSA (SHA-1, ssh-rsa)\" on the Host keys panel",
+        "Key exchange rsa2048-sha256: above the \"warn below here\" entry in this session, below it in the KiTTY++ default list",
+        "Diffie-Hellman group exchange: 2048-bit group from the server, below the \"warn below here\" entry as \"Diffie-Hellman group 14 (2048-bit, SHA-256)\"",
         "Refused: the first host key type supported by the server is ssh-rsa, below the \"warn below here\" entry (weakcrypto=refuse)",
         "Refused: the client-to-server cipher ChaCha20-Poly1305 is open to the Terrapin attack (weakcrypto=refuse)",
         "Reconnect: connection refused (Network error: Connection refused) - stopped",

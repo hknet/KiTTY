@@ -263,6 +263,31 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Key exchange list in Change Settings**: Apply starts a key exchange
   immediately, as for the cipher list. Was: the new list applied at the
   next rekey only, up to an hour later.
+- **Key exchange: group 14 (SHA-256) and RSA-based (2048-bit) below the
+  "warn below here" entry** (Connection > SSH > Kex): "Diffie-Hellman group
+  14 (2048-bit, SHA-256)", "RSA-based key exchange (2048-bit)". Strength:
+  112 bits. BSI TR-02102-4 (2026-01): security level 120 bits, no 2048-bit
+  method recommended. A server that offers only one of these gets the
+  weak-crypto confirmation. klink, kscp and ksftp with `-batch` end the
+  connection. Was: both above the line.
+  - Saved sessions with the unchanged default list of an earlier release
+    (PuTTY 0.68 to 0.85, KiTTY++ to 0.85.1.23): the new order.
+  - A changed list keeps its order. Connection with one of the two above
+    its line: Event Log line "Key exchange <name>: above the "warn below
+    here" entry in this session, below it in the KiTTY++ default list".
+  - All sessions, changed lists included: "Apply the algorithm baseline to
+    all sessions" (Application > Security > Algorithm baseline, Group
+    Policy).
+- **Diffie-Hellman group exchange: the server's group checked against the
+  "warn below here" entry** (Connection > SSH > Kex): a group below 3072 bits
+  counts as the fixed group of its size. 2048 to 3071 bits: "Diffie-Hellman
+  group 14 (2048-bit, SHA-256)". Below 2048 bits: "Diffie-Hellman group 1
+  (1024-bit)". That entry below the line: weak-crypto confirmation, refused
+  with `weakcrypto=refuse`, klink, kscp and ksftp with `-batch` end the
+  connection. Event Log: the group size and the entry. Request to the
+  server: minimum 1024 bits, preferred at least 3072 bits. Was: every group
+  size accepted without a confirmation, preferred size 1024 bits with a
+  128-bit cipher.
 - **SHA-1 and CBC below the "warn below here" entry** (Connection > SSH > Kex,
   Host keys, Cipher): five entries held a SHA-1 or CBC algorithm next to a
   stronger one. These algorithms are now separate entries below the "warn below

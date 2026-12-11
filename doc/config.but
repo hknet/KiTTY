@@ -2603,8 +2603,26 @@ selection (see \k{config-ssh-encryption}).
 
 The default order puts \q{ML-KEM-1024 / NIST P-384 hybrid} first.
 OpenSSH has no ML-KEM-1024: an OpenSSH server gets \q{ML-KEM-768 /
-Curve25519 hybrid}, OpenSSH's own default. The three SHA-1 entries and
-\q{Group 1} are below the \q{warn below here} entry.
+Curve25519 hybrid}, OpenSSH's own default. Below the \q{warn below here}
+entry: \q{Group 14 (2048-bit, SHA-256)}, \q{RSA-based key exchange
+(2048-bit)}, the three SHA-1 entries, \q{Group 1}. A 2048-bit key exchange
+has a strength of 112 bits, below the 120 bits of BSI TR-02102-4.
+
+A saved session with the unchanged default list of an earlier release
+(PuTTY 0.68 to 0.85, KiTTY++ to 0.85.1.23): the current default
+order. A changed list keeps its order. A connection with group 14
+(SHA-256) or RSA-based key exchange above the line of such a list: one
+Event Log line, no prompt. To apply the line to every session, changed
+lists included: \q{Apply the algorithm baseline to all sessions}
+(Application > Security > Algorithm baseline, also a Group Policy setting).
+
+\q{Diffie-Hellman group exchange}: the server sends the group. A group
+below 3072 bits counts as the fixed group of its size: 2048 to 3071 bits
+as \q{Group 14 (2048-bit, SHA-256)}, below 2048 bits as \q{Group 1}. With
+that entry below the \q{warn below here} entry, the connection gets the
+weak-crypto warning box, the same as a key exchange below the line.
+KiTTY++ requests at least 3072 bits as the preferred size, 1024 bits as the
+minimum.
 
 \S2{config-ssh-split-entries} The entries split out in 0.85.1.24
 

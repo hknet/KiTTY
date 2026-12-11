@@ -688,7 +688,7 @@ char default_init_file_content[] =
 ;    \"Reset to KiTTY++ defaults\". Also a Group Policy.\n\
 ;baselinecipher=aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour\n\
 ;baselinemac=hmac-sha2-256,hmac-sha2-512,hmac-sha1,WARN,hmac-sha1-96,hmac-md5\n\
-;baselinekex=mlkem1024-nist,mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,ecdh-p384,ecdh-p521,ecdh-curve25519,ecdh-p256,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-gex-legacy-sha1,dh-group14-legacy-sha1,rsa1024-sha1,dh-group1-sha1\n\
+;baselinekex=mlkem1024-nist,mlkem-curve25519,ntru-curve25519,mlkem-nist,ecdh,ecdh-p384,ecdh-p521,ecdh-curve25519,ecdh-p256,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,dh-group15-sha512,WARN,dh-group14-sha1,rsa,dh-gex-legacy-sha1,dh-group14-legacy-sha1,rsa1024-sha1,dh-group1-sha1\n\
 ;baselinehostkey=ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa\n\
 \n\
 ; notes: the application notification. One note this installation shows to\n\
