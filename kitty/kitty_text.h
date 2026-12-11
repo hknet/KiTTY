@@ -3685,6 +3685,10 @@
 #define KT_KAKEYS_COL_FINGERPRINT                    "Fingerprint"
 #define KT_KAKEYS_COL_STATE                          "State"
 #define KT_KAKEYS_COL_LIFETIME                       "Lifetime"
+/* the time left until an unlocked key re-encrypts (idle time). A key set to
+ * re-encrypt immediately: KT_KAKEYS_REENC_AFTER_USE */
+#define KT_KAKEYS_COL_REENCRYPT                      "Re-encrypt in"
+#define KT_KAKEYS_REENC_AFTER_USE                    "after use"
 #define KT_KAKEYS_COL_CONFIRM                        "Confirm"
 #define KT_KAKEYS_COL_CERTIFICATE                    "Certificate"
 #define KT_KAKEYS_COL_COMMENT                        "Comment"

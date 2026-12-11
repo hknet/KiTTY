@@ -946,7 +946,7 @@ struct keylist_update_ctx {
  * (keylist_fit_last_column). */
 enum {
     KL_COL_ALG, KL_COL_BITS, KL_COL_FP, KL_COL_STATE, KL_COL_LIFETIME,
-    KL_COL_CONFIRM, KL_COL_CERT, KL_COL_COMMENT, KL_NCOLS
+    KL_COL_REENC, KL_COL_CONFIRM, KL_COL_CERT, KL_COL_COMMENT, KL_NCOLS
 };
 /* Held by: after the others, only while a forwarding target is set
  * (keylist_fwd_column) */
@@ -976,6 +976,20 @@ static void kageant_fmt_seconds(unsigned s, char *buf, size_t len)
         snprintf(buf, len, "%u:%02u", s / 60, s % 60);
     else
         snprintf(buf, len, "%u:%02u:%02u", s / 3600, (s / 60) % 60, s % 60);
+}
+
+/* KiTTY: the Re-encrypt in column - the time left until an unlocked key
+ * re-encrypts, "after use" for a key set to "immediately", empty for a key
+ * that is encrypted or has no idle time. */
+static void keylist_reenc_text(ptrlen blob, int state, char *buf, size_t len)
+{
+    unsigned rem_s = 0;
+    int r = state == KEYSTATE_REENCRYPTABLE ?
+        kageant_idle_remaining(blob, &rem_s) : 0;
+    if (r == 1)
+        kageant_fmt_seconds(rem_s, buf, len);
+    else
+        snprintf(buf, len, "%s", r == 2 ? KT_KAKEYS_REENC_AFTER_USE : "");
 }
 
 struct keylist_display_data {
@@ -1185,6 +1199,13 @@ static void keylist_insert_row(HWND hlist, int index,
     ListView_SetItemText(hlist, row, KL_COL_FP, disp->hash->s);
     ListView_SetItemText(hlist, row, KL_COL_STATE, disp->info->s);
     ListView_SetItemText(hlist, row, KL_COL_LIFETIME, disp->expires->s);
+    {
+        char reenc[32] = "";
+        if (keylist_own_key(disp))
+            keylist_reenc_text(ptrlen_from_strbuf(disp->blob), disp->state,
+                               reenc, sizeof(reenc));
+        ListView_SetItemText(hlist, row, KL_COL_REENC, reenc);
+    }
     ListView_SetItemText(hlist, row, KL_COL_CONFIRM,
                          disp->confirm == 2 ? KT_KAKEYS_CONFIRM_HELLO :
                          disp->confirm     ? KT_KAKEYS_CONFIRM_REQUIRED : "");
@@ -1389,10 +1410,12 @@ static void keylist_free_display_data(HWND hlist)
  * is open. With more than 5 time-limited keys the per-second redraw is
  * deliberately skipped, so a large list is not repainted every second: the
  * column then keeps the remaining time as of the last full list fill. */
+/* The Re-encrypt in column ticks the same way. A cell is set only when its
+ * text changed. */
 static void keylist_tick_lifetimes(void)
 {
     int nlim = kageant_lifetime_count();
-    if (!keylist || nlim == 0 || nlim > 5)
+    if (!keylist)
         return;
     HWND hlist = GetDlgItem(keylist, IDC_KEYLIST_LISTBOX);
     if (!hlist)
@@ -1402,6 +1425,16 @@ static void keylist_tick_lifetimes(void)
         struct keylist_display_data *disp = keylist_row_data(hlist, i);
         unsigned set_s, rem_s;
         if (!keylist_own_key(disp))
+            continue;
+        {
+            char now[32], shown[32] = "";
+            keylist_reenc_text(ptrlen_from_strbuf(disp->blob), disp->state,
+                               now, sizeof(now));
+            ListView_GetItemText(hlist, i, KL_COL_REENC, shown, sizeof(shown));
+            if (strcmp(now, shown))
+                ListView_SetItemText(hlist, i, KL_COL_REENC, now);
+        }
+        if (nlim == 0 || nlim > 5)
             continue;
         if (kageant_key_lifetime_get(ptrlen_from_strbuf(disp->blob),
                                      &set_s, &rem_s)) {
@@ -2696,7 +2729,7 @@ static void keylist_fit_last_column(HWND hlist)
 
     if (!hlist)
         return;
-    /* eight columns, nine with Held by (keylist_fwd_column) */
+    /* nine columns, ten with Held by (keylist_fwd_column) */
     ncols = Header_GetItemCount(ListView_GetHeader(hlist));
     if (ncols < 2)
         return;
@@ -2899,7 +2932,7 @@ static void keylist_save_geometry(HWND hwnd)
     HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
     if (hlist) {
         char cols[80];
-        sprintf(cols, "%d,%d,%d,%d,%d,%d,%d,%d",
+        sprintf(cols, "%d,%d,%d,%d,%d,%d,%d,%d,%d",
                 ListView_GetColumnWidth(hlist, 0),
                 ListView_GetColumnWidth(hlist, 1),
                 ListView_GetColumnWidth(hlist, 2),
@@ -2907,7 +2940,8 @@ static void keylist_save_geometry(HWND hwnd)
                 ListView_GetColumnWidth(hlist, 4),
                 ListView_GetColumnWidth(hlist, 5),
                 ListView_GetColumnWidth(hlist, 6),
-                ListView_GetColumnWidth(hlist, 7));
+                ListView_GetColumnWidth(hlist, 7),
+                ListView_GetColumnWidth(hlist, 8));
         kageant_setting_str_set(KI_AGENT_KEYLISTCOLUMNS2, KL_COLS_REGVAL, cols);
     }
 }
@@ -8254,6 +8288,7 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                  * one to read. */
                 {KT_KAKEYS_COL_STATE, 66, LVCFMT_LEFT},
                 {KT_KAKEYS_COL_LIFETIME, 40, LVCFMT_RIGHT},
+                {KT_KAKEYS_COL_REENCRYPT, 48, LVCFMT_RIGHT},
                 {KT_KAKEYS_COL_CONFIRM, 44, LVCFMT_LEFT},
                 /* KiTTY: "EXPIRED since <date> (+1)" is the long one */
                 {KT_KAKEYS_COL_CERTIFICATE, 70, LVCFMT_LEFT},
@@ -8287,15 +8322,21 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                                                    KL_COLS_REGVAL);
             if (colstr) {
                 int cw[KL_NCOLS];
-                int got = sscanf(colstr, "%d,%d,%d,%d,%d,%d,%d,%d",
+                int got = sscanf(colstr, "%d,%d,%d,%d,%d,%d,%d,%d,%d",
                                  &cw[0], &cw[1], &cw[2], &cw[3], &cw[4],
-                                 &cw[5], &cw[6], &cw[7]);
-                if (got == KL_NCOLS - 1) {
-                    /* written before the Certificate column: the seventh
-                     * width is the comment's, the new column keeps its
-                     * default */
-                    cw[KL_COL_COMMENT] = cw[KL_COL_CERT];
-                    cw[KL_COL_CERT] = 0;
+                                 &cw[5], &cw[6], &cw[7], &cw[8]);
+                if (got == KL_NCOLS - 1 || got == KL_NCOLS - 2) {
+                    /* written before the Re-encrypt in column (8 widths:
+                     * ..., Lifetime, Confirm, Certificate, Comment) or also
+                     * before the Certificate column (7 widths: ...,
+                     * Lifetime, Confirm, Comment). The new columns keep
+                     * their defaults. */
+                    int old_cert = got == KL_NCOLS - 1 ? cw[6] : 0;
+                    int old_comment = got == KL_NCOLS - 1 ? cw[7] : cw[6];
+                    cw[KL_COL_CONFIRM] = cw[5];
+                    cw[KL_COL_REENC] = 0;
+                    cw[KL_COL_CERT] = old_cert;
+                    cw[KL_COL_COMMENT] = old_comment;
                     got = KL_NCOLS;
                 }
                 if (got == KL_NCOLS) {

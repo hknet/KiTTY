@@ -1676,6 +1676,11 @@ stored word is \c{use}, which \c{immediately} means as well. In
 in the \c{[Agent]} section. A key's own value travels on its startup
 entry.
 
+The key list's \q{Re-encrypt in} column shows the time left until a
+decrypted key re-encrypts, counting down each second. \q{after use}:
+the key re-encrypts right after its next signature. Empty: the key is
+encrypted or has no idle time.
+
 \H{pageant-lock} Locking the agent
 
 A \i{locked agent} keeps its keys but neither offers nor uses them. A

@@ -557,6 +557,23 @@ int kageant_idle_effective(ptrlen blob)
     return mode == 1 ? kageant_autoenc_seconds() : 0;     /* default / off */
 }
 
+int kageant_idle_remaining(ptrlen blob, unsigned *remaining_seconds)
+{
+    int i = kageant_idle_find(blob, 0);
+    int secs;
+    ULONGLONG gone;
+    if (i < 0 || !g_idle[i].last_use)
+        return 0;                       /* not decrypted as far as we know */
+    secs = kageant_idle_effective(blob);
+    if (secs <= 0)
+        return 0;
+    if (secs == KAGEANT_AUTOENC_USE)
+        return 2;
+    gone = (kitty_tick_count64() - g_idle[i].last_use) / 1000;
+    *remaining_seconds = gone >= (ULONGLONG)secs ? 0 : (unsigned)(secs - gone);
+    return 1;
+}
+
 /* The 1-second heartbeat: a key whose last use is older than its effective
  * idle time goes back to encrypted (the core keeps the encrypted copy in
  * memory, so this costs no file access); "use" means at the next tick after

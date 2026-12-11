@@ -99,6 +99,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   kittygen-cli (`--certificate`) add it to a .ppk file, which kageant
   loads. kageant signs through the device. Login:
   kitty.exe, klink, kscp and ksftp. [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
+- **kageant Key List: column Re-encrypt in**: the time left until an
+  unlocked key re-encrypts ("Re-encrypt keys after idle", a key's own
+  value), counting down each second. "after use": the key re-encrypts after
+  its next signature. Empty: the key is encrypted or has no idle time.
 - **Host key migration from weak stored keys**: the store holds only keys of
   weak types (no algorithm of the key type above the "warn below here" entry),
   the server also offers a type above the line. One connection: key exchange

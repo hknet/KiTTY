@@ -152,6 +152,10 @@ void kageant_idle_note_use(ptrlen pubblob);            /* a signature happened *
 int  kageant_idle_get_key(ptrlen pubblob);             /* own value or -1 */
 void kageant_idle_set_key(ptrlen pubblob, int value);  /* -1 = agent default */
 int  kageant_idle_effective(ptrlen pubblob);           /* resolved seconds, 0 = none */
+/* The time left until a decrypted key re-encrypts: 1 with the seconds set,
+ * 2 for "immediately" (after its next use), 0 when it is encrypted or has
+ * no idle time. */
+int  kageant_idle_remaining(ptrlen pubblob, unsigned *remaining_seconds);
 int  kageant_idle_tick(void);                          /* re-encrypt due keys; count */
 void kageant_idle_install(void);                       /* hook the agent core */
 /* The colour theme is application-wide, not the agent's own: kitty_theme_pref.h
