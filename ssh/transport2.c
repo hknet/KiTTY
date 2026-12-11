@@ -2974,6 +2974,13 @@ void ssh2_transport_notify_auth_done(PacketProtocolLayer *ppl)
 
     s->rekey_reason = NULL;            /* will be filled in later */
     s->rekey_class = RK_POST_USERAUTH;
+    /* KiTTY: a migration connection (kitty/kitty_hkverify.h): its check
+     * rekeys are due from the login on. Set here, not in the rekey loop: a
+     * key exchange the server starts at the login replaces
+     * RK_POST_USERAUTH, the check rekeys then follow it. */
+    if (s->kitty_verify_state == KHKV_ST_CHECK ||
+        s->kitty_verify_state == KHKV_ST_XCERT)
+        s->kitty_mig_authed = true;
     queue_idempotent_callback(&s->ppl.ic_process_queue);
 }
 
