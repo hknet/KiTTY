@@ -53,13 +53,14 @@ struct kexinit_algorithm_list {
 #define HOSTKEY_ALGORITHMS(X)                                   \
     X(HK_ED25519, ssh_ecdsa_ed25519)                            \
     X(HK_ED448, ssh_ecdsa_ed448)                                \
-    /* KiTTY: P-384 first (NSA CNSA, BSI), P-521, P-256 last */ \
+    /* KiTTY: P-384 first (NSA CNSA, BSI), then P-521. P-256 */ \
+    /* is its own entry, below Ed25519 in a new list */         \
     X(HK_ECDSA, ssh_ecdsa_nistp384)                             \
-    X(HK_ECDSA, ssh_ecdsa_nistp521)                             \
-    X(HK_ECDSA, ssh_ecdsa_nistp256)                             \
+    X(HK_ECDSA_P521, ssh_ecdsa_nistp521)                           \
+    X(HK_ECDSA_P256, ssh_ecdsa_nistp256)                        \
     X(HK_DSA, ssh_dsa)                                          \
     X(HK_RSA, ssh_rsa_sha512)                                   \
-    X(HK_RSA, ssh_rsa_sha256)                                   \
+    X(HK_RSA_SHA256, ssh_rsa_sha256)                            \
     X(HK_RSA_SHA1, ssh_rsa) /* KiTTY: ssh-rsa, its own entry */ \
     /* KiTTY: the composite ML-DSA host keys */                 \
     X(HK_MLDSA44_ED25519, ssh_mldsa44_ed25519)                  \
@@ -72,11 +73,11 @@ struct kexinit_algorithm_list {
     X(HK_ED448, opensshcert_ssh_ecdsa_ed448_ietf)               \
     X(HK_ED448, opensshcert_ssh_ecdsa_ed448)                    \
     X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp384)                 \
-    X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp521)                 \
-    X(HK_ECDSA, opensshcert_ssh_ecdsa_nistp256)                 \
+    X(HK_ECDSA_P521, opensshcert_ssh_ecdsa_nistp521)               \
+    X(HK_ECDSA_P256, opensshcert_ssh_ecdsa_nistp256)            \
     X(HK_DSA, opensshcert_ssh_dsa)                              \
     X(HK_RSA, opensshcert_ssh_rsa_sha512)                       \
-    X(HK_RSA, opensshcert_ssh_rsa_sha256)                       \
+    X(HK_RSA_SHA256, opensshcert_ssh_rsa_sha256)                \
     X(HK_RSA_SHA1, opensshcert_ssh_rsa)                         \
     /* KiTTY: the ML-DSA certificates of OpenSSH 10.6 and later */ \
     X(HK_MLDSA44_ED25519, opensshcert_ssh_mldsa44_ed25519)      \

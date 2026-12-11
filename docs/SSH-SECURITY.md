@@ -177,34 +177,38 @@ as weak. The line follows the documents above, not the BSI lists.
 
 ### Why this order above the line
 
-Checked on 2026-12-06. Above the "warn below here" entry the order decides what
+Checked on 2026-12-11. Above the "warn below here" entry the order decides what
 a server that supports several algorithms gets: in SSH the client's order wins.
 
 - **Key exchange.** ML-KEM-1024 with P-384 first: the NSA's CNSA 2.0
   approves only ML-KEM-1024. OpenSSH 10.6p2 has no ML-KEM-1024. An OpenSSH
   server gets ML-KEM-768 / Curve25519, OpenSSH's own default.
+- **Key exchange, ECDH.** One entry per curve since 0.85.1.24, as
+  OpenSSH lists them. Order: Curve448, P-384, P-521, Curve25519, P-256,
+  stronger before weaker. Before: one entry, Curve448, Curve25519, P-256,
+  P-384, P-521. P-384 to P-256 follow OpenSSH's development version
+  (openssh-portable b99a212a, 10.12.2026). OpenSSH 10.6p2 puts Curve25519
+  first. Separate entries allow a NIST-only list (FIPS) or a list without
+  the NIST curves.
 - **Host keys, Ed448 first.** Ed448 has a higher strength than Ed25519,
   about 224 against 128 bits (RFC 7748). OpenSSH 10.6p2 has no Ed448, so an
   OpenSSH server gets the next entry. The order is upstream PuTTY's.
-- **Host keys, ECDSA.** Within the entry P-384, P-521, P-256 (since
-  0.85.1.24, before: P-256 first). The NSA's CNSA 1.0 uses P-384 for
-  ECDSA. Its advisory of December 2026 lists curves other than P-384 or
-  P-521 as not approved. BSI TR-02102-4 lists all three. OpenSSH's
-  development version also puts P-384 first.
-- **Host keys, ML-DSA after RSA.**
-  - A host key signature is checked at connect only: a recorded session
-    is protected by the key exchange (ML-KEM), not by the host key.
+- **Host keys, ML-DSA after Ed448.** Since 0.85.1.24, before: after RSA.
+  OpenSSH's development version puts the ML-DSA keys first, ML-DSA-87 +
+  P-384 in its default lists since 07.12.2026 (openssh-portable acb35033).
+  OpenSSH 10.6p2 puts ML-DSA-44 last.
   - The SSH name of the composite keys comes from a draft
     (draft-ietf-sshm-composite-sigs-01). It changed once: OpenSSH 10.4 and
     10.5 used `ssh-mldsa44-ed25519@openssh.com`. A key stored under a name
     that changes again brings a changed-key warning.
-  - KiTTY++ is tested against OpenSSH only.
   - An ML-DSA-44 signature has 2420 bytes, against 64 for Ed25519.
-  - OpenSSH 10.6p2 also puts ML-DSA-44 last. Its development version puts
-    it first.
-
-  The entries move up once the draft is an RFC and a second
-  implementation passes.
+- **Host keys, ECDSA.** One entry per curve since 0.85.1.24: ECDSA P-384
+  and P-521 before Ed25519, ECDSA P-256 after it. Stronger before weaker,
+  as OpenSSH's development version (openssh-portable b99a212a,
+  10.12.2026). Before: one entry, P-384, P-521, P-256, after Ed25519. The NSA's CNSA
+  1.0 uses P-384 for ECDSA. Its advisory of December 2026 lists curves
+  other than P-384 or P-521 as not approved. BSI TR-02102-4 lists all
+  three.
 - **Ciphers.** AES-GCM (256-bit first), AES-CTR, ChaCha20-Poly1305.
   - BSI TR-02102-4, table 3, recommends AES-GCM and AES-CTR only.
   - The NSA's CNSA uses AES with 256-bit keys.
@@ -227,7 +231,11 @@ Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
 | ML-KEM-1024 / NIST P-384 hybrid kex | `mlkem1024-nist` | `mlkem1024nistp384-sha384` | post-quantum hybrid | RFC 10042 |
 | ML-KEM-768 / Curve25519 hybrid kex | `mlkem-curve25519` | `mlkem768x25519-sha256` | post-quantum hybrid | RFC 10042 |
 | ML-KEM-768 / NIST P-256 hybrid kex | `mlkem-nist` | `mlkem768nistp256-sha256` | post-quantum hybrid | RFC 10042 |
-| ECDH key exchange | `ecdh` | `curve448-sha512`, `curve25519-sha256`, `curve25519-sha256@libssh.org`, `ecdh-sha2-nistp256`, `ecdh-sha2-nistp384`, `ecdh-sha2-nistp521` | classical | RFC 8731, RFC 5656 |
+| ECDH Curve448 | `ecdh` | `curve448-sha512` | classical | RFC 8731 |
+| ECDH NIST P-384 | `ecdh-p384` | `ecdh-sha2-nistp384` | classical | RFC 5656 |
+| ECDH NIST P-521 | `ecdh-p521` | `ecdh-sha2-nistp521` | classical | RFC 5656 |
+| ECDH Curve25519 | `ecdh-curve25519` | `curve25519-sha256`, `curve25519-sha256@libssh.org` | classical | RFC 8731 |
+| ECDH NIST P-256 | `ecdh-p256` | `ecdh-sha2-nistp256` | classical | RFC 5656 |
 | Diffie-Hellman group exchange (SHA-256) | `dh-gex-sha1` | `diffie-hellman-group-exchange-sha256` | classical | RFC 9142 |
 | Diffie-Hellman group 18 (8192-bit) to group 15 (3072-bit) | `dh-group18-sha512` to `dh-group15-sha512` | `diffie-hellman-group18-sha512` to `diffie-hellman-group15-sha512` | classical | RFC 9142 |
 | Diffie-Hellman group 14 (2048-bit, SHA-256) | `dh-group14-sha1` | `diffie-hellman-group14-sha256` | classical | RFC 9142 |
@@ -238,11 +246,13 @@ Connection > SSH > Kex, **Algorithm selection policy:**, session key `KEX`.
 | Diffie-Hellman group 1 (1024-bit) | `dh-group1-sha1` | `diffie-hellman-group1-sha1` | classical, weak | RFC 4253 |
 
 The `KEX` words `dh-gex-sha1` and `dh-group14-sha1` keep their old names
-but cover the SHA-256 variant only. `mlkem-nist` covers ML-KEM-768 / P-256
+but cover the SHA-256 variant only. `ecdh` covers Curve448 only. Up to
+0.85.1.23 it covered all five curves. `mlkem-nist` covers ML-KEM-768 / P-256
 only. Up to 0.85.1.23 each covered both variants.
 
 The default order: ML-KEM-1024 / NIST P-384, ML-KEM-768 / Curve25519, NTRU
-Prime / Curve25519, ML-KEM-768 / NIST P-256, ECDH, group exchange
+Prime / Curve25519, ML-KEM-768 / NIST P-256, ECDH Curve448, P-384, P-521,
+Curve25519, P-256, group exchange
 (SHA-256), groups 18, 17, 16, 15, 14 (SHA-256), RSA-based (2048-bit), then
 the line, then group exchange (SHA-1), group 14 (SHA-1), RSA-based
 (1024-bit, SHA-1), group 1. A session saved by 0.85.1.23 or older keeps its
@@ -250,6 +260,8 @@ own order (NTRU Prime first by default). It gains the three SHA-1 entries
 directly below the line, each directly after its SHA-256 form when that
 sits below the line. It gains ML-KEM-1024 / NIST P-384 at the top, or
 directly after ML-KEM-768 / NIST P-256 when that sits below the line.
+Without the words `ecdh-p384` to `ecdh-p256`: the four curves are added
+directly after `ecdh`, in the order above, above or below the line.
 
 **Does:** a post-quantum hybrid is used with every server that supports
 one. All five post-quantum wire names count as post-quantum for the
@@ -311,8 +323,11 @@ Connection > SSH > Host keys, **Algorithm selection policy:**, session key
 |---|---|---|---|
 | Ed25519 | `ed25519` | `ssh-ed25519` | RFC 8709 |
 | Ed448 | `ed448` | `ssh-ed448` | RFC 8709 |
-| ECDSA | `ecdsa` | `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521` | RFC 5656 |
-| RSA (SHA-256, SHA-512) | `rsa` | `rsa-sha2-512`, `rsa-sha2-256` | RFC 8332 |
+| ECDSA P-384 | `ecdsa` | `ecdsa-sha2-nistp384` | RFC 5656 |
+| ECDSA P-521 | `ecdsa-p521` | `ecdsa-sha2-nistp521` | RFC 5656 |
+| ECDSA P-256 | `ecdsa-p256` | `ecdsa-sha2-nistp256` | RFC 5656 |
+| RSA (SHA-512) | `rsa` | `rsa-sha2-512` | RFC 8332 |
+| RSA (SHA-256) | `rsa-sha256` | `rsa-sha2-256` | RFC 8332 |
 | RSA (SHA-1, ssh-rsa) | `rsa-sha1` | `ssh-rsa` (SHA-1 signature) | RFC 4253 |
 | DSA | `dsa` | `ssh-dss` (SHA-1 signature) | RFC 4253 |
 | ML-DSA-44 + Ed25519 | `mldsa44-ed25519` | `ssh-mldsa44-ed25519` | draft-ietf-sshm-composite-sigs |
@@ -337,17 +352,27 @@ certificates against AsyncSSH (section 6).
 
 The certificate forms are offered only when a CA of
 the CA store covers the host by its **Valid hosts**. The default order:
-Ed448, Ed25519, ECDSA (P-384, P-521, P-256), RSA (SHA-256, SHA-512), ML-DSA-44 + Ed25519,
-ML-DSA-87 + ECDSA P-384, ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5), then the
-line, then RSA (SHA-1, ssh-rsa), DSA. A session saved by 0.85.1.23 or
-older keeps DSA where it is (above the line by default). It gains RSA
-(SHA-1, ssh-rsa) directly below the line, or directly after RSA (SHA-256,
-SHA-512) when that sits below the line. It gains the three ML-DSA entries
-directly above the line.
+Ed448, ML-DSA-44 + Ed25519, ML-DSA-87 + ECDSA P-384, ML-DSA-44 + Ed25519
+(OpenSSH 10.4/10.5), ECDSA P-384, ECDSA P-521, Ed25519, ECDSA P-256, RSA
+(SHA-512), RSA (SHA-256), then the line, then RSA (SHA-1, ssh-rsa), DSA.
+Was (0.85.1.23): Ed448, Ed25519, ECDSA, RSA, then the line. A saved
+session keeps its order:
+- 0.85.1.23 or older: DSA stays where it is (above the line by default).
+  RSA (SHA-1, ssh-rsa) is added directly below the line, or directly after
+  RSA (SHA-256) when RSA sits below the line. The three ML-DSA entries are
+  added directly above the line.
+- Without the words `ecdsa-p521` and `ecdsa-p256`: ECDSA P-521, then ECDSA
+  P-256, are added directly after `ecdsa`, above or below the line.
+- Without the word `rsa-sha256`: RSA (SHA-256) is added directly after
+  `rsa`, above or below the line.
+- The words `ecdsa` and `rsa` keep their names. `ecdsa` covers P-384
+  only, `rsa` covers `rsa-sha2-512` only. Up to 0.85.1.23 `ecdsa` covered
+  all three curves, `rsa` both SHA-2 signatures.
 
-The ML-DSA entries come after RSA, as in OpenSSH 10.6. A server whose
-Ed25519, ECDSA or RSA key is stored keeps using that key. A new server
-that offers both is checked against its classical key. A server that
+A server whose Ed25519, ECDSA or RSA key is stored keeps using that key
+(**Prefer algorithms for which a host key is known**). A new server that
+offers an ML-DSA key and a classical key is checked against its ML-DSA
+key. A server that
 offers only an ML-DSA host key connects with the usual new-key prompt
 (0.85.1.23: "Couldn't agree a host key algorithm"). The host key proves
 the server's identity at the time of the connection. Recorded traffic is
@@ -618,8 +643,9 @@ Limits in practice:
   (`ssh-mldsa44-ed25519`). OpenSSH 10.4 and 10.5 use the older name
   `ssh-mldsa44-ed25519@openssh.com`. Older servers accept no post-quantum
   user key. OpenSSH 10.6p2, the current release, has no
-  `ssh-mldsa87-p384`. OpenSSH's development version has it and accepts it
-  as a user key only with `PubkeyAcceptedAlgorithms +ssh-mldsa87-p384`.
+  `ssh-mldsa87-p384`. OpenSSH's development version has it in its default
+  lists since 07.12.2026 (openssh-portable acb35033). Before that commit:
+  only with `PubkeyAcceptedAlgorithms +ssh-mldsa87-p384`.
 - Under BSI TR-02102-4, only ECDSA keys on the NIST curves qualify for SSH
   today. Ed25519 and `rsa-sha2` keys work with nearly every server but are
   not on that list.
@@ -733,11 +759,11 @@ Per session, best in Default Settings before sessions are created:
 | Panel | Setting | Value |
 |---|---|---|
 | Connection > SSH | SSH protocol version | 2 |
-| Kex | Algorithm selection policy | ML-KEM-1024 / NIST P-384, ML-KEM-768 / Curve25519, NTRU Prime / Curve25519, ML-KEM-768 / NIST P-256, ECDH, `-- warn below here --`, then the rest |
+| Kex | Algorithm selection policy | ML-KEM-1024 / NIST P-384, ML-KEM-768 / Curve25519, NTRU Prime / Curve25519, ML-KEM-768 / NIST P-256, the five ECDH entries, `-- warn below here --`, then the rest |
 | Kex | Warn if Key Exchange is not post-quantum secure | on |
 | Kex | Attempt GSSAPI key exchange | off, unless Kerberos is in use |
 | Kex | Max minutes / Max data before rekey | 60 / `1G` (the defaults), never 0 |
-| Host keys | Algorithm selection policy | Ed25519, Ed448, ECDSA, RSA (SHA-256, SHA-512), `-- warn below here --`, RSA (SHA-1, ssh-rsa), DSA |
+| Host keys | Algorithm selection policy | Ed25519, Ed448, ECDSA P-384, ECDSA P-521, ECDSA P-256, RSA (SHA-512), RSA (SHA-256), `-- warn below here --`, RSA (SHA-1, ssh-rsa), DSA |
 | Host keys | Accept new host keys | off |
 | Host keys | Manual host keys or host CA | one of the two for every server whose key is known in advance |
 | Cipher | Encryption cipher selection policy | AES-GCM, ChaCha20, AES-CTR, `-- warn below here --`, AES-CBC, 3DES, Blowfish, Arcfour, DES |

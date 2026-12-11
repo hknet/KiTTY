@@ -1765,16 +1765,34 @@ static const ssh_kex ssh_ec_kex_nistp521_gss = {
     .extra = &kex_extra_nistp521,
 };
 
-static const ssh_kex *const ec_kex_list[] = {
+/* KiTTY: one list per curve, for the per-curve entries of the KEX list.
+ * Default order there: Curve448, P-384, P-521, Curve25519, P-256. */
+static const ssh_kex *const ec_kex_curve448_list[] = {
     &ssh_ec_kex_curve448,
-    &ssh_ec_kex_curve25519,
-    &ssh_ec_kex_curve25519_libssh,
-    &ssh_ec_kex_nistp256,
+};
+static const ssh_kex *const ec_kex_nistp384_list[] = {
     &ssh_ec_kex_nistp384,
+};
+static const ssh_kex *const ec_kex_nistp521_list[] = {
     &ssh_ec_kex_nistp521,
 };
-
-const ssh_kexes ssh_ecdh_kex = { lenof(ec_kex_list), ec_kex_list };
+static const ssh_kex *const ec_kex_curve25519_list[] = {
+    &ssh_ec_kex_curve25519,
+    &ssh_ec_kex_curve25519_libssh,
+};
+static const ssh_kex *const ec_kex_nistp256_list[] = {
+    &ssh_ec_kex_nistp256,
+};
+const ssh_kexes ssh_ecdh_kex_curve448 = {
+    lenof(ec_kex_curve448_list), ec_kex_curve448_list };
+const ssh_kexes ssh_ecdh_kex_nistp384 = {
+    lenof(ec_kex_nistp384_list), ec_kex_nistp384_list };
+const ssh_kexes ssh_ecdh_kex_nistp521 = {
+    lenof(ec_kex_nistp521_list), ec_kex_nistp521_list };
+const ssh_kexes ssh_ecdh_kex_curve25519 = {
+    lenof(ec_kex_curve25519_list), ec_kex_curve25519_list };
+const ssh_kexes ssh_ecdh_kex_nistp256 = {
+    lenof(ec_kex_nistp256_list), ec_kex_nistp256_list };
 
 static const ssh_kex *const ec_gss_kex_list[] = {
     &ssh_ec_kex_curve25519_gss,

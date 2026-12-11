@@ -401,6 +401,12 @@ enum {
     /* KiTTY: ML-KEM-1024 / P-384 split out of KEX_MLKEM_NIST_HYBRID (which
      * now holds ML-KEM-768 / P-256 only), so it can go first on its own */
     KEX_MLKEM1024_NIST_HYBRID,
+    /* KiTTY: the ECDH curves split out of KEX_ECDH (which now holds
+     * Curve448 only), one entry per curve as OpenSSH lists them */
+    KEX_ECDH_P384,
+    KEX_ECDH_P521,
+    KEX_ECDH_CURVE25519,
+    KEX_ECDH_P256,
     KEX_MAX
 };
 
@@ -418,6 +424,9 @@ enum {
     HK_MLDSA44_ED25519,          /* KiTTY: ssh-mldsa44-ed25519 */
     HK_MLDSA87_P384,             /* KiTTY: ssh-mldsa87-p384 */
     HK_MLDSA44_ED25519_OPENSSH,  /* KiTTY: ...@openssh.com (10.4/10.5) */
+    HK_ECDSA_P256, /* KiTTY: ECDSA P-256, split out of HK_ECDSA */
+    HK_ECDSA_P521, /* KiTTY: ECDSA P-521, split out of HK_ECDSA */
+    HK_RSA_SHA256, /* KiTTY: rsa-sha2-256, split out of HK_RSA */
     HK_MAX
 };
 

@@ -95,7 +95,8 @@ Select the key type before generating a key pair. A server accepts only
 the types it supports. Which type to use:
 
 \b \e{Most secure:} ML-DSA-87 + ECDSA P-384. OpenSSH 10.6p2, the current
-release, does not support it. OpenSSH's development version does, with
+release, does not support it. OpenSSH's development version does: in its
+default lists since 07.12.2026. An older development build needs
 \c{PubkeyAcceptedAlgorithms +ssh-mldsa87-p384} in the server's
 \c{sshd_config}.
 

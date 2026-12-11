@@ -15,7 +15,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 |---|---|---|---|
 | added | `MAC` | - | list |
 | default changed | `Cipher` | - | `aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour` |
-| default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed25519,ecdsa,rsa,WARN,dsa` |
+| default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa` |
 
 ## Keys
 
@@ -150,7 +150,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `GSSLibs` | comma-separated, in order of preference, from the words: `gssapi32`, `sspi`, `custom` | - | Connection/SSH/Auth/GSSAPI | GSSAPI libraries to try, in order of preference. |
 | `HideMousePtr` | `0` / `1` | `0` | Window/Appearance | With this option enabled, the mouse pointer disappears on a keypress in the selected KiTTY++ window. |
 | `HostAlt` | text | *(empty)* | - | Unused legacy key from classic KiTTY. Nothing reads it. |
-| `HostKey` | comma-separated, in order of preference, from the words: `ed25519`, `ed448`, `ecdsa`, `dsa`, `rsa`, `WARN`, `rsa-sha1`, `mldsa44-ed25519`, `mldsa87-p384`, `mldsa44-ed25519-openssh`. `WARN` marks the warning threshold | `ed25519,ecdsa,rsa,WARN,dsa` | Connection/SSH/Host keys | KiTTY++ supports several SSH-2 host key types and lets the user set the preferred type to identify the server. |
+| `HostKey` | comma-separated, in order of preference, from the words: `ed25519`, `ed448`, `ecdsa`, `dsa`, `rsa`, `WARN`, `rsa-sha1`, `mldsa44-ed25519`, `mldsa87-p384`, `mldsa44-ed25519-openssh`, `ecdsa-p256`, `ecdsa-p521`, `rsa-sha256`. `WARN` marks the warning threshold | `ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa` | Connection/SSH/Host keys | KiTTY++ supports several SSH-2 host key types and lets the user set the preferred type to identify the server. |
 | `HostName` | text | *(empty)* | Session | Host name or IP address of the server. |
 | `HostNotify` | number | `1` | Terminal/Notifications | Desktop notifications from the host (OSC 9, OSC 777, OSC 99): `0` off, `1` only while the window is not focused, `2` always. |
 | `HyperlinkBrowser` | path | - | Window/Hyperlinks | Program that opens links when `HyperlinkBrowserUseDefault` is `0`. |
@@ -167,7 +167,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `Icone` | number | `0` | Window/Title & Icon | Number of the built-in icon for the window, taskbar and tray. `IconeFile` wins when set. |
 | `IconeFile` | path | - | Window/Title & Icon | Icon file (`.ico`) for the window, taskbar and tray. Wins over `Icone`. `%VAR%` is expanded. |
 | `ItermImages` | `0` / `1` | `1` | Terminal/Image Protocols | Allows a program on the host to show pictures with iTerm2's `OSC 1337 File=` sequence, like `imgcat`, `chafa -f iterm` and several file managers, also in parts (`MultipartFile=`). |
-| `KEX` | comma-separated, in order of preference, from the words: `mlkem-curve25519`, `ntru-curve25519`, `mlkem-nist`, `mlkem1024-nist`, `ecdh`, `dh-gex-sha1`, `dh-group14-sha1`, `dh-group1-sha1`, `rsa`, `dh-group15-sha512`, `dh-group16-sha512`, `dh-group17-sha512`, `dh-group18-sha512`, `WARN`, `dh-gex-legacy-sha1`, `dh-group14-legacy-sha1`, `rsa1024-sha1`. `WARN` marks the warning threshold | - | Connection/SSH/Kex | SSH key exchange methods in order of preference. Those after `WARN` raise a warning before use. |
+| `KEX` | comma-separated, in order of preference, from the words: `mlkem-curve25519`, `ntru-curve25519`, `mlkem-nist`, `mlkem1024-nist`, `ecdh`, `ecdh-p384`, `ecdh-p521`, `ecdh-curve25519`, `ecdh-p256`, `dh-gex-sha1`, `dh-group14-sha1`, `dh-group1-sha1`, `rsa`, `dh-group15-sha512`, `dh-group16-sha512`, `dh-group17-sha512`, `dh-group18-sha512`, `WARN`, `dh-gex-legacy-sha1`, `dh-group14-legacy-sha1`, `rsa1024-sha1`. `WARN` marks the warning threshold | - | Connection/SSH/Kex | SSH key exchange methods in order of preference. Those after `WARN` raise a warning before use. |
 | `KittyGraphics` | `0` / `1` | `1` | Terminal/Image Protocols | Allows a program on the host to show pictures in the terminal with the kitty graphics protocol, like the pi coding agent, `kitten icat` and several file managers. |
 | `KscpDragDrop` | `0` / `1` | `1` | Connection/SSH/KSCP | `1` uploads files dropped on the terminal window with kscp. `0` refuses drops. |
 | `KscpDropTypePath` | `0` / `1` | `0` | Connection/SSH/KSCP | `1` types the remote paths of uploaded dropped files at the cursor, without Enter. |

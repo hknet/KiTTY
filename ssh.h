@@ -1397,7 +1397,12 @@ extern const ssh_kex ssh_ec_kex_curve448;
 extern const ssh_kex ssh_ec_kex_nistp256;
 extern const ssh_kex ssh_ec_kex_nistp384;
 extern const ssh_kex ssh_ec_kex_nistp521;
-extern const ssh_kexes ssh_ecdh_kex;
+/* KiTTY: one list per ECDH curve (Curve25519: both wire names) */
+extern const ssh_kexes ssh_ecdh_kex_curve448;
+extern const ssh_kexes ssh_ecdh_kex_nistp384;
+extern const ssh_kexes ssh_ecdh_kex_nistp521;
+extern const ssh_kexes ssh_ecdh_kex_curve25519;
+extern const ssh_kexes ssh_ecdh_kex_nistp256;
 extern const ssh_kexes ssh_ntru_hybrid_kex;
 extern const pq_kemalg ssh_ntru;
 extern const ssh_kexes ssh_mlkem_curve25519_hybrid_kex;

@@ -665,9 +665,25 @@ static void ssh2_write_kexinit_lists(
             preferred_kex[n_preferred_kex++] =
                 &ssh_rsa1024_kex;
             break;
-          case KEX_ECDH:
+          case KEX_ECDH:                 /* KiTTY: Curve448 only */
             preferred_kex[n_preferred_kex++] =
-                &ssh_ecdh_kex;
+                &ssh_ecdh_kex_curve448;
+            break;
+          case KEX_ECDH_P384:            /* KiTTY: split out of KEX_ECDH */
+            preferred_kex[n_preferred_kex++] =
+                &ssh_ecdh_kex_nistp384;
+            break;
+          case KEX_ECDH_P521:
+            preferred_kex[n_preferred_kex++] =
+                &ssh_ecdh_kex_nistp521;
+            break;
+          case KEX_ECDH_CURVE25519:
+            preferred_kex[n_preferred_kex++] =
+                &ssh_ecdh_kex_curve25519;
+            break;
+          case KEX_ECDH_P256:
+            preferred_kex[n_preferred_kex++] =
+                &ssh_ecdh_kex_nistp256;
             break;
           case KEX_NTRU_HYBRID:
             preferred_kex[n_preferred_kex++] =

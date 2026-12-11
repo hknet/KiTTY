@@ -826,7 +826,12 @@ void kexlist_handler(dlgcontrol *ctrl, dlgparam *dlg,
             { "Diffie-Hellman group exchange (SHA-1)",   KEX_DHGEX_SHA1 },
             { "RSA-based key exchange (2048-bit)",       KEX_RSA },
             { "RSA-based key exchange (1024-bit, SHA-1)", KEX_RSA1024_SHA1 },
-            { "ECDH key exchange",                  KEX_ECDH },
+            /* KiTTY: one entry per ECDH curve */
+            { "ECDH Curve448",                      KEX_ECDH },
+            { "ECDH NIST P-384",                    KEX_ECDH_P384 },
+            { "ECDH NIST P-521",                    KEX_ECDH_P521 },
+            { "ECDH Curve25519",                    KEX_ECDH_CURVE25519 },
+            { "ECDH NIST P-256",                    KEX_ECDH_P256 },
             { "NTRU Prime / Curve25519 hybrid kex", KEX_NTRU_HYBRID },
             { "ML-KEM-768 / Curve25519 hybrid kex", KEX_MLKEM_25519_HYBRID },
             { "ML-KEM-768 / NIST P-256 hybrid kex", KEX_MLKEM_NIST_HYBRID },
@@ -874,9 +879,12 @@ void hklist_handler(dlgcontrol *ctrl, dlgparam *dlg,
         static const struct { const char *s; int k; } hks[] = {
             { "Ed25519",               HK_ED25519 },
             { "Ed448",                 HK_ED448 },
-            { "ECDSA",                 HK_ECDSA },
+            { "ECDSA P-384",           HK_ECDSA },
+            { "ECDSA P-521",           HK_ECDSA_P521 },  /* KiTTY: split */
+            { "ECDSA P-256",           HK_ECDSA_P256 },  /* KiTTY: split */
             { "DSA",                   HK_DSA },
-            { "RSA (SHA-256, SHA-512)", HK_RSA },
+            { "RSA (SHA-512)",         HK_RSA },
+            { "RSA (SHA-256)",         HK_RSA_SHA256 },  /* KiTTY: split */
             { "RSA (SHA-1, ssh-rsa)",  HK_RSA_SHA1 },  /* KiTTY: split */
             /* KiTTY: the composite ML-DSA host keys */
             { "ML-DSA-44 + Ed25519",   HK_MLDSA44_ED25519 },

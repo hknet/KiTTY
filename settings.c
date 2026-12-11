@@ -63,7 +63,14 @@ static const struct keyvalwhere kexnames[] = {
      * list gains it there too. Listed after mlkem-curve25519 so it is
      * added after it, at position 0. */
     { "mlkem1024-nist",     KEX_MLKEM1024_NIST_HYBRID, -1, +1 },
+    /* KiTTY: "ecdh" keeps its word for Curve448 only. The other curves
+     * are split out of it, each anchored directly after the one before:
+     * a saved list keeps its effective order, above or below WARN. */
     { "ecdh",               KEX_ECDH,       -1, +1 },
+    { "ecdh-p384",          KEX_ECDH_P384,  KEX_ECDH, +1 },
+    { "ecdh-p521",          KEX_ECDH_P521,  KEX_ECDH_P384, +1 },
+    { "ecdh-curve25519",    KEX_ECDH_CURVE25519, KEX_ECDH_P521, +1 },
+    { "ecdh-p256",          KEX_ECDH_P256,  KEX_ECDH_CURVE25519, +1 },
     /* KiTTY: these two words keep their upstream names but cover the
      * SHA-256 variant only. The SHA-1 variants are the "-legacy-sha1"
      * words below the line. */
@@ -109,6 +116,16 @@ static const struct keyvalwhere hknames[] = {
     { "mldsa44-ed25519",         HK_MLDSA44_ED25519,         HK_WARN, -1 },
     { "mldsa87-p384",            HK_MLDSA87_P384,            HK_WARN, -1 },
     { "mldsa44-ed25519-openssh", HK_MLDSA44_ED25519_OPENSSH, HK_WARN, -1 },
+    /* KiTTY: ECDSA P-256 split out of "ecdsa" (which keeps P-384 and
+     * P-521), anchored directly after "ecdsa": a saved list keeps its
+     * order, above or below WARN. */
+    { "ecdsa-p256",              HK_ECDSA_P256,              HK_ECDSA, +1 },
+    /* KiTTY: ECDSA P-521 split out of "ecdsa" (which keeps P-384).
+     * rsa-sha2-256 split out of "rsa" (which keeps rsa-sha2-512). Each
+     * directly after its old entry. Listed after ecdsa-p256: added after it, so
+     * P-521 lands between P-384 and P-256. */
+    { "ecdsa-p521",              HK_ECDSA_P521,              HK_ECDSA, +1 },
+    { "rsa-sha256",              HK_RSA_SHA256,              HK_RSA, +1 },
 };
 
 /*
@@ -127,7 +144,9 @@ static const struct kitty_split_entry {
     { kexnames,    KEX_DHGROUP14_SHA1, KEX_DHGROUP14,  KEX_WARN },
     { kexnames,    KEX_RSA1024_SHA1,   KEX_RSA,        KEX_WARN },
     { kexnames,    KEX_MLKEM1024_NIST_HYBRID, KEX_MLKEM_NIST_HYBRID, KEX_WARN },
-    { hknames,     HK_RSA_SHA1,        HK_RSA,         HK_WARN },
+    /* parent rsa-sha256: always present (anchored after rsa), so SHA-1
+     * follows both SHA-2 entries */
+    { hknames,     HK_RSA_SHA1,        HK_RSA_SHA256,  HK_WARN },
 };
 
 static int kitty_list_pos(Conf *conf, int primary, int n, int v)
@@ -581,9 +600,10 @@ static void wprefs(settings_w *sesskey, const char *name,
 static const char kitty_def_ciphers[] =
     "aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour";
 static const char kitty_def_kexes[] =
-    "ecdh,dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
+    "ecdh,ecdh-p384,ecdh-p521,ecdh-curve25519,ecdh-p256,"
+    "dh-gex-sha1,dh-group18-sha512,dh-group17-sha512,dh-group16-sha512,"
     "dh-group15-sha512,dh-group14-sha1,rsa,WARN,dh-group1-sha1";
-static const char kitty_def_hostkeys[] = "ed25519,ecdsa,rsa,WARN,dsa";
+static const char kitty_def_hostkeys[] = "ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa";
 
 static const struct keyvalwhere *kitty_alglist_map(int key, int *nvals,
                                                    const char **def)
@@ -1201,9 +1221,10 @@ void load_open_settings(settings_r *sesskey, Conf *conf)
         gprefs_from_str(raw, kexnames, KEX_MAX, conf, CONF_ssh_kexlist);
         sfree(raw);
     }
-    /* KiTTY: DSA below WARN in new lists (a saved list keeps its dsa where
-     * it is). rsa-sha1 is added below WARN by its anchor in hknames */
-    gprefs(sesskey, "HostKey", "ed25519,ecdsa,rsa,WARN,dsa",
+    /* KiTTY: new lists: Ed448, the ML-DSA keys, ECDSA P-384/P-521,
+     * Ed25519, ECDSA P-256, RSA (stronger before weaker, as OpenSSH's
+     * development version). DSA below WARN. A saved list keeps its order. */
+    gprefs(sesskey, "HostKey", "ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa",
            hknames, HK_MAX, conf, CONF_ssh_hklist);
     {
         /* KiTTY: Home and End keys, classic KiTTY's values (HOMEEND_*);

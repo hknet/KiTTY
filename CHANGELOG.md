@@ -214,11 +214,26 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **ML-KEM and ML-DSA hardening**: ML-KEM decapsulation: the mask from the
   ciphertext compare is volatile, no branch on the compare result.
   ML-DSA signing and ML-KEM encryption: temporary values cleared after use.
-- **Default order of ciphers and ECDSA host keys**: new sessions use
-  AES-GCM (256-bit first), AES-CTR, ChaCha20 (was: AES-CTR, ChaCha20,
-  AES-GCM). ECDSA host keys: P-384, P-521, P-256 (was: P-256 first), also
-  in saved sessions. Reasons: docs/SSH-SECURITY.md, "Why this order above
-  the line".
+- **Default order of ciphers, ECDH and host keys**: stronger before weaker,
+  as OpenSSH's development version.
+  - Ciphers, new sessions: AES-GCM (256-bit first), AES-CTR, ChaCha20. Was:
+    AES-CTR, ChaCha20, AES-GCM.
+  - ECDH key exchange: one entry per curve, as OpenSSH lists them.
+    Order: Curve448, P-384, P-521, Curve25519, P-256. Was: one entry ECDH,
+    Curve448, Curve25519, P-256, P-384, P-521. `KEX` words: `ecdh`
+    (Curve448 only), `ecdh-p384`, `ecdh-p521`, `ecdh-curve25519`,
+    `ecdh-p256`. A saved session gets the four new words directly after
+    `ecdh`.
+  - Host keys, new sessions: Ed448, the three ML-DSA entries, ECDSA P-384,
+    ECDSA P-521, Ed25519, ECDSA P-256, RSA (SHA-512), RSA (SHA-256). Was:
+    Ed448, Ed25519, ECDSA (P-384, P-521, P-256), RSA, the three ML-DSA
+    entries.
+  - One host key entry per ECDSA curve and per RSA SHA-2 signature.
+    `HostKey` words: `ecdsa` (P-384 only), `ecdsa-p521`, `ecdsa-p256`, `rsa`
+    (`rsa-sha2-512` only), `rsa-sha256`. A saved session gets each new word
+    directly after `ecdsa` or `rsa`.
+
+  Reasons: docs/SSH-SECURITY.md, "Why this order above the line".
 - **kittygen defaults**: start type ECDSA P-384 (was: EdDSA Ed25519), as in
   OpenSSH's current development version. RSA 3072 bits (was: 2048). ECDSA P-384
   (was: P-256 in the window). Key size warning below 3072 bits (was: 2048).

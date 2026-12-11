@@ -2534,7 +2534,7 @@ KiTTY++ supports the following key exchange methods:
 \b \q{NTRU Prime / Curve25519 hybrid}: \q{\i{Streamlined NTRU Prime}}
 is a lattice-based algorithm intended to resist \i{quantum attacks}.
 In this key exchange method, it runs in parallel with a conventional
-Curve25519-based method (one of those in \q{ECDH}). The combination
+Curve25519-based method (as \q{ECDH Curve25519}). The combination
 should be no \e{less} secure than that common method. It is also
 expected to resist a new class of attacks.
 
@@ -2545,8 +2545,11 @@ intended to be \i{quantum-resistant}. ML-KEM runs in parallel with the
 elliptic curve of the entry. ML-KEM-1024 is the strongest parameter set:
 the NSA's CNSA 2.0 approves only ML-KEM-1024.
 
-\b \q{\i{ECDH}}: elliptic curve Diffie-Hellman key exchange,
-with several standard curves and hash algorithms.
+\b \q{\i{ECDH} Curve448}, \q{ECDH NIST P-384}, \q{ECDH NIST P-521},
+\q{ECDH Curve25519}, \q{ECDH NIST P-256}: elliptic curve Diffie-Hellman
+key exchange, one entry per curve. Default order: as listed. A session
+saved without the four curves after Curve448 gets them directly after
+\q{ECDH Curve448}, in this order.
 
 \b The original form of \i{Diffie-Hellman key exchange}, with several
 well-known groups and hashes:
@@ -2865,15 +2868,21 @@ curve with modulus \cw{2^255-19}.
 larger elliptic curve with a 448-bit instead of 255-bit modulus. Its
 security level is higher than Ed25519.
 
-\b \q{ECDSA}: \i{elliptic curve} \i{DSA} using one of the
-\i{NIST}-standardised elliptic curves.
+\b \q{ECDSA P-384}, \q{ECDSA P-521}: \i{elliptic curve} \i{DSA} on
+the \i{NIST} curves P-384 and P-521. Before Ed25519 by default.
+
+\b \q{ECDSA P-256}: ECDSA on the NIST curve P-256. After Ed25519 by
+default. A session saved without \q{ECDSA P-521} or \q{ECDSA P-256}
+gets them directly after \q{ECDSA P-384}.
 
 \b \q{DSA}: straightforward \i{DSA} using modular exponentiation. Its
 signatures use SHA-1. The default list puts it below the \q{warn below here}
 entry.
 
-\b \q{RSA (SHA-256, SHA-512)}: the ordinary \i{RSA} algorithm, with the
-signatures \c{rsa-sha2-512} and \c{rsa-sha2-256}.
+\b \q{RSA (SHA-512)}, \q{RSA (SHA-256)}: the ordinary \i{RSA}
+algorithm, with the signatures \c{rsa-sha2-512} and \c{rsa-sha2-256}.
+A session saved without \q{RSA (SHA-256)} gets it directly after
+\q{RSA (SHA-512)}.
 
 \b \q{RSA (SHA-1, ssh-rsa)}: RSA with \c{ssh-rsa} signatures, which use
 SHA-1. Below the \q{warn below here} entry by default, see
@@ -2882,7 +2891,8 @@ SHA-1. Below the \q{warn below here} entry by default, see
 \b \q{ML-DSA-44 + Ed25519} and \q{ML-DSA-87 + ECDSA P-384}: composite
 post-quantum signatures (\c{ssh-mldsa44-ed25519}, \c{ssh-mldsa87-p384}).
 The server signs with \i{ML-DSA} and with Ed25519 or ECDSA P-384: both
-signatures must verify. After RSA by default, as in OpenSSH 10.6.
+signatures must verify. Directly after Ed448 by default, as OpenSSH's
+development version (first there). OpenSSH 10.6 puts them last.
 
 \b \q{ML-DSA-44 + Ed25519 (OpenSSH 10.4/10.5)}: the same key type
 under \c{ssh-mldsa44-ed25519@openssh.com}, the name of OpenSSH 10.4
