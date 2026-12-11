@@ -60,19 +60,20 @@ Contents:
   - [block 8: IPC policy and IPC lock](#8-ipc-policy-and-ipc-lock)
   - [block 9: Keep jobs running while Windows is locked](#9-keep-jobs-running-while-windows-is-locked)
   - [block 10: Register kageant as the Windows OpenSSH agent](#10-register-kageant-as-the-windows-openssh-agent)
+  - [block 11: Run the AI agent under its own Windows account](#11-run-the-ai-agent-under-its-own-windows-account)
 - [C. Host keys](#c-host-keys)
-  - [block 11: Host keys: set up the three layers](#11-host-keys-set-up-the-three-layers)
+  - [block 12: Host keys: set up the three layers](#12-host-keys-set-up-the-three-layers)
 - [D. Records](#d-records)
-  - [block 12: Agent log on](#12-agent-log-on)
-  - [block 13: Records of klink, kscp, ksftp](#13-records-of-klink-kscp-ksftp)
-  - [block 14: Session logs](#14-session-logs)
-  - [block 15: Session-bind with destination](#15-session-bind-with-destination)
+  - [block 13: Agent log on](#13-agent-log-on)
+  - [block 14: Records of klink, kscp, ksftp](#14-records-of-klink-kscp-ksftp)
+  - [block 15: Session logs](#15-session-logs)
+  - [block 16: Session-bind with destination](#16-session-bind-with-destination)
 - [E. The servers](#e-the-servers)
-  - [block 16: A dedicated remote account](#16-a-dedicated-remote-account)
-  - [block 17: authorized_keys options](#17-authorized_keys-options)
-  - [block 18: sudo rules for the AI agent](#18-sudo-rules-for-the-ai-agent)
+  - [block 17: A dedicated remote account](#17-a-dedicated-remote-account)
+  - [block 18: authorized_keys options](#18-authorized_keys-options)
+  - [block 19: sudo rules for the AI agent](#19-sudo-rules-for-the-ai-agent)
 - [F. One kitty.ini for the workspace](#f-one-kittyini-for-the-workspace)
-  - [block 19: kitty.ini for an AI agent workspace](#19-kittyini-for-an-ai-agent-workspace)
+  - [block 20: kitty.ini for an AI agent workspace](#20-kittyini-for-an-ai-agent-workspace)
 
 ## Overview
 
@@ -88,11 +89,11 @@ Linux servers with OpenSSH.
 
 Set up sections B to F once, before the first job:
 
-- B. Keep the SSH keys under human control: [blocks 3-10](#3-create-a-key-for-the-ai-agent).
-- C. Host keys: [block 11](#11-host-keys-set-up-the-three-layers).
-- D. Records: [blocks 12-15](#12-agent-log-on).
-- E. The servers: [blocks 16-18](#16-a-dedicated-remote-account).
-- F. One kitty.ini for the workspace: [block 19](#19-kittyini-for-an-ai-agent-workspace).
+- B. Keep the SSH keys under human control: [blocks 3-11](#3-create-a-key-for-the-ai-agent).
+- C. Host keys: [block 12](#12-host-keys-set-up-the-three-layers).
+- D. Records: [blocks 13-16](#13-agent-log-on).
+- E. The servers: [blocks 17-19](#17-a-dedicated-remote-account).
+- F. One kitty.ini for the workspace: [block 20](#20-kittyini-for-an-ai-agent-workspace).
 
 Then hand over each job with section A: blocks [1](#1-point-the-ai-agent-at-its-guide) and [2](#2-write-the-job).
 
@@ -160,8 +161,8 @@ run.
   `*.lab.example.com`. A rule the AI agent keeps itself: KiTTY++ has no host
   filter for `-accept-new`.
 - `<fp>`: a SHA256 fingerprint of a host key, read on the server itself
-  ([block 11](#11-host-keys-set-up-the-three-layers), layer 3). Form: `SHA256:` plus 43 base64 characters.
-- layer: how a host key becomes trusted. 1: a host CA signed it ([block 11](#11-host-keys-set-up-the-three-layers)).
+  ([block 12](#12-host-keys-set-up-the-three-layers), layer 3). Form: `SHA256:` plus 43 base64 characters.
+- layer: how a host key becomes trusted. 1: a host CA signed it ([block 12](#12-host-keys-set-up-the-three-layers)).
   2: accept-new for a host group. 3: a fingerprint the human confirmed.
 
 **command:**
@@ -192,7 +193,7 @@ Report: each command with its exit code, every "Host key stored" and
 line to the job. Never answer with a key, a passphrase or a password.
 
 **never:** `accept-new for *`. Pin a fingerprint the AI agent reports
-without reading it on the server itself ([block 11](#11-host-keys-set-up-the-three-layers)).
+without reading it on the server itself ([block 12](#12-host-keys-set-up-the-three-layers)).
 
 ## B. Keep the SSH keys under human control
 
@@ -208,6 +209,8 @@ around that. Set up what the job needs, in this order:
 4. Limits on keys that programs add ([block 7](#7-limits-on-keys-added-by-programs)). The IPC policy ([block 8](#8-ipc-policy-and-ipc-lock)).
 5. Two settings for the AI agent's tools: jobs while Windows is locked
    ([block 9](#9-keep-jobs-running-while-windows-is-locked)), ssh.exe and git with kageant ([block 10](#10-register-kageant-as-the-windows-openssh-agent)).
+6. A Windows account of its own for the AI agent, with its own kageant and
+   its own key folder ([block 11](#11-run-the-ai-agent-under-its-own-windows-account)).
 
 ### 3. Create a key for the AI agent
 
@@ -229,7 +232,7 @@ kittygen-cli -L <keyname>.ppk -o <keyname>.pub
 ```
 
 **expect:** `<keyname>.ppk` (the private key) and `<keyname>.pub` (the
-public half in OpenSSH's one-line form for `authorized_keys`, [block 17](#17-authorized_keys-options)). Protect
+public half in OpenSSH's one-line form for `authorized_keys`, [block 18](#18-authorized_keys-options)). Protect
 the `.ppk` with Windows Hello next ([block 4](#4-keys-protected-by-windows-hello)).
 
 **failure:** kittygen-cli ends with an error: the reason is on standard
@@ -352,7 +355,7 @@ the same Windows user.
 - `<keyfile>`: the AI agent's private key file ([block 3](#3-create-a-key-for-the-ai-agent)).
 - `<host>`: a server of the job, e.g. `web01`. Its host key must be known:
   in the KiTTY++ host-key store, signed by a host CA of the CA store
-  ([block 11](#11-host-keys-set-up-the-three-layers)), or in known_hosts when kageant reads that file (Settings > Agent >
+  ([block 12](#12-host-keys-set-up-the-three-layers)), or in known_hosts when kageant reads that file (Settings > Agent >
   "Read the OpenSSH known_hosts file", default off).
 - `<port>`: the SSH port of `<host>` when it is not 22, e.g. `2222`.
 - `<jump>`: a jump host the job goes through, e.g. `jump01`.
@@ -523,9 +526,61 @@ kageant tray menu > "Register as Windows OpenSSH agent" (default off)
 
 **failure:** an existing manual `Include kageant.conf` stays as it is.
 
+### 11. Run the AI agent under its own Windows account
+
+**goal:** the AI agent and the human work under separate Windows accounts.
+Each account reaches its own kageant and its own key files only.
+
+**inputs:**
+
+- `<account>`: a local Windows account for the AI agent. Member of Users
+  only.
+- `<keydir>`: the folder with the key files of `<account>`.
+- `DisablePrivacyExperience`: Windows policy. No privacy settings screen at
+  the first sign-in of a new account. Applies to all accounts of the
+  computer.
+- kageant.exe without `kitty.ini` in its folder: kageant keeps its settings
+  in the registry.
+
+**command:**
+
+```text
+# as an administrator, in PowerShell
+New-LocalUser -Name <account> -Password (Read-Host -AsSecureString)
+Add-LocalGroupMember -Group Users -Member <account>
+icacls <keydir> /inheritance:r /grant:r "<account>:(OI)(CI)F" "SYSTEM:(OI)(CI)F"
+New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Windows -Name OOBE
+New-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE -Name DisablePrivacyExperience -Value 1 -PropertyType DWord
+
+# signed in as <account>
+kageant tray menu > "Start kageant at login"
+```
+
+**expect:**
+
+- Registry value `KiTTY-kageant` in
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`: the path of
+  kageant.exe.
+- Next sign-in of `<account>`: kageant runs as `<account>`. Pipe
+  `\\.\pipe\pageant.<account>.<suffix>`.
+- Pipe of the kageant of `<account>`, opened by another account,
+  administrators included: "Access is denied".
+- Pipe of the kageant of another account, opened by `<account>`: "Access is
+  denied".
+- File in `<keydir>`, read by an administrator: "Access is denied". Read by
+  `<account>`: the file content.
+
+**failure:** no kageant after the sign-in of a new account: the privacy
+settings screen is still open. That screen holds back all programs of
+`HKCU\...\Run`. Fix: the policy `DisablePrivacyExperience` above, then a new
+sign-in.
+
+**never:** add `<account>` to Administrators. An administrator takes
+ownership of `<keydir>` with `takeown` and then reads the key files.
+
 ## C. Host keys
 
-### 11. Host keys: set up the three layers
+### 12. Host keys: set up the three layers
 
 **goal:** the AI agent can trust a host key without guessing.
 
@@ -587,7 +642,7 @@ agent's computer. Set `autostoresshkey=yes` as a replacement for layer 2.
 
 ## D. Records
 
-### 12. Agent log on
+### 13. Agent log on
 
 **goal:** every signature, refusal, add, remove and lock on record.
 
@@ -674,7 +729,7 @@ user can delete it. Forward the Windows Event Log to another system for
 evidence: docs/WINDOWS-EVENT-LOG.md, section 6 "Forwarding", covers a domain
 and a workgroup setup.
 
-### 13. Records of klink, kscp, ksftp
+### 14. Records of klink, kscp, ksftp
 
 **goal:** each AI agent run on record.
 
@@ -709,7 +764,7 @@ docs/EVENT-IDS.md.
 system MSI. The records are in the Windows Event Log (Application, source
 KiTTY++_cli).
 
-### 14. Session logs
+### 15. Session logs
 
 **goal:** the output of AI agent sessions on file.
 
@@ -754,7 +809,7 @@ ksftp -batch -hostkey <fp> -l <user> -P <port> -sshlog <logfile> -logappend -b <
 **failure:** with nobody at the desktop an existing log file is not
 written: event 907 in the Windows Event Log (Application, source KiTTY++).
 
-### 15. Session-bind with destination
+### 16. Session-bind with destination
 
 **goal:** the agent log records which server each signature was for.
 
@@ -783,7 +838,7 @@ destination in the record. ssh.exe older than OpenSSH 8.9 sends no binding.
 
 ## E. The servers
 
-### 16. A dedicated remote account
+### 17. A dedicated remote account
 
 **goal:** the AI agent logs in to an account that holds only what it needs.
 
@@ -810,7 +865,7 @@ mode 600.
 
 **never:** let the AI agent log in as root or as a human's account.
 
-### 17. authorized_keys options
+### 18. authorized_keys options
 
 **goal:** limit what the AI agent's key can do on the server.
 
@@ -842,7 +897,7 @@ option back after `restrict` (`pty`, `port-forwarding`).
 
 **never:** deploy the key without `restrict`.
 
-### 18. sudo rules for the AI agent
+### 19. sudo rules for the AI agent
 
 **goal:** root rights only for the commands the AI agent needs.
 
@@ -870,7 +925,7 @@ can write.
 
 ## F. One kitty.ini for the workspace
 
-### 19. kitty.ini for an AI agent workspace
+### 20. kitty.ini for an AI agent workspace
 
 **goal:** logs on, host keys checked, kageant limited.
 

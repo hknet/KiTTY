@@ -1008,7 +1008,10 @@ must not be overwritten.
 **failure:** exit code 1. The reason is on standard error. A missing
 `<local>` or `<localdir>`: `<local>: No such file or directory`, before any
 transfer. A `<remote>` with a trailing slash for a folder that does not
-exist: not documented. Test it before relying on it.
+exist: nothing written on `<host>`. Standard error:
+`kscp: unable to open <remote>: failure` (kscp uses SFTP when the server
+offers it). With `-scp`: the server's scp program writes the reason,
+OpenSSH: `scp: <remote>: Is a directory`.
 
 **never:** `-unsafe` (it allows server-side wildcards).
 
@@ -1051,7 +1054,9 @@ kscp -batch -q -r -hostkey <fp> -l <user> -P <port> <host>:<remote> <localdir>
 **expect:** exit code 0. An existing local file of the same name is
 overwritten without a question.
 
-**failure:** exit code 1. The reason is on standard error.
+**failure:** exit code 1. The reason is on standard error. A `<local>` in a
+local folder that does not exist: `kscp: <local>: Cannot create file`. No
+folder created.
 
 **never:** `-unsafe` (it allows server-side wildcards in SCP mode).
 Download over a local file the job does not list.
@@ -1655,9 +1660,9 @@ records `blocked` with `ipc-policy`. Stop. Report it.
 
 - `<pubkeyfile>`: the public key file of the key this AI agent added, e.g.
   `C:\work\deploy_job_key.pub`. The human gives it with the private key
-  file. No `.pub` file: request it from the human. What `ssh-add -d` does
-  with the private key file alone is not documented. Test it before relying
-  on it.
+  file. No `.pub` file: the private key file in OpenSSH format (from
+  ssh-keygen) works the same, with or without a passphrase. No passphrase
+  prompt.
 - added key: a key that block 35 showed as new in `ssh-add -l`, in this
   session. Only these keys are this AI agent's to remove.
 - kageant: the KiTTY++ SSH agent. It holds the user's loaded private keys
