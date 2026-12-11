@@ -1492,9 +1492,302 @@ def console_blank(src: CSource) -> bool:
                           r"value\s*\[\s*0\s*\]\s*=\s*'\\0'\s*;", t))
 
 
+# ---- check 8, defaults traced by hand ---------------------------------------
+# Keys whose read sites no model above parses. Each entry is checked at run
+# time against the code it was traced from:
+#   uses: every use of the key's KI_* macro outside NON_READING, as
+#         "call (file)": count. Another use drops the key out (NOT CHECKED).
+#   pins: (file, regex) that must match: the code that gives the default.
+#   caps: (file, regex with one group[, matches]): the default captured from
+#         the code. Every capture must give the same value.
+# Kinds:
+#   empty: no default (none). Every listed reader reads an empty value as
+#          none, so the example must show "".
+#   not:   the default is "not one of the words": caps capture the words that
+#          change the behaviour. An empty value is no such word.
+#   int:   caps capture the number. An empty value is unset.
+#   word:  caps capture the literal. An empty value is unset.
+#   map:   caps capture the default's symbol, `words` (file, regex with two
+#          groups) the word -> symbol table. An unknown word gives the
+#          default. An empty value is unset.
+#   skip:  no single default to compare with: NOT CHECKED, with the reason.
+CP = "kitty/kitty_config_app.c"
+HAND_TRACED = {
+    ("ConfigBox", "animate"): dict(
+        kind="not",
+        uses={f"P ({CP})": 1, f"ReadParameterN ({CP})": 1, "ReadParameterN (windows/dialog.c)": 1},
+        pins=[(CP, r"ctrl_checkbox\([^;]*kitty_cfgwin_flag_handler\s*,\s*P\(KI_CONFIGBOX_ANIMATE\)")],
+        caps=[(CP, r'KI_CONFIGBOX_ANIMATE\s*,\s*v\s*,\s*sizeof\(v\)\)\s*;\s*'
+                   r'dlg_checkbox_set\(\s*ctrl\s*,\s*dlg\s*,\s*!stricmp\(v\s*,\s*"(\w+)"\)'),
+              ("windows/dialog.c", r'KI_CONFIGBOX_ANIMATE\s*,\s*v\s*,\s*sizeof\(v\)\)\s*;\s*'
+                                   r'return\s+!stricmp\(v\s*,\s*"(\w+)"\)')]),
+    ("ConfigBox", "confirmdelete"): dict(
+        kind="not",
+        uses={f"P ({CP})": 1, "ReadParameterN (kitty/kitty_config_session.c)": 1},
+        pins=[(CP, r"KI_CONFIGBOX_CONFIRMDELETE\)\s*\)\s*\{\s*if\s*\(event\s*==\s*EVENT_REFRESH\)\s*"
+                   r"dlg_checkbox_set\(ctrl\s*,\s*dlg\s*,\s*kitty_cfg_confirm_delete\(\)")],
+        caps=[("kitty/kitty_config_session.c",
+               r'KI_CONFIGBOX_CONFIRMDELETE\s*,\s*buf\s*,\s*sizeof\(buf\)\)\s*;\s*'
+               r'return\s+stricmp\(buf\s*,\s*"(\w+)"\)\s*!=\s*0')]),
+    ("KiTTY", "configdir"): dict(
+        kind="empty",
+        uses={"ReadParameterDup (kitty/kitty_params.c)": 1, "inifile_get_dup (kitty/kitty_inifile.c)": 1},
+        pins=[("kitty/kitty_params.c", r"cfgdir\s*=\s*ReadParameterDup\(\s*INIT_SECTION\s*,\s*KI_CONFIGDIR\s*\)\s*;"
+                                       r"\s*if\(\s*cfgdir\[0\]\s*\)"),
+              ("kitty/kitty_inifile.c", r"cfg\s*&&\s*cfg\[0\]\s*\?\s*cfg\s*:\s*exedir")]),
+    ("KiTTY", "hostkeyextensionapplied"): dict(
+        kind="empty",
+        uses={f"kitty_store_ending_applied ({CP})": 2, f"kitty_store_ending_mark ({CP})": 2,
+              "kitty_store_ending_mark (kitty/kitty_store.c)": 1, "no call (kitty/kitty_storemove.c)": 1,
+              "readINI (kitty/kitty_store.c)": 1},
+        pins=[("kitty/kitty_store.c", r'char\s+was\[64\]\s*=\s*""[^;]*;(?:[^}]|\}[^}])*?'
+                                      r"readINI\(\s*ini\s*,\s*INIT_SECTION\s*,\s*KI_HOSTKEYEXTENSIONAPPLIED\s*,\s*was\b"),
+              ("kitty/kitty_store.c", r"void\s+kitty_store_ending_applied\s*\([^)]*\)\s*\{[^}]*"
+                                      r"buf\[0\]\s*=\s*'\\0'\s*;[^}]*readINI\(")]),
+    ("KiTTY", "puttyconfmigrated"): dict(
+        kind="not",
+        uses={"no call (kitty/kitty_storemove.c)": 1, "readINI (kitty/kitty_store.c)": 2},
+        caps=[("kitty/kitty_store.c", r'KI_PUTTYCONFMIGRATED\s*,\s*mig\s*,\s*sizeof\(mig\)\s*\)\s*&&\s*'
+                                      r'!stricmp\(\s*mig\s*,\s*"(\w+)"\s*\)'),
+              ("kitty/kitty_store.c", r'KI_PUTTYCONFMIGRATED\s*,\s*v\s*,\s*sizeof\(v\)\s*\)\s*&&\s*'
+                                      r'!stricmp\(\s*v\s*,\s*"(\w+)"\s*\)')]),
+    ("KiTTY", "checkupdate"): dict(
+        kind="not",
+        uses={"ReadParameterN (kitty/kitty_win.c)": 1, "no call (kitty/kitty_update_state.c)": 2},
+        pins=[("kitty/kitty_update_state.c", r"v\s*=\s*kitty_settings_read_dup\(&kus_checkupdate\)\s*;"
+                                             r"\s*int\s+on\s*;\s*if\s*\(!v\)\s*return\s+1\s*;"),
+              ("kitty/kitty_win.c", r"if\s*\(!ReadParameterN\(INIT_SECTION\s*,\s*KI_CHECKUPDATE\s*,[^;]*\)\)"
+                                    r"\s*return\s+1\s*;")],
+        caps=[("kitty/kitty_update_state.c", r"on\s*=\s*!\(" + r"\s*\|\|\s*".join(
+                   [r'!stricmp\(v\s*,\s*"(\w+)"\)'] * 4) + r"\)\s*;"),
+              ("kitty/kitty_win.c", r"return\s*!\(" + r"\s*\|\|\s*".join(
+                   [r'!_stricmp\(buf\s*,\s*"(\w+)"\)'] * 4) + r"\)\s*;")]),
+    ("KiTTY", "theme"): dict(
+        kind="map",
+        uses={"ReadParameterN (kitty/kitty_win.c)": 1, "kageant_set_note (windows/pageant.c)": 1,
+              "no call (kitty/kitty_theme_pref.c)": 1, "no call (windows/pageant.c)": 1},
+        caps=[("kitty/kitty_win.c", r"v\s*=\s*(KITTY_THEME_\w+)\s*;\s*if\s*\(ReadParameterN\(INIT_SECTION\s*,\s*KI_THEME"),
+              ("kitty/kitty_win.c", r"kitty_theme_pref_from_string\(buf\)\s*;\s*if\s*\(v\s*<\s*0\)\s*v\s*=\s*(KITTY_THEME_\w+)"),
+              ("kitty/kitty_theme_pref.c", r"v\s*\?\s*kitty_theme_pref_from_string\(v\)\s*:\s*(KITTY_THEME_\w+)")],
+        pins=[("kitty/kitty_theme_pref.c", r"KS_RULE_CHARGE_FIRST\s*,\s*theme_valid")],
+        words=("kitty/kitty_theme.c", r'if\s*\(!stricmp\(s\s*,\s*"(\w+)"\)\)\s*return\s+(KITTY_THEME_\w+)\s*;')),
+    ("KiTTY", "winscppath"): dict(
+        kind="empty",
+        uses={f"P ({CP})": 1, "ReadParameterDup (kitty/kitty_params.c)": 1,
+              "kx_try_stored (kitty/kitty_xfer.c)": 1, f"no call ({CP})": 1},
+        pins=[("kitty/kitty_params.c", r"winscp\s*=\s*ReadParameterDup\(\s*INIT_SECTION\s*,\s*KI_WINSCPPATH\s*\)\s*;"
+                                       r"\s*if\(\s*winscp\[0\]\s*\)"),
+              ("kitty/kitty_xfer.c", r"char\s*\*v\s*=\s*ReadParameterDup\(\s*INIT_SECTION\s*,\s*key\s*\)[^;]*;"
+                                     r"\s*int\s+found\s*=\s*0\s*;\s*if\(\s*v\[0\]\s*\)"),
+              (CP, r"stored\s*=\s*ReadParameterDup\(INIT_SECTION\s*,\s*\(char\s*\*\)key\)\s*;[^}]*"
+                   r"if\s*\(!stored\[0\]\)")]),
+    **{("KiTTY", k): dict(
+        kind="empty",
+        uses={f"P ({CP})": 1, "ReadParameterDup (kitty/kitty_zmodem.c)": 1},
+        pins=[("kitty/kitty_zmodem.c", r"zmodem_expanded\(&" + k[:2] + r"\s*,\s*ReadParameterDup\(INIT_SECTION\s*,\s*"
+                                       + m + r"\)\)"),
+              ("kitty/kitty_zmodem.c", r"static\s+const\s+char\s*\*zmodem_expanded\([^)]*\)\s*\{\s*sfree\(\*slot\)\s*;"
+                                       r"\s*if\s*\(stored\[0\]\)"),
+              (CP, r"stored\s*=\s*ReadParameterDup\(INIT_SECTION\s*,\s*\(char\s*\*\)key\)\s*;[^}]*"
+                   r"if\s*\(!stored\[0\]\)")])
+       for k, m in (("rzcommand", "KI_RZCOMMAND"), ("szcommand", "KI_SZCOMMAND"))},
+    ("KiTTY", "workplaceminutes"): dict(
+        kind="int",
+        uses={f"ReadParameterN ({CP})": 1, "ReadParameterN (kitty/kitty_launcher.c)": 1},
+        pins=[("kitty/kitty_launcher.c", r"if\(\s*!ReadParameterN\(\s*INIT_SECTION\s*,\s*KI_WORKPLACEMINUTES[^;]*\)\s*\)"
+                                         r"\s*return\s+LAUNCHER_WORKPLACE_DEFAULT_MINUTES\s*;")],
+        caps=[(CP, r"unsigned\s+int\s+m\s*=\s*(\d+)\s*;\s*size_t\s+i\s*,\s*sel\s*=\s*0\s*;"
+                   r"\s*if\s*\(ReadParameterN\(INIT_SECTION\s*,\s*KI_WORKPLACEMINUTES"),
+              ("kitty/kitty_launcher.c", r"#define\s+LAUNCHER_WORKPLACE_DEFAULT_MINUTES\s+(\d+)u")]),
+    ("KiTTY", "savbackupcount"): dict(
+        kind="int",
+        # kitty_onetime.c: conf=no, the count unset: "0" written once
+        uses={"ReadParameterN (kitty/kitty_onetime.c)": 1, "ReadParameterN (kitty/kitty_regbackup.c)": 2},
+        # kitty_config_app.c: the Storage & Backup field holds the key as a
+        # literal, kitty_kset_backupcount reads it
+        pins=[("kitty/kitty_onetime.c", r"if\(\s*!kitty_inifile_noconf\(\)\s*\|\|\s*GetReadOnlyFlag\(\)\s*\)\s*return\s*;"
+                                        r"\s*if\(\s*ReadParameterN\(\s*INIT_SECTION\s*,\s*KI_SAVBACKUPCOUNT"),
+              (CP, r'"portablebackupcount"\s*:\s*"savbackupcount"\s*;'),
+              (CP, r"kitty_kset_backupcount_handler\s*,\s*P\(\(char\s*\*\)key\)"),
+              (CP, r"kitty_kset_backupcount\(key\)")],
+        caps=[("kitty/kitty_regbackup.c", r"int\s+keep\s*=\s*(\d+)\s*;\s*char\s+kb\s*\[", 2),
+              ("kitty/kitty_config_shared.c", r"int\s+kitty_kset_backupcount\s*\(const\s+char\s*\*key\)\s*\{[^}]*"
+                                              r"return\s+atoi\(buf\)\s*;\s*return\s+(\d+)\s*;")]),
+    ("FontFallback", "log"): dict(
+        kind="map",
+        uses={"ReadParameterN (kitty/kitty.c)": 1, "ReadParameterN (kitty/kitty_params.c)": 1},
+        pins=[("kitty/kitty.c", r"KI_FONTFALLBACK_LOG\s*,\s*fbLog\s*,\s*sizeof\(fbLog\)\s*\)\s*;[^;]*;"
+                                r"\s*winfb_config_set\([^;]*fbLog\s*,"),
+              ("kitty/kitty_params.c", r"KI_FONTFALLBACK_LOG\s*,\s*fbLog\s*,\s*sizeof\(fbLog\)\s*\)\s*;[^;]*;"
+                                       r"\s*winfb_config_set\([^;]*fbLog\s*,")],
+        caps=[("kitty/winfont_fallback.c", r"int\s+level\s*=\s*(WINFB_LOG_\w+)\s*;\s*if\s*\(log_level\s*&&\s*log_level\[0\]\)")],
+        words=("kitty/winfont_fallback.c", r'!stricmp\(log_level\s*,\s*"(\w+)"\)\)\s*level\s*=\s*(WINFB_LOG_\w+)\s*;')),
+    ("Launcher", "classname"): dict(
+        kind="word",
+        uses={"ReadParameterDup (kitty/kitty_bridge.c)": 1, "ReadParameterDup (kitty/kitty_launcher.c)": 1},
+        pins=[("kitty/kitty_bridge.c", r"if\s*\(buf\[0\]\)\s*cls\s*=\s*buf\s*;"),
+              ("kitty/kitty_launcher.c", r"if\(\s*cn\[0\]\s*\)\s*className\s*=\s*cn\s*;")],
+        # the literal holds while KiClassName is unset (the class is KiTTY's own)
+        caps=[("kitty/kitty_bridge.c", r'const\s+char\s*\*cls\s*=\s*"(\w+)"\s*;'),
+              ("kitty/kitty_launcher.c", r'else\s+className\s*=\s*dupstr\(\s*"(\w+)"\s*\)\s*;')]),
+    # no single default to compare with
+    ("KiTTY", "savemode"): dict(
+        kind="skip", reason="default by build and layout",
+        caps=[("kitty/kitty_common.c", r"#ifdef\s+MOD_PORTABLE\s+int\s+IniFileFlag\s*=\s*(SAVEMODE_\w+)"),
+              ("kitty/kitty_common.c", r"#else\s+int\s+IniFileFlag\s*=\s*(SAVEMODE_\w+)")],
+        detail="kitty_portable.exe {0}, kitty.exe {1} (kitty/kitty_common.c). Kageant and the console "
+               "tools: the folder layout (kitty_inifile.c inifile_portable_layout)"),
+    ("KiTTY", "fileextension"): dict(
+        kind="skip", reason="an empty value differs from unset",
+        caps=[("kitty/kitty_store.c", r'KI_FILEEXTENSION\s*,\s*is_new\s*\?\s*"([.\w]+)"\s*:\s*""\s*\)')],
+        detail='unset: written once, {0} for a new store, "" for an existing one. '
+               '"": none (kitty/kitty_store.c kstore_store_endings)'),
+    ("KiTTY", "hostkeyextension"): dict(
+        kind="skip", reason="an empty value differs from unset",
+        caps=[("kitty/kitty_store.c", r'kstore_dir_has_no_file\(\s*hk\s*\)\s*\?\s*"([.\w]+)"\s*:\s*""')],
+        detail='unset: written once, {0} for a new store with an empty host-key folder, "" otherwise. '
+               '"": none (kitty/kitty_store.c kstore_store_endings)'),
+    ("KiTTY", "sessionsuffix"): dict(
+        kind="skip", reason="an empty value differs from unset",
+        caps=[("kitty/kitty_migrate.c", r'(putty_conf_value)\(pc\s*,\s*KI_SESSIONSUFFIX\)')],
+        detail="kitty/kitty_migrate.c: an empty one stops the {0} fallback. "
+               "kitty/kitty_store.c: removed at the next start"),
+    ("KiTTY", "keysuffix"): dict(
+        kind="skip", reason="an empty value differs from unset",
+        caps=[("kitty/kitty_store.c", r"readINI\(\s*ini\s*,\s*INIT_SECTION\s*,\s*KI_KEYSUFFIX\s*,\s*(keysuf_buf)")],
+        detail="kitty/kitty_store.c: an empty one present stops the putty.conf keysuffix fallback "
+               "while kitty.ini cannot be written, else removed at the next start"),
+    ("KiTTY", "showforeignsessions"): dict(
+        kind="word",
+        uses={"ReadParameterN (kitty/kitty_storage.c)": 1, "kitty_inifile_read (kitty/kitty_showforeign_ini.c)": 1},
+        # "auto" takes the branch of an unset key: the literal is the default
+        caps=[("kitty/kitty_storage.c", r'&&\s*ini\[0\]\)\)\s*&&\s*_stricmp\(ini\s*,\s*"(\w+)"\)\)\s*\{')]),
+    ("Agent", "agentlogsink"): dict(
+        kind="skip", reason="default by machine",
+        caps=[("kitty/kitty_kageant_audit.c",
+               r"return\s+kageant_audit_eventlog_exists\(\)\s*\?\s*(KITTY_AUDIT_SINK_\w+\s*\|\s*KITTY_AUDIT_SINK_\w+)\s*:"
+               r"\s*(KITTY_AUDIT_SINK_\w+)\s*;")],
+        detail="the KiTTY++_Agent event log present: {0}, else {1} (kitty/kitty_kageant_audit.c)"),
+    # the example shows a sample value, its text states the default
+    ("KiTTY", "kiclassname"): dict(
+        kind="skip", reason="a sample value, not the default",
+        caps=[("kitty/kitty_startup.c", r"if\(\s*\(strlen\(buffer\)>0\)\s*&&\s*(\(strlen\(buffer\)<128\))")],
+        detail="default: unset, the class and hive of KiTTY++ (kitty/kitty_startup.c)"),
+    ("Shortcuts", "list"): dict(
+        kind="skip", reason="a sample value, not the default",
+        caps=[("kitty/kitty_shortcuts.c", r"list\s*=\s*(ShortcutsIniDup)\(\s*KI_SC_LIST\s*\)")],
+        detail='default: "", no typed texts ({0}, kitty/kitty_shortcuts.c)'),
+    ("FontFallback", "override"): dict(
+        kind="skip", reason="a sample value, not the default",
+        caps=[("kitty/kitty.c", r"winfb_config_set\([^;]*(fbOvr\s*\?\s*fbOvr\s*:\s*\"\")")],
+        detail='default: "", no override (kitty/kitty.c, kitty/kitty_params.c)'),
+    ("Agent", "extrapipe"): dict(
+        kind="skip", reason="a sample value, not the default",
+        caps=[("kitty/kitty_kageant_settings.c", r"return\s+(kageant_setting_str_dup)\(KI_AGENT_EXTRAPIPE")],
+        detail='default: "", no extra pipe ({0}, kitty/kitty_kageant_settings.c)'),
+    ("Agent", "forwardtarget1"): dict(
+        kind="skip", reason="a sample value, not the default",
+        detail="numbered key, its name built at run time. Default: none"),
+    ("Agent", "startupkey1"): dict(
+        kind="skip", reason="a sample value, not the default",
+        detail="numbered key written by kageant, its name built at run time. Default: none"),
+}
+
+
+def hand_find(src: CSource, spec: dict):
+    """(captures, None) of a HAND_TRACED entry: the groups of every capture
+    in order, each with its file:line. (None, reason) when a pin or a
+    capture no longer matches the code."""
+    for rel, pat in spec.get("pins", []):
+        t = src.text.get(ROOT / rel)
+        if t is None or not re.search(pat, t, re.S):
+            return None, f"{rel}: the traced code changed"
+    vals = []
+    for c in spec.get("caps", []):
+        rel, pat, want = c[0], c[1], (c[2] if len(c) > 2 else None)
+        t = src.text.get(ROOT / rel)
+        ms = list(re.finditer(pat, t, re.S)) if t is not None else []
+        if not ms or (want is not None and len(ms) != want):
+            return None, f"{rel}: the traced code changed"
+        for m in ms:
+            vals.append((tuple(re.sub(r"\s+", " ", g) for g in m.groups()),
+                         f"{rel}:{line_of(t, m.start())}"))
+    return vals, None
+
+
+def resolve_hand(section: str, key: str, spec: dict, src: CSource) -> dict:
+    """A HAND_TRACED key: its default from the code, or the reason it is not
+    compared."""
+    if "uses" in spec:
+        got: dict[str, int] = {}
+        for u in unmodelled_uses(src, key, []):
+            u = re.sub(r":\d+\)$", ")", u)
+            got[u] = got.get(u, 0) + 1
+        if got != spec["uses"]:
+            diff = sorted(u for u in set(got) | set(spec["uses"])
+                          if got.get(u, 0) != spec["uses"].get(u, 0))
+            return {"reason": "traced by hand, the uses changed", "detail": ", ".join(diff[:2])}
+    vals, why = hand_find(src, spec)
+    if vals is None:
+        rel, what = why.split(": ", 1)
+        return {"reason": "traced by hand, " + what, "detail": rel}
+    kind = spec["kind"]
+    if kind == "skip":
+        flat = [g for groups, _ in vals for g in groups]
+        return {"reason": spec["reason"], "detail": spec["detail"].format(*flat)}
+    where = "; ".join(w for _, w in vals) or "; ".join(
+        f"{rel}:{line_of(src.text[ROOT / rel], re.search(pat, src.text[ROOT / rel], re.S).start())}"
+        for rel, pat in spec.get("pins", []))
+    if kind == "not":
+        sets = {frozenset(g.lower() for g in groups) for groups, _ in vals}
+    elif kind == "empty":
+        sets = {""}
+    else:
+        sets = {groups[0] for groups, _ in vals}
+    if len(sets) != 1:
+        return {"reason": "read sites with differing defaults",
+                "detail": "; ".join(f"{'/'.join(g)} at {w}" for g, w in vals)}
+    dflt = next(iter(sets))
+    if kind == "not":
+        value = "not " + "/".join(sorted(dflt))
+    elif kind == "empty":
+        value = '""'
+    else:
+        dflt = int(dflt) if kind == "int" else dflt
+        value = str(dflt)
+    r = {"hand": kind, "dflt": dflt, "value": value, "source": where, "how": "hand-traced"}
+    if kind == "map":
+        rel, pat = spec["words"]
+        words = {w.lower(): sym for w, sym in re.findall(pat, src.text.get(ROOT / rel, ""))}
+        if not words:
+            return {"reason": "traced by hand, the traced code changed", "detail": rel}
+        mine = [w for w, sym in words.items() if sym == dflt]
+        r.update(words=words, value=mine[0] if mine else "a word but " + "/".join(sorted(words)))
+    return r
+
+
+def hand_matches(r: dict, shown: str) -> bool:
+    v = shown.strip()
+    kind = r["hand"]
+    if kind == "empty":
+        return v == ""
+    if kind == "not":
+        return v.lower() not in r["dflt"]
+    if v == "":
+        return True                     # unset: the default
+    if kind == "int":
+        return re.fullmatch(r"-?\d+", v) is not None and int(v) == r["dflt"]
+    if kind == "word":
+        return v.lower() == r["dflt"].lower()
+    return r["words"].get(v.lower(), r["dflt"]) == r["dflt"]
+
+
 def resolve_sites(section: str, key: str, src: CSource, eiu: set[str]) -> dict:
     """A key outside both tables: every read site resolved, the defaults
     agree. `empty_ok`: every site reads an empty value as unset."""
+    spec = HAND_TRACED.get((section, key.lower()))
+    if spec is not None:
+        return resolve_hand(section, key, spec, src)
     sites = read_sites(src, section, key)
     if not sites:
         toks = key_tokens(src, key)
@@ -1758,6 +2051,9 @@ def check_defaults(lines: list[str], table: dict, src: CSource, hows: dict | Non
         elif r["table"] == "sc":
             ok = sc_matches(r, shown)
             want = r["value"] or '"" (no key)'
+        elif "hand" in r:
+            ok = hand_matches(r, shown)
+            want = r["value"]
         elif shown == "" and r.get("empty_ok"):
             ok, want, how = True, "", "empty = unset"
         else:
@@ -1867,6 +2163,37 @@ def defaults_self_test(lines: list[str], table: dict, src: CSource) -> list[str]
             right = str(res["dflt"])
         plant(section, key, n, wrong, True)
         plant(section, key, n, right, False)
+    # HAND_TRACED: a wrong and a right value per kind. A pin that no longer
+    # matches drops the key out instead of passing it.
+    hd = {}
+    for s_, k, _, n in vals:
+        r = table.get((s_, k.lower()), {})
+        if "hand" in r:
+            hd.setdefault(r["hand"], (s_, k, n, r))
+    for kind in ("not", "int", "map", "word", "empty"):
+        if kind not in hd:
+            failed.append(f"no hand-traced {kind} key in the example to plant")
+            continue
+        section, key, n, r = hd[kind]
+        if kind == "not":
+            wrong, right = sorted(r["dflt"])[0], "SOMETHING"
+        elif kind == "int":
+            wrong, right = str(r["dflt"] + 1), "0" + str(r["dflt"])
+        elif kind == "map":
+            wrong = next(w for w, sym in r["words"].items() if sym != r["dflt"])
+            right = next((w for w, sym in r["words"].items() if sym == r["dflt"]), "nosuchword").upper()
+        elif kind == "word":
+            wrong, right = r["dflt"] + "X", r["dflt"].upper()
+        else:
+            wrong, right = "x", ""
+        plant(section, key, n, wrong, True)
+        plant(section, key, n, right, False)
+        spec = HAND_TRACED[(section, key.lower())]
+        broken = dict(spec, pins=list(spec.get("pins", [])) + [(spec.get("caps", spec.get("pins"))[0][0], r"(?!)")])
+        if "reason" not in resolve_hand(section, key, broken, src):
+            failed.append(f"[{section}] {key}: a changed pin not dropped out")
+        if "uses" in spec and "reason" not in resolve_hand(section, key, dict(spec, uses={}), src):
+            failed.append(f"[{section}] {key}: a changed use not dropped out")
     return failed
 
 
