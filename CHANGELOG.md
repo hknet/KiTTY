@@ -324,6 +324,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   entry: certificate rejected, Terminal Window's Event Log "CA key type
   <type> below the "warn below here" entry (weakcrypto=refuse)". An RSA CA
   key counts as RSA (SHA-2). SHA-1 signatures: the CA's own setting.
+- **Connection > SSH > Kex and TTY**: the lists "Algorithm selection
+  policy" and "Terminal modes to send" take the panel's free height in a
+  taller configuration window, 6 and 8 rows at least. Was: 6 and 8 rows.
 - **Host keys > Verify with a stored host name containing a space**
   (Application > Security > Host Keys): the host name reached klink's
   command line without quotes. The rest of the name became klink options.

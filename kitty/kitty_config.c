@@ -207,6 +207,10 @@ static dlgcontrol *hook_sc_autotext_fill(void) { return kitty_sc_fill_ctrl(true)
 /* Connection > SSH > Host keys: the pin list, 2 rows at least */
 static dlgcontrol *hook_mhk_fill(void) { return kitty_manual_hk_fill_ctrl(); }
 static void hook_mhk_placed(void) { kitty_hk_lists_distribute(); }
+/* Connection > SSH > Kex: the key exchange list, 6 rows at least */
+static dlgcontrol *hook_kex_fill(void) { return kitty_kex_fill_ctrl(); }
+/* Connection > SSH > TTY: the terminal modes list, 8 rows at least */
+static dlgcontrol *hook_tty_fill(void) { return kitty_tty_fill_ctrl(); }
 
 static const struct kitty_panel_hook kitty_panel_hooks[] = {
     { "Session",              hook_session_fill,     hook_session_placed, NULL },
@@ -218,6 +222,8 @@ static const struct kitty_panel_hook kitty_panel_hooks[] = {
     { KCFG_PATH_SHORTCUTS,    hook_sc_fill,          NULL,                NULL },
     { KCFG_PATH_AUTOTEXT,     hook_sc_autotext_fill, NULL,                NULL },
     { "Connection/SSH/Host keys", hook_mhk_fill,     hook_mhk_placed,     NULL },
+    { "Connection/SSH/Kex",   hook_kex_fill,         NULL,                NULL },
+    { "Connection/SSH/TTY",   hook_tty_fill,         NULL,                NULL },
 };
 
 static const struct kitty_panel_hook *kitty_panel_hook_for(const char *path)

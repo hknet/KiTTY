@@ -1297,6 +1297,7 @@ void kitty_config_panel_shown(const char *path, bool show);
  * NULL in the stock variants. */
 dlgcontrol *kitty_config_panel_fill_ctrl(const char *path);
 HWND kitty_cfg_ctrl_hwnd(dlgcontrol *ctrl);   /* defined further down */
+HWND kitty_cfg_ctrl_list_hwnd(dlgcontrol *ctrl);   /* defined further down */
 
 /* Does the named-proxy panel hold an edit the store has not got? The width
  * reflow rebuilds panels by destroying their controls, so it leaves that one
@@ -1673,7 +1674,7 @@ static void kitty_cfg_panel_fill(struct kitty_cfg_panel *p)
 
     if (!fill || !kitty_cfg_panel_host)
         return;
-    hfill = kitty_cfg_ctrl_hwnd(fill);
+    hfill = kitty_cfg_ctrl_list_hwnd(fill);
     if (!hfill || !GetWindowRect(hfill, &lr))
         return;
     MapWindowPoints(NULL, kitty_cfg_panel_host, (POINT *)&lr, 2);
@@ -3636,6 +3637,31 @@ HWND kitty_cfg_ctrl_hwnd(dlgcontrol *ctrl)
             return h;
     }
     return NULL;
+}
+
+/*
+ * The list box window of a list control. A list with a label ("Algorithm
+ * selection policy:" over the Kex list) has the label as its first window:
+ * kitty_cfg_ctrl_hwnd answers the label there. The fill grows the list, not
+ * its label. No list box window: the first window, as kitty_cfg_ctrl_hwnd.
+ */
+HWND kitty_cfg_ctrl_list_hwnd(dlgcontrol *ctrl)
+{
+    struct winctrl *c;
+
+    if (!ctrl || !kitty_cfg_pds || !kitty_cfg_panel_host)
+        return NULL;
+    c = winctrl_findbyctrl(&kitty_cfg_pds->ctrltrees[TREE_PANEL], ctrl);
+    if (!c)
+        return NULL;
+    for (int k = 0; k < c->num_ids; k++) {
+        HWND h = GetDlgItem(kitty_cfg_panel_host, c->base_id + k);
+        char cls[16];
+        if (h && GetClassNameA(h, cls, sizeof(cls)) &&
+            (!_stricmp(cls, "LISTBOX") || !_stricmp(cls, "SysListView32")))
+            return h;
+    }
+    return kitty_cfg_ctrl_hwnd(ctrl);
 }
 
 /*

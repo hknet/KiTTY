@@ -4806,6 +4806,8 @@ struct hks_data {
     int pinned;                     /* fingerprints added to the session by Pin */
 };
 static struct hks_data *hks_active;     /* the one box at a time */
+static dlgcontrol *kitty_kex_list;   /* Connection > SSH > Kex: the panel's fill control */
+static dlgcontrol *kitty_tty_list;   /* Connection > SSH > TTY: the panel's fill control */
 static dlgcontrol *kitty_manual_hk_list;/* the panel's manual-host-key list, refreshed after a Pin */
 
 static void hks_row_set_status(struct hks_row *r, const char *status)
@@ -5573,6 +5575,18 @@ void kitty_hk_lists_distribute(void)
         }
     }
     InvalidateRect(parent, NULL, TRUE);
+}
+
+/* The Kex panel's fill control: the key exchange list */
+dlgcontrol *kitty_kex_fill_ctrl(void)
+{
+    return kitty_kex_list;
+}
+
+/* The TTY panel's fill control: the terminal modes list */
+dlgcontrol *kitty_tty_fill_ctrl(void)
+{
+    return kitty_tty_list;
 }
 
 /* The Host keys panel's fill control: the pin list (none mid-session) */
@@ -8930,9 +8944,10 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
             c = ctrl_draglist(s, KT_KEX_ALGORITHM_SELECTION_POLICY, 's',
                               HELPCTX(ssh_kexlist),
                               kexlist_handler, P(NULL));
-            /* 6 rows like the cipher list, not one per algorithm - the list
-             * scrolls, and the panel stops paying for a dozen rows. */
+            /* 6 rows at least: the panel's spare height goes into the list
+             * (kitty_kex_fill_ctrl). */
             c->listbox.height = 6;
+            kitty_kex_list = c;
             if (kitty_algbaseline_on())
                 ctrl_text(s, KT_ALGBASELINE_NOTE, HELPCTX(ssh_kexlist));
             ctrl_checkbox(s, KT_KEX_WARN_IF_KEY_EXCHANGE, 'q', HELPCTX(ssh_kexlist),
@@ -9135,7 +9150,10 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
             td->listbox = ctrl_listbox(s, NULL, NO_SHORTCUT,
                                        HELPCTX(ssh_ttymodes),
                                        ttymodes_handler, P(td));
+            /* 8 rows at least: the panel's spare height goes into the list
+             * (kitty_tty_fill_ctrl). */
             td->listbox->listbox.height = 8;
+            kitty_tty_list = td->listbox;
             td->listbox->listbox.ncols = 2;
             td->listbox->listbox.percentages = snewn(2, int);
             td->listbox->listbox.percentages[0] = 40;
