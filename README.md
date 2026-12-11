@@ -83,8 +83,8 @@ verified. Reports are welcome.
   and an in-terminal command console (Ctrl+F8, type `/help`, see [`docs/COMMANDS.md`](docs/COMMANDS.md)).
 - **Proxies & jump hosts:** reusable **named proxy** definitions (including SSH jump hosts),
   selectable per session.
-- **Security:** saved passwords encrypted at rest (Windows **DPAPI** in registry mode, an opt-in
-  **master password** for the portable store (the protection travels between machines), a **post-quantum
+- **Security:** saved passwords encrypted at rest (Windows **DPAPI** in registry mode, a
+  **master password** for the portable store by default (the protection travels between machines), a **post-quantum
   key-exchange warning** and a built-in **update checker** that verifies the download's
   Authenticode signature chain.
 - **SSH agent (kageant):** per-key or global use-confirmation, key-use notifications, a

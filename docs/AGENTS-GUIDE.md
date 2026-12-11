@@ -308,11 +308,14 @@ Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\KiTTY++_Session'
 `savemode=file`. A `Sessions` folder next to a kitty.ini without a savemode
 line has the same effect. Else the registry is authoritative and kitty.ini
 holds first-run defaults only. `True` for the two Event Log keys: the system
-MSI is installed. The records then go to the Windows Event Log (KiTTY++_Agent,
-source KiTTY++_agent) and the Windows Event Log (KiTTY++_Session, source
-KiTTY++_cli). `False`: the same records go to the Windows Event Log
-(Application, source KiTTY++_agent) and the Windows Event Log (Application,
-source KiTTY++_cli).
+MSI is installed. Agent records then go to the file `kageant.log` and to the
+Windows Event Log (KiTTY++_Agent, source KiTTY++_agent). Session records go
+to the Windows Event Log (KiTTY++_Session, source KiTTY++_cli). `False`:
+agent records go to `kageant.log` only. Session records go to the Windows
+Event Log (Application, source KiTTY++_cli). `kageant.log`: next to the
+kitty.ini when the kitty.ini is authoritative, else
+`%LOCALAPPDATA%\kapper.net\KiTTY`. `[Agent] agentlogsink` and
+`agentlogpath` override both (AGENTIC-USE.md, the agent log).
 
 **failure:** `Test-Path` of the kitty.ini gives `False`: no portable layout.
 The `Select-String` line then reports that the path was not found. That

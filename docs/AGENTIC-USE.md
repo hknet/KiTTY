@@ -618,6 +618,7 @@ agent's computer. Set `autostoresshkey=yes` as a replacement for layer 2.
   | 101 | `confirm` | the answer to a confirmation |
   | 102 | `session-bind` | a client bound the connection to a server |
   | 103 | `request` | a request kageant refused |
+  | 104 | `restricted` | a request refused by the key's destination rules |
   | 110 | `add` | a key added: done or blocked |
   | 111 | `loadkey` | a key file loaded |
   | 112 | `forget-path` | a key file path forgotten |

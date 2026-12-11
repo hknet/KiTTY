@@ -12,7 +12,7 @@ The two halves work independently:
 | **User certificates** | a CA vouches for the user's key: the server accepts it without a copy of it | the key: a certificate. The server: trust in the user CA |
 | **Host certificates** | a CA vouches for the server's host key: no "host key is not cached" prompt | the server: a host certificate. The client: trust in the host CA |
 
-KiTTY++ supports both, with PuTTY's behaviour. This page covers the KiTTY++
+KiTTY++ supports both. This page covers the KiTTY++
 side and the OpenSSH server side. Every procedure here was run against a real
 `sshd`.
 
