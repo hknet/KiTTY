@@ -160,6 +160,10 @@ static DWORD WINAPI worker(LPVOID param)
         if (!have_klink) {
             j->status = dupstr("no klink");
             sfree(j->error); j->error = dupprintf("%s was not found", klink);
+        } else if (strpbrk(j->host, " \t\"") || j->host[0] == '-') {
+            /* klink's command line: no quoting of a host name */
+            j->status = dupstr("bad host name");
+            sfree(j->error); j->error = dupstr(KT_HKV_BAD_HOST);
         } else {
             cmd = strchr(j->host, ':') ?
                 dupprintf("\"%s\" -scan -json -t %s [%s]:%d", klink, j->keytype, j->host, j->port) :

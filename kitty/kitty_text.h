@@ -4876,6 +4876,9 @@
 #define KT_CA_DSA_CHECKBOX                           "Accept DSA host certificates (ssh-dss-cert, SHA-1)"
 #define KT_CERT_DSA_REFUSED                          "DSA host certificate refused: \"Accept DSA host certificates\" is " \
         "off for this CA"
+/* kitty/kitty_hostkey_verify.c: a stored host name klink cannot take */
+#define KT_HKV_BAD_HOST                              "Host name with a space, a quote or a leading \"-\": not " \
+        "passed to klink"
 /* windows/dialog.c: the host key box - an unknown key, a changed key, a
  * certificate no trusted authority signed, the changes of
  * updatehostkeys=ask. The detail field is label TAB value. */

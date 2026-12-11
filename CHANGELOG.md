@@ -317,6 +317,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   manually configured list". Fix: the types of the manual host keys come
   first in the offer, in the session's host key order. A full key carries
   its type. A fingerprint takes the type of the stored key it matches.
+- **Host keys > Verify with a stored host name containing a space**
+  (Application > Security > Host Keys): the host name reached klink's
+  command line without quotes. The rest of the name became klink options.
+  Fix: a host name with a space, a quote or a leading "-" is not passed to
+  klink. Status: "bad host name".
 - **FIDO key file without kageant**: kitty.exe, klink, kscp and ksftp sent
   an empty signature for a FIDO key file (.ppk of an sk type). The server
   refused the key without a reason. Fix: such a key file is skipped. The
