@@ -3353,6 +3353,26 @@ static bool kitty_hk_below_line(Conf *conf, int hkid)
     return true;
 }
 
+/* An RSA CA key: the SHA-2 entry. SHA-1 signatures: the CA's own switch
+ * permit_rsa_sha1 (crypto/openssh-certs.c). */
+bool kitty_ca_key_refused(Conf *conf, ptrlen ca_blob, const char **name)
+{
+    const ssh_keyalg *alg = pubkey_blob_to_alg(ca_blob);
+    if (!alg || !kitty_refuse_for(conf))
+        return false;
+    if (alg == &ssh_rsa)
+        alg = &ssh_rsa_sha512;
+    for (size_t j = 0; j < lenof(ssh2_hostkey_algs); j++) {
+        if (ssh2_hostkey_algs[j].alg != alg)
+            continue;
+        if (!kitty_hk_below_line(conf, ssh2_hostkey_algs[j].id))
+            return false;
+        *name = alg->ssh_id;
+        return true;
+    }
+    return false;
+}
+
 /* [KiTTY] hostkeymigration (ssh.h): on unless the hook answers false */
 bool (*ssh_hostkey_migration_hook)(void) = NULL;
 

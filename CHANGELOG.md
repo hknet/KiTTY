@@ -306,7 +306,8 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   with **Accept DSA host certificates (ssh-dss-cert, SHA-1)** enabled
   (draft-ietf-sshm-cert, section 6). Default: off, also for existing CA
   records. With the setting off, the clients do not offer the type. A
-  server with a plain DSA host key is verified by that key.
+  server with a plain DSA host key is verified by that key. The same setting
+  applies to a host certificate of any type signed by a DSA CA key.
 
 ### Fixed
 
@@ -317,6 +318,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   manually configured list". Fix: the types of the manual host keys come
   first in the offer, in the session's host key order. A full key carries
   its type. A fingerprint takes the type of the stored key it matches.
+- **Host certificate from a CA key below the warning line**
+  (`weakcrypto=refuse`): a trusted CA's key type was not checked against the
+  session's Host keys list. Fix: CA key type below the "warn below here"
+  entry: certificate rejected, Terminal Window's Event Log "CA key type
+  <type> below the "warn below here" entry (weakcrypto=refuse)". An RSA CA
+  key counts as RSA (SHA-2). SHA-1 signatures: the CA's own setting.
 - **Host keys > Verify with a stored host name containing a space**
   (Application > Security > Host Keys): the host name reached klink's
   command line without quotes. The rest of the name became klink options.

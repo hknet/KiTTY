@@ -3192,10 +3192,16 @@ key: the stored key, or the prompt for a new host key.
 \b kageant's destination rules (\q{All servers of a host CA}) refuse a DSA
 host certificate.
 
+\b A host certificate of any type signed by a DSA CA key is refused.
+
 The setting does not change the host key order. DSA is below the \q{warn below
 here} entry of \k{config-ssh-hostkey-order}: a DSA host key, certified or not,
 needs a confirmation. \c{-batch} refuses it. Move \q{DSA} above the line in the
 sessions that need it.
+
+Under \c{weakcrypto=refuse}, a CA key type below the \q{warn below here}
+entry of the session's host key list is refused: the certificate is rejected.
+An RSA CA key counts as RSA (SHA-2).
 
 Enable the setting only for a CA of a legacy setup whose servers still
 present DSA certificates. Disable it once those servers have other host

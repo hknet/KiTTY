@@ -3386,6 +3386,38 @@ LzN/Ly+uECsga2hoc+P/ZHMULMZkCfrOyWdeXz7BR/acLZJoT579
                 host, principal, 1000, 'permit_dsa=true')
             self.assertEqual(result, True)
 
+        # KiTTY: a DSA CA key signing an Ed25519 host certificate: the
+        # same per-CA switch permit_dsa. A user certificate is not affected.
+        dsa_ca = base_key
+        ed_key = ssh_key_new_priv('ed25519', b64('AAAAC3NzaC1lZDI1NTE5AAAAIMt0/CMBL+64GQ/r/JyGxo6oHs86i9bOHhMJYbDbxEJf'), b64('AAAAIB38jy02ZWYb4EXrJG9RIljEhqidrG5DdhZvMvoeOTZs'))
+        for certtype, principal in ((CertType.host, b'hostname.example.com'),
+                                    (CertType.user, b'username')):
+            cert_pub = sign_cert_via_testcrypt(
+                make_signature_preimage(
+                    key_to_certify = ed_key.public_blob(),
+                    ca_key = dsa_ca,
+                    certtype = certtype,
+                    keyid = b'id',
+                    serial = 117,
+                    principals = [principal],
+                    valid_after = 1000,
+                    valid_before = 2000), dsa_ca)
+            ed_cert = ssh_key_new_priv('ed25519-cert', cert_pub,
+                                       ed_key.private_blob())
+            host = certtype == CertType.host
+            result, err = ed_cert.check_cert(
+                host, principal, 1000, 'permit_dsa=false')
+            if host:
+                self.assertEqual(result, False)
+                self.assertEqual(err, b'DSA CA signature refused: '
+                                 b'"Accept DSA host certificates" is off '
+                                 b'for this CA')
+            else:
+                self.assertEqual(result, True)
+            result, err = ed_cert.check_cert(
+                host, principal, 1000, 'permit_dsa=true')
+            self.assertEqual(result, True)
+
         base_key = ssh_key_new_priv('rsa', b64('AAAAB3NzaC1yc2EAAAADAQABAAAAgQDXLnqGPQLL9byoHFQWPiF5Uzcd0KedMRRJmuwyCAWprlh8EN43mL2F7q27Uv54m/ztqW4DsVtiCN6cDYvB9QPNYFR5npwsEAJ06Ro4s9ZpFsZVOvitqeoYIs+jkS8vq5V8X4hwLlJ8vXYPD6rHJhOz6HFpImHmVu40Mu5lq+MCQQ=='), b64('AAAAgH5dBwrJzVilKHK4oBCnz9SFr7pMjAHdjoJi/g2rdFfe0IubBEQ16CY8sb1t0Y5WXEPc2YRFpNp/RurxcX8nOWFPzgNJXEtkKpKO9Juqu5hL4xcf8QKC2aJFk3EXrn/M6dXEdjqN4UhsT6iFTsHKU4b8T6VTtgKzwkOdic/YotaBAAAAQQD6liDTlzTKzLhbypI6l+y2BGA3Kkzz71Y2o7XH/6bZ6HJOFgHuJeL3eNQptzd8Q+ctfvR0fa2PItYydDOlVUeZAAAAQQDb1IsO1/fkflDZhPQT2XOxtrjgQhotKjr6CSmJtDNmo1mOCN+mOgxtDfJ0PNEEM1P9CO2Ia3njtkxt4Ep2EpjpAAAAQQClRxLEHsRK9nMPZ4HW45iyw5dHhYar9pYUql2VnixWQxrHy13ZIaWxi6xwWjuPglrdBgEQfYwH9KGmlFmZXT/Z'))
         per_base_keytype_tests('rsa')
 

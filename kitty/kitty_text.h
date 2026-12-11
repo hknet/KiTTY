@@ -4876,6 +4876,13 @@
 #define KT_CA_DSA_CHECKBOX                           "Accept DSA host certificates (ssh-dss-cert, SHA-1)"
 #define KT_CERT_DSA_REFUSED                          "DSA host certificate refused: \"Accept DSA host certificates\" is " \
         "off for this CA"
+/* a host certificate of any type signed by a DSA CA key */
+#define KT_CERT_DSA_CA_REFUSED                       "DSA CA signature refused: \"Accept DSA host certificates\" is " \
+        "off for this CA"
+/* ssh/kex2-client.c: a trusted CA's key type below the "warn below here"
+ * entry of the session's Host keys list */
+#define KT_CERT_CA_BELOW_REFUSED                     "CA key type %s below the \"warn below here\" entry " \
+        "(weakcrypto=refuse)"
 /* kitty/kitty_hostkey_verify.c: a stored host name klink cannot take */
 #define KT_HKV_BAD_HOST                              "Host name with a space, a quote or a leading \"-\": not " \
         "passed to klink"

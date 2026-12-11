@@ -88,6 +88,11 @@ struct kexinit_algorithm_list {
 #define COUNT_HOSTKEY_ALGORITHM(type, alg) +1
 #define N_HOSTKEY_ALGORITHMS (0 HOSTKEY_ALGORITHMS(COUNT_HOSTKEY_ALGORITHM))
 
+/* KiTTY: weakcrypto=refuse, a host certificate's CA key type below the
+ * "warn below here" entry of the session's Host keys list. *name: the
+ * type's name. */
+bool kitty_ca_key_refused(Conf *conf, ptrlen ca_blob, const char **name);
+
 struct ssh_signkey_with_user_pref_id {
     const ssh_keyalg *alg;
     int id;

@@ -971,6 +971,11 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
                 ppl_logevent("%s", ca_fp);
                 sfree(ca_fp);
 
+                /* KiTTY: weakcrypto=refuse, a CA key type below the
+                 * session's warning line */
+                const char *kitty_ca_type = NULL;
+                bool kitty_ca_refused = hca_found && kitty_ca_key_refused(
+                    s->conf, ptrlen_from_strbuf(ca_pub), &kitty_ca_type);
                 strbuf_free(ca_pub);
 
                 strbuf *error = strbuf_new();
@@ -978,6 +983,8 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
 
                 if (!hca_found) {
                     put_fmt(error, "Certification authority is not trusted");
+                } else if (kitty_ca_refused) {
+                    put_fmt(error, KT_CERT_CA_BELOW_REFUSED, kitty_ca_type);
                 } else {
                     ppl_logevent("Certification authority matches '%s'",
                                  hca_found->name);

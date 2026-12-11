@@ -1145,6 +1145,12 @@ static bool opensshcert_check_cert(
                 "(forbidden by user configuration)", sig_alg->ssh_id);
         goto out;
     }
+    /* KiTTY: a DSA CA key, whatever the certificate's own type: the same
+     * per-CA switch as ssh-dss-cert above */
+    if (host && sig_alg == &ssh_dsa && !opts->permit_dsa) {
+        put_fmt(error, "%s", KT_CERT_DSA_CA_REFUSED);
+        goto out;
+    }
 
     opensshcert_signature_preimage(ck, BinarySink_UPCAST(preimage));
 
