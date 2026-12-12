@@ -385,6 +385,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **WinSCP and FileZilla: helper signature check, remembered by signer**
+  (`WinSCPPath`, `FileZillaPath`): first start of a signed program:
+  confirmation message box with the file and its signer. Yes: the signer
+  remembered for this path (`[TrustedHelpers]`, `signer:<name>`). An update
+  at the same path with a valid signature of the same signer: started
+  without a confirmation. Unsigned program: confirmation, remembered by
+  SHA-256. Broken signature: refused. Was: any program at that path started
+  without a check, with the session's login and password (pipe or file).
 - **Anti-idle string and auto-command: typed as text only** (Connection >
   Anti-idle string, `[KiTTY] antiidle`, Connection > Login > Auto-command
   after login, the lines of Type text file): the path of a local file is typed as text.

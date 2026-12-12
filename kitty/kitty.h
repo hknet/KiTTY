@@ -431,6 +431,9 @@ int SearchPSCP( void ) ;
  * exactly that file, after the check; FALSE + ERROR_ACCESS_DENIED = refused. */
 int kitty_helper_ready( HWND owner, const char *path, int password, int zmodem,
                         void (*fn)( void * ), void *ctx, void (*ctxfree)( void * ) ) ;
+/* WinSCP, FileZilla (they update themselves): a Yes remembers the signer */
+int kitty_helper_ready_updating( HWND owner, const char *path, int password,
+                                 void (*fn)( void * ), void *ctx, void (*ctxfree)( void * ) ) ;
 BOOL kitty_helper_start( const char *path, char *cmdline, BOOL inherit, DWORD flags,
                          const char *workdir, STARTUPINFOA *si, PROCESS_INFORMATION *pi ) ;
 void urlhack_launch_url(const char* app, const char *url) ;

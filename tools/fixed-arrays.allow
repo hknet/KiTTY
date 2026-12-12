@@ -434,7 +434,7 @@ kitty/kitty_workplace.c | kwp_wait_for() | name | 256 | workplace proxy name fro
 kitty/kitty_workplace.c | kitty_workplace_notice_owed() | name | 256 | workplace proxy name from kitty_workplace_query (the shared-memory record holds proxy[256]; arming refuses a longer name)
 
 kitty/kitty_xfer.c | kh_sha256() | buf | 65536 | hash read chunk, ReadFile(sizeof)
-kitty/kitty_xfer.c | kitty_helper_ready() | signer | 256 | certificate signer name of a helper, size passed
+kitty/kitty_xfer.c | kh_ready() | signer | 256 | certificate signer name of a helper, size passed
 kitty/kitty_xfer.c | kh_start() | signer | 256 | certificate signer name of a helper, size passed
 kitty/kitty_xfer.c | kitty_helper_run() | signer | 256 | certificate signer name (code under #if 0)
 kitty/kitty_xfer.c | ktx_reader_thread() | buf | 4096 | pipe read chunk of kscp output

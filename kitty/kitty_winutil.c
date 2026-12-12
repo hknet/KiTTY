@@ -831,6 +831,27 @@ static DWORD kitty_last_started = 0 ;
 DWORD kitty_last_started_pid( void ) {
 	return kitty_last_started ;
 }
+void kitty_last_started_set( DWORD pid ) {
+	kitty_last_started = pid ;
+}
+
+/* A start that failed: reported in the notice window (it never takes the
+ * focus) and the Event Log. A modal box here stood in front of the live
+ * session and stopped it until it was answered. */
+void kitty_start_failed_report( const char *cmd, DWORD err ) {
+	const char *why = kitty_win_reason( err ) ;
+	/* The line can carry a password (FileZilla's URL, a WinSCP
+	 * fall-back): every secret of the session masked first. */
+	char *shown = kitty_mask_line( cmd ) ;
+	char *msg = dupprintf( KT_START_FAILED_FMT, shown, why ) ;
+	debug_logevent( KT_START_FAILED_EVENT_FMT, shown, why ) ;
+	kitty_notice_show( KT_CAP_START_FAILED, msg, RGB( 190, 110, 0 ),
+	                   GetNoticeSeconds(), NULL, 0 ) ;
+	smemclr( msg, strlen( msg ) ) ;
+	sfree( msg ) ;
+	smemclr( shown, strlen( shown ) ) ;
+	sfree( shown ) ;
+}
 
 static int run_command_ex( HWND hwnd, const char * cmd, int report ) {
 	PROCESS_INFORMATION ProcessInformation ;
@@ -881,23 +902,7 @@ static int run_command_ex( HWND hwnd, const char * cmd, int report ) {
 		if( !ShellExecuteExA( &sei ) ) {
 			DWORD e2 = GetLastError() ;
 			SetErrorMode( olderr ) ;
-			if( report ) {
-				/* Reported in the notice window (it never takes the focus) and
-				 * the Event Log: a modal box here stood in front of the live
-				 * session and stopped it until it was answered. */
-				const char *why = kitty_win_reason( err ? err : e2 ) ;
-				/* The line can carry a password (FileZilla's URL, a WinSCP
-				 * fall-back): every secret of the session masked first. */
-				char *shown = kitty_mask_line( cmd ) ;
-				char *msg = dupprintf( KT_START_FAILED_FMT, shown, why ) ;
-				debug_logevent( KT_START_FAILED_EVENT_FMT, shown, why ) ;
-				kitty_notice_show( KT_CAP_START_FAILED, msg, RGB( 190, 110, 0 ),
-				                   GetNoticeSeconds(), NULL, 0 ) ;
-				smemclr( msg, strlen( msg ) ) ;
-				sfree( msg ) ;
-				smemclr( shown, strlen( shown ) ) ;
-				sfree( shown ) ;
-			}
+			if( report ) kitty_start_failed_report( cmd, err ? err : e2 ) ;
 			SetLastError( err ? err : e2 ) ;
 			return 0 ;
 		}

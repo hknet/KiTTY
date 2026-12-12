@@ -318,6 +318,7 @@ static const char *kx_helper_keyfile(Conf *c)
 #include "kitty_globalsettings.h"   /* the store's reads and writes */
 
 #define KH_STORE_SECTION "TrustedHelpers"
+#define KH_PIN_SIGNER "signer:"   /* a stored value by signer, else a SHA-256 */
 
 enum { KHJ_RUN, KHJ_CONFIRM_SIGNED, KHJ_CONFIRM_UNSIGNED, KHJ_CONFIRM_CANNOT,
        KHJ_REFUSE_SIBLING, KHJ_REFUSE_BROKEN, KHJ_MISSING };
@@ -572,9 +573,14 @@ static int kh_judge( const char *full, HANDLE held, char *signer, size_t signers
 	sig = kitty_signature_reading( full, signer, signersz ) ;
 	if( sig == KG_SIG_MODIFIED ) return KHJ_REFUSE_BROKEN ;
 	if( ( known = kh_store_get_dup( full ) ) != NULL ) {
-		int same = !stricmp( known, hex ) ;
+		/* KH_PIN_SIGNER<CN>: allowed by its signer (WinSCP, FileZilla) - a
+		 * valid signature of that signer runs, whatever the file's SHA-256 */
+		int same = !strnicmp( known, KH_PIN_SIGNER, strlen( KH_PIN_SIGNER ) )
+		           ? ( ( sig == KG_SIG_OTHER || sig == KG_SIG_OURS ) && signer[0] &&
+		               !strcmp( known + strlen( KH_PIN_SIGNER ), signer ) )
+		           : !stricmp( known, hex ) ;
 		sfree( known ) ;
-		if( same ) return KHJ_RUN ;
+		if( same ) { kh_ours_add( full, hex ) ; return KHJ_RUN ; }
 	}
 	if( sig == KG_SIG_OURS || sig == KG_SIG_OTHER ) return KHJ_CONFIRM_SIGNED ;
 	/* No signature in the file, but listed in a Windows catalog this machine
@@ -609,7 +615,7 @@ static void kh_log( unsigned type, const char *result, const char *full, const c
 /* One open box per file; every action that wanted the file while it was open
  * runs on its Yes, in the order they came. */
 typedef struct kh_retry { void (*fn)( void * ) ; void *ctx ; void (*ctxfree)( void * ) ; struct kh_retry *next ; } kh_retry ;
-typedef struct kh_pending { char *full ; char hex[65] ; char *why ; HWND box ;
+typedef struct kh_pending { char *full ; char hex[65] ; char *pin ; char *why ; HWND box ;
                             kh_retry *retries ; struct kh_pending *next ; } kh_pending ;
 static kh_pending *kh_pendings = NULL ;
 
@@ -620,14 +626,14 @@ static void kh_answer( int yes, void *vp ) {
 		if( *pp == p ) { *pp = p->next ; break ; }
 	kh_log( yes ? EVENTLOG_INFORMATION_TYPE : EVENTLOG_WARNING_TYPE,
 	        yes ? "allowed" : "declined", p->full, p->why ) ;
-	if( yes ) { kh_store_put( p->full, p->hex ) ; kh_ours_add( p->full, p->hex ) ; }
+	if( yes ) { kh_store_put( p->full, p->pin ) ; kh_ours_add( p->full, p->hex ) ; }
 	for( r = p->retries ; r ; r = rn ) {
 		rn = r->next ;
 		if( yes ) r->fn( r->ctx ) ;
 		if( r->ctxfree ) r->ctxfree( r->ctx ) ;
 		sfree( r ) ;
 	}
-	sfree( p->full ) ; sfree( p->why ) ;
+	sfree( p->full ) ; sfree( p->pin ) ; sfree( p->why ) ;
 	sfree( p ) ;
 }
 
@@ -642,15 +648,14 @@ static void kh_answer( int yes, void *vp ) {
 /* [KiTTY] verifyagent before a hand-over: a helper that may log in through
  * the agent (WinSCP, FileZilla, kscp) reaches whoever serves it. Judged before
  * the helper starts - a warning, never a refusal. WinSCP and FileZilla call
- * this themselves: kitty_helper_ready is compiled out for them
- * (KX_CHECK_SELF_UPDATING_TOOLS). */
+ * this themselves before kitty_helper_ready_updating. */
 static void kx_agent_probe( void ) {
 	if( conf_get_bool( conf, CONF_tryagent ) )
 		agent_serving_probe() ;
 }
 
-int kitty_helper_ready( HWND owner, const char *path, int password, int zmodem,
-                        void (*fn)( void * ), void *ctx, void (*ctxfree)( void * ) ) {
+static int kh_ready( HWND owner, const char *path, int password, int zmodem, int bysigner,
+                     void (*fn)( void * ), void *ctx, void (*ctxfree)( void * ) ) {
 	/* signer: a certificate's common name, at most 64 characters (X.520) */
 	char *full, signer[256], hex[65], *detail, *text ;
 	const char *warn = NULL ;
@@ -706,6 +711,9 @@ int kitty_helper_ready( HWND owner, const char *path, int password, int zmodem,
 	p = snew( kh_pending ) ; memset( p, 0, sizeof(*p) ) ;
 	p->full = full ;                   /* the pending entry's from here on */
 	strcpy( p->hex, hex ) ;
+	/* a signed WinSCP or FileZilla: remembered by its signer, so its updates run */
+	p->pin = ( bysigner && j == KHJ_CONFIRM_SIGNED && signer[0] )
+	         ? dupcat( KH_PIN_SIGNER, signer ) : dupstr( hex ) ;
 	p->why = sigline ;
 	p->retries = r ;
 	p->next = kh_pendings ; kh_pendings = p ;
@@ -716,6 +724,15 @@ int kitty_helper_ready( HWND owner, const char *path, int password, int zmodem,
 	sfree( detail ) ;
 	if( !p->box ) kh_answer( 0, p ) ;   /* no box: that is a No */
 	return 0 ;
+}
+int kitty_helper_ready( HWND owner, const char *path, int password, int zmodem,
+                        void (*fn)( void * ), void *ctx, void (*ctxfree)( void * ) ) {
+	return kh_ready( owner, path, password, zmodem, 0, fn, ctx, ctxfree ) ;
+}
+/* WinSCP, FileZilla: the same check, a Yes remembers the signer */
+int kitty_helper_ready_updating( HWND owner, const char *path, int password,
+                                 void (*fn)( void * ), void *ctx, void (*ctxfree)( void * ) ) {
+	return kh_ready( owner, path, password, 0, 1, fn, ctx, ctxfree ) ;
 }
 
 /*
@@ -774,31 +791,41 @@ static BOOL kh_start( const char *path, char *cmdline, BOOL inherit, DWORD flags
 }
 
 /*
- * WinSCP and FileZilla are NOT checked: switched off here, kept for
- * reference. They update themselves, and a check that remembers a file by its
- * SHA-256 would put up the confirmation again after every update - a regular
- * alert for something the user is supposed to do. They start through
- * RunCommand as before. Setting this to 1 builds the check for them as it
- * was written: kitty_helper_ready in StartWinSCP / StartFileZilla, the start
- * through kitty_helper_run below.
+ * WinSCP and FileZilla update themselves: a confirmation remembered by the
+ * file's SHA-256 would come back after every update. Their Yes remembers the
+ * signer instead (kitty_helper_ready_updating): a later file at the same path
+ * with a valid signature of the same signer runs. An unsigned file is
+ * remembered by its SHA-256, as for every other helper.
  */
-#define KX_CHECK_SELF_UPDATING_TOOLS 0
 
-#if KX_CHECK_SELF_UPDATING_TOOLS
 /* A helper with a window of its own (WinSCP, FileZilla): cmdline starts with
  * its quoted path, as the builders write it. Started detached; a path
  * CreateProcess cannot start itself (WinSCPPath may name a .bat) goes to
- * ShellExecute, after the same check. Returns 1 if started. */
-static int kitty_helper_run( HWND hwnd, const char *path, char *cmdline ) {
+ * ShellExecuteEx, after the same check. A start that fails is reported as
+ * RunCommand reports it (kitty_start_failed_report). Returns 1 if started.
+ * *pid: the new process, 0 for none (ShellExecuteEx, refused, failed). */
+static int kitty_helper_run( HWND hwnd, const char *path, char *cmdline, DWORD *pid ) {
 	STARTUPINFOA si ; PROCESS_INFORMATION pi ;
 	const char *args = cmdline ;
+	UINT olderr ;
+	DWORD err ;
+	int ok = 0 ;
+	*pid = 0 ;
 	memset( &si, 0, sizeof(si) ) ; si.cb = sizeof(si) ;
 	memset( &pi, 0, sizeof(pi) ) ;
+	/* no Windows box of its own for a file that is no program */
+	olderr = SetErrorMode( 0 ) ;
+	SetErrorMode( olderr | SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX ) ;
 	if( kitty_helper_start( path, cmdline, FALSE, 0, NULL, &si, &pi ) ) {
+		SetErrorMode( olderr ) ;
+		*pid = pi.dwProcessId ;
+		kitty_last_started_set( pi.dwProcessId ) ;   /* kitty.exe -winscp/-filezilla: its focus */
+		AllowSetForegroundWindow( pi.dwProcessId ) ;
 		CloseHandle( pi.hThread ) ; CloseHandle( pi.hProcess ) ;
 		return 1 ;
 	}
-	if( GetLastError() == ERROR_ACCESS_DENIED ) return 0 ;
+	err = GetLastError() ;
+	if( err == ERROR_ACCESS_DENIED ) { SetErrorMode( olderr ) ; return 0 ; }   /* refused: event 906 */
 	/* the arguments: everything after the program's own (quoted) name */
 	if( *args == '"' ) { args = strchr( args + 1, '"' ) ; args = args ? args + 1 : "" ; }
 	else { while( *args && *args != ' ' ) args++ ; }
@@ -807,17 +834,31 @@ static int kitty_helper_run( HWND hwnd, const char *path, char *cmdline ) {
 		char *full, signer[256], hex[65] ;
 		HANDLE held ;
 		int j ;
-		if( ( full = kh_full_path_dup( path ) ) == NULL ) return 0 ;
+		if( ( full = kh_full_path_dup( path ) ) == NULL ) { SetErrorMode( olderr ) ; return 0 ; }
 		held = kh_hold( full ) ;
 		j = kh_judge( full, held, signer, sizeof(signer), hex ) ;
-		if( j == KHJ_RUN )
-			ShellExecuteA( hwnd, "open", full, args, NULL, SW_SHOWNORMAL ) ;
+		if( j == KHJ_RUN ) {
+			SHELLEXECUTEINFOA sei ;
+			memset( &sei, 0, sizeof(sei) ) ;
+			sei.cbSize = sizeof(sei) ;
+			sei.fMask = SEE_MASK_FLAG_NO_UI ;
+			sei.hwnd = hwnd ;
+			sei.lpVerb = "open" ;
+			sei.lpFile = full ;
+			sei.lpParameters = args ;
+			sei.nShow = SW_SHOWNORMAL ;
+			ok = ShellExecuteExA( &sei ) ;
+			if( !ok ) {
+				DWORD e2 = GetLastError() ;
+				kitty_start_failed_report( cmdline, err ? err : e2 ) ;
+			}
+		}
 		if( held != INVALID_HANDLE_VALUE ) CloseHandle( held ) ;
 		sfree( full ) ;
-		return j == KHJ_RUN ;
 	}
+	SetErrorMode( olderr ) ;
+	return ok ;
 }
-#endif
 
 /* KiTTY: one drop whose remote paths are typed into the terminal once its
  * uploads are over. Each dropped file is a kscp run of its own (its own
@@ -877,13 +918,11 @@ static void kx_again_free( void *v ) {
 }
 static void kx_again_sendfile( void *v ) { SendFile( ((kx_again_t *)v)->hwnd ) ; }
 static void kx_again_getfile( void *v ) { GetFile( ((kx_again_t *)v)->hwnd ) ; }
-#if KX_CHECK_SELF_UPDATING_TOOLS
 static void kx_again_filezilla( void *v ) { StartFileZilla( ((kx_again_t *)v)->hwnd ) ; }
 static void kx_again_winscp( void *v ) {
 	kx_again_t *g = (kx_again_t *)v ;
 	StartWinSCP( g->hwnd, g->a, g->b, g->c ) ;
 }
-#endif
 static void kx_again_drop( void *v ) {
 	kx_again_t *g = (kx_again_t *)v ;
 	kx_drop_upload( g->hwnd, g->files, g->nfiles, g->typepath ) ;
@@ -2632,10 +2671,6 @@ static int kx_pid_runs( DWORD pid, const char *exe ) {
 
 /* Pipe or file for this start of WinSCP (KX_PIPE_*). */
 static int kx_pipes_decide( const char *path ) {
-#if KX_CHECK_SELF_UPDATING_TOOLS
-	(void)path ;
-	return KX_PIPE_NONE ;    /* kitty_helper_run gives no process id to check */
-#else
 	if( !kx_winscp_reads_pipes( path ) ) return KX_PIPE_OLD ;
 	if( kx_pipe_client_pid == NULL )
 		kx_pipe_client_pid = (kx_pipe_pid_fn)kitty_api( "kernel32.dll", "GetNamedPipeClientProcessId",
@@ -2646,7 +2681,6 @@ static int kx_pipes_decide( const char *path ) {
 		                                               KITTY_API_OPTIONAL, KT_WINFEAT_WINSCP_PIPE ) ;
 	if( kx_winscp_running( path ) ) return KX_PIPE_RUNNING ;
 	return KX_PIPE_YES ;
-#endif
 }
 
 /* A pipe holding `secret`, for the WinSCP about to start. Its path (valid
@@ -5335,15 +5369,13 @@ void StartWinSCP( HWND hwnd, char * directory, char * host, char * user ) {
 		return ;
 	}
 	kx_agent_probe() ;
-#if KX_CHECK_SELF_UPDATING_TOOLS
-	/* checked before any password file exists; a Yes starts WinSCP again */
+	/* checked before any password pipe or file exists. A Yes starts WinSCP again. */
 	{ kx_again_t *g = kx_again( hwnd ) ;
 	  g->a = directory ? dupstr( directory ) : NULL ;
 	  g->b = host ? dupstr( host ) : NULL ;
 	  g->c = user ? dupstr( user ) : NULL ;
-	  if( !kitty_helper_ready( hwnd, WinSCPPath, 1, 0, kx_again_winscp, g, kx_again_free ) ) return ;
+	  if( !kitty_helper_ready_updating( hwnd, WinSCPPath, 1, kx_again_winscp, g, kx_again_free ) ) return ;
 	}
-#endif
 	/* the key the agent does not hold: "Start WinSCP anyway?" first */
 	{ kx_again_t *g = kx_again( hwnd ) ;
 	  g->a = directory ? dupstr( directory ) : NULL ;
@@ -5598,15 +5630,8 @@ void StartWinSCP( HWND hwnd, char * directory, char * host, char * user ) {
 		/* The process of this start reads the pipes; a WinSCP was running:
 		 * a process of the same program file too. A start without a new
 		 * process id (the ShellExecute fallback): the pipes close at once. */
-		DWORD before = kitty_last_started_pid(), pid = 0 ;
-#if KX_CHECK_SELF_UPDATING_TOOLS
-		(void)before ;
-		kitty_helper_run( hwnd, WinSCPPath, cmd->s ) ;
-#else
-		if( RunCommand( hwnd, cmd->s )      /* not checked: KX_CHECK_SELF_UPDATING_TOOLS */
-		    && kitty_last_started_pid() != before )
-			pid = kitty_last_started_pid() ;
-#endif
+		DWORD pid = 0 ;
+		kitty_helper_run( hwnd, WinSCPPath, cmd->s, &pid ) ;
 		strbuf_free( cmd ) ;
 		KX_PIPE_TRACE( "start: WinSCP pid=%lu, pipes %d, files %d", (unsigned long)pid, kx_pp.n, kx_pw.n ) ;
 		kx_pipes_release( pid, pipes_why == KX_PIPE_RUNNING ? WinSCPPath : NULL ) ;
@@ -5920,7 +5945,7 @@ void StartFileZillaDir( HWND hwnd, const char * dir ) {
 	const char *proto ; int fzproto, fzprot, port, p ;
 	size_t pw_at = 0, pw_len = 0 ;
 	int mode = conf_get_int( conf, CONF_filezilla_pwmode ) ;
-	DWORD before, fzpid = 0 ;
+	DWORD fzpid = 0 ;
 	/* The Conf holds the password wrapped (kitty_pwmem.c); FileZilla's own
 	 * modes need the value, so it is unwrapped into this buffer, which is
 	 * burned on every way out of this function. */
@@ -5936,14 +5961,12 @@ void StartFileZillaDir( HWND hwnd, const char * dir ) {
 		return ;
 	}
 	kx_agent_probe() ;
-#if KX_CHECK_SELF_UPDATING_TOOLS
 	/* FileZilla receives the password in modes 1 and 2 only (0 = it prompts for it) */
-	if( !kitty_helper_ready( hwnd, FileZillaPath, havepw && mode != 0, 0,
-	                         kx_again_filezilla, kx_again( hwnd ), kx_again_free ) ) {
+	if( !kitty_helper_ready_updating( hwnd, FileZillaPath, havepw && mode != 0,
+	                                  kx_again_filezilla, kx_again( hwnd ), kx_again_free ) ) {
 		smemclr( pw, sizeof(pw) ) ;
 		return ;
 	}
-#endif
 	/* A Hello-protected key the agent is not holding: FileZilla has no way to
 	 * take a key file from us, so it can only fail - "Start FileZilla
 	 * anyway?" first, as for WinSCP. */
@@ -6065,14 +6088,7 @@ void StartFileZillaDir( HWND hwnd, const char * dir ) {
 
 	debug_logevent_redacted( "Start FileZilla", cmd->s, pw_at, pw_len ) ;
 	if( fzdir != NULL ) SetEnvironmentVariable( "FZ_DATADIR", fzdir ) ;
-	before = kitty_last_started_pid() ;
-#if KX_CHECK_SELF_UPDATING_TOOLS
-	kitty_helper_run( hwnd, FileZillaPath, cmd->s ) ;
-#else
-	if( RunCommand( hwnd, cmd->s )      /* not checked: KX_CHECK_SELF_UPDATING_TOOLS */
-	    && kitty_last_started_pid() != before )
-		fzpid = kitty_last_started_pid() ;
-#endif
+	kitty_helper_run( hwnd, FileZillaPath, cmd->s, &fzpid ) ;
 	if( fzdir != NULL ) SetEnvironmentVariable( "FZ_DATADIR", NULL ) ;
 	strbuf_free( cmd ) ;
 	sfree( user ) ; sfree( host ) ;

@@ -3209,8 +3209,10 @@ again if it does not begin.
 \b A file with a broken signature (changed after it was signed) is
 refused.
 
-WinSCP and FileZilla are not checked. They update themselves. Every
-update would need a new confirmation.
+WinSCP and FileZilla update themselves. A signed WinSCP or FileZilla is
+remembered by its signer, not by its SHA-256: an update at the same path
+with a valid signature of the same signer starts without a confirmation.
+An unsigned one is remembered by its SHA-256, as above.
 
 The Windows system programs (including \c{wsl.exe}) are signed in a
 Windows catalog rather than in the file. A program listed in a catalog

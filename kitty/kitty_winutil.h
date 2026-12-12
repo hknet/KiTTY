@@ -55,6 +55,8 @@ int SetTextToClipboardW( const wchar_t * buf ) ;
 // Run a command
 int RunCommand( HWND hwnd, const char * cmd ) ;   /* 1 started, 0 not (the reason was shown) */
 DWORD kitty_last_started_pid( void ) ;           /* the process the last RunCommand made, 0 = none */
+void kitty_start_failed_report( const char *cmd, DWORD err ) ;   /* the notice and the Event Log line of a failed start */
+void kitty_last_started_set( DWORD pid ) ;       /* the same for a checked helper start (kitty_xfer.c) */
 
 /* Start a process that inherits exactly h[0..nh-1] (hand-over mappings) and no
  * other handle; CreateProcessA's result and GetLastError(). */
