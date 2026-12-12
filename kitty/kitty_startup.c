@@ -55,6 +55,7 @@
 #include "kitty_notes.h"   /* the application notification, marked owed at startup */
 #include "kitty_pwmem.h"   /* passwords wrapped in memory (kitty_commands.c too) */
 #include "kitty_storage.h"
+#include "kitty_buildlabel.h"   /* a test build's pause in the kitty.ini merge (below) */
 #include "kitty_secretstore.h"
 #include "kitty_gui.h"
 #include "kitty_bridge.h"
@@ -164,16 +165,14 @@ static void ConsolidateKittyIniLocked( const char *path ) {
 	struct ci_sec *sec = NULL ;
 	int nsec = 0, i, j, k, changed = 0 ;
 	size_t asec = 0 ;
+	WIN32_FILE_ATTRIBUTE_DATA fa_read ;   /* size and last write when read */
 	if( !path || !path[0] ) return ;
-	{
-		/* over KI_CONSOLIDATE_MAX bytes: not merged, read as Windows reads
-		 * it (first occurrence). The merge holds the file in memory and
-		 * compares every key line with every later one, so its time grows
-		 * with the square of the line count. */
-		WIN32_FILE_ATTRIBUTE_DATA fa ;
-		if( !GetFileAttributesExA( path, GetFileExInfoStandard, &fa ) ||
-		    fa.nFileSizeHigh != 0 || fa.nFileSizeLow > KI_CONSOLIDATE_MAX ) return ;
-	}
+	/* over KI_CONSOLIDATE_MAX bytes: not merged, read as Windows reads it
+	 * (first occurrence). The merge holds the file in memory and compares
+	 * every key line with every later one, so its time grows with the
+	 * square of the line count. */
+	if( !GetFileAttributesExA( path, GetFileExInfoStandard, &fa_read ) ||
+	    fa_read.nFileSizeHigh != 0 || fa_read.nFileSizeLow > KI_CONSOLIDATE_MAX ) return ;
 	if( ( fp = fopen( path, "rb" ) ) == NULL ) return ;
 	sgrowarray( sec, asec, nsec ) ;
 	memset( &sec[0], 0, sizeof(sec[0]) ) ;          /* the lines before any header */
@@ -282,6 +281,23 @@ static void ConsolidateKittyIniLocked( const char *path ) {
 			if( fclose( out ) != 0 ) ok = 0 ;
 			/* Windows' ini cache may hold the file this process read */
 			WritePrivateProfileStringA( NULL, NULL, NULL, path ) ;
+#ifdef KITTY_TEST_BUILD_LABEL
+			{	/* a TEST BUILD waits KITTY_TEST_CONSOLIDATE_PAUSE_MS here, so a
+				 * harness writes kitty.ini between the read and the check */
+				const char *ms = getenv( "KITTY_TEST_CONSOLIDATE_PAUSE_MS" ) ;
+				if( ms && atoi( ms ) > 0 && atoi( ms ) <= 30000 ) Sleep( (DWORD)atoi( ms ) ) ;
+			}
+#endif
+			/* another program (kageant, kittygen, a running kitty.exe)
+			 * wrote kitty.ini since it was read: its write stays, no
+			 * merge this time, the next start merges */
+			if( ok ) {
+				WIN32_FILE_ATTRIBUTE_DATA fa_now ;
+				ok = GetFileAttributesExA( path, GetFileExInfoStandard, &fa_now ) &&
+				     fa_now.nFileSizeHigh == fa_read.nFileSizeHigh &&
+				     fa_now.nFileSizeLow == fa_read.nFileSizeLow &&
+				     CompareFileTime( &fa_now.ftLastWriteTime, &fa_read.ftLastWriteTime ) == 0 ;
+			}
 			if( ok ) ok = ReplaceFileA( path, tmp, NULL, REPLACEFILE_IGNORE_MERGE_ERRORS, NULL, NULL ) ;
 			if( !ok ) DeleteFileA( tmp ) ;
 		}

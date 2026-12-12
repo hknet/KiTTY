@@ -385,6 +385,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kitty.ini clean-up at start: a concurrent write kept**: kitty.ini
+  changed by another program (kageant, kittygen, a running kitty.exe)
+  between the read and the swap: no merge this time, its `.bak` file
+  removed, the next start merges. Was: the merged file written over that
+  change.
 - **kitty.ini clean-up at start: files over 1 MB skipped**: no merge of
   duplicate sections or keys. The first occurrence of a key counts, as
   Windows reads the file. Was: every start merged the file, each key line
