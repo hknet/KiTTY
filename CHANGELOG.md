@@ -385,6 +385,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kitty.ini clean-up at start: files over 1 MB skipped**: no merge of
+  duplicate sections or keys. The first occurrence of a key counts, as
+  Windows reads the file. Was: every start merged the file, each key line
+  compared with every later one.
 - **kitty.ini clean-up at start: read-only files untouched** (`[KiTTY]
   readonly`): no merge of duplicate sections or keys when read-only is on by
   Group Policy, by the registry or by the first `readonly` line (quotes

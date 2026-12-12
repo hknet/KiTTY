@@ -157,13 +157,24 @@ static const char *ci_value( const struct ci_sec *s, const char *key ) {
 	return v ;
 }
 
+#define KI_CONSOLIDATE_MAX ( 1024UL * 1024UL )   /* bytes: the largest kitty.ini merged at start */
 static void ConsolidateKittyIniLocked( const char *path ) {
 	FILE *fp ;
 	char *line, *tmp = NULL, *bak = NULL ;
 	struct ci_sec *sec = NULL ;
 	int nsec = 0, i, j, k, changed = 0 ;
 	size_t asec = 0 ;
-	if( !path || !path[0] || ( fp = fopen( path, "rb" ) ) == NULL ) return ;
+	if( !path || !path[0] ) return ;
+	{
+		/* over KI_CONSOLIDATE_MAX bytes: not merged, read as Windows reads
+		 * it (first occurrence). The merge holds the file in memory and
+		 * compares every key line with every later one, so its time grows
+		 * with the square of the line count. */
+		WIN32_FILE_ATTRIBUTE_DATA fa ;
+		if( !GetFileAttributesExA( path, GetFileExInfoStandard, &fa ) ||
+		    fa.nFileSizeHigh != 0 || fa.nFileSizeLow > KI_CONSOLIDATE_MAX ) return ;
+	}
+	if( ( fp = fopen( path, "rb" ) ) == NULL ) return ;
 	sgrowarray( sec, asec, nsec ) ;
 	memset( &sec[0], 0, sizeof(sec[0]) ) ;          /* the lines before any header */
 	nsec = 1 ;
