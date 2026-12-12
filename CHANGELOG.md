@@ -385,6 +385,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kitty.ini: no new lines from a line break in a value** (savemode=dir):
+  a section, key or value with CR or LF: not written, the kitty.ini write
+  error message box. Session folder name with a control character: no
+  folder, the session listed without one. Was: a session file with
+  `Folder=a%0D%0AWinSCPPath=...` wrote its own kitty.ini keys or sections at
+  the next folder action in the configuration window.
 - **WinSCP and FileZilla: helper signature check, remembered by signer**
   (`WinSCPPath`, `FileZillaPath`): first start of a signed program:
   confirmation message box with the file and its signer. Yes: the signer

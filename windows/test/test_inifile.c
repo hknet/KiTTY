@@ -8,7 +8,9 @@
  * (kitty_store_readonly, kitty_store_ro_regpath): which registry keys are
  * the store, the savemode=file load scope, the answer cached and read again
  * when the file changes. The folder store's sessions= and sshhostkeys=
- * through a long %VAR%: expanded and whole, or refused, never cut.
+ * through a long %VAR%: expanded and whole, or refused, never cut. A line
+ * break in a section, key or value: refused by both writers, the file
+ * byte-identical.
  * Everything in a private %TEMP% folder, removed afterwards; never the
  * registry (the key test only compares names).
  *
@@ -22,6 +24,7 @@
 
 #include "kitty_inifile.h"
 #include "kitty_inikeys.h"
+#include "kitty_globalsettings.h"   /* kitty_settings_file_write: the line-break refusal */
 
 /* the settings module (linked for kitty_inifile.c) allocates through
  * utils, which reports a failed allocation here */
@@ -327,6 +330,27 @@ int main(void)
     check(!kitty_store_readonly() &&
           !kitty_store_ro_regpath(1, "Software\\kapper.net\\KiTTY"),
           "store: readonly=no - the hive is written");
+
+    /* a line break in a section, key or value: refused by both writers,
+     * the file byte-identical (it made new kitty.ini lines) */
+    before = slurp(rw, &nb);
+    check(!kitty_settings_file_write(rw, KI_SECTION_KITTY, "qa",
+                                     "a\r\nWinSCPPath=\\\\qa\\s\\w.exe") &&
+          GetLastError() == ERROR_INVALID_DATA,
+          "line break: CR LF in a value refused (ERROR_INVALID_DATA)");
+    check(!kitty_settings_file_write(rw, KI_SECTION_KITTY, "qa\nx", "1"),
+          "line break: LF in a key refused");
+    check(!kitty_settings_file_write(rw, "KiTTY]\r\n[TrustedHelpers", "qa", "1"),
+          "line break: CR LF in a section refused");
+    check(!kitty_settings_file_put(rw, KI_SECTION_KITTY, "qa", "a\rb"),
+          "line break: CR in a value refused (kitty_settings_file_put)");
+    after = slurp(rw, &na);
+    check(before && after && nb == na && !memcmp(before, after, nb),
+          "line break: kitty.ini byte-identical");
+    free(before); free(after);
+    check(kitty_settings_file_write(rw, KI_SECTION_KITTY, "qa", "a b") &&
+          kitty_settings_file_del(rw, KI_SECTION_KITTY, "qa"),
+          "line break: a value without one still written");
 
     /* the folder store's paths held whole (then rw in charge again) */
     test_long_expansion(root);

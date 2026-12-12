@@ -775,9 +775,21 @@ DWORD kitty_settings_file_get(const char *file, const char *section,
 {
     return GetPrivateProfileStringA(section, key, "", buf, len, file);
 }
+/* A kitty.ini key or value holds no line break: one written there made new
+ * kitty.ini lines (keys, sections) out of a value. Refused, nothing written,
+ * ERROR_INVALID_DATA for the caller's report. */
+static int kgs_ini_text_ok(const char *s)
+{
+    return s == NULL || strpbrk(s, "\r\n") == NULL;
+}
+
 int kitty_settings_file_put(const char *file, const char *section,
                             const char *key, const char *value)
 {
+    if (!kgs_ini_text_ok(section) || !kgs_ini_text_ok(key) || !kgs_ini_text_ok(value)) {
+        SetLastError(ERROR_INVALID_DATA);
+        return 0;
+    }
     return WritePrivateProfileStringA(section, key, value, file) ? 1 : 0;
 }
 void kitty_settings_file_section_walk(const char *file, const char *section,
@@ -835,6 +847,10 @@ int kitty_settings_file_write(const char *file, const char *section,
         return 0;
     if (kitty_inifile_write_blocked(file))
         return KITTY_RO_REFUSED;
+    if (!kgs_ini_text_ok(section) || !kgs_ini_text_ok(key) || !kgs_ini_text_ok(value)) {
+        SetLastError(ERROR_INVALID_DATA);
+        return 0;
+    }
     if (!key || !key[0]) {
         char probe[4];
         if (GetPrivateProfileSectionA(section, probe, sizeof(probe), file) > 0)

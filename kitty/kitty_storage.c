@@ -740,6 +740,22 @@ void kitty_session_folder_cache_clear(void)
     kitty_folder_cache.n = 0;
 }
 
+/* A stored Folder value with a control character (a session file's
+ * "%0D%0A" decodes to a line break) is no folder. The folder list is one
+ * kitty.ini line. A line break in it made new kitty.ini lines. */
+static char *ksf_folder_checked(char *v)
+{
+    const unsigned char *p;
+    if (v == NULL)
+        return NULL;
+    for (p = (const unsigned char *)v; *p; p++)
+        if (*p < 0x20 || *p == 0x7f) {
+            sfree(v);
+            return NULL;
+        }
+    return v;
+}
+
 /* The direct read: what the mid-session save uses, because a session may
  * have been moved from another window since this one launched, and the
  * store is the truth. */
@@ -752,7 +768,7 @@ char *kitty_read_session_folder(const char *sessionname)
      * writes the matching Folder value back. */
     if (sessionname && strchr(sessionname, '\\'))
         return ksp_folder_of(sessionname);
-    return kitty_read_session_value_direct(sessionname, KR_FOLDER, 0);
+    return ksf_folder_checked(kitty_read_session_value_direct(sessionname, KR_FOLDER, 0));
 }
 
 /* The cached read, for the list refresh loops only (see above). */
@@ -770,7 +786,7 @@ char *kitty_read_session_folder_cached(const char *sessionname)
     if (sessionname && !strcmp(sessionname, KITTY_DEFAULT_SESSION))
         return NULL;
     if (!sessionname)
-        return kitty_read_session_value_direct(sessionname, KR_FOLDER, 0);
+        return ksf_folder_checked(kitty_read_session_value_direct(sessionname, KR_FOLDER, 0));
     if (strchr(sessionname, '\\'))
         return ksp_folder_of(sessionname);   /* the path wins: no store read */
 
@@ -782,7 +798,7 @@ char *kitty_read_session_folder_cached(const char *sessionname)
             return kitty_folder_cache.folders[i] ?
                 dupstr(kitty_folder_cache.folders[i]) : NULL;
 
-    v = kitty_read_session_value_direct(sessionname, KR_FOLDER, 0);
+    v = ksf_folder_checked(kitty_read_session_value_direct(sessionname, KR_FOLDER, 0));
     if (kitty_folder_cache.n == kitty_folder_cache.cap) {
         kitty_folder_cache.cap = kitty_folder_cache.cap ? kitty_folder_cache.cap * 2 : 64;
         kitty_folder_cache.names = sresize(kitty_folder_cache.names, kitty_folder_cache.cap, char *);
