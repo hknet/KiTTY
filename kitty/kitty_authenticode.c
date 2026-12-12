@@ -117,14 +117,14 @@ int kitty_file_version(const char *path, unsigned long *ms, unsigned long *ls)
     return ok;
 }
 
-int kitty_verify_sibling(const char *path)
+int kitty_verify_sibling_why(const char *path)
 {
     /* our own path whole: a cut one names another file (refused if unread) */
     char *self = kitty_module_path_dup(NULL);
     unsigned long am, al, bm, bl;
     int ok;
     if (!self)
-        return 0;
+        return KITTY_SIBLING_SIGNATURE;
 
     /* A signed (release) binary demands a signed sibling; an unsigned dev
      * build cannot, so it checks version only. Fail-closed on the signature
@@ -132,7 +132,7 @@ int kitty_verify_sibling(const char *path)
      * else), reject. */
     if (kitty_authenticode_verify(self) && !kitty_authenticode_verify(path)) {
         sfree(self);
-        return 0;
+        return KITTY_SIBLING_SIGNATURE;
     }
 
     /* Exact version match either way. */
@@ -140,5 +140,10 @@ int kitty_verify_sibling(const char *path)
          kitty_file_version(path, &bm, &bl) &&
          am == bm && al == bl;
     sfree(self);
-    return ok;
+    return ok ? KITTY_SIBLING_OK : KITTY_SIBLING_VERSION;
+}
+
+int kitty_verify_sibling(const char *path)
+{
+    return kitty_verify_sibling_why(path) == KITTY_SIBLING_OK;
 }

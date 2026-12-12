@@ -43,6 +43,16 @@ int kitty_file_version(const char *path, unsigned long *ms, unsigned long *ls);
  * signed sibling. The exact-version match always applies. 1 = allow. */
 int kitty_verify_sibling(const char *path);
 
+/* The same check with its reason: KITTY_SIBLING_OK, KITTY_SIBLING_SIGNATURE
+ * (this binary is signed and the sibling is not ours, or this binary's own
+ * path is unreadable) or KITTY_SIBLING_VERSION (signature leg passed or
+ * skipped, the file versions differ or one is unreadable). kageant refuses
+ * a launch for SIGNATURE and warns for VERSION. */
+#define KITTY_SIBLING_OK        0
+#define KITTY_SIBLING_SIGNATURE 1
+#define KITTY_SIBLING_VERSION   2
+int kitty_verify_sibling_why(const char *path);
+
 /* KiTTY: client-side "which agent answers us" check. agent-client.c calls
  * this hook (when installed) with the serving agent's process id, once per
  * process; kitty.exe installs an implementation that verifies the server

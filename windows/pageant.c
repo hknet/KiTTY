@@ -313,13 +313,21 @@ static char *putty_path;          /* KiTTY: kitty.exe beside kageant */
 static bool restrict_putty_acl = false;
 
 /* KiTTY: gate every tray session launch through the same Authenticode/
- * version check as kittygen - but HARD: a terminal gets the agent's keys,
- * so an unverifiable kitty.exe is refused outright, no start-anyway. */
+ * version check as kittygen (kitty_verify_sibling_why), with the same rule:
+ * a kitty.exe not signed by our publisher (signed kageant) is refused
+ * outright - a terminal gets the agent's keys. Only the version differs
+ * (an update of one of the two, a portable copy beside an installed one):
+ * a warning, default No. */
 static bool kageant_kitty_launch_allowed(HWND owner)
 {
-    extern int kitty_verify_sibling(const char *path);
-    if (putty_path && kitty_verify_sibling(putty_path))
+    int why = putty_path ? kitty_verify_sibling_why(putty_path)
+                         : KITTY_SIBLING_SIGNATURE;
+    if (why == KITTY_SIBLING_OK)
         return true;
+    if (why == KITTY_SIBLING_VERSION)
+        return MessageBox(owner, KT_KA_LAUNCH_VERSION_Q,
+                          KT_CAP_KA_LAUNCH_VERSION,
+                          MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
     MessageBox(owner,
                KT_KA_LAUNCH_BLOCKED,
                KT_CAP_KA_LAUNCH_BLOCKED,MB_ICONERROR | MB_OK);
@@ -9032,13 +9040,19 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                         KT_KA_KITTYGEN_MISSING, APPNAME,
                        MB_ICONINFORMATION | MB_OK);
                 } else {
-                    /* Verify, but let the user override a failure: they can
-                     * run the generator by hand anyway, so a hard refusal
-                     * buys little - a warning that they can act on is more
-                     * use. Default No, so a careless Enter does not launch an
-                     * unverified binary. */
+                    /* The rule of the tray session launch: a kittygen not
+                     * signed by our publisher (signed kageant) is refused -
+                     * a new private key and its passphrase pass through it.
+                     * Only the version differs: a warning, default No, so a
+                     * careless Enter does not start it. */
                     int go = 1;
-                    if (!kitty_verify_sibling(g)) {
+                    int why = kitty_verify_sibling_why(g);
+                    if (why == KITTY_SIBLING_SIGNATURE) {
+                        MessageBox(hwnd, KT_KA_KITTYGEN_BLOCKED,
+                                   KT_CAP_KA_KEYGEN_BLOCKED,
+                                   MB_ICONERROR | MB_OK);
+                        go = 0;
+                    } else if (why == KITTY_SIBLING_VERSION) {
                         int r = MessageBox(hwnd,
                             KT_KA_KITTYGEN_UNVERIFIED_Q,
                             KT_CAP_KA_KEYGEN_UNVERIFIED,

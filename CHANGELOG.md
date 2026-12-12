@@ -156,6 +156,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **kageant: one rule for kitty.exe and kittygen.exe next to it** (tray
+  session launch, Key List "New key"). Not signed by the publisher of a
+  signed kageant: refused, message box without "start anyway". Was:
+  kittygen.exe a warning with "start anyway". Another version only (an
+  update of one of the two, a portable copy mixed with an installed one):
+  a warning, default No. Was: a tray session launch refused. Test builds
+  are unsigned: the version check only.
+
 - **`weakcrypto=refuse`: entries below the "warn below here" entry not
   offered** (Application > Security > Algorithms, Group Policy): kex, host key,
   cipher and MAC entries below the line are left out of the offer. The server

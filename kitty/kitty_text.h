@@ -3150,7 +3150,9 @@
 #define KT_CAP_KA_KEY_PROTECTED                      "kageant - key protected"
 #define KT_CAP_KA_FORGET_PATH                        "kageant - forget a path"
 #define KT_CAP_KA_NOT_REPOINTED                      "kageant - not re-pointed"
-#define KT_CAP_KA_KEYGEN_UNVERIFIED                  "kageant - key generator not verified"
+#define KT_CAP_KA_KEYGEN_UNVERIFIED                  "kageant - key generator of another version"
+#define KT_CAP_KA_KEYGEN_BLOCKED                     "kageant - key generator blocked"
+#define KT_CAP_KA_LAUNCH_VERSION                     "kageant - kitty.exe of another version"
 #define KT_CAP_KA_AUTOSTART_CONFLICT                 "kageant - autostart conflict"
 #define KT_CAP_KA_ADD_KEY_TO_STARTUP                 "kageant - add key to startup"
 #define KT_CAP_KA_CONFIRM_KEY_USAGE                  "Confirm SSH key usage"
@@ -3473,12 +3475,20 @@
 
 /* kageant: message boxes and notices (windows/pageant.c) */
 #define KT_KA_RANDOM_FAILED                          "The system random number generator failed"
-#define KT_KA_LAUNCH_BLOCKED                         "The kitty.exe next to kageant could not be verified as a " \
-        "genuine, matching KiTTY++ build - its signature or version " \
-        "did not check out.\n\n" \
-        "It may have been replaced with something else. Because a " \
-        "terminal started from here would get access to the agent's " \
-        "keys, kageant will not start it."
+#define KT_KA_LAUNCH_BLOCKED                         "Session not started: the kitty.exe next to kageant " \
+        "is not signed by the publisher of kageant.\n\n" \
+        "A terminal started here gets access to the agent's keys."
+/* the same kitty.exe, signature in order (or a test build), another
+ * version: a warning, default No */
+#define KT_KA_LAUNCH_VERSION_Q                       "The kitty.exe next to kageant has another version " \
+        "than kageant. Cause: an update of one of the two, or a portable " \
+        "copy mixed with an installed one.\n\n" \
+        "A terminal started here gets access to the agent's keys.\n\n" \
+        "Start the session?"
+/* kittygen.exe next to kageant not signed by the publisher: refused */
+#define KT_KA_KITTYGEN_BLOCKED                       "Key generator not started: the kittygen.exe next to " \
+        "kageant is not signed by the publisher of kageant.\n\n" \
+        "A new private key and its passphrase pass through the key generator."
 #define KT_KA_HELLO_ENROL_OFFER_FMT                  "The recovery passphrase opened this Windows Hello protected key:\n\n" \
         "    %s\n\n" \
         "Add Windows Hello on this computer and account as a way to open " \
@@ -3539,12 +3549,10 @@
         "Cancel = do not add it at all"
 #define KT_KA_KITTYGEN_MISSING                       "The KiTTY++ key generator (kittygen) was not found " \
         "next to kageant."
-#define KT_KA_KITTYGEN_UNVERIFIED_Q                  "The key generator next to kageant could not be " \
-        "verified as a genuine, matching KiTTY++ build - its " \
-        "signature or version did not check out.\n\n" \
-        "It may simply be a different version, or it may " \
-        "have been replaced with something else.\n\n" \
-        "Start it anyway?"
+#define KT_KA_KITTYGEN_UNVERIFIED_Q                  "The kittygen.exe next to kageant has another version " \
+        "than kageant. Cause: an update of one of the two, or a portable " \
+        "copy mixed with an installed one.\n\n" \
+        "Start it?"
 /* kageant: a newer KiTTY++ release. kageant queries no network - it reads what
  * kitty.exe or the launcher stored - and "install" starts kitty.exe -update. */
 #define KT_KA_MENU_UPDATE_FMT                        "&Update available: KiTTY++ %s%s - install..."
