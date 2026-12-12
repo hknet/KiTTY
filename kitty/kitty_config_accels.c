@@ -30,6 +30,7 @@
 #include "dialog.h"
 #include "kitty_config.h"
 #include "kitty_buildlabel.h"
+#include "kitty_proxy.h"       /* proxies[]: the dump with and without definitions */
 
 struct kitty_accel {
     const char *path, *box, *label;
@@ -359,6 +360,8 @@ static const char *const kitty_accel_typename[] = {
     "font", "tabdelay"
 };
 
+extern void (*kitty_cfg_box_closing_hook)(void);   /* windows/dialog.c */
+
 /* One box variant: every keyed control with its letters before and after
  * the pass. */
 static void kitty_accel_dump_box(FILE *fp, const char *variant,
@@ -426,6 +429,13 @@ static void kitty_accel_dump_box(FILE *fp, const char *variant,
     }
     sfree(src);
     sfree(idx);
+    /* The panels' closing hooks first, as for a box on screen (pds_free in
+     * windows/dialog.c). Without them the Host Keys panel's state pointer
+     * stayed on the freed box: a second main box released data through it
+     * and crashed two runs in three. */
+    if (kitty_cfg_box_closing_hook)
+        kitty_cfg_box_closing_hook();
+    kitty_cfg_box_closing_hook = NULL;
     ctrl_free_box(b);
 }
 
@@ -437,12 +447,25 @@ bool kitty_config_accels_dump(void)
     if (!path || !*path || !(fp = fopen(path, "w")))
         return false;
     fprintf(fp, "#table\t%d\n", KITTY_NACCELS);
-    kitty_accel_dump_box(fp, "main", false, 0);
-    kitty_accel_dump_box(fp, "mid-ssh", true, PROT_SSH);
-    kitty_accel_dump_box(fp, "mid-telnet", true, PROT_TELNET);
-    kitty_accel_dump_box(fp, "mid-rlogin", true, PROT_RLOGIN);
-    kitty_accel_dump_box(fp, "mid-raw", true, PROT_RAW);
-    kitty_accel_dump_box(fp, "mid-serial", true, PROT_SERIAL);
+    {
+        /* Each box twice: without and with named proxy definitions, the
+         * store of this machine aside. Some controls exist only with
+         * definitions (Connection/Proxy's loader, the Session panel's
+         * proxy override). The check sees both sets on every machine. */
+        char *kept = proxies[2].name;
+        static char fake[] = "accel-dump";
+        int pass;
+        for (pass = 0; pass < 2; pass++) {
+            proxies[2].name = pass ? (kept ? kept : fake) : NULL;
+            kitty_accel_dump_box(fp, pass ? "main+px" : "main", false, 0);
+            kitty_accel_dump_box(fp, pass ? "mid-ssh+px" : "mid-ssh", true, PROT_SSH);
+            kitty_accel_dump_box(fp, pass ? "mid-telnet+px" : "mid-telnet", true, PROT_TELNET);
+            kitty_accel_dump_box(fp, pass ? "mid-rlogin+px" : "mid-rlogin", true, PROT_RLOGIN);
+            kitty_accel_dump_box(fp, pass ? "mid-raw+px" : "mid-raw", true, PROT_RAW);
+            kitty_accel_dump_box(fp, pass ? "mid-serial+px" : "mid-serial", true, PROT_SERIAL);
+        }
+        proxies[2].name = kept;
+    }
     fclose(fp);
     return true;
 }
