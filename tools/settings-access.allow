@@ -84,6 +84,7 @@ FLAG | kitty/kitty_sessorg.c | so_tag_menu | the session store and its files: it
 FLAG | kitty/kitty_sessorg.c | so_tree_menu | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_sessorg.c | so_untag | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_sessorg.c | so_untag_answer | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
+FLAG | kitty/kitty_startup.c | ConsolidateKittyIni | the program start: kitty.exe's own readings handed to the module, a start step skipped under readonly=yes
 FLAG | kitty/kitty_startup.c | InitNameConfigFile | the program start: kitty.exe's own readings handed to the module, a start step skipped under readonly=yes
 FLAG | kitty/kitty_startup.c | InitWinMain | the program start: kitty.exe's own readings handed to the module, a start step skipped under readonly=yes
 FLAG | kitty/kitty_storage.c | kitty_dword_store | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)

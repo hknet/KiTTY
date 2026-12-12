@@ -304,6 +304,22 @@ static void ConsolidateKittyIni( const char *path ) {
 	HANDLE mx ;
 	DWORD w ;
 	if( !path || !path[0] ) return ;
+	/* readonly=yes as the readers see it: a policy, the file's first
+	 * readonly line (quotes dropped), a recommended value. The raw check in
+	 * ConsolidateKittyIniLocked takes the last line only. The hive's own
+	 * readonly is read later at start: both hives are checked here (the
+	 * KiClassName choice is not known yet). */
+	if( GetReadOnlyFlag() ) return ;
+	{
+		static const char *const hives[] = { PUTTY_REG_POS, "Software\\SimonTatham\\PuTTY" } ;
+		size_t i ;
+		for( i = 0 ; i < lenof( hives ) ; i++ ) {
+			char *ro = kitty_settings_reg_str_dup_at( hives[i], KI_READONLY ) ;
+			int on = ro != NULL && !stricmp( ro, "yes" ) ;
+			free( ro ) ;
+			if( on ) return ;
+		}
+	}
 	/* the full path whole: one too long for the old buffer left it
 	 * unfilled, and the lock was not the one other starts take */
 	if( ( full = kitty_full_path_dup( path ) ) == NULL ) full = dupstr( path ) ;

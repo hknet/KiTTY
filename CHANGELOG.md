@@ -385,6 +385,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kitty.ini clean-up at start: read-only files untouched** (`[KiTTY]
+  readonly`): no merge of duplicate sections or keys when read-only is on by
+  Group Policy, by the registry or by the first `readonly` line (quotes
+  dropped). Was: only the last `readonly` line counted. `readonly=yes`
+  followed by `readonly=no` was rewritten to `readonly=no`.
 - **Registry backup cleanup: KiTTY++ backups only** (`[KiTTY] sav`,
   `savbackupcount`): deleted only `<name>-YYYYMMDD-HHMMSS<extension>` files
   with a key of the hive in use. Was: every `<name>-*<extension>` beside
