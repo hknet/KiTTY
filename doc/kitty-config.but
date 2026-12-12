@@ -4329,9 +4329,25 @@ the session (\c{ReconnectLogin}).
 
 \S{kitty-cfg-dynports} \q{Print dynamic ports in window title}
 
-Shows the local ports of dynamic (SOCKS) forwardings in the window
-title. A session set up as a tunnel shows its listening port without a
-look into the Terminal Window's Event Log.
+Shows the local ports of the dynamic (SOCKS) forwardings in the window
+title, for example \c{(SOCKS: 1080, 1081)}. A port shows once it
+listens. A port that could not be opened does not show. A forwarding
+removed in Change Settings leaves the title at once. Shown also with
+\c{[KiTTY] wintitle=no}. Stored with the session
+(\c{SSHTunnelInTitle}). Default: off.
+
+\S{kitty-cfg-portfwd-notice} \q{Notice for a forwarding not opened}
+
+A port forwarding of the session not opened: a local or dynamic port
+in use or not allowed, a remote forwarding the server refused, a remote
+forwarding listed twice. Each one is a notable line in the Terminal
+Window's Event Log. With this setting on, the terminal window also shows
+one notice for all failures of a connection start or of a Change
+Settings: \q{Port forwarding failed: 2 of 5} with the first Event Log
+line. The session goes on. A click on the notice opens Change Settings
+on this panel. Forwardings added, changed or removed there apply to the
+running connection. Stored with the session
+(\c{PortForwardFailNotice}). Default: on.
 
 \H{kitty-cfg-more-terminal} Further terminal and window settings
 

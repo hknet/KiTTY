@@ -1243,6 +1243,14 @@ static void multiline_editbox(struct ctlpos *cp, const char *stext,
     doctl(cp, r, "EDIT", style, WS_EX_CLIENTEDGE, "", eid);
 }
 
+/* KiTTY: a list that fills its panel (kitty_config.c's panel table) is
+ * not rounded to whole rows (LBS_NOINTEGRALHEIGHT): it ends at the controls
+ * below it, the last row can show in part. Set by the configuration box
+ * (windows/dialog.c). NULL in the programs without it (kittygen). */
+bool (*kitty_listbox_fills_panel)(dlgcontrol *ctrl) = NULL;
+/* set around a listbox() / prefslist() call for such a list */
+static bool listbox_anyheight = false;
+
 /*
  * A list box with a static labelling it.
  */
@@ -1274,6 +1282,7 @@ void listbox(struct ctlpos *cp, const char *stext,
            * Shift and Ctrl extend as everywhere in Windows. */
           (multi == 2 ? LBS_EXTENDEDSEL : multi > 0 ? LBS_MULTIPLESEL : 0) |
           (multi < 0 ? LBS_NOSEL : 0) |   /* KiTTY: a view-only list */
+          (listbox_anyheight ? LBS_NOINTEGRALHEIGHT : 0) |   /* KiTTY */
           (ownerdraw ? LBS_OWNERDRAWFIXED : 0),
           WS_EX_CLIENTEDGE, "", lid);
     if (ownerdraw) {
@@ -2240,7 +2249,8 @@ void prefslist(struct prefslist *hdl, struct ctlpos *cp, int lines,
             r.top = cp->ypos; r.bottom = listheight;
             HWND ctl = doctl(cp, r, "LISTBOX",
                              WS_CHILD | WS_VISIBLE | WS_TABSTOP |
-                             WS_VSCROLL | LBS_HASSTRINGS | LBS_USETABSTOPS,
+                             WS_VSCROLL | LBS_HASSTRINGS | LBS_USETABSTOPS |
+                             (listbox_anyheight ? LBS_NOINTEGRALHEIGHT : 0),   /* KiTTY */
                              WS_EX_CLIENTEDGE,
                              "", listid);
             p_MakeDragList(ctl);
@@ -3050,8 +3060,11 @@ void winctrl_layout(struct dlgparam *dp, struct winctrls *wc,
                 data = snew(struct prefslist);
                 num_ids = 4;
                 prefslist_noaccel = kitty_prefslist_accels;
+                listbox_anyheight = kitty_listbox_fills_panel &&
+                                    kitty_listbox_fills_panel(ctrl);
                 prefslist(data, &pos, ctrl->listbox.height, escaped,
                           base_id, base_id+1, base_id+2, base_id+3);
+                listbox_anyheight = false;
                 prefslist_noaccel = false;
                 if (!kitty_prefslist_accels) {
                     shortcuts[nshortcuts++] = 'u';   /* Up */
@@ -3070,11 +3083,14 @@ void winctrl_layout(struct dlgparam *dp, struct winctrls *wc,
             } else {
                 /* Ordinary list. */
                 /* KiTTY: owner-drawn for a header row, and for a per-row ink */
+                listbox_anyheight = kitty_listbox_fills_panel &&
+                                    kitty_listbox_fills_panel(ctrl);
                 listbox(&pos, escaped, base_id, base_id+1,
                         ctrl->listbox.height,
                         ctrl->listbox.viewonly ? -1 : ctrl->listbox.multisel,
                         ctrl->listbox.headerrow || ctrl->listbox.rowink ||
                         ctrl->listbox.rowicon);
+                listbox_anyheight = false;
                 kt_hl_attach(GetDlgItem(cp->hwnd, base_id+1), ctrl);
                 if (ctrl->listbox.rowicon) {
                     /* KiTTY: rows at least as high as a small icon */

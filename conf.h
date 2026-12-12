@@ -1855,6 +1855,10 @@ CONF_OPTION(window_maximizable, VALUE_TYPE(BOOL), DEFAULT_BOOL(true), SAVE_KEYWO
 CONF_OPTION(no_focus_rep, VALUE_TYPE(BOOL), DEFAULT_BOOL(false), SAVE_KEYWORD("NoFocusReporting"),)
 CONF_OPTION(scrolllines, VALUE_TYPE(INT), DEFAULT_INT(-1), SAVE_KEYWORD("LinesAtAScroll"),)
 CONF_OPTION(ssh_tunnel_print_in_title, VALUE_TYPE(BOOL), DEFAULT_BOOL(false), SAVE_KEYWORD("SSHTunnelInTitle"),)
+/* KiTTY: a port forwarding not opened (local or dynamic port, or the
+ * server refused a remote one): a notice in the terminal window besides
+ * the notable Event Log line. Connection > SSH > Tunnels. */
+CONF_OPTION(portfwd_fail_notice, VALUE_TYPE(BOOL), DEFAULT_BOOL(true), SAVE_KEYWORD("PortForwardFailNotice"),)
 CONF_OPTION(disablealtgr, VALUE_TYPE(INT), DEFAULT_INT(0), SAVE_KEYWORD("DisableAltGr"),)
 CONF_OPTION(printclip, VALUE_TYPE(INT), DEFAULT_INT(0), SAVE_KEYWORD("PrintToClipboard"),)
 /* KiTTY: may a remote host put text on the local clipboard with OSC 52?

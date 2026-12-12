@@ -22,6 +22,7 @@ extern HWND kitty_cfg_panel_host;
 
 /* ---- exported from windows/dialog.c ---- */
 HWND kitty_cfg_ctrl_hwnd(struct dlgcontrol *ctrl);
+HWND kitty_cfg_ctrl_list_hwnd(struct dlgcontrol *ctrl);   /* the list box window of a list control */
 void kitty_cfg_goto_panel(const char *path);
 void kitty_cfg_set_leave_guard(bool (*fn)(void));
 void kitty_cfg_show_aux_box(void (*setup)(struct controlbox *, void *), void *ctx, const char *caption, HWND owner, void (*closing)(void));

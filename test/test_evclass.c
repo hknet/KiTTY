@@ -25,6 +25,11 @@ int main(void)
 {
     static const char *const notable[] = {
         "SSH agent pipe busy: no answer within 5 s",
+        "Local port 8080 forwarding to web01:80 failed: Network error: Permission denied",
+        "Local IPv4 port 127.0.0.1:8080 forwarding to web01:80 failed: Network error: Address already in use",
+        "Local port 1080 SOCKS dynamic forwarding failed: Network error: Address already in use",
+        "Remote port forwarding from 9000 refused",
+        "Duplicate remote port forwarding to web01:80",
         "SSH connection is vulnerable to 'Terrapin' attack (CVE-2023-48795)",
         "WARNING: rekeyed connection is not using a post-quantum key exchange algorithm: \"curve25519-sha256\"",
         "'ssh-rsa' is below the \"warn below here\" entry since KiTTY++ 0.85.1.24: entry \"RSA (SHA-1, ssh-rsa)\" on the Host keys panel",
@@ -52,6 +57,10 @@ int main(void)
         /* upstream PuTTY */
         "Looking up host \"web01\" for SSH connection",
         "Connecting to 192.0.2.1 port 22",
+        "Local port 8080 forwarding to web01:80",
+        "Local port 1080 SOCKS dynamic forwarding",
+        "Remote port forwarding from 9000 enabled",
+        "Remote port forwarding from 9000 refused (but we already cancelled it)",
         "Initialised AES-256 SDCTR (AES-NI accelerated) outbound encryption",
         "Host key fingerprint is:",
         "ssh-ed25519 255 SHA256:abcdef",

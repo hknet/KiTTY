@@ -139,6 +139,9 @@ void maclist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   
  * the four lists (Cipher, MAC, Key exchange, Host key) and the Reset
  * button, whose context is this */
 struct kitty_algbaseline_panel { dlgcontrol *list[4]; };
+dlgcontrol *kitty_algbaseline_fill_ctrl(void);   /* kitty_config_app.c: the Algorithms panel's fill control */
+bool kitty_algbaseline_grows(dlgcontrol *ctrl);  /* kitty_config_app.c: Cipher, Kex or Host key list */
+void kitty_algbaseline_distribute(void);         /* kitty_config_app.c: their share of the height */
 void kitty_algbaseline_list_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);
 void kitty_algbaseline_reset_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);
 void gsslist_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event);   /* kitty_config_upstream.c */
@@ -181,6 +184,7 @@ void kitty_manual_hk_fill(dlgcontrol *ctrl, dlgparam *dlg, Conf *conf);   /* kit
 void kitty_hkscan_refresh(dlgparam *dlg);   /* kitty_config_session.c: "This host's keys" again */
 dlgcontrol *kitty_kex_fill_ctrl(void);         /* kitty_config_session.c: the Kex panel's fill control */
 dlgcontrol *kitty_tty_fill_ctrl(void);         /* kitty_config_session.c: the TTY panel's fill control */
+dlgcontrol *kitty_tunnels_fill_ctrl(void);     /* kitty_config_session.c: the Tunnels panel's fill control */
 dlgcontrol *kitty_manual_hk_fill_ctrl(void);   /* kitty_config_session.c: the Host keys panel's fill control */
 void kitty_hk_lists_distribute(void);   /* kitty_config_session.c: the Host keys panel's two lists share the height */
 void clipboard_control(struct controlset *s, const char *label, char shortcut, int percentage, HelpCtx helpctx, int setting, int strsetting);   /* kitty_config_upstream.c */

@@ -11,6 +11,11 @@
 #include "kitty/kitty_winevent.h"   /* KiTTY: kitty_wev_next_conn_for */
 #include "kitty/kitty_agentbind.h"  /* KiTTY: session-bind answer skipped */
 #include "kitty/kitty_text.h"
+
+/* KiTTY: told when a dynamic (SOCKS) forwarding starts or stops listening
+ * on its local port, for "Print dynamic ports in window title"
+ * (windows/window.c). NULL in the programs without a window. */
+void (*kitty_portfwd_dynamic_hook)(unsigned port, bool listening) = NULL;
 #include "channel.h"
 #include "proxy/socks.h"
 
@@ -775,8 +780,11 @@ static int pfr_cmp(void *av, void *bv)
 static void pfr_free(PortFwdRecord *pfr)
 {
     /* Dispose of any listening socket. */
-    if (pfr->local)
+    if (pfr->local) {
+        if (pfr->type == 'D' && kitty_portfwd_dynamic_hook)   /* KiTTY */
+            kitty_portfwd_dynamic_hook(pfr->sport, false);
         pfl_terminate(pfr->local);
+    }
 
     sfree(pfr->saddr);
     sfree(pfr->daddr);
@@ -1002,6 +1010,8 @@ void portfwdmgr_config(PortFwdManager *mgr, Conf *conf)
                 ssh_rportfwd_remove(mgr->cl, pfr->remote);
                 pfr->remote = NULL;
             } else if (pfr->local) {
+                if (pfr->type == 'D' && kitty_portfwd_dynamic_hook)   /* KiTTY */
+                    kitty_portfwd_dynamic_hook(pfr->sport, false);
                 pfl_terminate(pfr->local);
                 pfr->local = NULL;
             }
@@ -1064,6 +1074,8 @@ void portfwdmgr_config(PortFwdManager *mgr, Conf *conf)
 
                 if (err)
                     sfree(err);
+                else if (pfr->local && kitty_portfwd_dynamic_hook)   /* KiTTY */
+                    kitty_portfwd_dynamic_hook(pfr->sport, true);
             } else {
                 const char *shost;
 

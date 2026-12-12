@@ -915,6 +915,12 @@
 #define KT_TUNNELS_LOCAL_PORTS_ACCEPT_CONNECTIONS    "Local ports accept connections from other hosts"
 #define KT_TUNNELS_REMOTE_PORTS_DO_THE_SAME          "Remote ports do the same (SSH-2 only)"
 #define KT_TUNNELS_PRINT_DYNAMIC_PORTS_IN_WINDOW     "Print dynamic ports in window title"
+#define KT_TUNNELS_FAIL_NOTICE                       "Notice for a forwarding not opened"
+/* the notice of a port forwarding not opened (window.c): title with the
+ * failed and the configured count, the first Event Log line as text */
+#define KT_CAP_PORTFWD_FAILED_FMT                    "Port forwarding failed: %d of %d"
+#define KT_PORTFWD_FAILED_MORE_FMT                   "%s\nMore: %d line(s) in the Event Log."
+#define KT_PORTFWD_FAILED_ACTION                     "Change Settings: Tunnels"
 #define KT_TUNNELS_FORWARDED_PORTS                   "Forwarded ports:"
 #define KT_TUNNELS_ADD_NEW_FORWARDED_PORT            "Add new forwarded port:"
 #define KT_TUNNELS_SOURCE_PORT                       "Source port"
@@ -4467,6 +4473,11 @@
 /* The window actually receives broadcasts: the session accepts them AND the
  * installation's master switch is on. Ticked but globally off shows nothing. */
 #define KT_TITLE_BROADCAST                           " (BROADCAST)"
+/* "Print dynamic ports in window title": the listening ports of the
+ * dynamic (SOCKS) forwardings, " (SOCKS: 1080, 1081)" */
+#define KT_TITLE_SOCKS_OPEN                          " (SOCKS: "
+#define KT_TITLE_SOCKS_SEP                           ", "
+#define KT_TITLE_SOCKS_CLOSE                         ")"
 /* What a program on the host reports (OSC 7501, kitty_progstatus.c): the
  * window's most urgent state; working with a percentage shows the number. */
 #define KT_TITLE_PS_PERCENT                          " (%d%%)"

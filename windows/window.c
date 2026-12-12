@@ -996,6 +996,10 @@ extern bool (*kitty_eventlog_line_hook)(const char *line, bool logbox_open); /* 
 struct WinGuiSeat;
 static void kitty_evlog_show(struct WinGuiSeat *wgs, const char *line);
 static void kitty_evlog_click(int slot);
+/* "Print dynamic ports in window title": ssh/portfwd.c's hook */
+static void kitty_pf_dynamic(unsigned port, bool listening);
+/* the notice of a port forwarding not opened: one failure counted */
+static void kitty_pf_fail_note(struct WinGuiSeat *wgs, char *line);
 extern void kitty_seat_questions_drop(Seat *seat);      /* dialog.c */
 extern void kitty_mpw_session_ended(void);              /* kitty_mpw_gui.c */
 #include "../kitty/kitty_urlsession.h"   /* GetOfferSessionFlag */
@@ -1025,6 +1029,12 @@ extern void kitty_mpw_session_ended(void);              /* kitty_mpw_gui.c */
  * d2ddisplayrepair picks runs once Windows has handled the change
  * (kitty_d2d_display_repair, hknet/KiTTY#88). */
 #define WM_KITTY_D2D_DISPLAY_REPAIR (WM_APP + 79)
+/* A port forwarding not opened (lParam: its Event Log line, a dupstr the
+ * receiver frees): counted for the notice (kitty_pf_fail_note). Posted for
+ * the same reason as WM_KITTY_EVLOG_NOTE. */
+#define WM_KITTY_PORTFWD_FAIL (WM_APP + 80)
+/* Posted by a click on that notice: Change Settings on the Tunnels panel. */
+#define WM_KITTY_PORTFWD_SETTINGS (WM_APP + 81)
 #define TIMER_AUTOCOMMAND 8702
 /* Anti-idle: periodically send a keepalive string (CONF_antiidle). */
 #define TIMER_ANTIIDLE 8703
@@ -3730,6 +3740,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             kitty_logging_error_hook = kitty_logging_error;
             kitty_eventlog_line_hook = kitty_evlog_line;
             kitty_switchnotice_click = kitty_evlog_click;
+            {
+                extern void (*kitty_portfwd_dynamic_hook)(unsigned, bool);
+                kitty_portfwd_dynamic_hook = kitty_pf_dynamic;
+            }
         }
 #endif
 #ifdef MOD_PERSO
@@ -10259,6 +10273,19 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         kitty_evlog_show(wgs, (char *)lParam);
         sfree((char *)lParam);
         return 0;
+      case WM_KITTY_PORTFWD_FAIL:
+        kitty_pf_fail_note(wgs, (char *)lParam);   /* takes the line */
+        return 0;
+      case WM_KITTY_PORTFWD_SETTINGS:
+        /* the notice of a port forwarding not opened was clicked: Change
+         * Settings of this session, on the Tunnels panel - forwardings
+         * added, changed or removed there apply to the running connection */
+        if (!wgs->reconfiguring) {
+            kitty_cfgbox_open_on_panel("Connection/SSH/Tunnels");
+            SendMessage(hwnd, WM_SYSCOMMAND, IDM_RECONF, 0);
+            kitty_cfgbox_open_on_panel("");
+        }
+        return 0;
       case WM_KITTY_WORKPLACE_DISARM:
         /*
          * The "your workplace proxy did not answer" notice was clicked.
@@ -12727,13 +12754,58 @@ static int TranslateKey(WinGuiSeat *wgs, UINT message, WPARAM wParam,
 static char *kitty_raw_title = NULL;
 static int kitty_raw_title_cp = DEFAULT_CODEPAGE;
 
+/* "Print dynamic ports in window title" (Connection > SSH > Tunnels): the
+ * local ports the dynamic (SOCKS) forwardings listen on, in the order they
+ * opened. Kept by kitty_pf_dynamic (ssh/portfwd.c's hook). Empty again
+ * when the connection ends. */
+static unsigned *kitty_socks_ports = NULL;
+static size_t kitty_socks_n = 0, kitty_socks_size = 0;
+
+static void kitty_pf_dynamic(unsigned port, bool listening)
+{
+    size_t i;
+    for (i = 0; i < kitty_socks_n; i++)
+        if (kitty_socks_ports[i] == port)
+            break;
+    if (listening && i == kitty_socks_n) {
+        sgrowarray(kitty_socks_ports, kitty_socks_size, kitty_socks_n);
+        kitty_socks_ports[kitty_socks_n++] = port;
+    } else if (!listening && i < kitty_socks_n) {
+        memmove(kitty_socks_ports + i, kitty_socks_ports + i + 1,
+                (kitty_socks_n - i - 1) * sizeof(*kitty_socks_ports));
+        kitty_socks_n--;
+    } else {
+        return;
+    }
+    kitty_refresh_title();
+}
+
+static void kitty_put_socks_ports(WinGuiSeat *wgs, strbuf *sb)
+{
+    size_t i;
+    if (!kitty_socks_n || !wgs->conf ||
+        !conf_get_bool(wgs->conf, CONF_ssh_tunnel_print_in_title))
+        return;
+    put_dataz(sb, KT_TITLE_SOCKS_OPEN);
+    for (i = 0; i < kitty_socks_n; i++)
+        put_fmt(sb, "%s%u", i ? KT_TITLE_SOCKS_SEP : "", kitty_socks_ports[i]);
+    put_dataz(sb, KT_TITLE_SOCKS_CLOSE);
+}
+
 static char *kitty_decorate_title(WinGuiSeat *wgs, const char *title)
 {
     strbuf *sb;
-    if (!GetTitleBarFlag())
-        return dupstr(title);
+    if (!GetTitleBarFlag()) {
+        /* the SOCKS ports are a session setting of their own: shown also
+         * without the other markers */
+        sb = strbuf_new();
+        put_dataz(sb, title);
+        kitty_put_socks_ports(wgs, sb);
+        return strbuf_to_str(sb);
+    }
     sb = strbuf_new();
     put_dataz(sb, title);
+    kitty_put_socks_ports(wgs, sb);
     /* Maximised too: classic KiTTY skipped the suffix while zoomed, and the
      * revived feature kept that habit (79ef06be1) - but a maximised terminal
      * has a real size, and it is the one users most want to read off.
@@ -15216,12 +15288,79 @@ static bool kitty_evlog_line(const char *line, bool logbox_open)
     char *dup;
     if (!kitty_evclass_is_notable(line))
         return false;
+    if (kitty_evclass_is_portfwd_failure(line) && MainHwnd) {
+        dup = dupstr(line);
+        if (!PostMessage(MainHwnd, WM_KITTY_PORTFWD_FAIL, 0, (LPARAM)dup))
+            sfree(dup);
+    }
     if (!logbox_open && MainHwnd) {
         dup = dupstr(line);
         if (!PostMessage(MainHwnd, WM_KITTY_EVLOG_NOTE, 0, (LPARAM)dup))
             sfree(dup);
     }
     return true;
+}
+
+/*
+ * The notice of a port forwarding not opened. The failures of one
+ * connection start (or of one Change Settings) come within moments of each
+ * other - local ports at once, a remote refusal after the server answers -
+ * so they are collected until none came for 2 seconds, then shown as one
+ * notice: failed and configured counts, the first line. A click opens
+ * Change Settings on Connection > SSH > Tunnels. Off for the session with
+ * "Notice for a forwarding not opened". The Event Log lines stay.
+ */
+static int kitty_pf_fail_count = 0;
+static char *kitty_pf_fail_first = NULL;
+static unsigned long kitty_pf_fail_when;
+
+static void kitty_pf_notice_closed(void *ctx, int clicked)
+{
+    HWND hwnd = (HWND)ctx;
+    if (clicked == 1 && IsWindow(hwnd))
+        PostMessage(hwnd, WM_KITTY_PORTFWD_SETTINGS, 0, 0);
+}
+
+static void kitty_pf_fail_show(void *ctx, unsigned long now)
+{
+    WinGuiSeat *wgs = (WinGuiSeat *)ctx;
+    if (now != kitty_pf_fail_when || !kitty_pf_fail_count)
+        return;
+    if (wgs->conf && conf_get_bool(wgs->conf, CONF_portfwd_fail_notice)) {
+        int total = 0;
+        char *key, *val, *title, *text;
+        KittyNoticeExtras x;
+        for (val = conf_get_str_strs(wgs->conf, CONF_portfwd, NULL, &key);
+             val; val = conf_get_str_strs(wgs->conf, CONF_portfwd, key, &key))
+            total++;
+        if (total < kitty_pf_fail_count)
+            total = kitty_pf_fail_count;
+        title = dupprintf(KT_CAP_PORTFWD_FAILED_FMT, kitty_pf_fail_count, total);
+        text = kitty_pf_fail_count > 1 ?
+            dupprintf(KT_PORTFWD_FAILED_MORE_FMT, kitty_pf_fail_first,
+                      kitty_pf_fail_count - 1) :
+            dupstr(kitty_pf_fail_first);
+        memset(&x, 0, sizeof(x));
+        x.action = KT_PORTFWD_FAILED_ACTION;
+        kitty_notice_show_x(title, text, RGB(190, 110, 0), GetNoticeSeconds(),
+                            NULL, 0, kitty_pf_notice_closed,
+                            (void *)wgs->term_hwnd, &x);
+        sfree(text);
+        sfree(title);
+    }
+    kitty_pf_fail_count = 0;
+    sfree(kitty_pf_fail_first);
+    kitty_pf_fail_first = NULL;
+}
+
+static void kitty_pf_fail_note(WinGuiSeat *wgs, char *line)
+{
+    if (!kitty_pf_fail_count++) {
+        kitty_pf_fail_first = line;
+    } else {
+        sfree(line);
+    }
+    kitty_pf_fail_when = schedule_timer(2 * TICKSPERSEC, kitty_pf_fail_show, wgs);
 }
 
 /* [KiTTY] eventlognotice: "open" = until the Event Log opens (-1), a

@@ -170,12 +170,37 @@ bool kitty_evclass_match(const char *p, const char *t)
     return *p == '\0';
 }
 
+/* a port forwarding of the session not opened: the local port in use or
+ * not allowed (ssh/portfwd.c), the server refused the remote one
+ * (ssh/connection1-client.c, connection2-client.c), a remote one twice */
+static const char *const kitty_evclass_portfwd[] = {
+    "Local *port * forwarding to * failed: *",
+    "Local *port * SOCKS dynamic forwarding failed: *",
+    "Remote port forwarding from * refused",
+    "Duplicate remote port forwarding to *",
+};
+
+bool kitty_evclass_is_portfwd_failure(const char *line)
+{
+    size_t i;
+
+    if (!line || !*line)
+        return false;
+    for (i = 0; i < sizeof(kitty_evclass_portfwd) /
+                    sizeof(kitty_evclass_portfwd[0]); i++)
+        if (kitty_evclass_match(kitty_evclass_portfwd[i], line))
+            return true;
+    return false;
+}
+
 bool kitty_evclass_is_notable(const char *line)
 {
     size_t i;
 
     if (!line || !*line)
         return false;
+    if (kitty_evclass_is_portfwd_failure(line))
+        return true;
     for (i = 0; i < sizeof(kitty_evclass_notable) /
                     sizeof(kitty_evclass_notable[0]); i++)
         if (kitty_evclass_match(kitty_evclass_notable[i], line))

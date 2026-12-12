@@ -11,6 +11,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### New
 
+- **Port forwarding not opened: notice** (Connection > SSH > Tunnels,
+  "Notice for a forwarding not opened", `PortForwardFailNotice`). Local or
+  dynamic port in use or not allowed, remote forwarding refused by the
+  server: a notable line in the Terminal Window's Event Log. Notice in the
+  terminal window: "Port forwarding failed: 2 of 5" with the first line,
+  one for all failures of a connection start. Click: Change Settings on the
+  Tunnels panel. The session goes on. Default: on. Was: one routine Event
+  Log line per failure.
 - **kageant: leave the Pageant window to another program** (kageant
   Settings > Security, `[Agent] leavepageantwindow`, Group Policy): kageant
   creates no Pageant window. KeePass with KeeAgent serves its keys whether
@@ -377,6 +385,20 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **"Print dynamic ports in window title" without effect** (Connection >
+  SSH > Tunnels, `SSHTunnelInTitle`): the title shows the listening ports
+  of the dynamic (SOCKS) forwardings, `(SOCKS: 1080)`. Was: the setting was
+  stored, nothing read it.
+- **Tunnels panel: forwarded-ports list 3 rows in any window height**: the
+  panel's free height goes into the list, 3 rows at least.
+- **Lists that fill their panel: gap under the list** (11 panels, among
+  them Session, Connection > SSH > Kex, Application > Security > Trusted
+  Agents): the list ends at the controls below it. The last row can show
+  in part. Was: list height rounded down to whole rows, a gap of up to one
+  row (17 px at 100%, 34 px at 200%).
+- **Application > Security > Algorithms: Cipher, Kex and Host key lists 6
+  rows in any window height**: the panel's free height goes into the three
+  lists in equal parts. MAC list: 6 rows.
 - **Enter in the session list ran Start while Open was the default button**
   (hknet/KiTTY#101): Enter in the session list or in the name field above it
   started the session in a new window. The configuration window stayed open.

@@ -12,6 +12,10 @@
 /* line: the text as handed to logevent, without the Event Log's time stamp */
 bool kitty_evclass_is_notable(const char *line);
 
+/* a port forwarding not opened: a local or dynamic port, or a remote one
+ * the server refused. Notable too. The notice of window.c counts these. */
+bool kitty_evclass_is_portfwd_failure(const char *line);
+
 /* the glob the table uses: '*' matches any run of characters (also none),
  * every other character itself. The text must match in full. */
 bool kitty_evclass_match(const char *pattern, const char *text);

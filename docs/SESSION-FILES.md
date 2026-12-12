@@ -14,6 +14,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | Change | Key | Was | Now |
 |---|---|---|---|
 | added | `MAC` | - | list |
+| added | `PortForwardFailNotice` | - | bool |
 | default changed | `Cipher` | - | `aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour` |
 | default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa` |
 
@@ -238,6 +239,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `PasteRTF` | `0` / `1` | `0` | Window/Selection | With "Copy to clipboard in RTF as well as plain text" enabled, KiTTY++ writes formatting information to the clipboard together with the copied text. |
 | `PingInterval` | number, minutes | `0` | Connection | Minutes part of the keepalive interval, added to `PingIntervalSecs`. Both `0` = no keepalives. |
 | `PingIntervalSecs` | number, seconds, added to `PingInterval` | `0` | Connection | Seconds part of the keepalive interval, added to `PingInterval`. |
+| `PortForwardFailNotice` | `0` / `1` | `1` | Connection/SSH/Tunnels | A port forwarding of the session not opened: a local or dynamic port in use or not allowed, a remote forwarding the server refused, a remote forwarding listed twice. |
 | `PortForwardings` | comma-separated `[4\|6]Lport=host:port`, `[4\|6]Rport=host:port` or `[4\|6]Dport=`; `\` escapes `=`, `,` and `\` in a name or value | - | Connection/SSH/Tunnels | SSH port forwardings set up when the session connects: local, remote and dynamic (SOCKS). |
 | `PortKnocking` | text | *(empty)* | Connection | Port knocking is a sequence of connection attempts that a firewall watches for. |
 | `PortNumber` | number | - | Session | TCP port of the server. Missing = the standard port of `Protocol`. |
@@ -329,7 +331,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `SshNoShell` | `0` / `1` | `0` | Connection/SSH | With this box ticked, KiTTY++ does not run a shell or command after it connects to the remote server. |
 | `SshNoTrivialAuth` | `0` / `1` | `0` | Connection/SSH/Auth | With this option, KiTTY++ abandons an SSH session and disconnects from the server if the server accepted authentication without ever requesting a password, signature or token. |
 | `SshProt` | `0` 1 (INSECURE), `3` 2 | `3` | Connection/SSH | This selects SSH protocol version 2 or the older version 1. |
-| `SSHTunnelInTitle` | `0` / `1` | `0` | Connection/SSH/Tunnels | Shows the local ports of dynamic (SOCKS) forwardings in the window title. |
+| `SSHTunnelInTitle` | `0` / `1` | `0` | Connection/SSH/Tunnels | Shows the local ports of the dynamic (SOCKS) forwardings in the window title, for example `(SOCKS: 1080, 1081)`. |
 | `SshWarnPreQuantum` | `0` / `1` | `1` | Connection/SSH/Kex | `1` warns when the negotiated key exchange is not post-quantum secure. |
 | `StampUtmp` | `0` / `1` | `1` | - | Unix pterm only: records the session in utmp. Not used on Windows. |
 | `SunkenEdge` | `0` / `1` | `0` | Window/Appearance | `1` draws a sunken, slightly thicker window border. |

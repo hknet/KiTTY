@@ -4868,6 +4868,7 @@ struct hks_data {
 static struct hks_data *hks_active;     /* the one box at a time */
 static dlgcontrol *kitty_kex_list;   /* Connection > SSH > Kex: the panel's fill control */
 static dlgcontrol *kitty_tty_list;   /* Connection > SSH > TTY: the panel's fill control */
+static dlgcontrol *kitty_tunnels_list;   /* Connection > SSH > Tunnels: the panel's fill control */
 static dlgcontrol *kitty_manual_hk_list;/* the panel's manual-host-key list, refreshed after a Pin */
 
 static void hks_row_set_status(struct hks_row *r, const char *status)
@@ -5648,6 +5649,12 @@ dlgcontrol *kitty_kex_fill_ctrl(void)
 dlgcontrol *kitty_tty_fill_ctrl(void)
 {
     return kitty_tty_list;
+}
+
+/* The Tunnels panel's fill control: the forwarded-ports list */
+dlgcontrol *kitty_tunnels_fill_ctrl(void)
+{
+    return kitty_tunnels_list;
 }
 
 /* The Host keys panel's fill control: the pin list (none mid-session) */
@@ -9290,6 +9297,9 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
         ctrl_checkbox(s, KT_TUNNELS_PRINT_DYNAMIC_PORTS_IN_WINDOW, NO_SHORTCUT,
                       HELPCTX(kitty_dynports), conf_checkbox_handler,
                       I(CONF_ssh_tunnel_print_in_title));
+        ctrl_checkbox(s, KT_TUNNELS_FAIL_NOTICE, NO_SHORTCUT,
+                      HELPCTX(kitty_portfwd_notice), conf_checkbox_handler,
+                      I(CONF_portfwd_fail_notice));
 
         ctrl_columns(s, 3, 55, 20, 25);
         c = ctrl_text(s, KT_TUNNELS_FORWARDED_PORTS, HELPCTX(ssh_tunnels_portfwd));
@@ -9305,7 +9315,10 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
         pfd->listbox = ctrl_listbox(s, NULL, NO_SHORTCUT,
                                     HELPCTX(ssh_tunnels_portfwd),
                                     portfwd_handler, P(pfd));
+        /* 3 rows at least: the panel's spare height goes into the list
+         * (kitty_tunnels_fill_ctrl) */
         pfd->listbox->listbox.height = 3;
+        kitty_tunnels_list = pfd->listbox;
         pfd->listbox->listbox.ncols = 2;
         pfd->listbox->listbox.percentages = snewn(2, int);
         pfd->listbox->listbox.percentages[0] = 20;

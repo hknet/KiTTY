@@ -60,6 +60,83 @@ static void scb_policy_lines(struct controlbox *b);
 #include "kitty_hostkeys.h"
 #include "kitty_hostkey_verify.h"
 #include "kitty_config_int.h"   /* what the kitty_config_*.c files share */
+
+/* Application > Security > Algorithms: the four lists of this box
+ * (NULL before the panel is built). */
+static struct kitty_algbaseline_panel *kitty_algbaseline_active;
+
+/* The panel's fill control: the Host key list, the last one. The panel's
+ * free height lands there first. kitty_algbaseline_distribute shares it. */
+dlgcontrol *kitty_algbaseline_fill_ctrl(void)
+{
+    return kitty_algbaseline_active ? kitty_algbaseline_active->list[3] : NULL;
+}
+
+/* Is `ctrl` one of the lists that grow (Cipher, Kex, Host key)? Such a list
+ * is not rounded to whole rows (windows/controls.c). */
+bool kitty_algbaseline_grows(dlgcontrol *ctrl)
+{
+    struct kitty_algbaseline_panel *kp = kitty_algbaseline_active;
+    return kp && ctrl &&
+        (ctrl == kp->list[0] || ctrl == kp->list[2] || ctrl == kp->list[3]);
+}
+
+/* One list taller or shorter by dh: the list and a frame around it
+ * (the group box) change height. Everything below it moves by dh. */
+static void kitty_algbaseline_resize(HWND parent, HWND list, int dh)
+{
+    RECT lr;
+    HWND item;
+
+    if (!dh || !GetWindowRect(list, &lr))
+        return;
+    MapWindowPoints(NULL, parent, (POINT *)&lr, 2);
+    for (item = GetWindow(parent, GW_CHILD); item;
+         item = GetWindow(item, GW_HWNDNEXT)) {
+        RECT r;
+        if (!GetWindowRect(item, &r))
+            continue;
+        MapWindowPoints(NULL, parent, (POINT *)&r, 2);
+        if (item == list || (r.top < lr.top && r.bottom > lr.bottom))
+            SetWindowPos(item, NULL, 0, 0, r.right - r.left,
+                         r.bottom - r.top + dh,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        else if (r.top >= lr.bottom)
+            SetWindowPos(item, NULL, r.left, r.top + dh, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/* After the panel fill: the height of Cipher, Kex and Host key in total,
+ * shared in 3 equal parts (the rest of the division to Host key). MAC keeps
+ * its 6 rows. The Reset button and the group box end stay where the fill
+ * put them. */
+void kitty_algbaseline_distribute(void)
+{
+    static const int grow[3] = { 0, 2, 3 };
+    struct kitty_algbaseline_panel *kp = kitty_algbaseline_active;
+    HWND h[3], parent;
+    int cur[3], total = 0, share;
+
+    if (!kp)
+        return;
+    for (int i = 0; i < 3; i++) {
+        RECT r;
+        h[i] = kitty_cfg_ctrl_list_hwnd(kp->list[grow[i]]);
+        if (!h[i] || !GetWindowRect(h[i], &r))
+            return;
+        cur[i] = r.bottom - r.top;
+        total += cur[i];
+    }
+    parent = GetParent(h[0]);
+    if (!parent || GetParent(h[1]) != parent || GetParent(h[2]) != parent)
+        return;
+    share = total / 3;
+    /* from the top: each change moves the lists below it */
+    kitty_algbaseline_resize(parent, h[0], share - cur[0]);
+    kitty_algbaseline_resize(parent, h[1], share - cur[1]);
+    kitty_algbaseline_resize(parent, h[2], (total - 2 * share) - cur[2]);
+}
 #include "kitty_sessorg.h"      /* Organize sessions (hknet/KiTTY#55) */
 #include "kitty_eventids.h"     /* the Event Viewer view: sources and log */
 #include "kitty_scriptbridge.h"  /* the Script bridge leaf: the installation's key */
@@ -2519,9 +2596,10 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
                                            kitty_algbaseline_list_handler,
                                            KSET(kab[l].key));
             lc->context2 = I(kab[l].list);
-            lc->listbox.height = 6;     /* the list scrolls */
+            lc->listbox.height = 6;     /* the floor: Cipher, Kex and Host key grow */
             kp->list[l] = lc;
         }
+        kitty_algbaseline_active = kp;
         ctrl_pushbutton(s, KT_ALGBASELINE_RESET, NO_SHORTCUT,
                         HELPCTX(kitty_verifyagent),
                         kitty_algbaseline_reset_handler, P(kp));

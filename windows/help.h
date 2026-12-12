@@ -113,6 +113,7 @@ typedef const char *HelpCtx;
 #define WINHELP_CTX_kitty_keypin             "config-ssh-kitty-pin"
 #define WINHELP_CTX_kitty_proxy_buttons      "config-proxy-named"
 #define WINHELP_CTX_kitty_dynports           "kitty-cfg-dynports"
+#define WINHELP_CTX_kitty_portfwd_notice     "kitty-cfg-portfwd-notice"
 #define WINHELP_CTX_kitty_printclip          "kitty-cfg-printclip"
 #define WINHELP_CTX_kitty_crlf               "kitty-cfg-crlf"
 #define WINHELP_CTX_kitty_fgbell             "kitty-cfg-fgbell"

@@ -1297,6 +1297,7 @@ void kitty_config_panel_shown(const char *path, bool show);
  * left below the layout (the saved-session list), or NULL. kitty_config.c,
  * NULL in the stock variants. */
 dlgcontrol *kitty_config_panel_fill_ctrl(const char *path);
+bool kitty_config_is_fill_ctrl(dlgcontrol *ctrl);
 HWND kitty_cfg_ctrl_hwnd(dlgcontrol *ctrl);   /* defined further down */
 HWND kitty_cfg_ctrl_list_hwnd(dlgcontrol *ctrl);   /* defined further down */
 
@@ -4074,6 +4075,12 @@ static INT_PTR GenericMainDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
         return pds_default_dlgproc(pds, hwnd, msg, wParam, lParam);
       case WM_INITDIALOG: {
         pds_initdialog_start(pds, hwnd);
+        {
+            /* KiTTY: the lists that fill a panel are not rounded to whole
+             * rows (windows/controls.c) */
+            extern bool (*kitty_listbox_fills_panel)(dlgcontrol *ctrl);
+            kitty_listbox_fills_panel = kitty_config_is_fill_ctrl;
+        }
 
         /*
          * NO WS_CLIPCHILDREN here, however tempting it looks.

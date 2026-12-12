@@ -211,6 +211,12 @@ static void hook_mhk_placed(void) { kitty_hk_lists_distribute(); }
 static dlgcontrol *hook_kex_fill(void) { return kitty_kex_fill_ctrl(); }
 /* Connection > SSH > TTY: the terminal modes list, 8 rows at least */
 static dlgcontrol *hook_tty_fill(void) { return kitty_tty_fill_ctrl(); }
+/* Connection > SSH > Tunnels: the forwarded-ports list, 3 rows at least */
+static dlgcontrol *hook_tunnels_fill(void) { return kitty_tunnels_fill_ctrl(); }
+/* Application > Security > Algorithms: Cipher, Kex and Host key share the
+ * free height, MAC keeps 6 rows */
+static dlgcontrol *hook_alg_fill(void) { return kitty_algbaseline_fill_ctrl(); }
+static void hook_alg_placed(void) { kitty_algbaseline_distribute(); }
 
 static const struct kitty_panel_hook kitty_panel_hooks[] = {
     { "Session",              hook_session_fill,     hook_session_placed, NULL },
@@ -224,6 +230,8 @@ static const struct kitty_panel_hook kitty_panel_hooks[] = {
     { "Connection/SSH/Host keys", hook_mhk_fill,     hook_mhk_placed,     NULL },
     { "Connection/SSH/Kex",   hook_kex_fill,         NULL,                NULL },
     { "Connection/SSH/TTY",   hook_tty_fill,         NULL,                NULL },
+    { "Connection/SSH/Tunnels", hook_tunnels_fill,   NULL,                NULL },
+    { KCFG_PATH_ALGBASELINE,  hook_alg_fill,         hook_alg_placed,     NULL },
 };
 
 static const struct kitty_panel_hook *kitty_panel_hook_for(const char *path)
@@ -235,6 +243,19 @@ static const struct kitty_panel_hook *kitty_panel_hook_for(const char *path)
         if (!strcmp(kitty_panel_hooks[i].path, path))
             return &kitty_panel_hooks[i];
     return NULL;
+}
+
+/* Is `ctrl` the fill control of any panel? (windows/controls.c, through
+ * kitty_listbox_fills_panel: such a list is not rounded to whole rows) */
+bool kitty_config_is_fill_ctrl(dlgcontrol *ctrl)
+{
+    size_t i;
+    if (!ctrl)
+        return false;
+    for (i = 0; i < lenof(kitty_panel_hooks); i++)
+        if (kitty_panel_hooks[i].fill && kitty_panel_hooks[i].fill() == ctrl)
+            return true;
+    return kitty_algbaseline_grows(ctrl);   /* the Algorithms panel's other two */
 }
 
 dlgcontrol *kitty_config_panel_fill_ctrl(const char *path)
