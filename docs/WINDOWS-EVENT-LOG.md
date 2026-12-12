@@ -42,7 +42,7 @@ the Application log. A restart of the Event Log service alone is no
 substitute: on Windows 11 the service then accepted no records at all until
 Windows was restarted.
 
-The suite's own records (source `KiTTY++`) are no exception: 900-907 keep
+The suite's own records (source `KiTTY++`) are no exception: 900-908 keep
 their event IDs and fields without the system MSI too. There the Event Viewer
 shows "The description for Event ID ... cannot be found" with the field values
 in the order of [EVENT-IDS.md](EVENT-IDS.md). Event ID 0 (one line of text) is
@@ -169,7 +169,7 @@ The IDs:
 | 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226), not checkable (227) or trusted (228), far-end request refused (230), file transferred (240) and failed (241), both for ZModem and kitten transfers |
 | 300-399 | `KiTTY++_cli` | 300-328 as 200-228. File transferred (330) and failed (331) |
 | 400-499 | `KiTTY++_kittygen` | key generated (400), private key saved (401), public key saved (402), passphrase changed (403) |
-| 900-999 | `KiTTY++` | program file refused (900), log retention (901), missing Windows features (902), session not saved (903), store access rights not set (904), program file marked red on the Applications panel (905), helper program refused, allowed or declined (906), session log not written without a desktop (907) |
+| 900-999 | `KiTTY++` | program file refused (900), log retention (901), missing Windows features (902), session not saved (903), store access rights not set (904), program file marked red on the Applications panel (905), helper program refused, allowed or declined (906), session log not written without a desktop (907), backup file refused: a key outside the KiTTY++ hive (908) |
 
 In every record `%1` is the kind (`session-open`, `auth-failed`, ...) and `%2`
 onwards are the fields in a fixed order. Refusals, failures and mismatches are
@@ -1983,5 +1983,14 @@ Source `KiTTY++`, `%1` = `session-log-not-written`.
 | Position | Label | Meaning |
 |---:|---|---|
 | `%2` | `path` | the session log file |
+
+### 908 backup-refused
+
+Source `KiTTY++`, `%1` = `backup-refused`.
+
+| Position | Label | Meaning |
+|---:|---|---|
+| `%2` | `path` | the backup file refused |
+| `%3` | `reason` | the first key of the file outside the KiTTY++ hive, as text |
 
 <!-- END generated field tables -->

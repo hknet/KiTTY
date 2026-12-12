@@ -494,3 +494,9 @@ SymbolicName=KITTY_SUITE_SESSION_LOG_NOT_WRITTEN
 Language=English
 %1%npath: %2%0
 .
+
+MessageId=908
+SymbolicName=KITTY_SUITE_BACKUP_REFUSED
+Language=English
+%1%npath: %2%nreason: %3%0
+.

@@ -41,6 +41,8 @@
 #include "kitty_updater.h"
 #include "kitty_winutil.h"
 #include "kitty_dlgbox.h"
+#include "kitty_winevent.h"   /* kitty_wev_suite: a backup file refused (908) */
+#include "kitty_eventids.h"
 #include "kitty_launcher.h"
 #include "winfont_fallback.h"
 #include "kitty_msgbox.h"   /* themed MessageBox routing */
@@ -908,6 +910,77 @@ static char *sav_read_line( FILE *fp ) {
 	return strbuf_to_str( sb ) ;
 	}
 
+/* Is key line `line` ("[HKEY_CURRENT_USER\<key>]", "[-...]" a key to
+ * delete) inside the hive this run uses? Leading blanks skipped. A line
+ * that does not begin with '[' is no key line: 1. */
+static int sav_key_line_ours( const char *line ) {
+	static const char hkcu[] = "HKEY_CURRENT_USER\\" ;
+	const char *base = kitty_registry_base(), *p = line ;
+	size_t bl = strlen( base ) ;
+	while( *p == ' ' || *p == '\t' ) p++ ;
+	if( *p != '[' ) return 1 ;
+	p++ ;
+	if( *p == '-' ) p++ ;
+	if( _strnicmp( p, hkcu, sizeof(hkcu) - 1 ) ) return 0 ;
+	p += sizeof(hkcu) - 1 ;
+	return _strnicmp( p, base, bl ) == 0 && ( p[bl] == ']' || p[bl] == '\\' ) ;
+	}
+
+/* The first key line of backup file path outside the hive this run uses
+ * (sfree it), NULL when every key line is inside it. The file in full:
+ * reg.exe's UTF-16LE with a BOM, or the retired ASCII format (an encrypted
+ * one has no readable key line: the parser checks its lines one by one).
+ * Every line that begins with '[' counts: reg.exe import and the parser
+ * read it as a key. Characters past ASCII read as '?'. Was: no key
+ * checked, a file could write any key under HKEY_CURRENT_USER (Run). */
+static char *sav_foreign_key_dup( const char *path ) {
+	FILE *fp = fopen( path, "rb" ) ;
+	strbuf *line ;
+	char *bad = NULL ;
+	int wide = 0, c, c2 ;
+	if( fp == NULL ) return NULL ;
+	if( ( c = fgetc( fp ) ) == 0xFF && ( c2 = fgetc( fp ) ) == 0xFE ) wide = 1 ;
+	else rewind( fp ) ;
+	line = strbuf_new() ;
+	for( ; ; ) {
+		int ch ;
+		if( wide ) {
+			if( ( c = fgetc( fp ) ) == EOF ) ch = EOF ;
+			else if( ( c2 = fgetc( fp ) ) == EOF ) ch = EOF ;
+			else ch = ( c2 == 0 && c < 0x80 ) ? c : '?' ;
+			}
+		else ch = fgetc( fp ) ;
+		if( ch == EOF || ch == '\n' ) {
+			char *l = strbuf_to_str( line ) ;   /* frees the strbuf */
+			line = NULL ;
+			str_rtrim( l, "\r \t" ) ;
+			if( !sav_key_line_ours( l ) ) { bad = l ; break ; }
+			sfree( l ) ;
+			if( ch == EOF ) break ;
+			line = strbuf_new() ;
+			continue ;
+			}
+		put_byte( line, (char)ch ) ;
+		}
+	if( line ) strbuf_free( line ) ;
+	fclose( fp ) ;
+	return bad ;
+	}
+
+/* Backup file path refused for key line `key`: the reason for the caller,
+ * Windows Event Log record 908 */
+static int sav_load_refuse( FILE *fp, HKEY hKey, const char *path, const char *key ) {
+	const char *vals[2] ;
+	char *why = dupprintf( KT_SAV_FOREIGN_KEY_FMT, path, kitty_registry_base(), key ) ;
+	vals[0] = path ;
+	vals[1] = key ;
+	kitty_wev_suite( KITTY_EV_BACKUP_REFUSED, EVENTLOG_WARNING_TYPE, "path reason", vals, 2 ) ;
+	if( hKey != NULL ) RegCloseKey( hKey ) ;
+	if( fp != NULL ) fclose( fp ) ;
+	sav_why_set( &kitty_sav_load_why, why ) ;
+	return 0 ;
+	}
+
 /* LoadRegistryKey's work on the open backup savpath (fp is closed here). */
 static int sav_load_file( HWND hdlg, const char *savpath, FILE *fp ) {
 	HKEY hKey = NULL ;
@@ -915,6 +988,17 @@ static int sav_load_file( HWND hdlg, const char *savpath, FILE *fp ) {
 	int nb=0, ok = 1 ;
 	LONG rc ;
 	DWORD err = 0 ;
+
+	/* Every key of the file inside the hive this run uses, or nothing of it
+	 * imported: the start-up load of savemode=file, the first-run restore and
+	 * /loadreg all come here */
+	{	char *bad = sav_foreign_key_dup( savpath ) ;
+		if( bad != NULL ) {
+			int r = sav_load_refuse( fp, NULL, savpath, bad ) ;
+			sfree( bad ) ;
+			return r ;
+			}
+		}
 
 	/* Current backups are what reg.exe writes: UTF-16LE with a BOM. Let Windows
 	 * import those, so every value type is restored exactly as exported. Older
@@ -967,6 +1051,13 @@ static int sav_load_file( HWND hdlg, const char *savpath, FILE *fp ) {
 			
 		if( strlen( buffer ) == 0 ) ;
 		if( (buffer[0]=='[') && (buffer[strlen(buffer)-1]==']') ) {
+			/* an encrypted file's key lines are readable only here */
+			if( !sav_key_line_ours( buffer ) ) {
+				int r = sav_load_refuse( fp, hKey, savpath, buffer ) ;
+				sfree( buffer ) ; sfree( KeyName ) ;
+				PasswordConf[0] = '\0' ;
+				return r ;
+				}
 			/* the key name whole; +19 strips [HKEY_CURRENT_USER\ */
 			sfree( KeyName ) ;
 			KeyName = dupstr( strlen( buffer ) > 19 ? buffer+19 : "" ) ;

@@ -2357,6 +2357,7 @@
 #define KT_MAIN_PUTTYINI_COPY_FAILED_FMT             "KiTTY++ no longer reads putty.ini, and it could not be copied to\n" \
         "    %s\n" \
         "(%s). Rename putty.ini to kitty.ini to keep its settings."
+#define KT_SAV_FOREIGN_KEY_FMT                       "%s: not imported, key outside HKEY_CURRENT_USER\\%s: %s"
 #define KT_SAV_IMPORT_FAILED_FMT                     "%s (Windows' registry tool reg.exe could not import it, exit code %lu)"
 #define KT_SAV_EXPORT_FAILED_FMT                     "%s (Windows' registry tool reg.exe could not export the store, exit code %lu)"
 

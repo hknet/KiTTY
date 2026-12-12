@@ -3547,7 +3547,7 @@ written): 900 program file refused, 901 log retention, 902 missing
 Windows features, 903 session not saved, 904 store access rights not
 set, 905 program file marked red on the Applications panel, 906 helper
 program refused, allowed or declined, 907 session log not written (no
-desktop).
+desktop), 908 backup file refused (a key outside the KiTTY++ hive).
 
 Refusals, failures and mismatches are warnings. 900 is an error. The
 rest are information.

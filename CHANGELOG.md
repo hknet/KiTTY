@@ -385,6 +385,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Backup file with a key outside the KiTTY++ hive: refused** (`kitty.sav`,
+  `[KiTTY] sav`, savemode=file start, first-run restore, `/loadreg`): no
+  key imported, the reason in the error message, Windows Event Log record
+  908 `backup-refused`. Was: every key of the file imported, any key under
+  `HKEY_CURRENT_USER` (for example `...\Run`) writable through a prepared
+  file.
 - **"Print dynamic ports in window title" without effect** (Connection >
   SSH > Tunnels, `SSHTunnelInTitle`): the title shows the listening ports
   of the dynamic (SOCKS) forwardings, `(SOCKS: 1080)`. Was: the setting was
