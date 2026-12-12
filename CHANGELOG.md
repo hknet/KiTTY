@@ -385,6 +385,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Anti-idle string and auto-command: typed as text only** (Connection >
+  Anti-idle string, `[KiTTY] antiidle`, Connection > Login > Auto-command
+  after login, the lines of Type text file): the path of a local file is typed as text.
+  Was: the content of that file typed into the session, the anti-idle string
+  at each interval, for example a private key from a prepared session. Also:
+  a text starting with `C:\` typed as it is. Was: dropped without a notice.
 - **Backup file with a key outside the KiTTY++ hive: refused** (`kitty.sav`,
   `[KiTTY] sav`, savemode=file start, first-run restore, `/loadreg`): no
   key imported, the reason in the error message, Windows Event Log record

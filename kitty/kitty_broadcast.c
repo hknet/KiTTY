@@ -299,14 +299,12 @@ void SendAutoCommand( HWND hwnd, const char * cmd ) {
 			debug_logevent( "Send automatic command (%u characters)", (unsigned)strlen(cmd) ) ;
 		else
 			debug_logevent( "%s", "Send automatic command" ) ;
-		if( existfile( cmd ) ) { 
-			kitty_type_text_file( hwnd, cmd ) ; 
-		} else if( (toupper(cmd[0])=='C')&&(toupper(cmd[1])==':')&&(toupper(cmd[2])=='\\') ) { 
-			//MessageBox( NULL, cmd,"Info", MB_OK );
-			return ;
-		} else { 
-			SendKeyboardPlus( hwnd, cmd ) ; 
-		}
+		/* Text only, never a file: a command that is the path of a local
+		 * file is typed as those characters. The content of an existing file
+		 * was typed instead (anti-idle at each interval, the auto-command,
+		 * a line of a typed text file), for example a private key from a
+		 * prepared session. A path on C: that did not exist was dropped. */
+		SendKeyboardPlus( hwnd, cmd ) ;
 	} else { 
 		if( debug_flag ) debug_logevent( "No automatic command !" ) ; 
 	}
