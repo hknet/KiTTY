@@ -385,6 +385,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Registry backup cleanup: KiTTY++ backups only** (`[KiTTY] sav`,
+  `savbackupcount`): deleted only `<name>-YYYYMMDD-HHMMSS<extension>` files
+  with a key of the hive in use. Was: every `<name>-*<extension>` beside
+  the `sav=` file without a registry key line deleted, for example
+  `report-*.docx` with `sav=...\report.docx`. Also: backups of the retired
+  encrypted format no longer deleted.
 - **kitty.ini: no new lines from a line break in a value** (savemode=dir):
   a section, key or value with CR or LF: not written, the kitty.ini write
   error message box. Session folder name with a control character: no

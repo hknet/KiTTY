@@ -626,21 +626,46 @@ static size_t sav_list_ours( const char *savfile, char **dirp, struct pb_names *
 	return backups->n ;
 }
 
+/* A file the cleanup may delete: "<base>-YYYYMMDD-HHMMSS<ext>" as
+ * sav_timestamped_path writes it, holding the hive in use. Was: sav=
+ * report.docx matched every report-*.docx. A file without a key line
+ * counted as a backup of the default hive. */
+static int sav_prunable( const char *dir, const char *name, size_t baselen,
+                         size_t extlen ) {
+	size_t n = strlen( name ), i ;
+	const char *s ;
+	char *path ;
+	int h ;
+	if( n != baselen + 1 + 15 + extlen ) return 0 ;
+	s = name + baselen + 1 ;
+	for( i = 0 ; i < 15 ; i++ )
+		if( i == 8 ? s[i] != '-' : !isdigit( (unsigned char)s[i] ) ) return 0 ;
+	path = dupprintf( "%s\\%s", dir, name ) ;
+	h = sav_hive_of_file( path ) ;
+	sfree( path ) ;
+	return h == 1 ;
+}
+
 /* Keep only the `keep` newest timestamped backups of the hive in use next to
- * savfile; the other hive's backups are not counted and not removed. */
+ * savfile; the other hive's backups are not counted and not removed. Only
+ * sav_prunable files are deleted. */
 static void sav_prune( const char *savfile, int keep ) {
-	char *dir ;
+	char *dir, *base, *ext ;
 	struct pb_names backups = { NULL, 0, 0 } ;
-	size_t n, i ;
+	size_t n, i, kept = 0 ;
 	if( keep < 0 ) keep = 0 ;
+	sav_split( savfile, NULL, &base, &ext ) ;
 	n = sav_list_ours( savfile, &dir, &backups ) ;
-	for( i = (size_t)keep ; i < n ; i++ ) {
-		char *path = dupprintf( "%s\\%s", dir, backups.v[i].name ) ;
+	for( i = 0 ; i < n ; i++ ) {
+		char *path ;
+		if( !sav_prunable( dir, backups.v[i].name, strlen( base ), strlen( ext ) ) ) continue ;
+		if( kept < (size_t)keep ) { kept++ ; continue ; }
+		path = dupprintf( "%s\\%s", dir, backups.v[i].name ) ;
 		unlink( path ) ;
 		sfree( path ) ;
 	}
 	pb_names_free( &backups ) ;
-	sfree( dir ) ;
+	sfree( dir ) ; sfree( base ) ; sfree( ext ) ;
 }
 
 /* Newest timestamped backup of the hive in use next to savfile (for the
