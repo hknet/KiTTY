@@ -913,6 +913,14 @@ Socket *sshproxy_new_connection(SockAddr *addr, const char *hostname,
     conf_set_int(sp->conf, CONF_proxy_chain_depth, sp->chain_depth);
     conf_set_int(sp->conf, CONF_proxy_chain_max,
                  conf_get_int(clientconf, CONF_proxy_chain_max));
+    /* KiTTY: proxy diagnostics of the links beyond this one reach the
+     * connection above once, by this link's Event Log. Was: with "in the
+     * terminal" on, this link also wrote each one to its seat. The seat
+     * passes stderr up as well. Every line went up twice per link: a chain
+     * of N links logged each line of its last link 2^N times (limit 20:
+     * 21 s to the refusal). The outer session's own setting still prints
+     * them in the terminal window, once. */
+    conf_set_int(sp->conf, CONF_proxy_log_to_term, FORCE_OFF);
     /* KiTTY: the jump host's key check from the command line
      * (-proxyhostkey, -proxy-accept-new; kitty/kitty_jumphost.h), into
      * the first link only - after do_defaults() for the reason given
@@ -951,8 +959,14 @@ Socket *sshproxy_new_connection(SockAddr *addr, const char *hostname,
                          &realhost, nodelay,
                          conf_get_bool(sp->conf, CONF_tcp_keepalives));
     if (error) {
-        sp->errmsg = dupprintf("unable to open SSH proxy connection: %s",
-                               error);
+        /* KiTTY: the prefix once. A link's error passed up through the
+         * links before it carried it once per link: 100 links, 3700
+         * characters in the error message box. */
+        static const char pfx[] = "unable to open SSH proxy connection: ";
+        if (!strncmp(error, pfx, sizeof(pfx) - 1))
+            sp->errmsg = dupstr(error);
+        else
+            sp->errmsg = dupprintf("%s%s", pfx, error);
         sfree(realhost);
         return &sp->sock;
     }

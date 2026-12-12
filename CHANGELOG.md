@@ -389,6 +389,16 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   of Application > Named Proxies a name not in the list starts a new
   definition. The fields stay for Save. Was: each typed character put up
   "Proxy definition '<name>' not loaded, fields unchanged" (error 2).
+- **Proxy chain: at most 100 links, refused within about 1 s**
+  (`[KiTTY] proxychainmax`): a value over 100 in kitty.ini counts as 100, the
+  maximum of the settings panel. Each proxy diagnostic line of a link reaches
+  the first connection once. The error message carries "unable to open SSH
+  proxy connection:" once. Was: any value accepted. `2147483647` voided the
+  limit for a proxy setup that leads back into itself. Each diagnostic line
+  went up twice per link, also at the default of "Print proxy diagnostics in
+  the terminal window": limit 20 took 21 s to the refusal, limit 100 no
+  refusal within 90 s. The error message box repeated the prefix once per
+  link.
 - **kitty.ini clean-up at start: a concurrent write kept**: kitty.ini
   changed by another program (kageant, kittygen, a running kitty.exe)
   between the read and the swap: no merge this time, its `.bak` file

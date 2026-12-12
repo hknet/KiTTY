@@ -605,7 +605,8 @@ char default_init_file_content[] =
 \n\
 ; proxychainmax: how many chained SSH proxies (jump hosts) a connection may use\n\
 ;    before it is refused with an error. Stops a proxy chain that loops back on\n\
-;    itself from hanging. Default 5. Values below 1 are ignored.\n\
+;    itself from hanging. Default 5. Values below 1 are ignored. Values\n\
+;    over 100 count as 100.\n\
 ;proxychainmax=5\n\
 \n\
 ; namedproxy: how a named proxy's Host field is read when the proxy entry\n\

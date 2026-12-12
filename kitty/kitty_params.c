@@ -112,10 +112,13 @@ void SetPasteSize( const int size ) { PasteSize = size ; }
  * through itself is legitimate (a service bound to its own localhost, an
  * internal interface that routes differently) and we cannot know how anyone's
  * hosts are named. A depth BOUND is the only honest limit.
- * kitty.ini [KiTTY] proxychainmax=<n> raises it; 0 or absent keeps the default. */
+ * kitty.ini [KiTTY] proxychainmax=<n> raises it; 0 or absent keeps the default.
+ * Over PROXY_CHAIN_MAX_TOP: that top, the settings panel's range. A value of
+ * 2147483647 left the bound void. */
+#define PROXY_CHAIN_MAX_TOP 100
 static int ProxyChainMax = 5 ;
 int GetProxyChainMax(void) { return ProxyChainMax ; }
-void SetProxyChainMax( const int n ) { if( n > 0 ) ProxyChainMax = n ; }
+void SetProxyChainMax( const int n ) { if( n > 0 ) ProxyChainMax = n > PROXY_CHAIN_MAX_TOP ? PROXY_CHAIN_MAX_TOP : n ; }
 
 /* How a named proxy's Host is read when the proxy itself does not set it
  * (kitty.ini [KiTTY] namedproxy):
