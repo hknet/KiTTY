@@ -94,8 +94,10 @@ static char *inifile_cat(const char *a, const char *b, const char *c)
     return r;
 }
 
-/* [section] key of file whole; "" when absent (free it), NULL only when out
- * of memory. A cut value comes back as len - 1: read again, bigger. */
+/* [section] key of file in full; "" when absent (free it), NULL only when
+ * out of memory. A cut value comes back as len - 1: read again, bigger.
+ * Over 16 MiB: "" (absent), as kitty_profile_string_dup. Was: the cut
+ * value, two readers of one key with two results. */
 static char *inifile_get_dup(const char *section, const char *key,
                              const char *file)
 {
@@ -106,8 +108,12 @@ static char *inifile_get_dup(const char *section, const char *key,
         if (!buf)
             return NULL;
         n = kitty_settings_file_get(file, section, key, buf, len);
-        if (n + 2 < len || len >= (1u << 24)) {
-            buf[n < len ? n : len - 1] = '\0';
+        if (n + 2 < len) {
+            buf[n] = '\0';
+            return buf;
+        }
+        if (len >= (1u << 24)) {
+            buf[0] = '\0';
             return buf;
         }
         free(buf);
