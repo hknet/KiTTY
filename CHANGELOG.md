@@ -385,6 +385,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Named Proxies: a new name typed without a message box**: in the Name box
+  of Application > Named Proxies a name not in the list starts a new
+  definition. The fields stay for Save. Was: each typed character put up
+  "Proxy definition '<name>' not loaded, fields unchanged" (error 2).
 - **kitty.ini clean-up at start: a concurrent write kept**: kitty.ini
   changed by another program (kageant, kittygen, a running kitty.exe)
   between the read and the swap: no merge this time, its `.bak` file

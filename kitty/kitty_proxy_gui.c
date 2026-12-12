@@ -210,6 +210,16 @@ static void pxp_reload(dlgparam *dlg)
     g_pxp->refreshing = false;
 }
 
+/* The name is one of the definitions in the list (proxies[] from 2 on). */
+static bool pxp_name_listed(const char *name)
+{
+    int i;
+    for (i = 2; i < MAX_PROXY && proxies[i].name; i++)
+        if (!strcmp(proxies[i].name, name))
+            return true;
+    return false;
+}
+
 static void pxp_name_handler(dlgcontrol *ctrl, dlgparam *dlg,
                              void *data, int event)
 {
@@ -257,7 +267,12 @@ static void pxp_name_handler(dlgcontrol *ctrl, dlgparam *dlg,
         }
         sfree(g_pxp->name);
         g_pxp->name = typed;
-        pxp_reload(dlg);
+        /* A name of the list: its definition loaded. Any other name: a new
+         * definition, nothing to load, the fields kept for Save. Each typed
+         * character arrives here: loading a name not in the list failed
+         * with "not loaded" once per keystroke. */
+        if (pxp_name_listed(typed))
+            pxp_reload(dlg);
         pxp_say(dlg, KT_PROXYGUI_EDITING);
     }
 }
