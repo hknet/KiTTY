@@ -614,6 +614,26 @@ static strbuf *get_terminal_input(Mock *mk)
     return sb;
 }
 
+/* KiTTY: the title report (CSI 21 t) arrives at the host as typed input. A
+ * control character set in the title by the host is not sent back: Ctrl+O
+ * made bash run the line. */
+static void test_title_report(Mock *mk)
+{
+    strbuf *in;
+    reset(mk);
+    conf_set_int(mk->conf, CONF_remote_qtitle_action, TITLE_REAL);
+    term_reconfig(mk->term, mk->conf);
+    bufchain_clear(&mk->terminal_input);
+    term_datapl(mk->term, PTRLEN_LITERAL("\033]2;rm -rf ~\x0f\x15x\007"));
+    term_datapl(mk->term, PTRLEN_LITERAL("\033[21t"));
+    in = get_terminal_input(mk);
+    SEQUAL(in->s, "\033]lrm -rf ~x\033\\");
+    strbuf_free(in);
+    conf_set_int(mk->conf, CONF_remote_qtitle_action, TITLE_EMPTY);
+    term_reconfig(mk->term, mk->conf);
+    bufchain_clear(&mk->terminal_input);
+}
+
 static void test_selection(Mock *mk)
 {
     reset(mk);
@@ -721,6 +741,7 @@ int main(void)
     test_wrap(mk);
     test_nonwrap(mk);
     test_wintitle(mk);
+    test_title_report(mk);
     test_selection(mk);
 
     bool failed = mk->any_test_failed;

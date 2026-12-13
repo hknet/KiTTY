@@ -13,6 +13,8 @@
 #include "putty.h"
 #include "terminal.h"
 #include "kitty_perf.h"
+/* KiTTY: the title report without control characters (not fenced) */
+#include "../kitty/kitty_titlereport.h"
 #ifdef MOD_PERSO
 #include "../kitty/kitty_text.h"   /* KiTTY: shared captions */
 #include "../kitty/kitty_termenv.h" /* KiTTY: XTGETTCAP TN = the type sent */
@@ -8934,12 +8936,21 @@ static void term_out(Terminal *term, bool called_from_term_data)
 #endif
                                     else
                                         p = EMPTY_WINDOW_TITLE;
-                                    len = strlen(p);
-                                    ldisc_send(term->ldisc, "\033]L", 3,
-                                               false);
-                                    ldisc_send(term->ldisc, p, len, false);
-                                    ldisc_send(term->ldisc, "\033\\", 2,
-                                               false);
+                                    {
+                                        /* KiTTY: typed input at the host,
+                                         * so no control characters. Not
+                                         * fenced: every build answers it */
+                                        char *clean = snewn(strlen(p) + 1, char);
+                                        len = kitty_title_report_clean(
+                                            p, clean, in_utf(term));
+                                        ldisc_send(term->ldisc, "\033]L", 3,
+                                                   false);
+                                        ldisc_send(term->ldisc, clean, len,
+                                                   false);
+                                        ldisc_send(term->ldisc, "\033\\", 2,
+                                                   false);
+                                        sfree(clean);
+                                    }
                                 }
                                 break;
                               case 21:
@@ -8958,12 +8969,21 @@ static void term_out(Terminal *term, bool called_from_term_data)
 #endif
                                     else
                                         p = EMPTY_WINDOW_TITLE;
-                                    len = strlen(p);
-                                    ldisc_send(term->ldisc, "\033]l", 3,
-                                               false);
-                                    ldisc_send(term->ldisc, p, len, false);
-                                    ldisc_send(term->ldisc, "\033\\", 2,
-                                               false);
+                                    {
+                                        /* KiTTY: typed input at the host,
+                                         * so no control characters. Not
+                                         * fenced: every build answers it */
+                                        char *clean = snewn(strlen(p) + 1, char);
+                                        len = kitty_title_report_clean(
+                                            p, clean, in_utf(term));
+                                        ldisc_send(term->ldisc, "\033]l", 3,
+                                                   false);
+                                        ldisc_send(term->ldisc, clean, len,
+                                                   false);
+                                        ldisc_send(term->ldisc, "\033\\", 2,
+                                                   false);
+                                        sfree(clean);
+                                    }
                                 }
                                 break;
                             }

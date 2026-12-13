@@ -313,6 +313,11 @@ add_executable(test_evclass
   test/test_evclass.c
   kitty/kitty_evclass.c)
 
+# KiTTY: unit test for the title report filter (kitty/kitty_titlereport.h):
+# control characters dropped from the title sent back to the host.
+add_executable(test_titlereport
+  test/test_titlereport.c)
+
 # KiTTY: unit test for the check of an old RSA host key value
 # (kitty/kitty_rsa_oldkey.h): a malformed value is not converted.
 add_executable(test_rsa_oldkey
@@ -625,7 +630,7 @@ foreach(t
     test_termenv test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
     test_hostkey_blob
-    test_auditparse test_auditchain test_eventids test_evclass test_urluser test_rsa_oldkey
+    test_auditparse test_auditchain test_eventids test_evclass test_urluser test_rsa_oldkey test_titlereport
     test_commentlinks test_split_into_argv)
   kitty_add_test(${t})
 endforeach()
