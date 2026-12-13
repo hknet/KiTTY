@@ -57,6 +57,7 @@
 #include "pageant.h"
 #include "kitty_agentfwd.h"
 #include "kitty_auditlog.h"
+#include "kitty_buildlabel.h"   /* KITTY_TEST_BUILD_LABEL: the check delay */
 #include "kitty_globalsettings.h"
 #include "kitty_oldwin.h"
 #include "kitty_pageant.h"
@@ -107,7 +108,10 @@ struct kfwd_work {
 #define KFWD_WAIT_MAX    256    /* jobs waiting for a worker */
 #define KFWD_FOLLOW_MAX  1024   /* key list requests merged, all jobs */
 
-static CRITICAL_SECTION kfwd_cs;     /* the queues and the trust cache */
+static CRITICAL_SECTION kfwd_cs;     /* the queues (main thread and workers) */
+/* the program cache: workers only. The checks under it take up to seconds
+ * (signature, SHA-256): kageant's main thread never waits on it. */
+static CRITICAL_SECTION kfwd_cache_cs;
 static HANDLE kfwd_event;
 static kfwd_work *kfwd_queue;        /* finished, newest first */
 static bool kfwd_ready;
@@ -131,7 +135,7 @@ static struct kfwd_cached {
     int ours;                     /* kitty_program_is_ours */
     int idok;                     /* id read */
     struct kitty_program_id id;   /* its SHA-256 filled on demand, kept */
-} kfwd_cache[KFWD_CACHE];
+} *kfwd_cache[KFWD_CACHE];       /* allocated when first used */
 static int kfwd_cache_next;
 
 /* Ours, or a trusted agents entry with the role "agent": 1 yes, 0 no, -1
@@ -146,10 +150,10 @@ static int kfwd_trusted(const char *path)
     int i, trusted;
     if (!GetFileAttributesExA(path, GetFileExInfoStandard, &fa))
         return -1;
-    EnterCriticalSection(&kfwd_cs);
+    EnterCriticalSection(&kfwd_cache_cs);
     for (i = 0; i < KFWD_CACHE; i++) {
-        struct kfwd_cached *k = &kfwd_cache[i];
-        if (k->path && !stricmp(k->path, path) &&
+        struct kfwd_cached *k = kfwd_cache[i];
+        if (k && k->path && !stricmp(k->path, path) &&
             !CompareFileTime(&k->written, &fa.ftLastWriteTime) &&
             k->size_hi == fa.nFileSizeHigh && k->size_lo == fa.nFileSizeLow) {
             c = k;
@@ -157,14 +161,26 @@ static int kfwd_trusted(const char *path)
         }
     }
     if (!c) {
-        c = &kfwd_cache[kfwd_cache_next];
+        c = kfwd_cache[kfwd_cache_next];
+        if (!c)
+            c = kfwd_cache[kfwd_cache_next] = snew(struct kfwd_cached);
+        else
+            sfree(c->path);
         kfwd_cache_next = (kfwd_cache_next + 1) % KFWD_CACHE;
-        sfree(c->path);
         memset(c, 0, sizeof(*c));
         c->path = dupstr(path);
         c->written = fa.ftLastWriteTime;
         c->size_hi = fa.nFileSizeHigh;
         c->size_lo = fa.nFileSizeLow;
+#ifdef KITTY_TEST_BUILD_LABEL
+        {   /* KITTY_TEST_FWD_CHECK_DELAY_MS: a slow check (slow disk) */
+            char ms[16];
+            DWORD n = GetEnvironmentVariableA("KITTY_TEST_FWD_CHECK_DELAY_MS",
+                                              ms, sizeof(ms));
+            if (n > 0 && n < sizeof(ms))
+                Sleep((DWORD)atoi(ms));
+        }
+#endif
         c->ours = kitty_program_is_ours(path);
         if (!c->ours)
             c->idok = kitty_program_identify(path, 0, &c->id);
@@ -172,7 +188,7 @@ static int kfwd_trusted(const char *path)
     trusted = c->ours ||
         (c->idok && kitty_trust_match(&c->id, path, KITTY_TRUST_ROLE_AGENT,
                                       NULL, NULL));
-    LeaveCriticalSection(&kfwd_cs);
+    LeaveCriticalSection(&kfwd_cache_cs);
     return trusted;
 }
 
@@ -1181,6 +1197,7 @@ void kageant_fwd_init(void)
                         "GetNamedPipeServerProcessId"))
         return;
     InitializeCriticalSection(&kfwd_cs);
+    InitializeCriticalSection(&kfwd_cache_cs);
     kfwd_event = CreateEvent(NULL, FALSE, FALSE, NULL);
     if (!kfwd_event)
         return;
