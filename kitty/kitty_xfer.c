@@ -4173,7 +4173,9 @@ static int kx_gf_start_check( kx_gf_check_t *c ) {
 	strbuf *buffer, *tgt ;
 	kx_kscp_line_t k ;
 	SECURITY_ATTRIBUTES sa ;
-	HANDLE wr_out = NULL, wr_err = NULL, hs[3], t ;
+	/* hs: the handles kscp inherits - output, error, login password, proxy
+	 * password: at most 4 */
+	HANDLE wr_out = NULL, wr_err = NULL, hs[4], t ;
 	STARTUPINFOA si ; PROCESS_INFORMATION pi ;
 	int nh = 0, ok ;
 
