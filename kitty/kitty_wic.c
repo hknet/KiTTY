@@ -319,7 +319,11 @@ bool kitty_wic_decode_gif(const unsigned char *data, size_t len,
                 conv, (IWICBitmapSource *)frame, &kw_GUID_WICPixelFormat32bppPBGRA,
                 WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom)) &&
             SUCCEEDED(IWICFormatConverter_GetSize(conv, &fw, &fh)) &&
-            fw && fh && fw <= max_side && fh <= max_side &&
+            /* not larger than the picture: its pixels outside are dropped
+             * anyway. An 8192 x 8192 frame in a 1 x 1 GIF took 0.2 s and
+             * 256 MiB to decode, a thousand of them froze the window. The
+             * size is read before any pixel is decoded. */
+            fw && fh && fw <= W && fh <= H &&
             (buf = malloc((size_t)fw * fh * 4)) != NULL &&
             SUCCEEDED(IWICFormatConverter_CopyPixels(conv, NULL, fw * 4,
                                                      fw * fh * 4, buf)))

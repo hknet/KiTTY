@@ -64,6 +64,170 @@ static void check(bool ok, const char *what)
         fails++;
 }
 
+/* ---- GIF files built here ---------------------------------------------- */
+
+typedef struct {
+    unsigned char *b;
+    size_t n, cap;
+} Buf;
+
+static void put(Buf *o, const void *p, size_t n)
+{
+    if (o->n + n > o->cap) {
+        size_t c = o->cap ? o->cap : 4096;
+        unsigned char *t;
+        while (c < o->n + n)
+            c *= 2;
+        t = realloc(o->b, c);
+        if (!t) {
+            printf("FAIL  out of memory\n");
+            exit(1);
+        }
+        o->b = t;
+        o->cap = c;
+    }
+    memcpy(o->b + o->n, p, n);
+    o->n += n;
+}
+
+static void put8(Buf *o, unsigned v)
+{
+    unsigned char c = (unsigned char)v;
+    put(o, &c, 1);
+}
+
+static void put16(Buf *o, unsigned v)
+{
+    put8(o, v & 0xFF);
+    put8(o, v >> 8);
+}
+
+/* LZW data of npix zero pixels, minimum code size 2 (clear 4, end 5): the
+ * codes 0, 6, 7, ... stand for runs of 1, 2, 3, ... zeros, so a big frame
+ * costs a few kilobytes. In sub-blocks of at most 255 bytes. */
+static void gif_zeros(Buf *o, unsigned long long npix)
+{
+    Buf lz = { 0 };
+    unsigned long acc = 0;
+    int nb = 0, size = 3, nxt = 6;
+    unsigned long long rest = npix - 1, prevlen = 1, fulllen = 0, ln;
+    size_t i;
+#define EMIT(code) do { acc |= (unsigned long)(code) << nb; nb += size;    \
+        while (nb >= 8) { put8(&lz, acc & 0xFF); acc >>= 8; nb -= 8; } } while (0)
+    EMIT(4);
+    EMIT(0);
+    while (rest > 0) {
+        int c = nxt < 4096 ? nxt : 4095;
+        ln = nxt < 4096 ? prevlen + 1 : fulllen;
+        if (ln > rest) {
+            c = 0;
+            ln = 1;
+        }
+        EMIT(c);
+        rest -= ln;
+        if (nxt < 4096) {
+            nxt++;
+            prevlen = ln;
+            if (nxt == (1 << size) && size < 12)
+                size++;
+            if (nxt == 4096)
+                fulllen = ln;
+        }
+    }
+    EMIT(5);
+    if (nb)
+        put8(&lz, acc & 0xFF);
+#undef EMIT
+    put8(o, 2);
+    for (i = 0; i < lz.n; i += 255) {
+        size_t k = lz.n - i < 255 ? lz.n - i : 255;
+        put8(o, (unsigned)k);
+        put(o, lz.b + i, k);
+    }
+    put8(o, 0);
+    free(lz.b);
+}
+
+/* A GIF of sw x sh with nframes frames: frame k is fw x fh, frame
+ * big_from and later bw x bh (no such frame: big_from = nframes). */
+static Buf gif_build(int sw, int sh, int nframes, int fw, int fh,
+                     int big_from, int bw, int bh)
+{
+    Buf o = { 0 };
+    int k;
+    put(&o, "GIF89a", 6);
+    put16(&o, sw);
+    put16(&o, sh);
+    put8(&o, 0x80);
+    put8(&o, 0);
+    put8(&o, 0);
+    put(&o, "\0\0\0\xff\xff\xff", 6);
+    put(&o, "\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0", 19);
+    for (k = 0; k < nframes; k++) {
+        int w = k >= big_from ? bw : fw, h = k >= big_from ? bh : fh;
+        put(&o, "\x21\xf9\x04\0\x02\0\0\0", 8);
+        put8(&o, 0x2c);
+        put16(&o, 0);
+        put16(&o, 0);
+        put16(&o, w);
+        put16(&o, h);
+        put8(&o, 0);
+        gif_zeros(&o, (unsigned long long)w * h);
+    }
+    put8(&o, 0x3b);
+    return o;
+}
+
+static void free_frames(unsigned char **fr, int *gp, int n)
+{
+    int k;
+    for (k = 0; k < n; k++)
+        free(fr[k]);
+    free(fr);
+    free(gp);
+}
+
+/* Frames larger than the picture end the animation before they are
+ * decoded. */
+static void test_gif_frames(void)
+{
+    Buf g;
+    unsigned char **fr = NULL;
+    int *gp = NULL, n = 0, w = 0, h = 0;
+    DWORD t0, ms;
+    bool ok;
+
+    g = gif_build(4, 4, 3, 4, 4, 3, 4, 4);
+    ok = kitty_wic_decode_gif(g.b, g.n, 8192, 16u << 20, 128u << 20, 1000,
+                              &fr, &gp, &n, &w, &h);
+    check(ok && n == 3 && w == 4 && h == 4,
+          "a 4 x 4 GIF of three 4 x 4 frames: all three decoded");
+    if (ok)
+        free_frames(fr, gp, n);
+    free(g.b);
+
+    g = gif_build(4, 4, 4, 4, 4, 2, 64, 64);
+    ok = kitty_wic_decode_gif(g.b, g.n, 8192, 16u << 20, 128u << 20, 1000,
+                              &fr, &gp, &n, &w, &h);
+    check(ok && n == 2,
+          "a 4 x 4 GIF with a 64 x 64 third frame: ends after two frames");
+    if (ok)
+        free_frames(fr, gp, n);
+    free(g.b);
+
+    g = gif_build(1, 1, 20, 8192, 8192, 0, 8192, 8192);
+    t0 = GetTickCount();
+    ok = kitty_wic_decode_gif(g.b, g.n, 8192, 16u << 20, 128u << 20, 1000,
+                              &fr, &gp, &n, &w, &h);
+    ms = GetTickCount() - t0;
+    printf("NOTE  1 x 1 GIF, 20 frames of 8192 x 8192 (%u bytes): %lu ms\n",
+           (unsigned)g.n, (unsigned long)ms);
+    check(!ok, "a 1 x 1 GIF of 8192 x 8192 frames: not decoded");
+    if (ok)
+        free_frames(fr, gp, n);
+    free(g.b);
+}
+
 #define W 61   /* odd: a row needs padding in a 24 bpp DIB */
 #define H 37
 
@@ -193,6 +357,8 @@ int main(void)
             DeleteObject(loaded);
         free(data);
     }
+
+    test_gif_frames();
 
     DeleteFileA(png);
     DeleteFileA(cut);
