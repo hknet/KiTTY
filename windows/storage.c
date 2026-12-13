@@ -22,6 +22,7 @@
 #include "../kitty/kitty_b64.h"      /* ksec_b64_encode: the login script's protected form */
 #include "../kitty/kitty_atomicfile.h"  /* kitty_write_file_whole: the Jumplist */
 #include "../kitty/kitty_store_acl.h"   /* owner-only rights for what the store creates */
+#include "../kitty/kitty_rsa_oldkey.h"   /* a malformed old RSA host key value */
 
 #include <shlobj.h>
 #ifndef CSIDL_APPDATA
@@ -1849,7 +1850,9 @@ int check_stored_host_key(const char *hostname, int port,
         char *justhost = regname->s + 1 + strcspn(regname->s, ":");
         char *oldstyle = get_reg_sz(rkey, justhost);
 
-        if (oldstyle) {
+        /* KiTTY: a group of 0 digits or of a count not a multiple of 4
+         * made the loop below read outside the value */
+        if (oldstyle && kitty_rsa_oldkey_ok(oldstyle)) {
             /*
              * The old format is two old-style bignums separated by
              * a slash. An old-style bignum is made of groups of
