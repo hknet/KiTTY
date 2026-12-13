@@ -154,44 +154,106 @@ void kitty_hello_set_context(const char *line, HWND near_window)
 }
 
 
+/*
+ * The anchor's state lives on the heap, shared by the caller and the
+ * thread: the caller waits 10 s for the window and 5 s for the end, a
+ * thread later than that still finds its state. The last of the two frees
+ * it. The end is an event, not WM_QUIT: an end set before the thread has a
+ * message queue is not lost.
+ */
+struct khw_anchor_state {
+    HANDLE ready;              /* the window created (or failed) */
+    HANDLE quit;               /* the caller is done */
+    HANDLE thread;
+    HWND hwnd;
+    LONG refs;
+};
+
+#ifdef KITTY_HELLO_DIAG
+DWORD khw_anchor_test_delay_ms = 0;
+#endif
+
+static void khw_anchor_release(struct khw_anchor_state *st, bool by_thread)
+{
+    if (InterlockedDecrement(&st->refs) != 0)
+        return;
+#ifdef KITTY_HELLO_DIAG
+    fprintf(stderr, "[hello] anchor: state freed by the %s\n",
+            by_thread ? "thread (it ended after its caller)" : "caller");
+    fflush(stderr);
+#else
+    (void)by_thread;
+#endif
+    if (st->ready)
+        CloseHandle(st->ready);
+    if (st->quit)
+        CloseHandle(st->quit);
+    if (st->thread)
+        CloseHandle(st->thread);
+    sfree(st);
+}
+
 static DWORD WINAPI khw_anchor_thread(LPVOID p)
 {
-    struct khw_anchor *a = (struct khw_anchor *)p;
-    MSG msg;
-    a->hwnd = khw_host_create();
-    SetEvent(a->ready);
-    if (!a->hwnd)
-        return 0;
-    while (GetMessage(&msg, NULL, 0, 0) > 0) {
-        if (msg.message == WM_QUIT)
-            break;
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
+    struct khw_anchor_state *st = (struct khw_anchor_state *)p;
+#ifdef KITTY_HELLO_DIAG
+    if (khw_anchor_test_delay_ms)
+        Sleep(khw_anchor_test_delay_ms);
+#endif
+    st->hwnd = khw_host_create();
+    SetEvent(st->ready);
+    if (st->hwnd) {
+        for (;;) {
+            MSG msg;
+            DWORD r = MsgWaitForMultipleObjects(1, &st->quit, FALSE,
+                                                INFINITE, QS_ALLINPUT);
+            if (r != WAIT_OBJECT_0 + 1)
+                break;          /* the end, or the wait failed */
+            while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessage(&msg);
+            }
+        }
+        khw_host_destroy(st->hwnd);
     }
-    khw_host_destroy(a->hwnd);
+    khw_anchor_release(st, true);
     return 0;
 }
 
 void khw_anchor_start(struct khw_anchor *a)
 {
-    memset(a, 0, sizeof(*a));
-    a->ready = CreateEvent(NULL, TRUE, FALSE, NULL);
-    if (!a->ready)
+    struct khw_anchor_state *st = snew(struct khw_anchor_state);
+    memset(st, 0, sizeof(*st));
+    a->hwnd = NULL;
+    a->st = NULL;
+    st->refs = 1;
+    st->ready = CreateEvent(NULL, TRUE, FALSE, NULL);
+    st->quit = CreateEvent(NULL, TRUE, FALSE, NULL);
+    if (!st->ready || !st->quit) {
+        khw_anchor_release(st, false);
         return;
-    a->thread = CreateThread(NULL, 0, khw_anchor_thread, a, 0, &a->tid);
-    if (a->thread)
-        WaitForSingleObject(a->ready, 10000);
+    }
+    st->refs = 2;
+    st->thread = CreateThread(NULL, 0, khw_anchor_thread, st, 0, NULL);
+    if (!st->thread) {
+        st->refs = 1;
+        khw_anchor_release(st, false);
+        return;
+    }
+    a->st = st;
+    if (WaitForSingleObject(st->ready, 10000) == WAIT_OBJECT_0)
+        a->hwnd = st->hwnd;
 }
 
 void khw_anchor_stop(struct khw_anchor *a)
 {
-    if (a->thread) {
-        PostThreadMessage(a->tid, WM_QUIT, 0, 0);
-        WaitForSingleObject(a->thread, 5000);
-        CloseHandle(a->thread);
-    }
-    if (a->ready)
-        CloseHandle(a->ready);
+    struct khw_anchor_state *st = a->st;
+    if (!st)
+        return;
+    a->st = NULL;
+    SetEvent(st->quit);
+    WaitForSingleObject(st->thread, 5000);
+    khw_anchor_release(st, false);
 }
 
 /* Animated ellipsis state, one host at a time (khw_busy serialises). */

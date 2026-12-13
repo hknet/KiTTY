@@ -10,12 +10,17 @@
 #include <windows.h>
 #include <stdbool.h>
 
+struct khw_anchor_state;
 struct khw_anchor {
-    HANDLE ready;              /* window created (or failed) */
-    HANDLE thread;
-    HWND hwnd;                 /* NULL = creation failed */
-    DWORD tid;
+    HWND hwnd;                 /* NULL = creation failed or not ready in
+                                * time */
+    struct khw_anchor_state *st;   /* shared with the thread, freed by the
+                                    * last of the two */
 };
+#ifdef KITTY_HELLO_DIAG
+/* test programs only: the anchor thread waits this long before its window */
+extern DWORD khw_anchor_test_delay_ms;
+#endif
 
 /* The anchor: the host window on its own pumping thread, started before a
  * credential call and stopped after it (hwnd NULL = creation failed). */

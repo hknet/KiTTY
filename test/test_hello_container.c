@@ -16,6 +16,7 @@
 #include "kitty/kitty_hello.h"
 #include "kitty/kitty_hello_keys.h"
 #include "kitty/kitty_oldwin.h"   /* kitty_temp_path_dup */
+#include "kitty/kitty_hello_int.h"   /* khw_anchor_* (mode "anchor") */
 
 const char *appname = "test_hello_container";
 
@@ -84,6 +85,30 @@ int main(int argc, char **argv)
     for (i = 0; i < sizeof(kek); i++) kek[i] = (unsigned char)(i * 7 + 1);
     for (i = 0; i < sizeof(wrong_kek); i++) wrong_kek[i] = (unsigned char)i;
     for (i = 0; i < sizeof(secret); i++) secret[i] = (unsigned char)(255 - i);
+
+    /* HANDS-ON (row hello_login, leg anchor): the anchor window's thread
+     * started and stopped as a Hello call does, the thread delayed by
+     * argv[2] ms. Above 15000 the caller is gone first: the thread must
+     * free the state, no window may stay. */
+    if (argc > 1 && !strcmp(argv[1], "anchor")) {
+        struct khw_anchor a;
+        DWORD t0 = GetTickCount(), delay = argc > 2 ? (DWORD)atol(argv[2]) : 0;
+        DWORD gone;
+        khw_anchor_test_delay_ms = delay;
+        khw_anchor_start(&a);
+        printf("anchor: start returned after %lu ms, window %s\n",
+               (unsigned long)(GetTickCount() - t0), a.hwnd ? "yes" : "none");
+        fflush(stdout);
+        khw_anchor_stop(&a);
+        gone = GetTickCount() - t0;
+        printf("anchor: stop returned after %lu ms\n", (unsigned long)gone);
+        fflush(stdout);
+        Sleep(delay + 3000 > gone ? delay + 3000 - gone : 3000);
+        printf("anchor: windows left %d\n",
+               FindWindowW(L"KiTTYHelloKeyHost", NULL) ? 1 : 0);
+        fflush(stdout);
+        return 0;
+    }
 
     if (argc > 1 && !strcmp(argv[1], "emit")) {
         c = kitty_hello_container_create(kek, pass, secret);
