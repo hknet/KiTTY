@@ -368,7 +368,8 @@ Socket *make_handle_socket(HANDLE send_H, HANDLE recv_H, HANDLE stderr_H,
                            bool overlapped)
 {
     HandleSocket *hs;
-    int flags = (overlapped ? HANDLE_FLAG_OVERLAPPED : 0);
+    /* KiTTY: overlapped pipes on the completion port, no subthreads */
+    int flags = (overlapped ? HANDLE_FLAG_OVERLAPPED | HANDLE_FLAG_IOCP : 0);
 
     hs = snew(HandleSocket);
     hs->sock.vt = &HandleSocket_sockvt;
@@ -481,7 +482,8 @@ void setup_handle_socket(Socket *s, HANDLE send_H, HANDLE recv_H,
     HandleSocket *hs = container_of(s, HandleSocket, sock);
     assert(hs->sock.vt == &HandleSocket_deferred_sockvt);
 
-    int flags = (overlapped ? HANDLE_FLAG_OVERLAPPED : 0);
+    /* KiTTY: overlapped pipes on the completion port, no subthreads */
+    int flags = (overlapped ? HANDLE_FLAG_OVERLAPPED | HANDLE_FLAG_IOCP : 0);
 
     struct handle *recv_h = handle_input_new(
         recv_H, handle_gotdata, hs, flags);

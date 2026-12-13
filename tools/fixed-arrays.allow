@@ -464,7 +464,6 @@ logging.c | log_packet() | buf | 256 | upstream: strftime of a 24-byte date for 
 
 network.h | struct ProxyStderrBuf | buf | 8192 | upstream: proxy command stderr line buffer; each append bounded by sizeof
 
-pageant.c | struct pageant_conn_state | pktbuf | AGENT_MAX_MSGLEN | upstream: agent message buffer, AGENT_MAX_MSGLEN is the protocol maximum
 
 proxy/cproxy.c | http_digest_response() | client_nonce_base64 | lenof(client_nonce_raw) / 3 * 4 | upstream: base64 of the 33-byte HTTP digest client nonce: 44 characters, no NUL needed
 

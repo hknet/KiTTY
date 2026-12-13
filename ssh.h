@@ -420,6 +420,13 @@ void portfwd_raw_setup(Channel *pfchan, Socket *s, SshChannel *sc);
  * session-bind-host-v00@kapper.net's when that was sent too) written ahead
  * of a forwarded agent stream (kitty/kitty_agentbind.h) */
 void portfwd_raw_kitty_bindskip(Channel *pfchan, unsigned nmsg);
+/* KiTTY: forwarded agent channels open at once in this process, at most
+ * portfwd_kitty_agentfwd_max(). admit: 1 room for one more, 0 refused
+ * (first refusal since a channel closed: log it), -1 refused again.
+ * portfwd_raw_kitty_agentfwd counts the channel until it is freed. */
+int portfwd_kitty_agentfwd_admit(void);
+unsigned portfwd_kitty_agentfwd_max(void);
+void portfwd_raw_kitty_agentfwd(Channel *pfchan);
 
 Socket *platform_make_agent_socket(Plug *plug, const char *dirprefix,
                                    char **error, char **name);

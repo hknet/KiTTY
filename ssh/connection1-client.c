@@ -6,6 +6,7 @@
 
 #include "putty.h"
 #include "ssh.h"
+#include "kitty/kitty_text.h"      /* KiTTY: KT_AGENT_LOG_FWD_LIMIT */
 #include "bpp.h"
 #include "ppl.h"
 #include "channel.h"
@@ -151,8 +152,14 @@ bool ssh1_handle_direction_specific_packet(
       case SSH1_SMSG_AGENT_OPEN:
         remid = get_uint32(pktin);
 
-        /* Refuse if agent forwarding is disabled. */
-        if (!ssh_agent_forwarding_permitted(&s->cl)) {
+        /* Refuse if agent forwarding is disabled. KiTTY: also above
+         * portfwd_kitty_agentfwd_max() open agent channels. */
+        int kadmit = ssh_agent_forwarding_permitted(&s->cl) ?
+            portfwd_kitty_agentfwd_admit() : 1;
+        if (kadmit == 0)
+            ppl_logevent(KT_AGENT_LOG_FWD_LIMIT,
+                         portfwd_kitty_agentfwd_max());
+        if (!ssh_agent_forwarding_permitted(&s->cl) || kadmit <= 0) {
             pktout = ssh_bpp_new_pktout(
                 s->ppl.bpp, SSH1_MSG_CHANNEL_OPEN_FAILURE);
             put_uint32(pktout, remid);
@@ -171,6 +178,7 @@ bool ssh1_handle_direction_specific_packet(
              */
             Plug *plug;
             Channel *ch = portfwd_raw_new(&s->cl, &plug, true);
+            portfwd_raw_kitty_agentfwd(ch);
             Socket *skt = agent_connect(plug);
             if (!sk_socket_error(skt)) {
                 portfwd_raw_setup(ch, skt, &c->sc);

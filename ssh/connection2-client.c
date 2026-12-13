@@ -12,7 +12,7 @@
 #include "sshcr.h"
 #include "connection2.h"
 #include "kitty/kitty_termenv.h"   /* KiTTY: the terminal type sent */
-#include "kitty/kitty_text.h"      /* KiTTY: KT_AGENT_LOG_BIND_FWD */
+#include "kitty/kitty_text.h"      /* KiTTY: KT_AGENT_LOG_BIND_FWD, _FWD_LIMIT */
 
 static ChanopenResult chan_open_x11(
     struct ssh2_connection_state *s, SshChannel *sc,
@@ -103,8 +103,21 @@ static ChanopenResult chan_open_auth_agent(
      * If possible, make a stream-oriented connection to the agent and
      * set up an ordinary port-forwarding type channel over it.
      */
+    /* KiTTY: at most portfwd_kitty_agentfwd_max() open at once */
+    int kadmit = portfwd_kitty_agentfwd_admit();
+    if (kadmit <= 0) {
+        if (kadmit == 0) {
+            PacketProtocolLayer *ppl = &s->ppl; /* for ppl_logevent */
+            ppl_logevent(KT_AGENT_LOG_FWD_LIMIT,
+                         portfwd_kitty_agentfwd_max());
+        }
+        CHANOPEN_RETURN_FAILURE(
+            SSH2_OPEN_RESOURCE_SHORTAGE,
+            ("Too many forwarded agent connections open"));
+    }
     Plug *plug;
     Channel *ch = portfwd_raw_new(&s->cl, &plug, true);
+    portfwd_raw_kitty_agentfwd(ch);
     Socket *skt = agent_connect(plug);
 
     if (!sk_socket_error(skt)) {

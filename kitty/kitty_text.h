@@ -4696,6 +4696,9 @@
 #define KT_AGENT_LOG_BIND_REFUSED                    "Agent connection not bound: the agent answered session-bind@openssh.com with message type %d. The login goes on unbound."
 #define KT_AGENT_LOG_BIND_NO_REPLY                   "Agent connection not bound: no answer to session-bind@openssh.com. The login goes on unbound."
 #define KT_AGENT_LOG_BIND_FWD                        "Forwarded agent connection: session-bind@openssh.com sent for host key %s"
+/* ssh/connection2-client.c, connection1-client.c: one line per run of
+ * refusals, the next after an agent channel closed */
+#define KT_AGENT_LOG_FWD_LIMIT                       "Forwarded agent connection refused: %u agent channels open (limit). Further refusals are not logged until one closes."
 #define KT_AGENT_FWD_BIND_BAD                        "the agent's answer to session-bind@openssh.com is malformed"
 /* ssh/userauth2-client.c: kageant left keys out of the list of a bound
  * login because of their destination rules (withheld-keys-v00@kapper.net).

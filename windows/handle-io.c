@@ -32,6 +32,7 @@
 #include <assert.h>
 
 #include "putty.h"
+#include "tree234.h"
 
 /* ----------------------------------------------------------------------
  * Generic definitions.
@@ -42,6 +43,21 @@ struct handle_list_node {
     handle_list_node *next, *prev;
 };
 static void add_to_ready_list(handle_list_node *node);
+
+/*
+ * KiTTY: completion port mode (HANDLE_FLAG_IOCP, overlapped handles only).
+ * The main thread issues each ReadFile / WriteFile itself. One process-wide
+ * thread waits on the completion port, stores the result and puts the
+ * handle on the ready list. No subthread per handle. The OVERLAPPED of an
+ * operation in flight is in the tree iocp_live: a packet for any other
+ * OVERLAPPED is dropped.
+ */
+struct handle;
+struct handle_output;
+struct handle_iocp_op {
+    OVERLAPPED ovl;                    /* first: the packet's pointer is the op */
+    struct handle *h;
+};
 
 /*
  * Maximum amount of backlog we will allow to build up on an input
@@ -69,6 +85,7 @@ struct handle_generic {
     bool defunct;                      /* has the subthread already gone? */
     bool busy;                         /* operation currently in progress? */
     void *privdata;                    /* for client to remember who they are */
+    bool iocp;                         /* KiTTY: completion port, no subthread */
 };
 
 typedef enum { HT_INPUT, HT_OUTPUT } HandleType;
@@ -92,11 +109,13 @@ struct handle_input {
     bool defunct;                      /* has the subthread already gone? */
     bool busy;                         /* operation currently in progress? */
     void *privdata;                    /* for client to remember who they are */
+    bool iocp;                         /* KiTTY: completion port, no subthread */
 
     /*
      * Data set at initialisation and then read-only.
      */
     int flags;
+    struct handle_iocp_op op;          /* KiTTY: the operation in iocp mode */
 
     /*
      * Data set by the input thread before marking the handle ready,
@@ -211,6 +230,9 @@ static DWORD WINAPI handle_input_threadfunc(void *param)
  * `unthrottle' function. It decides whether or not to begin a new
  * read operation.
  */
+static void iocp_read(struct handle_input *ctx);    /* KiTTY, below */
+static void iocp_write(struct handle_output *ctx);
+
 static void handle_throttle(struct handle_input *ctx, int backlog)
 {
     if (ctx->defunct)
@@ -229,6 +251,10 @@ static void handle_throttle(struct handle_input *ctx, int backlog)
      * on the size of the backlog.
      */
     if (backlog < MAX_BACKLOG) {
+        if (ctx->iocp) {
+            iocp_read(ctx);
+            return;
+        }
         SetEvent(ctx->ev_from_main);
         ctx->busy = true;
     }
@@ -253,11 +279,13 @@ struct handle_output {
     bool defunct;                      /* has the subthread already gone? */
     bool busy;                         /* operation currently in progress? */
     void *privdata;                    /* for client to remember who they are */
+    bool iocp;                         /* KiTTY: completion port, no subthread */
 
     /*
      * Data set at initialisation and then read-only.
      */
     int flags;
+    struct handle_iocp_op op;          /* KiTTY: the operation in iocp mode */
 
     /*
      * Data set by the main thread before signalling ev_from_main,
@@ -358,6 +386,10 @@ static void handle_try_output(struct handle_output *ctx)
         ptrlen data = bufchain_prefix(&ctx->queued_data);
         ctx->buffer = data.ptr;
         ctx->len = min(data.len, ~(DWORD)0);
+        if (ctx->iocp) {
+            iocp_write(ctx);
+            return;
+        }
         SetEvent(ctx->ev_from_main);
         ctx->busy = true;
     } else if (!ctx->busy && bufchain_size(&ctx->queued_data) == 0 &&
@@ -465,6 +497,130 @@ static inline void ensure_ready_event_setup(void)
     }
 }
 
+/* ----------------------------------------------------------------------
+ * KiTTY: completion port mode.
+ */
+static HANDLE iocp_port = NULL;
+static tree234 *iocp_live;             /* operations in flight, ready_critsec */
+
+static int iocp_cmp(void *av, void *bv)
+{
+    uintptr_t a = (uintptr_t)av, b = (uintptr_t)bv;
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+static DWORD WINAPI iocp_threadfunc(void *param)
+{
+    (void)param;
+    while (1) {
+        DWORD len = 0, err;
+        ULONG_PTR key = 0;
+        OVERLAPPED *ovl = NULL;
+        struct handle_iocp_op *op;
+        BOOL ok = GetQueuedCompletionStatus(iocp_port, &len, &key, &ovl,
+                                            INFINITE);
+        err = ok ? 0 : GetLastError();
+        if (!ovl) {
+            if (!ok)
+                break;                 /* the port itself failed */
+            continue;
+        }
+        EnterCriticalSection(ready_critsec);
+        op = find234(iocp_live, ovl, NULL);
+        if (op) {
+            struct handle *h = op->h;
+            del234(iocp_live, op);
+            if (h->type == HT_INPUT) {
+                /* ERROR_BROKEN_PIPE: the writing end closed, an EOF */
+                h->u.i.len = ok ? len : 0;
+                h->u.i.readerr = (ok || err == ERROR_BROKEN_PIPE) ? 0 :
+                    (int)err;
+            } else {
+                h->u.o.lenwritten = ok ? len : 0;
+                h->u.o.writeerr = ok ? 0 : (int)err;
+            }
+            add_to_ready_list(&h->u.g.ready_node);
+        }
+        LeaveCriticalSection(ready_critsec);
+    }
+    return 0;
+}
+
+/* The port and its thread on first use. The read and the write side of a
+ * pipe share one HANDLE: its second association fails with
+ * ERROR_INVALID_PARAMETER, the HANDLE is on the port already. Any other
+ * failure: thread mode. */
+static bool iocp_attach(HANDLE hnd)
+{
+    if (!iocp_port) {
+        DWORD tid;
+        HANDLE t;
+        HANDLE port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
+        if (!port)
+            return false;
+        iocp_port = port;
+        iocp_live = newtree234(iocp_cmp);
+        t = CreateThread(NULL, 0, iocp_threadfunc, NULL, 0, &tid);
+        if (!t) {
+            freetree234(iocp_live);
+            iocp_live = NULL;
+            CloseHandle(port);
+            iocp_port = NULL;
+            return false;
+        }
+        CloseHandle(t);
+    }
+    if (CreateIoCompletionPort(hnd, iocp_port, 0, 0))
+        return true;
+    return GetLastError() == ERROR_INVALID_PARAMETER;
+}
+
+/* busy from here until handle_ready has the result. ReadFile / WriteFile
+ * TRUE or ERROR_IO_PENDING: a packet follows. Any other error: no packet,
+ * the handle goes on the ready list here. */
+static void iocp_read(struct handle_input *ctx)
+{
+    DWORD err;
+    memset(&ctx->op.ovl, 0, sizeof(ctx->op.ovl));
+    ctx->busy = true;
+    EnterCriticalSection(ready_critsec);
+    add234(iocp_live, &ctx->op);
+    LeaveCriticalSection(ready_critsec);
+    if (ReadFile(ctx->h, ctx->buffer, sizeof(ctx->buffer), NULL,
+                 &ctx->op.ovl))
+        return;
+    err = GetLastError();
+    if (err == ERROR_IO_PENDING)
+        return;
+    EnterCriticalSection(ready_critsec);
+    del234(iocp_live, &ctx->op);
+    ctx->len = 0;
+    ctx->readerr = err == ERROR_BROKEN_PIPE ? 0 : (int)err;
+    add_to_ready_list(&ctx->ready_node);
+    LeaveCriticalSection(ready_critsec);
+}
+
+static void iocp_write(struct handle_output *ctx)
+{
+    DWORD err;
+    memset(&ctx->op.ovl, 0, sizeof(ctx->op.ovl));
+    ctx->busy = true;
+    EnterCriticalSection(ready_critsec);
+    add234(iocp_live, &ctx->op);
+    LeaveCriticalSection(ready_critsec);
+    if (WriteFile(ctx->h, ctx->buffer, ctx->len, NULL, &ctx->op.ovl))
+        return;
+    err = GetLastError();
+    if (err == ERROR_IO_PENDING)
+        return;
+    EnterCriticalSection(ready_critsec);
+    del234(iocp_live, &ctx->op);
+    ctx->lenwritten = 0;
+    ctx->writeerr = (int)err;
+    add_to_ready_list(&ctx->ready_node);
+    LeaveCriticalSection(ready_critsec);
+}
+
 struct handle *handle_input_new(HANDLE handle, handle_inputfn_t gotdata,
                                 void *privdata, int flags)
 {
@@ -473,15 +629,26 @@ struct handle *handle_input_new(HANDLE handle, handle_inputfn_t gotdata,
 
     h->type = HT_INPUT;
     h->u.i.h = handle;
-    h->u.i.ev_from_main = CreateEvent(NULL, false, false, NULL);
+    h->u.i.ev_from_main = NULL;
     h->u.i.gotdata = gotdata;
     h->u.i.defunct = false;
     h->u.i.moribund = false;
     h->u.i.done = false;
     h->u.i.privdata = privdata;
     h->u.i.flags = flags;
+    h->u.i.op.h = h;
+    /* KiTTY: unlinked. handle_destroy unlinks it: a handle never on the
+     * ready list (iocp mode, a write side that never wrote) has to be. */
+    h->u.i.ready_node.next = h->u.i.ready_node.prev = &h->u.i.ready_node;
 
     ensure_ready_event_setup();
+    /* KiTTY: completion port mode - the first read issued here */
+    h->u.i.iocp = (flags & HANDLE_FLAG_IOCP) && iocp_attach(handle);
+    if (h->u.i.iocp) {
+        iocp_read(&h->u.i);
+        return h;
+    }
+    h->u.i.ev_from_main = CreateEvent(NULL, false, false, NULL);
     HANDLE hThread = CreateThread(NULL, 0, handle_input_threadfunc,
                                   &h->u.i, 0, &in_threadid);
     if (hThread)
@@ -499,7 +666,7 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
 
     h->type = HT_OUTPUT;
     h->u.o.h = handle;
-    h->u.o.ev_from_main = CreateEvent(NULL, false, false, NULL);
+    h->u.o.ev_from_main = NULL;
     h->u.o.busy = false;
     h->u.o.defunct = false;
     h->u.o.moribund = false;
@@ -510,8 +677,15 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
     h->u.o.sentdata = sentdata;
     h->u.o.sentdata_param = h;
     h->u.o.flags = flags;
+    h->u.o.op.h = h;
+    h->u.o.ready_node.next = h->u.o.ready_node.prev = &h->u.o.ready_node;
 
     ensure_ready_event_setup();
+    /* KiTTY: completion port mode - writes issued by handle_try_output */
+    h->u.o.iocp = (flags & HANDLE_FLAG_IOCP) && iocp_attach(handle);
+    if (h->u.o.iocp)
+        return h;
+    h->u.o.ev_from_main = CreateEvent(NULL, false, false, NULL);
     HANDLE hThread = CreateThread(NULL, 0, handle_output_threadfunc,
                                   &h->u.o, 0, &out_threadid);
     if (hThread)
@@ -549,7 +723,8 @@ static void handle_destroy(struct handle *h)
 {
     if (h->type == HT_OUTPUT)
         bufchain_clear(&h->u.o.queued_data);
-    CloseHandle(h->u.g.ev_from_main);
+    if (h->u.g.ev_from_main)           /* KiTTY: none in iocp mode */
+        CloseHandle(h->u.g.ev_from_main);
     remove_from_ready_list(&h->u.g.ready_node);
     sfree(h);
 }
@@ -570,10 +745,12 @@ void handle_free(struct handle *h)
          * an operation completes.
          */
         h->u.g.moribund = true;
-    } else if (h->u.g.defunct) {
+    } else if (h->u.g.defunct || h->u.g.iocp) {
         /*
          * There isn't even a subthread; we can go straight to
-         * handle_destroy.
+         * handle_destroy. (KiTTY: iocp mode has none. Not busy:
+         * nothing in flight. Busy: the operation ends at the caller's
+         * CloseHandle, its packet destroys the handle in handle_ready.)
          */
         handle_destroy(h);
     } else {
@@ -600,7 +777,7 @@ static void handle_ready(struct handle *h)
          * the actual I/O result. We just signal the thread to die if
          * we haven't yet done so, or destroy the handle if not.
          */
-        if (h->u.g.done) {
+        if (h->u.g.done || h->u.g.iocp) {
             handle_destroy(h);
         } else {
             h->u.g.done = true;

@@ -773,6 +773,9 @@ void init_ucs(Conf *, struct unicode_data *);
 #define HANDLE_FLAG_OVERLAPPED 1
 #define HANDLE_FLAG_IGNOREEOF 2
 #define HANDLE_FLAG_UNITBUFFER 4
+/* KiTTY: an overlapped handle on the process-wide completion port, no
+ * subthread (handle-io.c). Not with IGNOREEOF or UNITBUFFER. */
+#define HANDLE_FLAG_IOCP 8
 struct handle;
 typedef size_t (*handle_inputfn_t)(
     struct handle *h, const void *data, size_t len, int err);

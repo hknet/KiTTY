@@ -55,6 +55,8 @@ typedef struct PortForwarding {
     /* KiTTY: the agent's answer to a session-bind written ahead of a
      * forwarded agent stream (ssh/connection2-client.c), skipped */
     struct kitty_agentbind_skip *kitty_bindskip;
+    /* KiTTY: counted in kitty_agentfwd_open until freed */
+    bool kitty_agentfwd;
 
     Plug plug;
     Channel chan;
@@ -80,13 +82,52 @@ static struct PortForwarding *new_portfwd_state(void)
     pf->hostname = NULL;
     pf->socksbuf = NULL;
     pf->kitty_bindskip = NULL;   /* KiTTY */
+    pf->kitty_agentfwd = false;  /* KiTTY */
     return pf;
+}
+
+/* KiTTY: forwarded agent channels open at once. Each holds a pipe
+ * connection to the agent. The server opens them: without a limit, a
+ * program on the server holding connections to $SSH_AUTH_SOCK open makes
+ * one pipe connection each, here and in the agent. */
+#define KITTY_AGENTFWD_MAX 1024
+static unsigned kitty_agentfwd_open;
+static bool kitty_agentfwd_logged;
+
+int portfwd_kitty_agentfwd_admit(void)
+{
+    if (kitty_agentfwd_open < KITTY_AGENTFWD_MAX)
+        return 1;
+    if (kitty_agentfwd_logged)
+        return -1;
+    kitty_agentfwd_logged = true;
+    return 0;
+}
+
+unsigned portfwd_kitty_agentfwd_max(void)
+{
+    return KITTY_AGENTFWD_MAX;
+}
+
+void portfwd_raw_kitty_agentfwd(Channel *pfchan)
+{
+    /* pfchan: from portfwd_raw_new (vt checked in portfwd_raw_free) */
+    struct PortForwarding *pf = container_of(pfchan, struct PortForwarding,
+                                             chan);
+    if (!pf->kitty_agentfwd) {
+        pf->kitty_agentfwd = true;
+        kitty_agentfwd_open++;
+    }
 }
 
 static void free_portfwd_state(struct PortForwarding *pf)
 {
     if (!pf)
         return;
+    if (pf->kitty_agentfwd) {    /* KiTTY */
+        kitty_agentfwd_open--;
+        kitty_agentfwd_logged = false;
+    }
     sfree(pf->hostname);
     if (pf->socksbuf)
         strbuf_free(pf->socksbuf);

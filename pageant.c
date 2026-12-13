@@ -4470,7 +4470,11 @@ struct pageant_conn_queued_response {
 struct pageant_conn_state {
     Socket *connsock;
     PageantListenerClient *plc;
-    unsigned char lenbuf[4], pktbuf[AGENT_MAX_MSGLEN];
+    unsigned char lenbuf[4];
+    /* KiTTY: the message being read, grown by the bytes received (at most
+     * AGENT_MAX_MSGLEN), wiped and freed after each message. Was a fixed
+     * AGENT_MAX_MSGLEN array per connection: 256 KB each. */
+    strbuf *pktbuf;
     unsigned len, got;
     bool real_packet;
     size_t conn_index;     /* for indexing connections in log messages */
@@ -4484,6 +4488,13 @@ struct pageant_conn_state {
     Plug plug;
 };
 
+/* KiTTY: connections open at once, from every client of every listener.
+ * Above the limit a new connection is closed at once, one log line per run
+ * of refusals. */
+#define PAGEANT_CONN_MAX 4096
+static size_t pageant_conn_open;
+static bool pageant_conn_refusal_logged;
+
 static void pageant_conn_closing(Plug *plug, PlugCloseType type,
                                  const char *error_msg)
 {
@@ -4496,6 +4507,10 @@ static void pageant_conn_closing(Plug *plug, PlugCloseType type,
         pageant_listener_client_log(pc->plc, "c#%"SIZEu": connection closed",
                                     pc->conn_index);
     sk_close(pc->connsock);
+    if (pc->pktbuf)                    /* KiTTY: a message cut off */
+        strbuf_free(pc->pktbuf);
+    pageant_conn_open--;               /* KiTTY */
+    pageant_conn_refusal_logged = false;
     pageant_unregister_client(&pc->pc);
     smemclr(pc, sizeof(*pc));
     sfree(pc);
@@ -4617,10 +4632,12 @@ static void pageant_conn_receive(
                                       make_ptrlen(failure, lenof(failure)));
         }
 
+        if (pc->real_packet)
+            pc->pktbuf = strbuf_new_nm();
         while (pc->got < pc->len) {
             crGetChar(c);
             if (pc->real_packet)
-                pc->pktbuf[pc->got] = c;
+                put_byte(pc->pktbuf, c);
             pc->got++;
         }
 
@@ -4631,10 +4648,11 @@ static void pageant_conn_receive(
             pageant_external_request = true;
             pageant_external_pid = pc->client_pid;
             pageant_handle_msg(&pc->pc, &pc->response_queue.prev->reqid,
-                               make_ptrlen(pc->pktbuf, pc->len));
+                               ptrlen_from_strbuf(pc->pktbuf));
             pageant_external_request = false;
             pageant_external_pid = 0;
-            smemclr(pc->pktbuf, pc->len);
+            strbuf_free(pc->pktbuf);   /* KiTTY: wiped by strbuf_free */
+            pc->pktbuf = NULL;
         }
     }
 
@@ -4677,7 +4695,21 @@ static int pageant_listen_accepting(Plug *plug,
     const char *err;
     SocketEndpointInfo *peerinfo;
 
+    /* KiTTY: at most PAGEANT_CONN_MAX open at once. Nonzero: the listener
+     * closes the new connection. */
+    if (pageant_conn_open >= PAGEANT_CONN_MAX) {
+        if (!pageant_conn_refusal_logged) {
+            pageant_conn_refusal_logged = true;
+            pageant_listener_client_log(
+                pl->plc, "connection refused: %d connections open (limit). "
+                "Further refusals are not logged until one closes.",
+                PAGEANT_CONN_MAX);
+        }
+        return 1;
+    }
+
     pc = snew(struct pageant_conn_state);
+    pc->pktbuf = NULL;                 /* KiTTY */
     pc->plug.vt = &pageant_connection_plugvt;
     pc->pc.vt = &pageant_connection_clientvt;
     pc->plc = pl->plc;
@@ -4723,6 +4755,7 @@ static int pageant_listen_accepting(Plug *plug,
     }
 
     pageant_register_client(&pc->pc);
+    pageant_conn_open++;               /* KiTTY: down in pageant_conn_closing */
 
     return 0;
 }
