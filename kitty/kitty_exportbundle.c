@@ -628,6 +628,30 @@ int kitty_bundle_needs_password(const char *dir)
     return need;
 }
 
+static void imp_wipe(char **p);     /* below, with the password prompt */
+
+/* 1 = a "this PC only" bundle (DPAPI1, no MPW2) that this Windows account on
+ * this PC cannot open. The Import button and -importdir refuse it: imported,
+ * its sessions arrive with empty passwords. */
+int kitty_bundle_dpapi_foreign(const char *dir)
+{
+    char *mpw2 = NULL, *dpapi = NULL, *pat, *sub, *plain = NULL;
+    int foreign = 0;
+    pat = dupprintf("*%s", ktx_ext());
+    bundle_scan_dir(dir, pat, &mpw2, &dpapi);
+    sfree(pat);
+    sub = dupprintf("%s\\Proxies", dir);
+    bundle_scan_dir(sub, "*", &mpw2, &dpapi);
+    sfree(sub);
+    if (!mpw2 && dpapi) {
+        foreign = ksec_unprotect(dpapi, &plain) != 1;
+        imp_wipe(&plain);
+    }
+    sfree(mpw2);
+    sfree(dpapi);
+    return foreign;
+}
+
 /* ---- import password prompt ---- */
 static char *g_imp_result;          /* collected UTF-8 password (malloc'd) */
 static const char *g_imp_prompt;
@@ -738,10 +762,7 @@ int kitty_unlock_import_bundle(HWND hwnd, const char *dir, char **pwOut)
         /* No prompt: a DPAPI bundle either opens silently on this account and
          * PC, or cannot be opened at all. Report which, rather than importing
          * sessions with silently blank passwords. */
-        char *plain = NULL;
-        int rv = ksec_unprotect(dpapi, &plain);
-        imp_wipe(&plain);
-        if (rv != 1) {
+        if (kitty_bundle_dpapi_foreign(dir)) {
             MessageBoxA(hwnd,
                 KT_BRIDGE_IMPORT_DPAPI_FOREIGN,
                 KT_CAP_SESSION_IMPORT, MB_OK | MB_ICONWARNING);

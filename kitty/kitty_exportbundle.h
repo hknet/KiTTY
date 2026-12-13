@@ -11,6 +11,7 @@
 /* ---- exported from kitty/kitty_exportbundle.c ---- */
 int kitty_ask_store_password(HWND hwnd, char **pwOut, int *dpapiOut);
 int kitty_bundle_needs_password(const char *dir);
+int kitty_bundle_dpapi_foreign(const char *dir);
 void kitty_export_all_sessions(HWND hwnd);
 int kitty_export_all_to_dir(const char *dir, int *failOut);
 int kitty_import_dir(const char *dir, int *failOut, int *proxyOut, int *skippedOut, int overwrite);

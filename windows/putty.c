@@ -967,6 +967,13 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
             KittyCliReport(KT_CAP_SESSION_IMPORT, KT_CLI_IMPORT_NEEDS_PASSWORD, 1);
             cleanup_exit(1);
         }
+        /* A "this PC only" bundle of another account or PC: nothing imported,
+         * as with the Import button. Was: its sessions imported with empty
+         * passwords, exit code 0. */
+        if (kitty_bundle_dpapi_foreign(kitty_cli_importdir)) {
+            KittyCliReport(KT_CAP_SESSION_IMPORT, KT_BRIDGE_IMPORT_DPAPI_FOREIGN, 1);
+            cleanup_exit(1);
+        }
         if (kitty_cli_bundlepw) {
             kitty_set_bundle_import(1);
             kitty_set_bundle_passphrase(kitty_cli_bundlepw);

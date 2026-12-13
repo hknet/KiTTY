@@ -385,6 +385,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Command-line import: a "this PC only" bundle of another account refused**
+  (`kitty.exe -importdir`): a bundle exported with "this PC only" protection
+  by another Windows account or on another PC: nothing imported, the message
+  of the Import button, exit code 1. Was: its sessions imported with empty
+  passwords, exit code 0.
 - **Named Proxies: a new name typed without a message box**: in the Name box
   of Application > Named Proxies a name not in the list starts a new
   definition. The fields stay for Save. Was: each typed character put up
