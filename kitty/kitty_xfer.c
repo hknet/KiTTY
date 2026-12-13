@@ -1135,6 +1135,13 @@ static void kx_rerun_free( kx_rerun_t *r ) {
 struct ktx_win {
 	HWND hwnd, edit, closebtn, parent ;
 	HANDLE proc, rd, thread ;
+	/* Two users: the window and the reader thread. Whoever ends last frees
+	 * the state. The terminal window, the owner, destroys this window
+	 * without WM_CLOSE while kscp runs: the reader thread then still reads
+	 * the pipe. rproc: the reader's own handle of kscp (proc is the
+	 * window's, closed in WM_DESTROY). */
+	LONG refs ;
+	HANDLE rproc ;
 	HFONT font, uifont ;   /* DPI-scaled: monospace output + UI-font button */
 	char *what ;
 	char *open_file, *open_dir ;   /* what the success balloon opens on a click:
@@ -1230,20 +1237,63 @@ static void ktx_feed( struct ktx_win *w, const char *s, int len ) {
 	SendMessageA( w->edit, EM_SCROLLCARET, 0, 0 ) ;
 }
 
+#ifdef KITTY_TEST_BUILD_LABEL
+/* KITTY_TEST_XFER_TRACE=<file>: one line per step of the transfer window's
+ * state ("<step> <tick> <state>") */
+static void ktx_trace( struct ktx_win *w, const char *step ) {
+	char *path ; FILE *f ;
+	DWORD n = GetEnvironmentVariableA( "KITTY_TEST_XFER_TRACE", NULL, 0 ) ;
+	if( n == 0 ) return ;
+	path = snewn( n, char ) ;
+	if( GetEnvironmentVariableA( "KITTY_TEST_XFER_TRACE", path, n ) + 1 == n &&
+	    ( f = fopen( path, "a" ) ) != NULL ) {
+		fprintf( f, "%s %lu %p\n", step, (unsigned long)GetTickCount(), (void *)w ) ;
+		fclose( f ) ;
+	}
+	sfree( path ) ;
+}
+/* KITTY_TEST_XFER_<name>_MS: a delay at one step */
+static void ktx_test_delay( const char *var ) {
+	char ms[16] ;
+	DWORD n = GetEnvironmentVariableA( var, ms, sizeof(ms) ) ;
+	if( n > 0 && n < sizeof(ms) ) Sleep( (DWORD)atoi( ms ) ) ;
+}
+#endif
+
+/* One user less. The last one frees the state. by: "window" or "reader". */
+static void ktx_win_release( struct ktx_win *w, const char *by ) {
+	if( InterlockedDecrement( &w->refs ) != 0 ) {
+#ifdef KITTY_TEST_BUILD_LABEL
+		ktx_trace( w, !strcmp( by, "window" ) ? "released-by-window" : "released-by-reader" ) ;
+#endif
+		return ;
+	}
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_trace( w, !strcmp( by, "window" ) ? "freed-by-window" : "freed-by-reader" ) ;
+#endif
+	if( w->rproc ) CloseHandle( w->rproc ) ;
+	free( w ) ;
+}
+
 static DWORD WINAPI ktx_reader_thread( LPVOID param ) {
 	struct ktx_win *w = (struct ktx_win *)param ;
+	HWND hwnd = w->hwnd ;    /* set before the thread starts, never changed */
 	char buf[4096] ; DWORD nrd ; DWORD code = (DWORD)-1 ;
 	while( ReadFile( w->rd, buf, sizeof(buf), &nrd, NULL ) && nrd>0 ) {
 		char *chunk = (char *)malloc( nrd ) ;
 		if( chunk ) { memcpy( chunk, buf, nrd ) ;
-			PostMessage( w->hwnd, KTX_WM_APPEND, (WPARAM)nrd, (LPARAM)chunk ) ; }
+			if( !PostMessage( hwnd, KTX_WM_APPEND, (WPARAM)nrd, (LPARAM)chunk ) )
+				free( chunk ) ; }       /* the window is gone */
 	}
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_trace( w, "reader-eof" ) ;
+	ktx_test_delay( "KITTY_TEST_XFER_READER_DELAY_MS" ) ;
+#endif
 	CloseHandle( w->rd ) ; w->rd = NULL ;
-	WaitForSingleObject( w->proc, INFINITE ) ;
-	GetExitCodeProcess( w->proc, &code ) ;
-	/* leave w->proc open: the GUI thread owns it (for Cancel/TerminateProcess)
-	 * and closes it in WM_DESTROY. We don't touch it again after this. */
-	PostMessage( w->hwnd, KTX_WM_DONE, (WPARAM)code, 0 ) ;
+	WaitForSingleObject( w->rproc, INFINITE ) ;
+	GetExitCodeProcess( w->rproc, &code ) ;
+	PostMessage( hwnd, KTX_WM_DONE, (WPARAM)code, 0 ) ;
+	ktx_win_release( w, "reader" ) ;
 	return 0 ;
 }
 
@@ -2067,6 +2117,7 @@ static LRESULT CALLBACK ktx_wndproc( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 			if( w->font ) DeleteObject( w->font ) ;
 			if( w->uifont ) DeleteObject( w->uifont ) ;
 			if( w->proc ) CloseHandle( w->proc ) ;
+			w->proc = NULL ;
 			if( w->thread ) CloseHandle( w->thread ) ;
 			if( w->what ) sfree( w->what ) ;
 			sfree( w->open_file ) ; sfree( w->open_dir ) ;
@@ -2076,8 +2127,8 @@ static LRESULT CALLBACK ktx_wndproc( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 			sfree( w->link ) ;
 			sfree( w->attline ) ;
 			kx_rerun_free( &w->rerun ) ;
-			free( w ) ;
 			SetWindowLongPtr( hwnd, GWLP_USERDATA, 0 ) ;
+			ktx_win_release( w, "window" ) ;
 		}
 		return 0 ;
 	}
@@ -2180,7 +2231,13 @@ static int kitty_run_xfer( HWND parent, char *cmdline, const char *what, const c
 		w->committed = GetWindowTextLength( w->edit ) ;
 	  }
 	  sfree( again ) ; }
-	w->thread = CreateThread( NULL, 0, ktx_reader_thread, w, 0, NULL ) ;
+	w->refs = 2 ;
+	if( !DuplicateHandle( GetCurrentProcess(), w->proc, GetCurrentProcess(), &w->rproc,
+	                      0, FALSE, DUPLICATE_SAME_ACCESS ) )
+		w->rproc = NULL ;
+	w->thread = w->rproc ? CreateThread( NULL, 0, ktx_reader_thread, w, 0, NULL ) : NULL ;
+	if( !w->thread )
+		w->refs = 1 ;            /* the window alone */
 	return 0 ;
 }
 
@@ -2510,6 +2567,9 @@ static void kx_pwfiles_release( int now, DWORD pid ) {
  * the next start takes it. */
 void kitty_xfer_wait_deletes( DWORD max_ms ) {
 	DWORD start = GetTickCount() ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_test_delay( "KITTY_TEST_XFER_EXIT_DELAY_MS" ) ;   /* the process lives on */
+#endif
 	while( kx_deletes_pending > 0 && GetTickCount() - start < max_ms )
 		Sleep( 100 ) ;
 }
