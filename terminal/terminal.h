@@ -1008,6 +1008,10 @@ struct terminal_tag {
     bool win_maximise_pending;
     bool win_maximise_enable;
     bool win_title_pending, win_icon_title_pending;
+    /* KiTTY: the program-status marker of the title changed
+     * (term_title_marker_changed). Unconditional storage, same ODR reason
+     * as the KiTTY++ fields above. */
+    bool win_title_marker_pending;
     bool win_pointer_shape_pending;
     bool win_pointer_shape_raw;
     bool win_refresh_pending;
@@ -1257,6 +1261,12 @@ const char *term_link_uri(Terminal *term, unsigned int link);
  * one; kitty/kitty_ctx3008.h), and their end when a new connection starts:
  * the far end's hangup never reaches the client, so the window clears them
  * where the next connection begins (window.c start_backend). */
+/* KiTTY: the program-status marker of the title changed
+ * (kitty/kitty_hostnotify.c): the title is decorated again at the next
+ * update, as a title change of the host (OSC 0/2) is. A burst of reports
+ * gives at most one title change per update. */
+void term_title_marker_changed(Terminal *term);
+
 struct CtxStack;
 const struct CtxStack *term_ctx3008(Terminal *term);
 void term_ctx3008_reset(Terminal *term);

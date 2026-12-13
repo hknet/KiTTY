@@ -681,7 +681,9 @@ static void hn_ps_refresh(struct kitty_hostnotify *st)
         ps_title_marker(&v, t);
         if (strcmp(t, hn_ps_title)) {
             strcpy(hn_ps_title, t);
-            kitty_refresh_title();
+            /* Batched: the title is set at the next update, not per
+             * report (see the terminal's OSC 0/2 handling). */
+            term_title_marker_changed(term);
         }
     }
     ov = on ? v.state : PS_IDLE;
@@ -824,6 +826,11 @@ static void hn_ps_session_ended(void)
 const char *kitty_hostnotify_title_marker(void)
 {
     return hn_ps_title;
+}
+
+void kitty_hostnotify_title_refresh(void)
+{
+    kitty_refresh_title();
 }
 
 void kitty_hostnotify_focus(Terminal *term)

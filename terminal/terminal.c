@@ -1925,6 +1925,12 @@ static void term_schedule_update(Terminal *term)
     }
 }
 
+void term_title_marker_changed(Terminal *term)
+{
+    term->win_title_marker_pending = true;
+    term_schedule_update(term);
+}
+
 #ifdef MOD_PERSO
 /*
  * KiTTY synchronized output (private mode 2026). A program wraps a redraw in
@@ -2633,6 +2639,12 @@ void term_update(Terminal *term)
                       term->wintitle_codepage);
         term->win_title_pending = false;
     }
+#ifdef MOD_PERSO
+    if (term->win_title_marker_pending) {
+        term->win_title_marker_pending = false;
+        kitty_hostnotify_title_refresh();
+    }
+#endif
     if (term->win_icon_title_pending) {
         win_set_icon_title(term->win, term->icon_title,
                            term->icontitle_codepage);

@@ -108,6 +108,7 @@ void kitty_hostnotify_osc(Terminal *term, unsigned osc, const char *s,
                           size_t len, bool overflow)
 { (void)term; (void)osc; (void)s; (void)len; (void)overflow; }
 void kitty_hostnotify_term_free(Terminal *term) { (void)term; }
+void kitty_hostnotify_title_refresh(void) { }
 void kitty_host_notice(Terminal *term, const char *title, const char *body)
 { (void)term; (void)title; (void)body; }
 
