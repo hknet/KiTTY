@@ -12858,6 +12858,15 @@ static char *kitty_decorate_title(WinGuiSeat *wgs, const char *title)
 
 /* Re-apply the decorations to the last raw title (called after a state
  * change). The set-title path dedupes, so this is cheap when nothing moved. */
+void kitty_active_logevent(const char *msg)
+{
+    WinGuiSeat *wgs;
+    if (!MainHwnd) return;
+    wgs = (WinGuiSeat *)GetWindowLongPtr(MainHwnd, GWLP_USERDATA);
+    if (wgs && wgs->logctx)
+        logevent(wgs->logctx, msg);
+}
+
 void kitty_refresh_title(void)
 {
     WinGuiSeat *wgs;

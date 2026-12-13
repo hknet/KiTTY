@@ -1422,22 +1422,43 @@ void ReadInitScript( const char * filename ) {
 	}
 	if( name != NULL ) {
 		if( existfile( name ) ) {
-			l=filesize(name) ;
-			bufcap = 5*l+1 ;
-			buffer=(char*)malloc(bufcap);
+			/* A login script is a few lines: a file over the limit (or one
+			 * whose size cannot be read) is refused, the stored script
+			 * stays. The buffers are sized from the limit, never from a
+			 * size that wraps. */
+			l = filesize( name ) ;
+			if( l < 0 || l > KITTY_LOGINSCRIPT_MAX ) {
+				char *m = dupprintf( KT_LOGINSCRIPT_TOO_BIG_FMT, name,
+				                     KITTY_LOGINSCRIPT_MAX / 1024 / 1024 ) ;
+				kitty_active_logevent( m ) ;
+				sfree( m ) ;
+				smemclr( name, strlen(name) ) ;
+				free( name ) ;
+				return ;
+			}
+			bufcap = 1024 ;
+			rawcap = l + 10 ;
+			buffer = (char*) malloc( bufcap ) ;
+			fileraw = (char*) malloc( rawcap ) ;
+			if( !buffer || !fileraw ) {
+				free( buffer ) ; free( fileraw ) ;
+				smemclr( name, strlen(name) ) ;
+				free( name ) ;
+				return ;
+			}
 			buffer[0]='\0' ;
+			fileraw[0] = '\0' ;
 			if( ( fp = fopen( name,"rb") ) != NULL ) {
 				kitty_loginscript_mem_free( ScriptFileContent ) ;
 				ScriptFileContent = NULL ;
 				l = 0 ;
 
 				/* read into a plain buffer, held wrapped below */
-				rawcap = filesize(name)+10 ;
-				fileraw = (char*) malloc( rawcap ) ;
-				fileraw[0] = '\0' ;
 				pst=fileraw ;
-				while( fgets( buffer, 1024, fp ) != NULL ) {
+				while( fgets( buffer, (int)bufcap, fp ) != NULL ) {
 					str_rtrim( buffer, "\n\r" ) ;
+					/* the file grew after its size was read: what fits */
+					if( l + (long)strlen( buffer ) + 2 > rawcap ) break ;
 					if( strlen( buffer ) > 0 ) {
 						strcpy( pst, buffer ) ;
 						pst = pst + strlen( pst ) + 1 ;
@@ -1502,6 +1523,7 @@ void ReadInitScript( const char * filename ) {
 				smemclr( fileraw, rawcap ) ;
 				free( fileraw ) ; fileraw = NULL ;
 			}
+			if( fileraw!=NULL ) { free( fileraw ) ; fileraw = NULL ; }
 			if( buffer!=NULL ) { smemclr( buffer, bufcap ) ; free(buffer); buffer=NULL; }
 		} else {
 			/*

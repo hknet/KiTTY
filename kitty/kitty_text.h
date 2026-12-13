@@ -5468,6 +5468,8 @@
         "off - and remember to SAVE the session."
 #define KT_CFG_LOGINSCRIPT_NO_BOX                    "The login script box is not available."
 #define KT_CFG_LOGINSCRIPT_SELECT                    "Select a login script file"
+/* ReadInitScript (kitty/kitty.c): %s = the file, %d = the limit in MiB */
+#define KT_LOGINSCRIPT_TOO_BIG_FMT                   "Login script file not read: %s is larger than %d MiB"
 #define KT_CFG_LOGINSCRIPT_OPEN_FAILED               "That file could not be opened."
 
 /* kitty_config.c: Connection/Serial */

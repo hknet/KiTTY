@@ -156,6 +156,10 @@ void routine_inputbox_multiline( void * phwnd ) ;
 void GetAndSendLinePassword( HWND hwnd ) ;
 void kitty_type_text_file( HWND hwnd, const char * filename ) ;
 void ReadInitScript( const char * filename ) ;
+/* The largest login script file read (ReadInitScript) */
+#define KITTY_LOGINSCRIPT_MAX (1024L * 1024L)
+/* A line into the Event Log of the active terminal window (windows/window.c) */
+void kitty_active_logevent( const char *msg ) ;
 void GetSessionFolderName( const char * session_in, char * folder ) ;
 void CleanFolderName( char * folder ) ;
 void set_sshver( const char * vers ) ;
