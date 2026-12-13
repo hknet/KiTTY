@@ -35,6 +35,16 @@
  * records (event 164, forward-target) and hands each job back to the core
  * on the main thread.
  *
+ * Threads: a pool of KFWD_POOL, started on first use. Jobs wait in a
+ * queue, first in, first out, at most KFWD_WAIT_MAX. A key list request
+ * with the same targets and the same session-binds as a key list waiting
+ * or running gets that job's answer (at most KFWD_FOLLOW_MAX such
+ * requests): a flood of key lists costs one job. Destination rules stay
+ * per request: the core filters each answer with its own client's
+ * bindings. Above either limit the job is answered at once without the
+ * targets (the path of a pool that cannot start), one record per run of
+ * refusals (forward-target, reason busy).
+ *
  * Windows XP has no GetNamedPipeServerProcessId: nobody can be judged
  * there, so forwarding stays off (kageant_fwd_active).
  */
@@ -86,12 +96,30 @@ struct kfwd_work {
     DWORD self_pid;
     struct kfwd_result res[KAGEANT_FWD_MAX_TARGETS];
     kfwd_work *next;
+    /* the main thread's only: a key list job others merged into */
+    kfwd_work *followers;    /* requests waiting for this job's answer */
+    kfwd_work *fnext;        /* in the leader's followers */
+    kfwd_work *lnext;        /* in kfwd_lists */
+    bool ran;                /* run by a worker (not refused) */
 };
 
-static CRITICAL_SECTION kfwd_cs;     /* the queue and the trust cache */
+#define KFWD_POOL        8      /* worker threads */
+#define KFWD_WAIT_MAX    256    /* jobs waiting for a worker */
+#define KFWD_FOLLOW_MAX  1024   /* key list requests merged, all jobs */
+
+static CRITICAL_SECTION kfwd_cs;     /* the queues and the trust cache */
 static HANDLE kfwd_event;
-static kfwd_work *kfwd_queue;
+static kfwd_work *kfwd_queue;        /* finished, newest first */
 static bool kfwd_ready;
+/* the pool: jobs waiting (first in, first out), a semaphore per job */
+static kfwd_work *kfwd_wait_head, *kfwd_wait_tail;
+static int kfwd_nwait;
+static HANDLE kfwd_sem;
+static int kfwd_workers;             /* started */
+/* the main thread's only */
+static kfwd_work *kfwd_lists;        /* key list jobs waiting or running */
+static int kfwd_nfollow;             /* requests merged into them */
+static bool kfwd_full_noted;         /* a refusal recorded this run */
 
 /* ---- the program behind a pipe ---- */
 
@@ -606,11 +634,10 @@ static void kfwd_view_fill(kfwd_work *w, struct kageant_fwd_view *v)
     strbuf_free(all);
 }
 
-static DWORD WINAPI kfwd_thread(void *param)
+static void kfwd_run(kfwd_work *w)
 {
     static const unsigned char list_req[] = { SSH2_AGENTC_REQUEST_IDENTITIES };
     static const unsigned char rmall_req[] = { SSH2_AGENTC_REMOVE_ALL_IDENTITIES };
-    kfwd_work *w = (kfwd_work *)param;
     kageant_fwd_job *job = w->job;
     strbuf *reply;
     int t;
@@ -667,12 +694,41 @@ static DWORD WINAPI kfwd_thread(void *param)
         kfwd_view_fill(w, ((struct kfwd_view_fe *)job->fe)->view);
         break;
     }
+}
 
+/* a finished job (or one never run) to the main thread */
+static void kfwd_done_post(kfwd_work *w)
+{
     EnterCriticalSection(&kfwd_cs);
     w->next = kfwd_queue;
     kfwd_queue = w;
     LeaveCriticalSection(&kfwd_cs);
     SetEvent(kfwd_event);
+}
+
+/* a worker of the pool: one job at a time, oldest first */
+static DWORD WINAPI kfwd_thread(void *param)
+{
+    (void)param;
+    for (;;) {
+        kfwd_work *w;
+        WaitForSingleObject(kfwd_sem, INFINITE);
+        EnterCriticalSection(&kfwd_cs);
+        w = kfwd_wait_head;
+        if (w) {
+            kfwd_wait_head = w->next;
+            if (!kfwd_wait_head)
+                kfwd_wait_tail = NULL;
+            kfwd_nwait--;
+        }
+        LeaveCriticalSection(&kfwd_cs);
+        if (!w)
+            continue;
+        w->next = NULL;
+        kfwd_run(w);
+        w->ran = true;
+        kfwd_done_post(w);
+    }
     return 0;
 }
 
@@ -840,10 +896,42 @@ static void kfwd_work_free(kfwd_work *w)
 static void kfwd_finish(kfwd_work *w)
 {
     int t;
+    if (w->ran)
+        kfwd_full_noted = false;    /* room again: the next refusal noted */
+    /* a key list never run: an empty answer, not a missing one */
+    if (w->job->kind == KAGEANT_FWD_LIST && !w->job->keys)
+        w->job->keys = strbuf_new_nm();
     for (t = 0; t < w->ntargets; t++)
         kfwd_record(w, t);
     w->job->done(w->job);
     kfwd_work_free(w);
+}
+
+/* a key list job and the requests merged into it: each request gets a copy
+ * of the answer and of the targets' results, then its own records */
+static void kfwd_finish_list(kfwd_work *w)
+{
+    kfwd_work **pp, *f;
+    for (pp = &kfwd_lists; *pp; pp = &(*pp)->lnext)
+        if (*pp == w) {
+            *pp = w->lnext;
+            break;
+        }
+    while ((f = w->followers) != NULL) {
+        int t;
+        w->followers = f->fnext;
+        kfwd_nfollow--;
+        f->job->keys = strbuf_dup_nm(ptrlen_from_strbuf(w->job->keys));
+        f->job->nkeys = w->job->nkeys;
+        for (t = 0; t < f->ntargets && t < w->ntargets; t++) {
+            f->res[t] = w->res[t];
+            f->res[t].program = w->res[t].program ?
+                dupstr(w->res[t].program) : NULL;
+        }
+        f->ran = true;
+        kfwd_finish(f);
+    }
+    kfwd_finish(w);
 }
 
 /* the event: every finished job, oldest first */
@@ -863,7 +951,10 @@ static void kfwd_drain(void *ctx)
     }
     while (rev) {
         kfwd_work *next = rev->next;
-        kfwd_finish(rev);
+        if (rev->job->kind == KAGEANT_FWD_LIST)
+            kfwd_finish_list(rev);
+        else
+            kfwd_finish(rev);
         rev = next;
     }
 }
@@ -883,14 +974,45 @@ static int kfwd_active(void)
     return n;
 }
 
-/* kageant_fwd_start_hook: the settings copied, the thread started. A
- * thread that cannot start leaves the job unanswered by every target: it
- * goes to the queue at once, as a finished one. */
+/* the same session-binds (both none, or the same bytes) */
+static bool kfwd_same_binds(strbuf *a, strbuf *b)
+{
+    if (!a || !b)
+        return !a && !b;
+    return a->len == b->len && !memcmp(a->u, b->u, a->len);
+}
+
+/* the same targets in the same order, the same "any holder" setting: the
+ * results copy over target by target */
+static bool kfwd_same_targets(kfwd_work *a, kfwd_work *b)
+{
+    int t;
+    if (a->ntargets != b->ntargets || a->any != b->any)
+        return false;
+    for (t = 0; t < a->ntargets; t++)
+        if (strcmp(a->targets[t], b->targets[t]))
+            return false;
+    return true;
+}
+
+/* a refusal: one record per run of refusals, the next after a job ended */
+static void kfwd_refuse(kfwd_work *w)
+{
+    if (!kfwd_full_noted) {
+        kfwd_full_noted = true;
+        kitty_audit("forward-target", "result", "refused", "reason", "busy",
+                    (const char *)NULL);
+    }
+    kfwd_done_post(w);
+}
+
+/* kageant_fwd_start_hook: the settings copied, the job queued for the
+ * pool. A pool that cannot start leaves the job unanswered by every
+ * target: it goes to the finished queue at once. */
 static void kfwd_start(kageant_fwd_job *job)
 {
     kfwd_work *w = snew(kfwd_work);
     char **targets;
-    HANDLE th;
     int n, i;
     memset(w, 0, sizeof(*w));
     w->job = job;
@@ -906,16 +1028,59 @@ static void kfwd_start(kageant_fwd_job *job)
     w->list_ms = (DWORD)kageant_fwd_listwait_get() * 1000;
     w->sign_ms = (DWORD)kageant_fwd_signwait_get() * 1000;
     w->self_pid = GetCurrentProcessId();
-    th = CreateThread(NULL, 0, kfwd_thread, w, 0, NULL);
-    if (th) {
+
+    /* a key list: merged into one waiting or running with the same binds */
+    if (job->kind == KAGEANT_FWD_LIST) {
+        kfwd_work *l;
+        for (l = kfwd_lists; l; l = l->lnext)
+            if (kfwd_same_binds(l->job->binds, job->binds) &&
+                kfwd_same_targets(l, w))
+                break;
+        if (l) {
+            if (kfwd_nfollow >= KFWD_FOLLOW_MAX) {
+                kfwd_refuse(w);
+                return;
+            }
+            w->fnext = l->followers;
+            l->followers = w;
+            kfwd_nfollow++;
+            return;
+        }
+    }
+
+    if (!kfwd_sem)
+        kfwd_sem = CreateSemaphoreA(NULL, 0, 0x7fffffff, NULL);
+    while (kfwd_sem && kfwd_workers < KFWD_POOL) {
+        HANDLE th = CreateThread(NULL, 0, kfwd_thread, NULL, 0, NULL);
+        if (!th)
+            break;
         CloseHandle(th);
+        kfwd_workers++;
+    }
+    if (!kfwd_workers) {
+        kfwd_done_post(w);       /* no pool: unanswered by every target */
         return;
     }
+
     EnterCriticalSection(&kfwd_cs);
-    w->next = kfwd_queue;
-    kfwd_queue = w;
+    if (kfwd_nwait >= KFWD_WAIT_MAX) {
+        LeaveCriticalSection(&kfwd_cs);
+        kfwd_refuse(w);
+        return;
+    }
+    w->next = NULL;
+    if (kfwd_wait_tail)
+        kfwd_wait_tail->next = w;
+    else
+        kfwd_wait_head = w;
+    kfwd_wait_tail = w;
+    kfwd_nwait++;
     LeaveCriticalSection(&kfwd_cs);
-    SetEvent(kfwd_event);
+    if (job->kind == KAGEANT_FWD_LIST) {
+        w->lnext = kfwd_lists;
+        kfwd_lists = w;
+    }
+    ReleaseSemaphore(kfwd_sem, 1, NULL);
 }
 
 static void kfwd_view_done(kageant_fwd_job *job)

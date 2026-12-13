@@ -1093,6 +1093,12 @@ checked before a request goes to the target (\k{pageant-destination}):
 without a session-bind a forwarded key is listed, but signs nothing, as
 kageant's own keys.
 
+Load: at most 8 requests at the targets at once, at most 256 waiting.
+Key list requests with the same targets and the same session-binds
+share one query: the answer is filtered per request by the destination
+rules. Above the limits: the request is answered without the targets,
+one record per run of refusals (event 164, reason \c{busy}).
+
 The settings are \c{forwardtarget}\e{N}, \c{forwardlistwait} and
 \c{forwardsignwait} in the \c{[Agent]} section of kitty.ini. A policy's
 target list replaces the user's list and greys the list's buttons.

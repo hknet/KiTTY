@@ -615,7 +615,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "under forwardholders=any), unknown-program (its process id or "
       "path could not be read), loop (kageant holds the target), "
       "list (the key list wait passed), sign (the sign wait passed, for "
-      "a signature or a removal)" },
+      "a signature or a removal), busy (result refused, no target: "
+      "every forwarding worker in use and the queue full, the request "
+      "answered without the targets, one record per run of refusals)" },
     { "refused",
       "113: startup keys refused" },
     { "remote",
