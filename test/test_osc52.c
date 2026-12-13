@@ -1480,6 +1480,15 @@ static void test_osc5522_write(Mock *mk)
     if (strcmp(osc52_set_text, "Hello") || strcmp(osc52_set_mimes, "text/plain"))
         fail("5522 write", "what landed was not the payload under its type");
 
+    /* A MIME type with a parameter: accepted, the name kept as sent */
+    counters_reset();
+    feed_5522_raw(mk, "type=write:id=w3", NULL);
+    feed_5522_raw(mk, "type=wdata:mime=dGV4dC9wbGFpbjtjaGFyc2V0PXV0Zi04", "SGVsbG8=");
+    feed_5522_raw(mk, "type=wdata", NULL);
+    expect_last(mk, "5522 write, type with a parameter", "type=write:status=DONE:id=w3");
+    if (strcmp(osc52_set_mimes, "text/plain;charset=utf-8"))
+        fail("5522 write, type with a parameter", "the type did not land as sent");
+
     /* Two types and an alias: all three reach the clipboard in ONE set, the alias
      * carrying its target's bytes; no id sent, no id echoed. */
     counters_reset();
@@ -1553,6 +1562,16 @@ static void test_osc5522_write(Mock *mk)
     w_malformed(mk, "5522 alias type not base64", "type=walias:mime=AAA", "dGV4dC9ydGY=");
     w_malformed(mk, "5522 data type not base64", "type=wdata:mime=AAA", "eHh4");
     w_malformed(mk, "5522 data without a type", "type=wdata", "eHh4");
+    /* not a MIME type: a Windows clipboard format name never set */
+    w_malformed(mk, "5522 data type Shell IDList Array",
+                "type=wdata:mime=U2hlbGwgSURMaXN0IEFycmF5", "eHh4");
+    w_malformed(mk, "5522 data type without a subtype",
+                "type=wdata:mime=dGV4dC8=", "eHh4");                 /* text/ */
+    w_malformed(mk, "5522 alias type FileGroupDescriptorW",
+                "type=walias:mime=RmlsZUdyb3VwRGVzY3JpcHRvclc=",
+                "dGV4dC9ydGY=");                                     /* -> text/rtf */
+    w_malformed(mk, "5522 alias HTML Format",
+                "type=walias:mime=dGV4dC9wbGFpbg==", "SFRNTCBGb3JtYXQ=");
 
     /* a malformed READ must not abort the write, and gets no reply itself */
     counters_reset();

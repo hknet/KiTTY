@@ -1142,6 +1142,36 @@ static bool osc5522_name_ok(const char *s, size_t len)
     return len > 0 && len <= 255 && osc5522_utf8_ok(s, len);
 }
 
+/* One part of a MIME type (RFC 6838 restricted-name): a letter or digit
+ * first, then letters, digits and ! # $ & - ^ _ . +, at most 127 in all.
+ * Returns the characters taken, 0 if none fit. */
+static size_t osc5522_mime_part(const char *s)
+{
+    size_t n = 0;
+    if (!((s[0] >= 'a' && s[0] <= 'z') || (s[0] >= 'A' && s[0] <= 'Z') ||
+          (s[0] >= '0' && s[0] <= '9')))
+        return 0;
+    while (s[n] && ((s[n] >= 'a' && s[n] <= 'z') || (s[n] >= 'A' && s[n] <= 'Z') ||
+                    (s[n] >= '0' && s[n] <= '9') || strchr("!#$&-^_.+", s[n])))
+        n++;
+    return n <= 127 ? n : 0;
+}
+
+/* A type or alias name of a write: a MIME type, type/subtype, parameters
+ * after ';' as sent. Every other name became a Windows clipboard format of
+ * that name (kitty_osc52_set_clipboard_formats), "Shell IDList Array" and
+ * "FileGroupDescriptorW" among them: Explorer acts on those at the next
+ * paste. */
+static bool osc5522_mime_ok(const char *s)
+{
+    size_t n = osc5522_mime_part(s);
+    if (!n || s[n] != '/')
+        return false;
+    s += n + 1;
+    n = osc5522_mime_part(s);
+    return n && (s[n] == '\0' || s[n] == ';');
+}
+
 /* Decode a base64 metadata value that names something (mime=). NULL if it is not
  * strict base64 or not an acceptable name. Caller frees. */
 static char *osc5522_decode_name(const char *b64)
@@ -1707,6 +1737,10 @@ static void osc5522_write_data(Terminal *term, const char *meta,
         return;
     }
     mime = osc5522_decode_name(mimeb64);
+    if (mime && !osc5522_mime_ok(mime)) {
+        sfree(mime);
+        mime = NULL;
+    }
     if (!mime) {
         osc5522_write_fail(term, "EINVAL", KT_CLIP_LOG_WRITE_5522_INVALID);
         return;
@@ -1768,6 +1802,10 @@ static void osc5522_write_alias(Terminal *term, const char *meta,
         return;
     }
     target = osc5522_decode_name(mimeb64);
+    if (target && !osc5522_mime_ok(target)) {
+        sfree(target);
+        target = NULL;
+    }
     if (!target) {
         osc5522_write_fail(term, "EINVAL", KT_CLIP_LOG_WRITE_5522_INVALID);
         return;
@@ -1788,7 +1826,7 @@ static void osc5522_write_alias(Terminal *term, const char *meta,
             *end = '\0';
         if (*p) {
             int i;
-            if (!osc5522_name_ok(p, strlen(p))) {
+            if (!osc5522_name_ok(p, strlen(p)) || !osc5522_mime_ok(p)) {
                 osc5522_write_fail(term, "EINVAL", KT_CLIP_LOG_WRITE_5522_INVALID);
                 goto out;
             }
