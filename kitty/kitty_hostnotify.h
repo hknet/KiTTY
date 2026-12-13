@@ -58,6 +58,10 @@ void kitty_hostnotify_title_refresh(void);
  * update: one call into the taskbar, none when nothing differs. */
 void kitty_hostnotify_taskbar_refresh(void);
 
+/* The job panel (kitty_psoverlay.c): drawn at the update
+ * (term_panel_changed), not per report. */
+void kitty_hostnotify_panel_refresh(void);
+
 /* The window is going for good: the taskbar interface is released. */
 void kitty_hostnotify_shutdown(void);
 

@@ -311,6 +311,8 @@ static int hn_title_refreshes;
 void kitty_hostnotify_title_refresh(void) { hn_title_refreshes++; }
 static int hn_taskbar_refreshes;
 void kitty_hostnotify_taskbar_refresh(void) { hn_taskbar_refreshes++; }
+static int hn_panel_refreshes;
+void kitty_hostnotify_panel_refresh(void) { hn_panel_refreshes++; }
 /* far2l's notification request reaches the same notice through this one;
  * the stub records the title and text it was handed. */
 static int hn_notice_calls;
@@ -4590,6 +4592,29 @@ static void test_taskbar_batched(Mock *mk)
         fail("taskbar batched", "taskbar set again without a request");
 }
 
+/*
+ * The job panel of the program status (OSC 7501, kitty_psoverlay.c):
+ * drawn in full per change. Drawn at the next update only: a burst of
+ * reports gives one picture. Was: one picture per report.
+ */
+static void test_panel_batched(Mock *mk)
+{
+    int i;
+
+    term_update(mk->term);
+    hn_panel_refreshes = 0;
+    for (i = 0; i < 100; i++)
+        term_panel_changed(mk->term);
+    if (hn_panel_refreshes != 0)
+        fail("panel batched", "panel drawn before the update");
+    term_update(mk->term);
+    if (hn_panel_refreshes != 1)
+        fail("panel batched", "100 reports: not one picture");
+    term_update(mk->term);
+    if (hn_panel_refreshes != 1)
+        fail("panel batched", "panel drawn again without a report");
+}
+
 static void test_hostnotify_dispatch(Mock *mk)
 {
     char *seq;
@@ -5737,6 +5762,7 @@ int main(void)
     test_hostnotify_dispatch(mk);
     test_title_marker_batched(mk);
     test_taskbar_batched(mk);
+    test_panel_batched(mk);
     test_far2l_arming_and_images(mk);   /* KiTTY: far2l events armed by 'x'; images */
     test_far2l_notify_and_overflow(mk); /* KiTTY: far2l 'n'; over-ceiling answers */
     test_modkeys_and_colour_scheme(mk); /* KiTTY: XTMODKEYS; mode 2031 reports */

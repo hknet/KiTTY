@@ -490,6 +490,11 @@ void kitty_hostnotify_taskbar_refresh(void)
     hn_bar_flush();
 }
 
+void kitty_hostnotify_panel_refresh(void)
+{
+    kitty_psoverlay_flush();
+}
+
 static void hn_progress(Terminal *term, int state, int value)
 {
     /* No value given: keep the last one (an error or pause marks the bar
@@ -510,8 +515,11 @@ static void hn_progress(Terminal *term, int state, int value)
 static void hn_prog94_notice(Terminal *term, int prev, int state, int value)
 {
     char line[64];
-    int secs = kitty_switchnotice_seconds(KI_OSC7501NOTICE);
-    int icon = ps_progress_notice(prev, state, value,
+    int secs, icon;
+    if (!ps_progress_notice_due(prev, state))
+        return;                        /* no kitty.ini read per request */
+    secs = kitty_switchnotice_seconds(KI_OSC7501NOTICE);
+    icon = ps_progress_notice(prev, state, value,
                                   kitty_switchnotice_showing(KSN_PS7501,
                                                              KSN_LOOK_STATUS),
                                   secs, line, sizeof(line));
@@ -743,6 +751,7 @@ static void hn_ps_refresh(struct kitty_hostnotify *st)
     kitty_psoverlay_update(&st->ps,
                            term->conf ? conf_get_str(term->conf, CONF_sessionname) : "",
                            hn_session_name(term), GetPsOverlayFlag() != 0);
+    term_panel_changed(term);          /* drawn at the update */
 }
 
 /* A record became blocked, done or failed: a line in the Event Log, as a
@@ -800,12 +809,12 @@ static void hn_ps_osc7501(Terminal *term, const char *s, size_t len,
      * (two jobs or more) does not list it: a line at the top of the
      * window for a moment ([KiTTY] osc7501notice). Asked after the
      * refresh, which has shown or hidden the panel. */
-    if (e) {
+    if (e && ps_switch_notice_due(&e->r, prev)) {
+        /* kitty.ini is read only for a switch, not per report. */
         char line[PS_TITLE_MAX + 64];
-        RECT pr;
         int secs = kitty_switchnotice_seconds(KI_OSC7501NOTICE);
         int state = ps_switch_notice(&st->ps, &e->r, prev,
-                                     kitty_psoverlay_rect(&pr), secs,
+                                     kitty_psoverlay_showing(), secs,
                                      line, sizeof(line));
         if (state != PS_IDLE)
             kitty_switchnotice_show(KSN_PS7501, KSN_LOOK_STATUS, state, line,

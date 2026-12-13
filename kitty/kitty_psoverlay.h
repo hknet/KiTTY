@@ -18,6 +18,15 @@
 void kitty_psoverlay_update(const PsStore *ps, const char *session,
                             const char *title, bool on);
 
+/* The picture of the last kitty_psoverlay_update, drawn at the screen
+ * update (kitty_hostnotify_panel_refresh): once per update, not per
+ * report. A hidden panel is hidden at once. */
+void kitty_psoverlay_flush(void);
+
+/* The panel shows, or shows at the next flush: the records call for it,
+ * the user has not closed it, the terminal window is shown. */
+bool kitty_psoverlay_showing(void);
+
 /* The terminal window moved, was resized, minimised or restored: the overlay
  * follows it (window.c). */
 void kitty_psoverlay_follow(void);

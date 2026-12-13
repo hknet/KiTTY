@@ -1937,6 +1937,12 @@ void term_taskbar_changed(Terminal *term)
     term_schedule_update(term);
 }
 
+void term_panel_changed(Terminal *term)
+{
+    term->win_panel_pending = true;
+    term_schedule_update(term);
+}
+
 #ifdef MOD_PERSO
 /*
  * KiTTY synchronized output (private mode 2026). A program wraps a redraw in
@@ -2653,6 +2659,10 @@ void term_update(Terminal *term)
     if (term->win_taskbar_pending) {
         term->win_taskbar_pending = false;
         kitty_hostnotify_taskbar_refresh();
+    }
+    if (term->win_panel_pending) {
+        term->win_panel_pending = false;
+        kitty_hostnotify_panel_refresh();
     }
 #endif
     if (term->win_icon_title_pending) {

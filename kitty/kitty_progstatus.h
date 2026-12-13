@@ -139,6 +139,9 @@ void ps_notice_line(const PsStore *st, const PsRecord *r, char *buf,
  * state with ps_notice_line in buf; PS_IDLE (buf empty) when none is due. */
 int ps_switch_notice(const PsStore *st, const PsRecord *r, int prev,
                      int panel, int secs, char *buf, size_t size);
+/* The switch alone: r moved from prev to blocked, failed or finished.
+ * The caller reads [KiTTY] osc7501notice only then, not per report. */
+int ps_switch_notice_due(const PsRecord *r, int prev);
 /* The same line for OSC 9;4 progress: due when the state switches (prev:
  * the taskbar bar's state before) TO 2 (error) or 4 (paused) - not on a
  * repeat, never for 0, 1 or 3 - while no OSC 7501 notice of this window
@@ -149,6 +152,9 @@ int ps_switch_notice(const PsStore *st, const PsRecord *r, int prev,
  * none is due. */
 int ps_progress_notice(int prev, int state, int value, int ps7501_up,
                        int secs, char *buf, size_t size);
+/* The switch alone: the bar moved from prev to 2 (error) or 4 (paused).
+ * The caller reads [KiTTY] osc7501notice only then, not per request. */
+int ps_progress_notice_due(int prev, int state);
 
 /* OSC 133 (everything after "133;"). */
 #define PS133_OTHER  0

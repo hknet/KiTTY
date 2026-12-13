@@ -262,6 +262,8 @@ static void po_icon(KovCanvas *c, const PoTheme *t, int state, double x,
 
 static void po_wide(wchar_t *dst, size_t n, const char *src, UINT cp);
 static void po_show(void);
+/* Rows changed since the last picture: drawn at kitty_psoverlay_flush. */
+static bool po_render_pending;
 
 /* ---- layout and paint ----------------------------------------------------- */
 
@@ -904,6 +906,7 @@ void kitty_psoverlay_update(const PsStore *ps, const char *session,
         strcpy(po_ids[po_ids_n++], rows[i].e->r.id);
     po_due = on && ps_overlay_due(ps);
     if (!po_due) {
+        po_render_pending = false;
         po_dismissed = false;          /* the next batch shows again */
         po_hide();
         return;
@@ -955,7 +958,20 @@ void kitty_psoverlay_update(const PsStore *ps, const char *session,
     po_wide(po_head, 200, buf, CP_ACP);
     snprintf(buf, sizeof(buf), KT_PSO_JOBS, n);
     po_wide(po_jobs, 32, buf, CP_UTF8);
+    po_render_pending = true;          /* kitty_psoverlay_flush */
+}
+
+void kitty_psoverlay_flush(void)
+{
+    if (!po_render_pending)
+        return;
+    po_render_pending = false;
     po_show();
+}
+
+bool kitty_psoverlay_showing(void)
+{
+    return po_due && !po_dismissed && po_owner_shown();
 }
 
 void kitty_psoverlay_follow(void)

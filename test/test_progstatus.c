@@ -365,11 +365,46 @@ static void test_progress_notice(void)
           "9;4: osc7501notice=0, none");
 }
 
+/* kitty.ini is read only for a due notice: the due checks alone agree
+ * with the notices, for every state and every state before. */
+static void test_notice_due(void)
+{
+    PsStore st;
+    PsRecord r;
+    char buf[256];
+    int prev, state, due = 0;
+
+    memset(&st, 0, sizeof(st));
+    memset(&r, 0, sizeof(r));
+    for (prev = -1; prev <= PS_BLOCKED; prev++)
+        for (state = PS_IDLE; state <= PS_BLOCKED; state++) {
+            r.state = state;
+            CHECK(ps_switch_notice_due(&r, prev) ==
+                  (ps_switch_notice(&st, &r, prev, 0, 2, buf, sizeof buf) !=
+                   PS_IDLE), "7501: due check agrees with the notice");
+            due += ps_switch_notice_due(&r, prev);
+        }
+    CHECK(due == 3 * 5, "7501: due for 3 states, from 5 others each");
+    r.state = PS_WORKING;
+    CHECK(!ps_switch_notice_due(&r, PS_WORKING), "7501: repeat, not due");
+    due = 0;
+    for (prev = 0; prev <= 4; prev++)
+        for (state = 0; state <= 4; state++) {
+            CHECK(ps_progress_notice_due(prev, state) ==
+                  (ps_progress_notice(prev, state, 40, 0, 2, buf,
+                                      sizeof buf) != PS_IDLE),
+                  "9;4: due check agrees with the notice");
+            due += ps_progress_notice_due(prev, state);
+        }
+    CHECK(due == 2 * 4, "9;4: due for 2 states, from 4 others each");
+}
+
 int main(void)
 {
     test_parse();
     test_notice();
     test_progress_notice();
+    test_notice_due();
     test_store();
     test_osc133();
     test_title_marker();

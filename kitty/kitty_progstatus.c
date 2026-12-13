@@ -517,12 +517,22 @@ int ps_switch_notice(const PsStore *st, const PsRecord *r, int prev,
 {
     if (size)
         buf[0] = '\0';
-    if (!r || secs <= 0 || panel || r->state == prev ||
-        (r->state != PS_BLOCKED && r->state != PS_ERROR &&
-         r->state != PS_DONE))
+    if (secs <= 0 || panel || !ps_switch_notice_due(r, prev))
         return PS_IDLE;
     ps_notice_line(st, r, buf, size);
     return r->state;
+}
+
+int ps_switch_notice_due(const PsRecord *r, int prev)
+{
+    return r && r->state != prev &&
+           (r->state == PS_BLOCKED || r->state == PS_ERROR ||
+            r->state == PS_DONE);
+}
+
+int ps_progress_notice_due(int prev, int state)
+{
+    return state != prev && (state == 2 || state == 4);
 }
 
 int ps_progress_notice(int prev, int state, int value, int ps7501_up,
@@ -530,7 +540,7 @@ int ps_progress_notice(int prev, int state, int value, int ps7501_up,
 {
     if (size)
         buf[0] = '\0';
-    if (secs <= 0 || ps7501_up || state == prev || (state != 2 && state != 4))
+    if (secs <= 0 || ps7501_up || !ps_progress_notice_due(prev, state))
         return PS_IDLE;
     if (state == 2) {
         if (value >= 0)

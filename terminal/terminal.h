@@ -1015,6 +1015,9 @@ struct terminal_tag {
     /* KiTTY: the taskbar progress bar changed (term_taskbar_changed).
      * Unconditional storage, same ODR reason. */
     bool win_taskbar_pending;
+    /* KiTTY: the job panel changed (term_panel_changed). Unconditional
+     * storage, same ODR reason. */
+    bool win_panel_pending;
     bool win_pointer_shape_pending;
     bool win_pointer_shape_raw;
     bool win_refresh_pending;
@@ -1273,6 +1276,10 @@ void term_title_marker_changed(Terminal *term);
  * kitty/kitty_hostnotify.c): applied at the next update, at most once
  * per update. */
 void term_taskbar_changed(Terminal *term);
+/* KiTTY: the job panel of the program status changed (OSC 7501;
+ * kitty/kitty_psoverlay.c): drawn at the next update, at most once per
+ * update. */
+void term_panel_changed(Terminal *term);
 
 struct CtxStack;
 const struct CtxStack *term_ctx3008(Terminal *term);

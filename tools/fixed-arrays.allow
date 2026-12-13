@@ -609,6 +609,7 @@ test/test_oscnotify.c | test_replies() | buf | ON_REPLY_MAX | test code: fixture
 
 test/test_progstatus.c | test_parse() | big | 5000 | test code: fixture / input data, sizes checked by the test
 test/test_progstatus.c | test_notice() | buf | 256 | test code: expected/actual text, size passed
+test/test_progstatus.c | test_notice_due() | buf | 256 | test code: expected/actual text, size passed
 
 test/test_reflow.c | rows_starting() | buf | 256 | test code: expected/actual text, size passed
 test/test_reflow.c | rows_starting() | prev | 256 | test code: expected/actual text, size passed
