@@ -138,6 +138,7 @@ void term_sync_begin(Terminal *term, long ms);
 void gfx_cursor_advance(Terminal *term, int dx, int dy);
 void mark_set(Terminal *term, int y, unsigned bits, bool on);
 int mark_find_up(Terminal *term, int y, unsigned bits);
+unsigned mark_bits(Terminal *term, int y);
 timer_fn_t kitty_term_timer_fn(void);
 
 #ifdef MOD_FAR2L

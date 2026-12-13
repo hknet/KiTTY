@@ -745,6 +745,15 @@ struct terminal_tag {
     int im_count;
     size_t im_size;
 
+    /* KiTTY: the prompt line a failure (133;D with an exit code above 0)
+     * marks, in the same numbering. prompt_rec: TERM_PROMPT_UNKNOWN (one
+     * search on the next failure), _LINE (prompt_abs, set by 133;A or by
+     * that search), _NONE (searched, no prompt line). mark_searches counts
+     * the searches (the tests). Unconditional storage, same ODR reason. */
+    int prompt_abs;
+    int prompt_rec;
+    unsigned long mark_searches;
+
     /* KiTTY: the host's OSC 3008 contexts (kitty/kitty_ctx3008.c,
      * kitty_osc.c term_osc3008), created on first use. The ordinary resets
      * leave it alone; a new connection clears it (term_ctx3008_reset).
@@ -1286,6 +1295,10 @@ void term_panel_changed(Terminal *term);
 /* KiTTY: the OSC 3008 breadcrumb (kitty/kitty_ctxcrumb.c) follows the
  * chain at the next update, at most once per update. */
 void term_crumb_changed(Terminal *term);
+
+#define TERM_PROMPT_UNKNOWN 0
+#define TERM_PROMPT_LINE    1
+#define TERM_PROMPT_NONE    2
 
 struct CtxStack;
 const struct CtxStack *term_ctx3008(Terminal *term);

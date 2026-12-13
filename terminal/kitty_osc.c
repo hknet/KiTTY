@@ -521,6 +521,38 @@ int im_col(Terminal *term, int y)
     return 0;
 }
 
+/*
+ * The prompt line a failure (133;D, exit code above 0) marks: the line
+ * 133;A recorded, while it still carries the prompt mark at or above the
+ * cursor. Otherwise (a resize or a reflow renumbered the lines, the line
+ * was cleared or left the scrollback) one search upward, its result
+ * recorded. A run of failures searches the scrollback once, not once per
+ * report. INT_MIN: no prompt line.
+ */
+static int failed_prompt_line(Terminal *term)
+{
+    int sb = count234(term->scrollback), y;
+
+    if (term->prompt_rec == TERM_PROMPT_LINE) {
+        y = term->prompt_abs - term->fm_base - sb;
+        if (y >= -sb && y <= term->curs.y &&
+            (mark_bits(term, y) & LATTR_PROMPT))
+            return y;
+        term->prompt_rec = TERM_PROMPT_UNKNOWN;
+    }
+    if (term->prompt_rec == TERM_PROMPT_NONE)
+        return INT_MIN;
+    term->mark_searches++;
+    y = mark_find_up(term, term->curs.y, LATTR_PROMPT);
+    if (y == INT_MIN) {
+        term->prompt_rec = TERM_PROMPT_NONE;
+        return INT_MIN;
+    }
+    term->prompt_abs = im_abs(term, y);
+    term->prompt_rec = TERM_PROMPT_LINE;
+    return y;
+}
+
 /* do_osc: OSC 133. */
 static void term_osc133(Terminal *term)
 {
@@ -531,6 +563,8 @@ static void term_osc133(Terminal *term)
     switch (ps_osc133(term->osc_string, term->osc_strlen, &code)) {
       case PS133_PROMPT:
         mark_set(term, term->curs.y, LATTR_PROMPT, true);
+        term->prompt_abs = im_abs(term, term->curs.y);
+        term->prompt_rec = TERM_PROMPT_LINE;
         term->marks_seen = true;
         term->at_prompt = true;
         break;
@@ -546,7 +580,7 @@ static void term_osc133(Terminal *term)
       case PS133_END:
         term->at_prompt = false;
         if (code > 0) {
-            y = mark_find_up(term, term->curs.y, LATTR_PROMPT);
+            y = failed_prompt_line(term);
             if (y != INT_MIN)
                 mark_set(term, y, LATTR_FAILED, true);
         }

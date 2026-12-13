@@ -2201,6 +2201,7 @@ void kitty_term_rows_moved(Terminal *term, int y)
         deselect(term);
     term->fm_rebuild = true;           /* the marks' line numbers */
     term->im_count = 0;                /* the command columns */
+    term->prompt_rec = TERM_PROMPT_UNKNOWN;   /* the recorded prompt */
     kitty_search_relaid(term);
     term->kd_all = true;
     term->win_scrollbar_update_pending = true;
@@ -3959,6 +3960,7 @@ void term_size(Terminal *term, int newrows, int newcols, int newsavelines)
 #ifdef MOD_PERSO
     term->fm_rebuild = true;           /* KiTTY: lines moved, rescan the marks */
     term->im_count = 0;                /* KiTTY: the command columns are stale */
+    term->prompt_rec = TERM_PROMPT_UNKNOWN;   /* KiTTY: the recorded prompt too */
     /* KiTTY: kitty graphics - the screen rows that moved to or from the
      * scrollback kept their absolute numbers (row 0 is the base plus the
      * scrollback count), so only what fell off the top goes; the alternate
@@ -11447,6 +11449,7 @@ static void fm_clear(Terminal *term)
     term->fm_base = 0;
     term->fm_rebuild = false;
     term->im_count = 0;
+    term->prompt_rec = TERM_PROMPT_UNKNOWN;
 }
 
 /* The list from scratch: every scrollback entry's lattr, read compressed. */
@@ -11456,6 +11459,7 @@ static void fm_rebuild_now(Terminal *term)
     term->fm_count = 0;
     for (i = 0; i < term->im_count; i++)   /* the command columns follow */
         term->im_marks[i].line -= term->fm_base;
+    term->prompt_abs -= term->fm_base;     /* the recorded prompt too */
     term->fm_base = 0;
     for (i = 0; i < n; i++) {
         compressed_scrollback_line *c = index234(term->scrollback, i);
@@ -11519,6 +11523,12 @@ void mark_set(Terminal *term, int y, unsigned bits, bool on)
     if (bits & LATTR_FAILED)           /* the mark strip follows the scrollbar */
         term->win_scrollbar_update_pending = true;
     term_schedule_update(term);
+}
+
+/* A line's mark bits (LATTR_*), screen or scrollback. */
+unsigned mark_bits(Terminal *term, int y)
+{
+    return mark_get(term, y);
 }
 
 /* The last line at or above y (down to the top of the scrollback) with all

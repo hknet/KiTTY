@@ -557,6 +557,66 @@ static void test_marks(void)
     mock_free(a);
 }
 
+/* The line a failure (133;D;1) marks: the prompt line 133;A recorded,
+ * no search. After a resize one search, then none. A run of failures
+ * without any prompt: one search in all. Was: a search of the scrollback
+ * per failure. */
+static int failed_prompts(Terminal *t)
+{
+    int sb = count234(t->scrollback), y, n = 0;
+    for (y = -sb; y < t->rows; y++) {
+        termline *l = term_get_line(t, y);
+        if ((l->lattr & (LATTR_FAILED | LATTR_PROMPT)) ==
+            (LATTR_FAILED | LATTR_PROMPT))
+            n++;
+        term_release_line(l);
+    }
+    return n;
+}
+
+static void test_failed_mark(void)
+{
+    Mock *a = mock_new(80, 24, 1000);
+    bool starts;
+    int i, n;
+
+    put(a, "\033]133;A\007$ make\r\n\033]133;C\007");
+    for (i = 0; i < 60; i++)
+        put(a, "output line\r\n");
+    put(a, "\033]133;D;1\007");
+    n = marked(a->term, LATTR_FAILED, &starts);
+    check(n == 1, "failed mark", "%d failed rows", n);
+    n = failed_prompts(a->term);
+    check(n == 1, "failed mark on the prompt line", "%d rows", n);
+    check(a->term->mark_searches == 0, "failed mark without a search",
+          "%lu searches", a->term->mark_searches);
+
+    /* a resize between the prompt and the failure: one search */
+    put(a, "\033]133;A\007$ make\r\n\033]133;C\007");
+    for (i = 0; i < 60; i++)
+        put(a, "output line\r\n");
+    term_size(a->term, 24, 60, 1000);
+    put(a, "\033]133;D;1\007\033]133;D;1\007");
+    put(a, "\033]133;D;1\007\033]133;D;1\007");
+    n = failed_prompts(a->term);
+    check(n == 2, "failed mark after a resize", "%d rows", n);
+    check(a->term->mark_searches == 1, "one search after a resize",
+          "%lu searches", a->term->mark_searches);
+    mock_free(a);
+
+    /* failures without any prompt: one search in all */
+    a = mock_new(80, 24, 1000);
+    for (i = 0; i < 1100; i++)
+        put(a, "line\r\n");
+    for (i = 0; i < 1000; i++)
+        put(a, "\033]133;D;1\007");
+    n = marked(a->term, LATTR_FAILED, &starts);
+    check(n == 0, "no prompt: no failed mark", "%d rows", n);
+    check(a->term->mark_searches == 1, "no prompt: one search",
+          "%lu searches for 1000 failures", a->term->mark_searches);
+    mock_free(a);
+}
+
 /* Rows a shorter window pushed up come back when it grows again, also
  * after a width change - in between or in the same resize. */
 static void test_pushed_rows(int how)
@@ -957,6 +1017,7 @@ int main(int argc, char **argv)
     test_view();
     test_view_pending();
     test_marks();
+    test_failed_mark();
     test_pushed_rows(0);
     test_pushed_rows(1);
     test_screen_rows();
