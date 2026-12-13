@@ -1865,6 +1865,73 @@ static void test_relative(void)
     gfx_store_free(&st);
 }
 
+/* The parent lookup (a binary search over the serials): the list stays in
+ * ascending serial order through appends, replacements and removals. Also:
+ * every child of a full list of chains follows its parent. */
+static void test_relative_lookup(void)
+{
+    GfxStore st;
+    GfxEnv e = env_default();
+    const GfxPlacement *par, *ch;
+    char ctl[80];
+    int k, bad, ordered;
+
+    gfx_store_init(&st);
+    put_red(&st, &e, 1, 8, 16);
+    put_red(&st, &e, 2, 8, 16);
+    e.cur_x = 2;
+    e.cur_y = 3;
+    send(&st, &e, "a=p,i=1,p=1", NULL, 0);
+    /* chains of depth 4 below the root, up to the placement cap */
+    for (k = 2; st.n_pls < GFX_MAX_PLACEMENTS; k++) {
+        if (k % 4 == 2)
+            sprintf(ctl, "a=p,i=2,p=%d,P=1,Q=1,H=1,q=2", k);
+        else
+            sprintf(ctl, "a=p,i=2,p=%d,P=2,Q=%d,H=1,q=2", k, k - 1);
+        send(&st, &e, ctl, NULL, 0);
+    }
+    CHECK(st.n_pls == GFX_MAX_PLACEMENTS, "list full (%d)", st.n_pls);
+    /* replaced placements keep their slot, removed ones leave a gap */
+    for (k = 3; k < 300; k += 4) {
+        sprintf(ctl, "a=p,i=2,p=%d,P=2,Q=%d,H=1,q=2", k, k - 1);
+        send(&st, &e, ctl, NULL, 0);
+    }
+    for (k = 600; k < 700; k += 4) {
+        sprintf(ctl, "a=d,d=i,i=2,p=%d", k);
+        send(&st, &e, ctl, NULL, 0);
+    }
+    /* the root moves: every remaining child follows */
+    e.cur_x = 20;
+    e.cur_y = 7;
+    send(&st, &e, "a=p,i=1,p=1", NULL, 0);
+    ordered = 1;
+    for (k = 1; k < st.n_pls; k++)
+        if (st.pls[k].serial <= st.pls[k - 1].serial)
+            ordered = 0;
+    CHECK(ordered, "placements in ascending serial order");
+    par = pl_of(&st, 1, 1);
+    bad = 0;
+    for (k = 2; k < 1200; k++) {
+        int depth = (k - 2) % 4 + 1;
+        ch = pl_of(&st, 2, (uint32_t)k);
+        if (k >= 600 && k < 700 && k % 4 == 0) {
+            if (ch)
+                bad++;                  /* deleted, or its parent was */
+            continue;
+        }
+        if (k >= 600 && k < 700 && k % 4 == 1)
+            continue;                   /* child of a deleted one: gone */
+        if (!ch)
+            continue;                   /* past the cap */
+        if (!par || ch->col != par->col + depth ||
+            ch->abs_line != par->abs_line)
+            bad++;
+    }
+    CHECK(par && bad == 0, "every child at its parent plus its offset (%d off)",
+          bad);
+    gfx_store_free(&st);
+}
+
 /* The colour of frame f of image id at pixel (x, y): premultiplied B,G,R,A
  * packed 0xAARRGGBB. */
 static uint32_t frame_px(const GfxStore *st, uint32_t id, int f, int x, int y)
@@ -2466,6 +2533,7 @@ int main(void)
     test_scroll_to_bottom();
     test_scroll_region_carry();
     test_relative();
+    test_relative_lookup();
     test_animation();
     test_iterm_gif();
     test_virtual();

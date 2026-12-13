@@ -460,12 +460,23 @@ static bool grow(void **p, int *cap, int need, size_t elem);
 
 /* ---- relative placements ------------------------------------------------- */
 
+/* The list is in ascending serial order: a new placement is appended with
+ * the next serial, a replaced one keeps its slot and serial, a removal keeps
+ * the order. Binary search: a linear one per relative placement after every
+ * command made 1024 relative placements cost 0.2 ms per command. */
 static int pl_index_by_serial(const GfxStore *st, unsigned long serial)
 {
-    int i;
-    for (i = 0; i < st->n_pls; i++)
-        if (st->pls[i].serial == serial)
-            return i;
+    int lo = 0, hi = st->n_pls - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        unsigned long s = st->pls[mid].serial;
+        if (s == serial)
+            return mid;
+        if (s < serial)
+            lo = mid + 1;
+        else
+            hi = mid - 1;
+    }
     return -1;
 }
 
