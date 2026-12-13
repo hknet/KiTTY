@@ -2575,7 +2575,8 @@
 #define KT_WIN_SESSION_TWIN_ONE                      "the file %s stands"
 #define KT_WIN_SESSION_TWIN_MANY                     "the files %s stand"
 #define KT_WIN_MISSING_FEATURES_LINE                 "\r\n\x1b[1;33mNOTE:\x1b[0m this version of Windows cannot do: " \
-        "%s. Everything else works as usual. Silence this with " \
+        "%s. Everything else works as usual. Switched off by Application > " \
+        "Security > \"Report missing Windows features in terminal\" or " \
         "warnmissingfeatures=no in kitty.ini.\r\n"
 /* An SSH server refused COLORTERM or TERM_PROGRAM that KiTTY++ added
  * (ssh/mainchan.c, kitty/kitty_termenv.h): the Event Log line for each one,
