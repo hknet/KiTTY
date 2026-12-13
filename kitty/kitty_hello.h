@@ -88,6 +88,10 @@ int kitty_hello_container_open_kek(const char *container,
                                    const unsigned char hello_kek[32],
                                    unsigned char
                                        secret_out[KITTY_HELLO_SECRET_LEN]);
+/* 1 if a recovery door's recorded Argon2 cost is within the limits a
+ * door is opened with (memory 2 GiB, 16 passes, parallelism 16). */
+int kitty_hello_recovery_cost_ok(unsigned long mem, unsigned long passes,
+                                 unsigned long parallel);
 int kitty_hello_container_open_recovery(const char *container,
                                         const char *passphrase,
                                         unsigned char

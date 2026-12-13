@@ -60,6 +60,22 @@
 #define HELLO_ARGON_PASSES    3
 #define HELLO_ARGON_PARALLEL  4
 
+/* The highest cost a recorded recovery door may carry. Memory: RFC 9106's
+ * first recommended set (2 GiB), so a container written at that cost
+ * opens. Passes and parallelism: room above both recommended sets. A
+ * door above a limit is refused before the KDF runs: a cost read from
+ * the file must not end or stall the process (4 TiB, 2^32-1 passes). */
+#define HELLO_ARGON_MEM_MAX       2097152   /* KiB */
+#define HELLO_ARGON_PASSES_MAX    16
+#define HELLO_ARGON_PARALLEL_MAX  16
+
+int kitty_hello_recovery_cost_ok(unsigned long mem, unsigned long passes,
+                                 unsigned long parallel)
+{
+    return mem <= HELLO_ARGON_MEM_MAX && passes <= HELLO_ARGON_PASSES_MAX &&
+           parallel <= HELLO_ARGON_PARALLEL_MAX;
+}
+
 /* System CSPRNG for nonces, salts and generated secrets. PuTTY's own pool
  * is not usable here: pageant.c deliberately stubs random_read() with a
  * fatal error, and this file runs inside kageant: kitty_os_random
@@ -173,6 +189,8 @@ static bool hello_recovery_kek(const char *passphrase,
         sfree(bad);
         return false;
     }
+    if (!kitty_hello_recovery_cost_ok(mem, passes, parallel))
+        return false;
     sb = strbuf_new_nm();
     argon2(Argon2id, mem, passes, parallel, HELLO_KEK_LEN,
            ptrlen_from_asciz(passphrase),

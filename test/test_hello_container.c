@@ -347,6 +347,25 @@ int main(int argc, char **argv)
         check(kitty_hello_container_open_recovery(bad, pass, out) == -1,
               "illegal recorded Argon2 cost is refused");
         sfree(bad);
+        /* Above the upper limits: refused before the KDF. Without the
+         * limit the first one ends this test (4 TiB), the second one
+         * stalls it (2^32-1 passes). */
+        bad = dupprintf("HELLOK1:R4294967295,3,4,%s,%s", b64salt->s, b64blob->s);
+        check(kitty_hello_container_open_recovery(bad, pass, out) == -1,
+              "recorded memory above 2 GiB is refused");
+        sfree(bad);
+        bad = dupprintf("HELLOK1:R65536,4294967295,4,%s,%s", b64salt->s, b64blob->s);
+        check(kitty_hello_container_open_recovery(bad, pass, out) == -1,
+              "recorded passes above 16 are refused");
+        sfree(bad);
+        check(kitty_hello_recovery_cost_ok(65536, 3, 4),
+              "the cost this build writes is within the limits");
+        check(kitty_hello_recovery_cost_ok(2097152, 16, 16),
+              "the limits themselves are accepted");
+        check(!kitty_hello_recovery_cost_ok(2097153, 3, 4) &&
+              !kitty_hello_recovery_cost_ok(65536, 17, 4) &&
+              !kitty_hello_recovery_cost_ok(65536, 3, 17),
+              "one above each limit is refused");
         strbuf_free(b64salt);
         strbuf_free(b64blob);
     }
