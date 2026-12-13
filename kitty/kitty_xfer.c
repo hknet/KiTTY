@@ -1142,6 +1142,11 @@ struct ktx_win {
 	 * window's, closed in WM_DESTROY). */
 	LONG refs ;
 	HANDLE rproc ;
+	/* kscp's end, written by the reader thread before it posts KTX_WM_DONE:
+	 * a post refused (the thread's message queue full) is finished on the
+	 * next Close / Cancel / X */
+	volatile LONG ended ;
+	DWORD exit_code ;
 	HFONT font, uifont ;   /* DPI-scaled: monospace output + UI-font button */
 	char *what ;
 	char *open_file, *open_dir ;   /* what the success balloon opens on a click:
@@ -1238,16 +1243,16 @@ static void ktx_feed( struct ktx_win *w, const char *s, int len ) {
 }
 
 #ifdef KITTY_TEST_BUILD_LABEL
-/* KITTY_TEST_XFER_TRACE=<file>: one line per step of the transfer window's
- * state ("<step> <tick> <state>") */
-static void ktx_trace( struct ktx_win *w, const char *step ) {
+/* KITTY_TEST_XFER_TRACE=<file>: one line per step of a transfer window's
+ * state or a link's host lookup ("<step> <tick> <state>") */
+static void ktx_trace( const void *w, const char *step ) {
 	char *path ; FILE *f ;
 	DWORD n = GetEnvironmentVariableA( "KITTY_TEST_XFER_TRACE", NULL, 0 ) ;
 	if( n == 0 ) return ;
 	path = snewn( n, char ) ;
 	if( GetEnvironmentVariableA( "KITTY_TEST_XFER_TRACE", path, n ) + 1 == n &&
 	    ( f = fopen( path, "a" ) ) != NULL ) {
-		fprintf( f, "%s %lu %p\n", step, (unsigned long)GetTickCount(), (void *)w ) ;
+		fprintf( f, "%s %lu %p\n", step, (unsigned long)GetTickCount(), w ) ;
 		fclose( f ) ;
 	}
 	sfree( path ) ;
@@ -1292,6 +1297,13 @@ static DWORD WINAPI ktx_reader_thread( LPVOID param ) {
 	CloseHandle( w->rd ) ; w->rd = NULL ;
 	WaitForSingleObject( w->rproc, INFINITE ) ;
 	GetExitCodeProcess( w->rproc, &code ) ;
+	w->exit_code = code ;
+	InterlockedExchange( &w->ended, 1 ) ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	if( GetEnvironmentVariableA( "KITTY_TEST_XFER_DROP_DONE", NULL, 0 ) )
+		ktx_trace( w, "done-not-posted" ) ;   /* as a refused post */
+	else
+#endif
 	PostMessage( hwnd, KTX_WM_DONE, (WPARAM)code, 0 ) ;
 	ktx_win_release( w, "reader" ) ;
 	return 0 ;
@@ -1964,7 +1976,7 @@ static LRESULT CALLBACK ktx_wndproc( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 	  }
 	  case KTX_WM_DONE: {
 		DWORD code = (DWORD)wp ;
-		if( !w ) return 0 ;
+		if( !w || w->done ) return 0 ;     /* finished already from the state */
 		w->done = 1 ;
 		const char *what = w->what ? w->what : KT_XFER_TRANSFER ;
 		if( code == 0 && !w->cancelled ) {
@@ -2082,6 +2094,10 @@ static LRESULT CALLBACK ktx_wndproc( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 			return 0 ;
 		}
 		if( LOWORD(wp)==KTX_ID_CLOSE && w ) {
+			if( !w->done && w->ended ) {     /* kscp ended, its KTX_WM_DONE lost */
+				SendMessage( hwnd, KTX_WM_DONE, (WPARAM)w->exit_code, 0 ) ;
+				return 0 ;
+			}
 			if( w->done ) {
 				ktx_close( hwnd, w, 1 ) ;        /* finished -> button is "Close" */
 			} else if( !w->cancelled ) {
@@ -2100,6 +2116,10 @@ static LRESULT CALLBACK ktx_wndproc( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 		if( wp == VK_ESCAPE ) { SendMessage( hwnd, WM_CLOSE, 0, 0 ) ; return 0 ; }
 		break ;
 	  case WM_CLOSE:
+		if( w && !w->done && w->ended ) {         /* kscp ended, its KTX_WM_DONE lost */
+			SendMessage( hwnd, KTX_WM_DONE, (WPARAM)w->exit_code, 0 ) ;
+			return 0 ;
+		}
 		if( w && !w->done ) {                     /* X mid-transfer: cancel, wait for DONE */
 			if( !w->cancelled ) {
 				w->cancelled = 1 ;
@@ -4650,7 +4670,22 @@ typedef struct {
 } kx_fl_t ;
 static kx_fl_t *kx_fl_cur = NULL ;  /* the link DNS or the probe works for */
 
-typedef struct { kx_fl_t *f ; char *a, *b ; int hit ; } kx_fl_dns_t ;
+/* Two users: the lookup thread and the terminal's timer. Whoever lets go
+ * last frees it. The thread lets go when its post is refused (the message
+ * queue full), the message's handler lets go for it otherwise. */
+typedef struct { kx_fl_t *f ; char *a, *b ; int hit ; LONG refs ; } kx_fl_dns_t ;
+static void kx_fl_dns_release( kx_fl_dns_t *d, const char *by ) {
+	if( InterlockedDecrement( &d->refs ) != 0 ) {
+#ifdef KITTY_TEST_BUILD_LABEL
+		ktx_trace( d, !strcmp( by, "thread" ) ? "dns-released-by-thread" : "dns-released-by-terminal" ) ;
+#endif
+		return ;
+	}
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_trace( d, !strcmp( by, "thread" ) ? "dns-freed-by-thread" : "dns-freed-by-terminal" ) ;
+#endif
+	sfree( d->a ) ; sfree( d->b ) ; sfree( d ) ;
+}
 static kx_fl_dns_t *kx_fl_dns_cur = NULL ;   /* the lookup the timer waits for */
 
 typedef struct { kx_fl_t *f ; HANDLE proc, rd ; int timedout ; char *out ; } kx_fl_probe_t ;
@@ -4867,9 +4902,14 @@ static DWORD WINAPI kx_fl_dns_thread( LPVOID v ) {
 		if( ra ) fai( ra ) ;
 		if( rb ) fai( rb ) ;
 	}
-	if( !kx_gf_msgwin || !PostMessage( kx_gf_msgwin, KX_FL_WM_DNS, 0, (LPARAM)d ) ) {
-		sfree( d->a ) ; sfree( d->b ) ; sfree( d ) ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	if( GetEnvironmentVariableA( "KITTY_TEST_XFER_DROP_DNS", NULL, 0 ) ) {
+		kx_fl_dns_release( d, "thread" ) ;   /* as a refused post */
+		return 0 ;
 	}
+#endif
+	if( !kx_gf_msgwin || !PostMessage( kx_gf_msgwin, KX_FL_WM_DNS, 0, (LPARAM)d ) )
+		kx_fl_dns_release( d, "thread" ) ;
 	return 0 ;
 }
 
@@ -4880,6 +4920,7 @@ static int kx_fl_dns_start( kx_fl_t *f ) {
 	if( !sh || !sh[0] || !kx_gf_window() ) return 0 ;
 	d = snew( kx_fl_dns_t ) ;
 	d->f = f ; d->a = dupstr( f->lhost ) ; d->b = dupstr( sh ) ; d->hit = 0 ;
+	d->refs = 2 ;
 	if( ( t = CreateThread( NULL, 0, kx_fl_dns_thread, d, 0, NULL ) ) == NULL ) {
 		sfree( d->a ) ; sfree( d->b ) ; sfree( d ) ;
 		return 0 ;
@@ -5027,10 +5068,11 @@ static void kx_fl_dns_done( void *v ) {
 	kx_fl_dns_t *d = (kx_fl_dns_t *)v ;
 	kx_fl_t *f = d->f ;
 	int hit = d->hit, current = ( d == kx_fl_dns_cur ) ;
-	sfree( d->a ) ; sfree( d->b ) ; sfree( d ) ;
+	kx_fl_dns_release( d, "thread" ) ;   /* the thread's share, posted */
 	if( !current ) return ;            /* too late: the timer went on without it */
 	KillTimer( kx_gf_msgwin, KX_FL_TIMER ) ;
 	kx_fl_dns_cur = NULL ;
+	kx_fl_dns_release( d, "terminal" ) ;
 	kx_fl_after_dns( f, hit ) ;
 }
 
@@ -5038,8 +5080,10 @@ static void kx_fl_dns_timeout( void ) {
 	kx_fl_dns_t *d = kx_fl_dns_cur ;
 	KillTimer( kx_gf_msgwin, KX_FL_TIMER ) ;
 	if( !d ) return ;
-	kx_fl_dns_cur = NULL ;             /* d is freed when its answer comes */
-	kx_fl_after_dns( d->f, 0 ) ;
+	kx_fl_dns_cur = NULL ;
+	{ kx_fl_t *f = d->f ;
+	  kx_fl_dns_release( d, "terminal" ) ;   /* the timer's share */
+	  kx_fl_after_dns( f, 0 ) ; }
 }
 
 static void kx_fl_probe_done( void *v ) {
