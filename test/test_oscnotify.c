@@ -251,6 +251,35 @@ static void test_flood(void)
     CHECK(on_flood_offer(&f, 9000) == ON_FLOOD_NOW, "far apart, at once");
 }
 
+/* The taskbar bar: one call per change at the update, none for the same
+ * state and value. */
+static void test_bar(void)
+{
+    OnBar b;
+    int s = -1, v = -1, i, calls = 0;
+    memset(&b, 0, sizeof(b));
+    CHECK(on_bar_take(&b, &s, &v) == 1 && s == 0 && v == 0,
+          "first take applies the start state");
+    CHECK(on_bar_take(&b, &s, &v) == 0, "nothing new: no call");
+    for (i = 0; i <= 100; i++)
+        on_bar_set(&b, 1, i);
+    CHECK(on_bar_take(&b, &s, &v) == 1 && s == 1 && v == 100,
+          "a burst: the last request");
+    on_bar_set(&b, 1, 100);
+    CHECK(on_bar_take(&b, &s, &v) == 0, "same state and value: no call");
+    for (i = 0; i < 1000; i++) {
+        on_bar_set(&b, 2, 50);
+        calls += on_bar_take(&b, &s, &v);
+    }
+    CHECK(calls == 1, "1000 equal requests: one call");
+    on_bar_set(&b, 0, 77);
+    CHECK(on_bar_take(&b, &s, &v) == 1 && s == 0 && v == 0,
+          "state 0 clears the value");
+    on_bar_forget(&b);
+    CHECK(on_bar_take(&b, &s, &v) == 1 && s == 0,
+          "new taskbar button: applied again");
+}
+
 int main(void)
 {
     test_osc9();
@@ -261,6 +290,7 @@ int main(void)
     test_seconds();
     test_replies();
     test_flood();
+    test_bar();
     if (failures)
         printf("%d failure(s)\n", failures);
     else

@@ -1012,6 +1012,9 @@ struct terminal_tag {
      * (term_title_marker_changed). Unconditional storage, same ODR reason
      * as the KiTTY++ fields above. */
     bool win_title_marker_pending;
+    /* KiTTY: the taskbar progress bar changed (term_taskbar_changed).
+     * Unconditional storage, same ODR reason. */
+    bool win_taskbar_pending;
     bool win_pointer_shape_pending;
     bool win_pointer_shape_raw;
     bool win_refresh_pending;
@@ -1266,6 +1269,10 @@ const char *term_link_uri(Terminal *term, unsigned int link);
  * update, as a title change of the host (OSC 0/2) is. A burst of reports
  * gives at most one title change per update. */
 void term_title_marker_changed(Terminal *term);
+/* KiTTY: the taskbar progress bar changed (OSC 9;4, program status;
+ * kitty/kitty_hostnotify.c): applied at the next update, at most once
+ * per update. */
+void term_taskbar_changed(Terminal *term);
 
 struct CtxStack;
 const struct CtxStack *term_ctx3008(Terminal *term);

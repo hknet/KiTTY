@@ -409,8 +409,12 @@ static ITaskbarList3 *hn_taskbar;
 static bool hn_taskbar_tried;      /* created, or failed at hn_taskbar_failed */
 static bool hn_taskbar_recorded;   /* the old-Windows report, once */
 static DWORD hn_taskbar_failed;    /* tick of the last failed attempt */
-static int hn_prog_state;          /* the OSC 9;4 state last applied */
+static int hn_prog_state;          /* the OSC 9;4 state last requested */
 static int hn_prog_value;
+/* What the taskbar shows and what it is to show: the requests are
+ * applied at the screen update (kitty_hostnotify_taskbar_refresh), not
+ * per request. Each call is work in Explorer. */
+static OnBar hn_bar;
 
 /* A failed creation is tried again after this long, not never: the shell
  * may simply not have been up yet. */
@@ -473,13 +477,27 @@ static void hn_progress_apply(int state, int value)
     }
 }
 
-static void hn_progress(int state, int value)
+/* The taskbar takes what is due: none, or one change. */
+static void hn_bar_flush(void)
+{
+    int state, value;
+    if (on_bar_take(&hn_bar, &state, &value))
+        hn_progress_apply(state, value);
+}
+
+void kitty_hostnotify_taskbar_refresh(void)
+{
+    hn_bar_flush();
+}
+
+static void hn_progress(Terminal *term, int state, int value)
 {
     /* No value given: keep the last one (an error or pause marks the bar
      * where it stands). */
     if (value < 0)
         value = (state == 1 || state == 2 || state == 4) ? hn_prog_value : 0;
-    hn_progress_apply(state, value);
+    on_bar_set(&hn_bar, state, value);
+    term_taskbar_changed(term);
     hn_prog_state = state;
     hn_prog_value = state == 0 ? 0 : value;
     hn_trace_progress(state, value, false);
@@ -507,9 +525,11 @@ static void hn_ps_session_ended(void);
 void kitty_hostnotify_session_ended(void)
 {
     hn_ps_session_ended();
+    /* At once: no screen update may follow. */
+    on_bar_set(&hn_bar, 0, 0);
+    hn_bar_flush();
     if (hn_prog_state == 0)
         return;
-    hn_progress_apply(0, 0);
     hn_prog_state = 0;
     hn_prog_value = 0;
     hn_trace_progress(0, 0, true);
@@ -535,8 +555,8 @@ void kitty_hostnotify_taskbar_message(unsigned int msg)
         return;
     /* A new button, possibly a new shell: the old interface may be dead. */
     hn_taskbar_release();
-    if (hn_prog_state != 0)
-        hn_progress_apply(hn_prog_state, hn_prog_value);
+    on_bar_forget(&hn_bar);
+    hn_bar_flush();
     hn_ps_overlay_again();
 }
 
@@ -713,7 +733,7 @@ static void hn_ps_refresh(struct kitty_hostnotify *st)
     }
     if (bar != hn_ps_bar_state || val != hn_ps_bar_value) {
         if (bar != 0 || hn_ps_bar_state != 0)
-            hn_progress(bar, val);
+            hn_progress(term, bar, val);
         hn_ps_bar_state = bar;
         hn_ps_bar_value = val;
     }
@@ -890,7 +910,7 @@ void kitty_hostnotify_osc(Terminal *term, unsigned osc, const char *s,
         if (kind == ON9_PROGRESS) {
             if (conf_get_bool(term->conf, CONF_taskbar_progress)) {
                 int prev = hn_prog_state;
-                hn_progress(state, value);
+                hn_progress(term, state, value);
                 hn_prog94_notice(term, prev, state, value);
             }
             return;

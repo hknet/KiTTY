@@ -511,6 +511,30 @@ unsigned long on_flood_due(const OnFlood *f)
     return f->last + ON_FLOOD_MS;
 }
 
+/* ---- taskbar bar -------------------------------------------------------- */
+
+void on_bar_set(OnBar *b, int state, int value)
+{
+    b->want_state = state;
+    b->want_value = state == 0 ? 0 : value;
+}
+
+int on_bar_take(OnBar *b, int *state, int *value)
+{
+    if (b->shown_known && b->shown_state == b->want_state &&
+        b->shown_value == b->want_value)
+        return 0;
+    b->shown_state = *state = b->want_state;
+    b->shown_value = *value = b->want_value;
+    b->shown_known = 1;
+    return 1;
+}
+
+void on_bar_forget(OnBar *b)
+{
+    b->shown_known = 0;
+}
+
 int on_flood_tick(OnFlood *f, unsigned long now, int *dropped)
 {
     *dropped = 0;

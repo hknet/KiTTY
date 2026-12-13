@@ -53,6 +53,11 @@ void kitty_hostnotify_focus(struct terminal_tag *term);
 const char *kitty_hostnotify_title_marker(void);
 void kitty_hostnotify_title_refresh(void);
 
+/* The taskbar progress bar: OSC 9;4 and the program status record what
+ * they want (term_taskbar_changed). terminal.c calls this at its next
+ * update: one call into the taskbar, none when nothing differs. */
+void kitty_hostnotify_taskbar_refresh(void);
+
 /* The window is going for good: the taskbar interface is released. */
 void kitty_hostnotify_shutdown(void);
 

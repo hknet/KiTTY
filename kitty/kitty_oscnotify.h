@@ -158,4 +158,21 @@ int on_flood_offer(OnFlood *f, unsigned long now);
 unsigned long on_flood_due(const OnFlood *f);
 int on_flood_tick(OnFlood *f, unsigned long now, int *dropped);
 
+/*
+ * The taskbar progress bar (OSC 9;4, program status). set(): the state
+ * (0-4) and value (0-100) the host wants, per request. take(): at the
+ * screen update. Returns 1 with *state and *value when they differ from
+ * what the taskbar shows (then taken as shown), 0 when no call is needed.
+ * forget(): the shown state is unknown (a new taskbar button): the next
+ * take() returns the wanted state.
+ */
+typedef struct {
+    int want_state, want_value;
+    int shown_state, shown_value;
+    int shown_known;
+} OnBar;
+void on_bar_set(OnBar *b, int state, int value);
+int on_bar_take(OnBar *b, int *state, int *value);
+void on_bar_forget(OnBar *b);
+
 #endif
