@@ -12,6 +12,9 @@
  * notifier would only repeat the notice.
  */
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
 #include "kitty_evclass.h"
 
 static const char *const kitty_evclass_notable[] = {
@@ -208,4 +211,59 @@ bool kitty_evclass_is_notable(const char *line)
         if (kitty_evclass_match(kitty_evclass_notable[i], line))
             return true;
     return false;
+}
+
+/* The badge queue (kitty_evclass.h). Every field under the lock. A line
+ * logged while a message is on its way joins that message: one message
+ * per take, not one per line, the count exact. */
+static void evnote_lock(EvNoteQueue *q)
+{
+    while (InterlockedCompareExchange((LONG volatile *)&q->lock, 1, 0))
+        Sleep(0);
+}
+
+static void evnote_unlock(EvNoteQueue *q)
+{
+    InterlockedExchange((LONG volatile *)&q->lock, 0);
+}
+
+bool evnote_put(EvNoteQueue *q, const char *line)
+{
+    size_t n = strlen(line) + 1;
+    char *dup = malloc(n), *old;
+    bool post;
+
+    if (!dup)
+        return false;
+    memcpy(dup, line, n);
+    evnote_lock(q);
+    old = q->latest;
+    q->latest = dup;
+    q->lines++;
+    post = !q->posted;
+    q->posted = true;
+    evnote_unlock(q);
+    free(old);
+    return post;
+}
+
+void evnote_post_failed(EvNoteQueue *q)
+{
+    evnote_lock(q);
+    q->posted = false;
+    evnote_unlock(q);
+}
+
+char *evnote_take(EvNoteQueue *q, int *lines)
+{
+    char *s;
+
+    evnote_lock(q);
+    q->posted = false;
+    s = q->latest;
+    q->latest = NULL;
+    *lines = q->lines;
+    q->lines = 0;
+    evnote_unlock(q);
+    return s;
 }

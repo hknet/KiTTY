@@ -998,7 +998,9 @@ extern bool (*kitty_logging_error_hook)(Seat *seat, const char *event); /* dialo
 static bool kitty_evlog_line(const char *line, bool logbox_open);
 extern bool (*kitty_eventlog_line_hook)(const char *line, bool logbox_open); /* dialog.c */
 struct WinGuiSeat;
-static void kitty_evlog_show(struct WinGuiSeat *wgs, const char *line);
+static void kitty_evlog_show(struct WinGuiSeat *wgs, const char *line,
+                             int lines);
+static void kitty_evlog_forget(void);
 static void kitty_evlog_click(int slot);
 /* "Print dynamic ports in window title": ssh/portfwd.c's hook */
 static void kitty_pf_dynamic(unsigned port, bool listening);
@@ -1020,6 +1022,9 @@ extern void kitty_mpw_session_ended(void);              /* kitty_mpw_gui.c */
 #include "../kitty/kitty_psoverlay.h"   /* the program status overlay follows the window */
 #include "../kitty/kitty_ctxcrumb.h"    /* and the OSC 3008 breadcrumb */
 #include "../kitty/kitty_evclass.h"     /* notable Event Log lines (the notice) */
+/* The notable lines on their way to the Event Log badge: one posted
+ * message at a time (kitty_evclass.c evnote_*). */
+static EvNoteQueue kitty_evnote_queue;
 #include "../kitty/kitty_switchnotice.h" /* and the one-line switch notices */
 /* KiTTY: whether to look for a new release at startup - an application
  * setting in kitty.ini, not a per-session one (kitty/kitty_win.c). */
@@ -10275,10 +10280,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         return 0;
 #endif
 #ifdef MOD_PERSO
-      case WM_KITTY_EVLOG_NOTE:
-        kitty_evlog_show(wgs, (char *)lParam);
-        sfree((char *)lParam);
+      case WM_KITTY_EVLOG_NOTE: {
+        int lines;
+        char *line = evnote_take(&kitty_evnote_queue, &lines);
+        if (line)                      /* else an earlier message took it */
+            kitty_evlog_show(wgs, line, lines);
+        free(line);
         return 0;
+      }
       case WM_KITTY_PORTFWD_FAIL:
         kitty_pf_fail_note(wgs, (char *)lParam);   /* takes the line */
         return 0;
@@ -10382,6 +10391,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
             kitty_sb_redraw(wgs);      /* renderer=d2dcomp: our own bar too */
             /* the strength of the OSC 3008 tint is an Appearance setting */
             kitty_ctx_tint_forget();
+            kitty_evlog_forget();       /* the Event Log badge's seconds */
             if (kitty_ctx_tint_apply(wgs))
                 kitty_ctx_tint_repaint(wgs);
             /* the breadcrumb's colours and its opacity, an Appearance setting too */
@@ -15308,11 +15318,9 @@ static bool kitty_evlog_line(const char *line, bool logbox_open)
         if (!PostMessage(MainHwnd, WM_KITTY_PORTFWD_FAIL, 0, (LPARAM)dup))
             sfree(dup);
     }
-    if (!logbox_open && MainHwnd) {
-        dup = dupstr(line);
-        if (!PostMessage(MainHwnd, WM_KITTY_EVLOG_NOTE, 0, (LPARAM)dup))
-            sfree(dup);
-    }
+    if (!logbox_open && MainHwnd && evnote_put(&kitty_evnote_queue, line) &&
+        !PostMessage(MainHwnd, WM_KITTY_EVLOG_NOTE, 0, 0))
+        evnote_post_failed(&kitty_evnote_queue);
     return true;
 }
 
@@ -15381,7 +15389,7 @@ static void kitty_pf_fail_note(WinGuiSeat *wgs, char *line)
 /* [KiTTY] eventlognotice: "open" = until the Event Log opens (-1), a
  * number = seconds (0 = never, at most 3600), nothing stored or another
  * word = 5 seconds, the default. Read at every notable line. */
-static int kitty_evlog_notice_secs(void)
+static int kitty_evlog_notice_read(void)
 {
     char buf[16] = "";
     char *end;
@@ -15396,10 +15404,27 @@ static int kitty_evlog_notice_secs(void)
     return n > 3600 ? 3600 : (int)n;
 }
 
+/* [KiTTY] eventlognotice, an Appearance setting: read once, again after
+ * the broadcast (kitty_evlog_forget). -2: not read. */
+static int kitty_evlog_secs = -2;
+
+static void kitty_evlog_forget(void)
+{
+    kitty_evlog_secs = -2;
+}
+
+static int kitty_evlog_notice_secs(void)
+{
+    if (kitty_evlog_secs == -2)
+        kitty_evlog_secs = kitty_evlog_notice_read();
+    return kitty_evlog_secs;
+}
+
 /* The Event Log badge: "Event Log: N new" at the top right, N the notable
  * lines since it came up, the latest line in its tooltip. Never while the
  * Event Log window is open. */
-static void kitty_evlog_show(struct WinGuiSeat *wgs, const char *line)
+static void kitty_evlog_show(struct WinGuiSeat *wgs, const char *line,
+                             int lines)
 {
     static int count = 0;              /* the lines the badge counts now */
     int secs = kitty_evlog_notice_secs();
@@ -15407,9 +15432,9 @@ static void kitty_evlog_show(struct WinGuiSeat *wgs, const char *line)
     if (secs == 0 || event_log_window())
         return;
     if (kitty_switchnotice_showing(KSN_EVLOG, KSN_LOOK_EVLOG))
-        count++;
+        count += lines;
     else
-        count = 1;
+        count = lines;
     text = dupprintf(KT_EVLOG_BADGE_FMT, count);
     tip = dupprintf("%s\n%s", line, KT_EVLOG_BADGE_TIP);
     kitty_switchnotice_badge(text, tip, secs, wgs ? wgs->font_height : 0);

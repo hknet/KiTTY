@@ -6,7 +6,9 @@
  * Returns non-zero on any failure.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 #include "../kitty/kitty_evclass.h"
 
@@ -17,6 +19,76 @@ static void expect(const char *line, bool want)
     bool got = kitty_evclass_is_notable(line);
     if (got != want) {
         printf("FAIL  %s: \"%s\"\n", want ? "not NOTABLE" : "NOTABLE", line);
+        failures++;
+    }
+}
+
+/* The badge queue: 100 lines, one message, the count and the newest line.
+ * Two threads of 20,000 lines each against a taking loop: every line
+ * counted once. Was: one posted message per line. */
+static EvNoteQueue thr_q;
+static volatile LONG thr_done;
+
+static DWORD WINAPI thr_put(LPVOID arg)
+{
+    int i;
+    (void)arg;
+    for (i = 0; i < 20000; i++)
+        evnote_put(&thr_q, "line");
+    InterlockedIncrement(&thr_done);
+    return 0;
+}
+
+static void test_queue(void)
+{
+    static EvNoteQueue q;
+    char text[32], *s;
+    int i, posts = 0, lines = -1, total = 0;
+    HANDLE t[2];
+
+    for (i = 1; i <= 100; i++) {
+        snprintf(text, sizeof(text), "line %d", i);
+        posts += evnote_put(&q, text);
+    }
+    if (posts != 1) {
+        printf("FAIL  queue: %d messages for 100 lines\n", posts);
+        failures++;
+    }
+    s = evnote_take(&q, &lines);
+    if (!s || strcmp(s, "line 100") || lines != 100) {
+        printf("FAIL  queue: take %s, %d lines\n", s ? s : "(none)", lines);
+        failures++;
+    }
+    free(s);
+    s = evnote_take(&q, &lines);
+    if (s || lines) {
+        printf("FAIL  queue: second take not empty\n");
+        failures++;
+    }
+    if (!evnote_put(&q, "after")) {
+        printf("FAIL  queue: no message after a take\n");
+        failures++;
+    }
+    evnote_post_failed(&q);
+    if (!evnote_put(&q, "again")) {
+        printf("FAIL  queue: no message after a failed post\n");
+        failures++;
+    }
+    free(evnote_take(&q, &lines));
+
+    t[0] = CreateThread(NULL, 0, thr_put, NULL, 0, NULL);
+    t[1] = CreateThread(NULL, 0, thr_put, NULL, 0, NULL);
+    while (thr_done < 2) {
+        free(evnote_take(&thr_q, &lines));
+        total += lines;
+    }
+    WaitForMultipleObjects(2, t, TRUE, INFINITE);
+    CloseHandle(t[0]);
+    CloseHandle(t[1]);
+    free(evnote_take(&thr_q, &lines));
+    total += lines;
+    if (total != 40000) {
+        printf("FAIL  queue: two threads, %d of 40000 lines counted\n", total);
         failures++;
     }
 }
@@ -111,11 +183,13 @@ int main(void)
         failures++;
     }
 
+    test_queue();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;
     }
-    printf("PASS  %zu NOTABLE and %zu routine lines classed, the glob\n",
+    printf("PASS  %zu NOTABLE and %zu routine lines classed, the glob, "
+           "the badge queue\n",
            sizeof(notable) / sizeof(notable[0]),
            sizeof(routine) / sizeof(routine[0]));
     return 0;

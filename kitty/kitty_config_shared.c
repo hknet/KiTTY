@@ -986,8 +986,9 @@ static const struct kset_key kset_keys[] = {
     { INIT_SECTION, KI_OSC3008CTXNOTICE, KSET_INT, false, NULL, kset_set_ctxcrumb, NULL, 0, 10, 2 },
     { INIT_SECTION, KI_OSC7501NOTICE,    KSET_INT, false, NULL, NULL, NULL, 0, 10, 2 },
     /* the Event Log badge: never, seconds or until the Event Log opens,
-     * read at every notable line (windows/window.c kitty_evlog_notice_secs) */
-    { INIT_SECTION, KI_EVENTLOGNOTICE,   KSET_CHOICE, false, NULL, NULL, NULL, 0, 0, 5,
+     * read once per process, again on the announcement (windows/window.c
+     * kitty_evlog_notice_secs) */
+    { INIT_SECTION, KI_EVENTLOGNOTICE,   KSET_CHOICE, false, NULL, kset_set_ctxcrumb, NULL, 0, 0, 5,
       NULL, NULL, kset_evlognotice_choices, lenof(kset_evlognotice_choices) },
     { INIT_SECTION, KI_BGIMAGE,        KSET_BOOL, false, GetBackgroundImageFlag, SetBackgroundImageFlag, NULL, 0, 0, 0 },
     { INIT_SECTION, KI_SLIDEDELAY,     KSET_INT, false, NULL, NULL, &ImageSlideDelay, 0, 86400, 0 },
