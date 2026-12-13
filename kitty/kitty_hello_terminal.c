@@ -31,10 +31,10 @@ extern void (*kitty_hello_keyfile_unlock_cancel_hook)(void *token);
 
 static HWND kht_window;
 
-static void kht_set_context(const char *path)
+/* the anchor card's context line for `path` (line: 220 bytes) */
+static void kht_context_line(const char *path, char *line, size_t size)
 {
     char title[160];
-    char line[220];
     const char *base = path, *q;
     title[0] = '\0';
     if (kht_window && IsWindow(kht_window))
@@ -42,8 +42,14 @@ static void kht_set_context(const char *path)
     for (q = path; *q; q++)
         if (*q == '\\' || *q == '/')
             base = q + 1;
-    snprintf(line, sizeof(line), KT_HELLO_CONTEXT_LINE_FMT,
+    snprintf(line, size, KT_HELLO_CONTEXT_LINE_FMT,
              title[0] ? title : KT_CAP_KITTY, base);
+}
+
+static void kht_set_context(const char *path)
+{
+    char line[220];
+    kht_context_line(path, line, sizeof(line));
     kitty_hello_set_context(line, kht_window);
 }
 
@@ -74,6 +80,7 @@ static char *kht_unlock(const char *path)
 #define WM_KHT_DONE (WM_APP + 0x3A3)
 struct kht_job {
     char *path;
+    char context[220];       /* the anchor card's line, set by the worker */
     HWND owner;
     char *pass;
     int ret;
@@ -99,8 +106,6 @@ static void kht_deliver(void *vctx)
         if (j->ret == KAGEANT_HELLO_OK) {
             pass = j->pass;
             j->pass = NULL;
-        } else {
-            kitty_hello_set_context(NULL, NULL);   /* not consumed on failure */
         }
         j->done(j->ctx, pass);
     }
@@ -143,16 +148,58 @@ static bool kht_test_door(struct kht_job *j)
     }
     return true;
 }
+/* KITTY_TEST_HELLO_UNLOCK_TRACE=<file>: a line per unlock step, "<step>
+ * <tick> <job>", appended */
+static void kht_trace(struct kht_job *j, const char *step)
+{
+    char *path;
+    FILE *f;
+    DWORD n = GetEnvironmentVariableA("KITTY_TEST_HELLO_UNLOCK_TRACE", NULL, 0);
+    if (n == 0)
+        return;
+    path = snewn(n, char);
+    if (GetEnvironmentVariableA("KITTY_TEST_HELLO_UNLOCK_TRACE", path, n) + 1
+            == n && (f = fopen(path, "a")) != NULL) {
+        fprintf(f, "%s %lu %p\n", step, (unsigned long)GetTickCount(),
+                (void *)j);
+        fclose(f);
+    }
+    sfree(path);
+}
 #endif
+
+/* One unlock at a time per process: the Hello layer keeps its key cache,
+ * its detail line and the anchor card's context in process-wide state, the
+ * worker path has no other serialisation (khw_run_on_thread runs the call
+ * at once there). A second unlock (a restarted session while the first
+ * prompt still stands) waits for the first. Created on the terminal's
+ * thread before the first worker starts. */
+static HANDLE kht_lock;
 
 static unsigned __stdcall kht_thread(void *v)
 {
     struct kht_job *j = (struct kht_job *)v;
     kitty_hello_on_worker();
+    if (kht_lock)
+        WaitForSingleObject(kht_lock, INFINITE);
+    /* cancelled while waiting: its login is gone, no prompt for it */
+    if (!InterlockedCompareExchange(&j->cancelled, 0, 0)) {
+        kitty_hello_set_context(j->context, j->owner);
 #ifdef KITTY_TEST_BUILD_LABEL
-    if (!kht_test_door(j))
+        kht_trace(j, "start");
+        if (!kht_test_door(j))
 #endif
-        j->ret = kageant_hello_unlock(j->path, j->owner, &j->pass, NULL);
+            j->ret = kageant_hello_unlock(j->path, j->owner, &j->pass, NULL);
+        if (j->ret != KAGEANT_HELLO_OK)
+            kitty_hello_set_context(NULL, NULL);   /* not consumed */
+#ifdef KITTY_TEST_BUILD_LABEL
+        kht_trace(j, "end");
+    } else {
+        kht_trace(j, "skipped");
+#endif
+    }
+    if (kht_lock)
+        ReleaseMutex(kht_lock);
     PostMessage(kht_sink, WM_KHT_DONE, 0, (LPARAM)j);
     return 0;
 }
@@ -185,17 +232,18 @@ static int kht_unlock_async(const char *path,
         if (!kht_sink)
             return 0;
     }
-    kht_set_context(path);
+    if (!kht_lock)
+        kht_lock = CreateMutexA(NULL, FALSE, NULL);
     j = snew(struct kht_job);
     memset(j, 0, sizeof(*j));
     j->path = dupstr(path);
+    kht_context_line(path, j->context, sizeof(j->context));
     j->owner = kht_window;
     j->ret = KAGEANT_HELLO_ERROR;
     j->done = done;
     j->ctx = ctx;
     th = _beginthreadex(NULL, 0, kht_thread, j, 0, NULL);
     if (!th) {
-        kitty_hello_set_context(NULL, NULL);
         kht_job_free(j);
         return 0;
     }
