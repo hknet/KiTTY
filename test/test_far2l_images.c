@@ -27,6 +27,8 @@ typedef struct {
 
 static void push(Stk *s, const void *p, size_t len)
 {
+    if (!len)
+        return;                         /* p may be NULL: memcpy needs one */
     if (s->n + len > s->size) {
         s->size = (s->n + len) * 2 + 64;
         s->b = realloc(s->b, s->size);
@@ -292,6 +294,75 @@ static void test_transforms(void)
     CHECK(far2l_img_transform_px(&px, &w, &h, 0) && at(px, w, 1, 1, 1, 1),
           "no transform: unchanged");
     free(px);
+}
+
+/* Transforms are recorded and applied once at drawing (far2l_img_settle):
+ * every sequence of up to three transforms gives the pixels the immediate
+ * transforms gave. Also: a request leaves the pixels untouched. */
+static void test_recorded_transforms(void)
+{
+    static const unsigned tfs[] = {
+        0, F2L_IMGTF_ROTATE90, F2L_IMGTF_ROTATE180, F2L_IMGTF_ROTATE270,
+        F2L_IMGTF_MIRROR_H, F2L_IMGTF_MIRROR_V,
+        F2L_IMGTF_MIRROR_H | F2L_IMGTF_MIRROR_V,
+        F2L_IMGTF_ROTATE90 | F2L_IMGTF_MIRROR_H,
+        F2L_IMGTF_ROTATE90 | F2L_IMGTF_MIRROR_V,
+        F2L_IMGTF_ROTATE270 | F2L_IMGTF_MIRROR_H,
+        F2L_IMGTF_ROTATE180 | F2L_IMGTF_MIRROR_H | F2L_IMGTF_MIRROR_V };
+    const int ntf = (int)(sizeof(tfs) / sizeof(tfs[0]));
+    unsigned char raw[5 * 3 * 4];
+    Far2lImageStore st = { 0 };
+    Far2lImageEnv e = env_default();
+    unsigned char out[F2L_IMG_REPLY_MAX];
+    Stk s = { 0 };
+    int a, b, c, k, bad = 0, untouched = 1, runs = 0;
+
+    for (k = 0; k < 5 * 3; k++) {
+        raw[k * 4] = (unsigned char)(k % 5);
+        raw[k * 4 + 1] = (unsigned char)(k / 5);
+        raw[k * 4 + 2] = 0x77;
+        raw[k * 4 + 3] = 0xff;
+    }
+    for (a = 0; a < ntf; a++)
+        for (b = 0; b < ntf; b++)
+            for (c = 0; c < ntf; c++) {
+                unsigned seq[3];
+                unsigned char *ref, *before;
+                int rw = 5, rh = 3, j;
+                Far2lImage *img;
+                seq[0] = tfs[a];
+                seq[1] = tfs[b];
+                seq[2] = tfs[c];
+                build_set(&s, "r", F2L_IMG_RGBA, 0, 0, -1, -1, 5, 3, raw,
+                          sizeof(raw));
+                req(&st, &e, &s, out);
+                img = (Far2lImage *)find(&st, "r");
+                if (!img) {
+                    bad++;
+                    continue;
+                }
+                ref = malloc(sizeof(raw));
+                memcpy(ref, img->px, sizeof(raw));
+                before = img->px;
+                for (j = 0; j < 3; j++) {
+                    far2l_img_transform_px(&ref, &rw, &rh, seq[j]);
+                    build_transform(&s, "r", -1, -1, -1, -1, seq[j]);
+                    req(&st, &e, &s, out);
+                }
+                img = (Far2lImage *)find(&st, "r");
+                if (img->px != before)
+                    untouched = 0;
+                if (img->w != rw || img->h != rh || !far2l_img_settle(img) ||
+                    memcmp(img->px, ref, sizeof(raw)))
+                    bad++;
+                free(ref);
+                runs++;
+            }
+    CHECK(bad == 0, "recorded transforms: %d of %d sequences differ", bad,
+          runs);
+    CHECK(untouched, "recorded transforms: pixels untouched until settle");
+    far2l_img_store_clear(&st, NULL);
+    free(s.b);
 }
 
 static void test_geometry(void)
@@ -608,6 +679,7 @@ int main(void)
     test_caps();
     test_spec_set_and_transform();
     test_transforms();
+    test_recorded_transforms();
     test_geometry();
     test_set_rules();
     test_trace();

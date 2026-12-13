@@ -126,6 +126,71 @@ bool far2l_img_transform_px(unsigned char **px, int *w, int *h, unsigned tf)
     return true;
 }
 
+#define TF_BITS (F2L_IMGTF_MASK_ROTATE | F2L_IMGTF_MIRROR_H | F2L_IMGTF_MIRROR_V)
+
+/* A 3 x 2 sample of six different pixels, turned by tf. NULL: out of
+ * memory. */
+static unsigned char *tf_sample(unsigned tf, int *w, int *h)
+{
+    unsigned char *px = malloc(6 * 4);
+    int k;
+    if (!px)
+        return NULL;
+    for (k = 0; k < 6 * 4; k++)
+        px[k] = (unsigned char)(k / 4 + 1);
+    *w = 3;
+    *h = 2;
+    if (!far2l_img_transform_px(&px, w, h, tf)) {
+        free(px);
+        return NULL;
+    }
+    return px;
+}
+
+unsigned far2l_img_tf_combine(unsigned a, unsigned b)
+{
+    unsigned char *want, *got;
+    int ww, wh, gw, gh;
+    unsigned c, res = (a & TF_BITS) ? a & TF_BITS : b & TF_BITS;
+    a &= TF_BITS;
+    b &= TF_BITS;
+    if (!a || !b)
+        return res;
+    want = tf_sample(a, &ww, &wh);
+    if (!want)
+        return res;
+    if (!far2l_img_transform_px(&want, &ww, &wh, b)) {
+        free(want);
+        return res;
+    }
+    for (c = 0; c < 8; c++) {
+        unsigned tf = (c & 3) | (c & 4 ? F2L_IMGTF_MIRROR_H : 0);
+        got = tf_sample(tf, &gw, &gh);
+        if (got && gw == ww && gh == wh && !memcmp(got, want, 6 * 4)) {
+            free(got);
+            free(want);
+            return tf;
+        }
+        free(got);
+    }
+    free(want);
+    return res;
+}
+
+bool far2l_img_settle(Far2lImage *img)
+{
+    int w, h;
+    if (!img->pending)
+        return true;
+    /* px is still in the orientation before the pending turn */
+    w = (img->pending & 1) ? img->h : img->w;
+    h = (img->pending & 1) ? img->w : img->h;
+    if (!far2l_img_transform_px(&img->px, &w, &h, img->pending))
+        return false;
+    img->pending = 0;
+    return true;
+}
+
 /* ---- geometry ----------------------------------------------------------- */
 
 bool far2l_img_rect(const Far2lImage *img, int cw, int ch, Far2lRect *r)
@@ -331,6 +396,7 @@ static int img_set(Far2lImageStore *st, const Far2lImageEnv *env, Pop *p,
         img_rect_or_empty(img, env, &before);
         st->bytes -= (size_t)img->w * img->h * 4;
         free(img->px);
+        img->pending = 0;              /* new pixels, in their own orientation */
         /* -1 keeps what the image had */
         if (left != -1) img->left = left;
         if (top != -1) img->top = top;
@@ -409,9 +475,16 @@ static int img_transform(Far2lImageStore *st, const Far2lImageEnv *env,
         return 0;
     img = &st->imgs[i];
     img_rect_or_empty(img, env, &before);
-    if (tf & (F2L_IMGTF_MASK_ROTATE | F2L_IMGTF_MIRROR_H | F2L_IMGTF_MIRROR_V)) {
-        if (!far2l_img_transform_px(&img->px, &img->w, &img->h, tf))
-            return 0;
+    if (tf & TF_BITS) {
+        /* recorded, applied once at drawing (far2l_img_settle): a rotation
+         * of every pixel per request let the host keep the window busy
+         * (66 ms a request for 4096 x 2048) */
+        img->pending = far2l_img_tf_combine(img->pending, tf);
+        if (tf & 1) {
+            int t = img->w;
+            img->w = img->h;
+            img->h = t;
+        }
         img->serial = ++st->serial;
     }
     if (left != -1) img->left = left;

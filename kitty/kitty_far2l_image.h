@@ -76,7 +76,11 @@ typedef struct Far2lImage {
     char *id;
     size_t idlen;
     int w, h;                  /* pixels, as shown (after any rotation) */
-    unsigned char *px;         /* premultiplied BGRA, top-down, w * 4 a row */
+    unsigned char *px;         /* premultiplied BGRA, top-down, w * 4 a row;
+                                * with pending set: before that transform */
+    unsigned pending;          /* transforms not applied to px yet (one of
+                                * the 8 rotate / mirror-H states, 0: none):
+                                * far2l_img_settle before reading px */
     bool opaque;               /* every alpha is 255 */
     bool pixel_offset;         /* F2L_IMG_PIXEL_OFFSET: own size, right/bottom shift */
     int16_t left, top, right, bottom;
@@ -152,6 +156,14 @@ bool far2l_img_to_bgra(const unsigned char *src, int bpp, size_t npx,
  * *w / *h swapped for a quarter turn. False when out of memory (nothing
  * changed). */
 bool far2l_img_transform_px(unsigned char **px, int *w, int *h, unsigned tf);
+
+/* Transform a, then transform b, as one of the 8 states (rotation | mirror
+ * H). Worked out on a 3 x 2 sample through far2l_img_transform_px. */
+unsigned far2l_img_tf_combine(unsigned a, unsigned b);
+
+/* The pending transform applied to px, before px is read (the painters).
+ * False when out of memory: px still in the old orientation, pending kept. */
+bool far2l_img_settle(Far2lImage *img);
 
 /* The cells a pixel rectangle touches (inclusive), for repainting. False for
  * an empty rectangle. */

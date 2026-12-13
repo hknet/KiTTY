@@ -605,10 +605,14 @@ static int far2l_overlay_items(WinGuiSeat *wgs, KittyOverlayItem *items,
         kitty_far2l_images_reset(wgs->term);
     st = wgs->term->far2l_images;
     for (i = 0; st && i < st->n && n < max; i++) {
-        const Far2lImage *img = &st->imgs[i];
+        Far2lImage *img = &st->imgs[i];
         Far2lRect r;
         KittyOverlayItem *it = &items[n];
         if (!far2l_img_rect(img, wgs->font_width, wgs->font_height, &r))
+            continue;
+        /* a recorded rotate / mirror applied once, here (out of memory:
+         * not drawn this frame) */
+        if (!far2l_img_settle(img))
             continue;
         it->dst.left = r.x0 + wgs->offset_width;
         it->dst.top = r.y0 + wgs->offset_height;
