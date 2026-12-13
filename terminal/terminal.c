@@ -1949,6 +1949,12 @@ void term_crumb_changed(Terminal *term)
     term_schedule_update(term);
 }
 
+void term_user_changed(Terminal *term)
+{
+    term->win_user_pending = true;
+    term_schedule_update(term);
+}
+
 #ifdef MOD_PERSO
 /*
  * KiTTY synchronized output (private mode 2026). A program wraps a redraw in
@@ -2670,6 +2676,10 @@ void term_update(Terminal *term)
     if (term->win_panel_pending) {
         term->win_panel_pending = false;
         kitty_hostnotify_panel_refresh();
+    }
+    if (term->win_user_pending) {
+        term->win_user_pending = false;
+        kitty_ctx3008_user_changed(term);
     }
     if (term->win_crumb_pending) {
         term->win_crumb_pending = false;

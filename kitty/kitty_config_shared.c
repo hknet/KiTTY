@@ -854,7 +854,8 @@ static void kset_set_ctxcrumb(int v)
     (void)v;
     kitty_theme_announce_change();
 }
-/* ... and its place ([KiTTY] ctxbreadcrumbplace), announced the same way. */
+/* ... and its place ([KiTTY] ctxbreadcrumbplace), announced the same way,
+ * as the OSC 3008 switch notice's seconds ([KiTTY] osc3008ctxnotice). */
 static const struct kset_choice kset_ctxcrumbplace_choices[] = {
     { KT_APPEARANCE_CRUMB_PLACE_TITLE,  "title",  0 },
     { KT_APPEARANCE_CRUMB_PLACE_WINDOW, "window", 1 } };
@@ -979,9 +980,10 @@ static const struct kset_key kset_keys[] = {
     { INIT_SECTION, KI_CTXBREADCRUMBPLACE, KSET_CHOICE, false, NULL, kset_set_ctxcrumb, NULL, 0, 0, 0,
       NULL, NULL, kset_ctxcrumbplace_choices, lenof(kset_ctxcrumbplace_choices) },
     /* the one-line notices on a switch (OSC 3008, OSC 7501), seconds, 0 =
-     * never: read at every notice (kitty_switchnotice_seconds), so a
-     * change applies to the next one */
-    { INIT_SECTION, KI_OSC3008CTXNOTICE, KSET_INT, false, NULL, NULL, NULL, 0, 10, 2 },
+     * never. OSC 3008: read once per process, again on the announcement
+     * (windows/window.c kitty_ctx_switch_notice). OSC 7501: read at every
+     * notice (kitty_switchnotice_seconds). */
+    { INIT_SECTION, KI_OSC3008CTXNOTICE, KSET_INT, false, NULL, kset_set_ctxcrumb, NULL, 0, 10, 2 },
     { INIT_SECTION, KI_OSC7501NOTICE,    KSET_INT, false, NULL, NULL, NULL, 0, 10, 2 },
     /* the Event Log badge: never, seconds or until the Event Log opens,
      * read at every notable line (windows/window.c kitty_evlog_notice_secs) */

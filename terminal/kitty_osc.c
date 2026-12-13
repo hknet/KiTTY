@@ -678,6 +678,34 @@ static bool ctx3008_user_shown(Terminal *term)
            conf_get_bool(term->conf, CONF_ctx3008_root_tint);
 }
 
+/* The context user changed: the switch notice text is kept now (the
+ * context may end before the screen update), frame, tint and notice
+ * follow at the update (term_user_changed). The seconds of the notice are
+ * checked at the update (windows/window.c); 1 here only lets the text be
+ * built. */
+static void ctx3008_user_switched(Terminal *term)
+{
+    char line[2 * CTX_FIELD_MAX + 64];
+    CtxAs as = ctx_switch_notice(
+        term->ctx3008, conf_get_bool(term->conf, CONF_ctx3008_root_frame),
+        conf_get_bool(term->conf, CONF_ctx3008_root_tint), 1, line,
+        sizeof(line));
+    if (as != CTX_AS_PLAIN) {
+        sfree(term->ctx_notice);
+        term->ctx_notice = dupstr(line);
+        term->ctx_notice_as = as;
+    }
+    term_user_changed(term);
+}
+
+char *term_ctx3008_take_notice(Terminal *term, int *as)
+{
+    char *s = term->ctx_notice;
+    *as = term->ctx_notice_as;
+    term->ctx_notice = NULL;
+    return s;
+}
+
 static void term_osc3008(Terminal *term)
 {
     CtxEvent ev;
@@ -700,7 +728,7 @@ static void term_osc3008(Terminal *term)
         ctx3008_failed_notice(term, &ev);
     ctx_event_free(&ev);
     if (ctx_runs_as(term->ctx3008) != as && ctx3008_user_shown(term))
-        kitty_ctx3008_user_changed(term);  /* the frame and the tint follow */
+        ctx3008_user_switched(term);    /* frame and tint, at the update */
     if (conf_get_bool(term->conf, CONF_ctx3008_breadcrumb))
         term_crumb_changed(term);       /* the breadcrumb, at the update */
 }
@@ -720,8 +748,10 @@ void term_ctx3008_reset(Terminal *term)
     as = ctx_runs_as(term->ctx3008);
     depth = term->ctx3008->depth;
     ctx_clear(term->ctx3008);
-    if (as != CTX_AS_PLAIN && ctx3008_user_shown(term))
+    if (as != CTX_AS_PLAIN && ctx3008_user_shown(term)) {
+        term->win_user_pending = false;    /* applied here, at once */
         kitty_ctx3008_user_changed(term);  /* the frame and the tint follow */
+    }
     if (depth && conf_get_bool(term->conf, CONF_ctx3008_breadcrumb))
         kitty_ctx3008_chain_changed(term); /* and the breadcrumb */
 }
@@ -777,6 +807,8 @@ void kitty_ctx3008_free(Terminal *term)
         sfree(term->ctx3008);
         term->ctx3008 = NULL;
     }
+    sfree(term->ctx_notice);
+    term->ctx_notice = NULL;
 }
 
 /*

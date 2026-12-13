@@ -4647,6 +4647,41 @@ static void test_crumb_batched(Mock *mk)
     term_update(mk->term);
 }
 
+/* 100 switches to root and back in one block: the window follows once,
+ * at the screen update. The notice of the switch to root is kept,
+ * although root has ended by then. Was: the window followed per report. */
+static void test_user_switch_batched(Mock *mk)
+{
+    int i, as = -1;
+    char *notice;
+    strbuf *sb = strbuf_new();
+
+    conf_set_bool(mk->conf, CONF_ctx3008_root_frame, true);
+    conf_set_bool(mk->conf, CONF_ctx3008_root_tint, true);
+    term_reconfig(mk->term, mk->conf);
+    term_ctx3008_reset(mk->term);
+    term_update(mk->term);
+    sfree(term_ctx3008_take_notice(mk->term, &as));
+    ctx_root_changes = 0;
+    for (i = 0; i < 100; i++)
+        put_fmt(sb, "\033]3008;%s\033\\",
+                i % 2 ? "end=us1" : "start=us1;type=elevate;user=root");
+    term_data(mk->term, sb->s, sb->len);
+    strbuf_free(sb);
+    if (ctx_root_changes != 0)
+        fail("user switch batched", "window followed before the update");
+    term_update(mk->term);
+    if (ctx_root_changes != 1)
+        fail("user switch batched", "100 switches: not one update");
+    notice = term_ctx3008_take_notice(mk->term, &as);
+    if (!notice || as != CTX_AS_ROOT)
+        fail("user switch batched", "switch notice to root lost");
+    sfree(notice);
+    term_update(mk->term);
+    if (ctx_root_changes != 1)
+        fail("user switch batched", "updated again without a report");
+}
+
 static void test_hostnotify_dispatch(Mock *mk)
 {
     char *seq;
@@ -5796,6 +5831,7 @@ int main(void)
     test_taskbar_batched(mk);
     test_panel_batched(mk);
     test_crumb_batched(mk);
+    test_user_switch_batched(mk);
     test_far2l_arming_and_images(mk);   /* KiTTY: far2l events armed by 'x'; images */
     test_far2l_notify_and_overflow(mk); /* KiTTY: far2l 'n'; over-ceiling answers */
     test_modkeys_and_colour_scheme(mk); /* KiTTY: XTMODKEYS; mode 2031 reports */

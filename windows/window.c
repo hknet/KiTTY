@@ -15664,10 +15664,14 @@ int kitty_active_seat_root(void) {
  * default) 10, medium 20, strong 30 (Application > KiTTY++ Settings >
  * Appearance). Read once, and again after the Appearance broadcast. */
 static int kitty_ctx_tint_pct = -1;
+/* [KiTTY] osc3008ctxnotice: the switch notice's seconds, also an
+ * Appearance setting: read once, again after the broadcast. */
+static int kitty_ctx_notice_secs = -1;
 
 static void kitty_ctx_tint_forget(void)
 {
     kitty_ctx_tint_pct = -1;
+    kitty_ctx_notice_secs = -1;
 }
 
 static int kitty_ctx_tint_strength(void)
@@ -15735,15 +15739,18 @@ static void kitty_ctx_tint_repaint(WinGuiSeat *wgs)
  * when the context ends. ctx_switch_notice decides, platform-free. */
 static void kitty_ctx_switch_notice(WinGuiSeat *wgs)
 {
-    char line[2 * CTX_FIELD_MAX + 64];
-    int secs = kitty_switchnotice_seconds(KI_OSC3008CTXNOTICE);
-    CtxAs as = ctx_switch_notice(term_ctx3008(wgs->term),
-                                 conf_get_bool(wgs->conf, CONF_ctx3008_root_frame),
-                                 conf_get_bool(wgs->conf, CONF_ctx3008_root_tint),
-                                 secs, line, sizeof(line));
-    if (as != CTX_AS_PLAIN)
+    int as;
+    char *line = term_ctx3008_take_notice(wgs->term, &as);
+
+    if (!line)
+        return;                        /* no switch to root or a user */
+    if (kitty_ctx_notice_secs < 0)
+        kitty_ctx_notice_secs = kitty_switchnotice_seconds(KI_OSC3008CTXNOTICE);
+    if (kitty_ctx_notice_secs > 0)
         kitty_switchnotice_show(KSN_CTX3008, as == CTX_AS_ROOT ? KSN_LOOK_ROOT :
-                                KSN_LOOK_USER, 0, line, secs, wgs->font_height);
+                                KSN_LOOK_USER, 0, line, kitty_ctx_notice_secs,
+                                wgs->font_height);
+    sfree(line);
 }
 
 void kitty_ctx3008_user_changed(Terminal *term)

@@ -759,6 +759,14 @@ struct terminal_tag {
      * leave it alone; a new connection clears it (term_ctx3008_reset).
      * Unconditional storage, same ODR reason as everything above. */
     struct CtxStack *ctx3008;
+    /* KiTTY: the context user changed (term_user_changed): frame, tint
+     * and switch notice at the next screen update. ctx_notice: the switch
+     * notice of the last switch to root or another user since the last
+     * update (NULL: none), ctx_notice_as its CtxAs. Taken by
+     * term_ctx3008_take_notice. Unconditional storage, same ODR reason. */
+    bool win_user_pending;
+    char *ctx_notice;
+    int ctx_notice_as;
     /* KiTTY: the host names two signals of the shell carried
      * (kitty_osc.c term_hostsig_*), for OSC 8 file:// links (kitty_xfer.c):
      * the window titles of the form user@host (OSC 0, 2, 21 - read whether
@@ -1295,6 +1303,7 @@ void term_panel_changed(Terminal *term);
 /* KiTTY: the OSC 3008 breadcrumb (kitty/kitty_ctxcrumb.c) follows the
  * chain at the next update, at most once per update. */
 void term_crumb_changed(Terminal *term);
+void term_user_changed(Terminal *term);
 
 #define TERM_PROMPT_UNKNOWN 0
 #define TERM_PROMPT_LINE    1
@@ -1303,6 +1312,9 @@ void term_crumb_changed(Terminal *term);
 struct CtxStack;
 const struct CtxStack *term_ctx3008(Terminal *term);
 void term_ctx3008_reset(Terminal *term);
+/* the switch notice of the last switch since the last screen update (the
+ * caller frees it), NULL for none; *as: its CtxAs */
+char *term_ctx3008_take_notice(Terminal *term, int *as);
 /* the alternate screen came or went (swap_screen), and whether it is shown:
  * the breadcrumb hides while a full-screen program has it */
 void term_ctx3008_screen_swapped(Terminal *term);
