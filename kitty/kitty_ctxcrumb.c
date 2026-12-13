@@ -85,16 +85,36 @@ typedef struct {
     int alpha;
 } KcTheme;
 
-/* [KiTTY] ctxbreadcrumbopacity: percent, 40-100, 70 by default. */
-static int kc_opacity(void)
+/* The two kitty.ini settings of the breadcrumb, read once per process and
+ * again on a settings change (kitty_ctxcrumb_restyle). Was: read at each
+ * update, a file or registry read per OSC 3008 report. */
+static bool kc_cfg_read;
+static int kc_cfg_opacity;
+static bool kc_cfg_title;
+
+static void kc_cfg_load(void)
 {
     char buf[16] = "";
     int v = 70;
+    /* [KiTTY] ctxbreadcrumbopacity: percent, 40-100, 70 by default. */
     if (ReadParameterN(KI_SECTION_KITTY, KI_CTXBREADCRUMBOPACITY, buf, sizeof(buf)) && buf[0])
         v = atoi(buf);
     if (v < 40) v = 40;
     if (v > 100) v = 100;
-    return v;
+    kc_cfg_opacity = v;
+    /* [KiTTY] ctxbreadcrumbplace: "window" puts it at the top right of
+     * the terminal area. Anything else, or nothing: the title bar. */
+    buf[0] = '\0';
+    ReadParameterN(KI_SECTION_KITTY, KI_CTXBREADCRUMBPLACE, buf, sizeof(buf));
+    kc_cfg_title = stricmp(buf, "window") != 0;
+    kc_cfg_read = true;
+}
+
+static int kc_opacity(void)
+{
+    if (!kc_cfg_read)
+        kc_cfg_load();
+    return kc_cfg_opacity;
 }
 
 static void kc_theme(KcTheme *t)
@@ -173,13 +193,12 @@ static int kc_plan_w(HDC dc, const KcPlan *p, int pad, int chip, int gap)
     return x + pad;
 }
 
-/* [KiTTY] ctxbreadcrumbplace: "window" puts it at the top right of the
- * terminal area; anything else, or nothing, is the title bar. */
+/* [KiTTY] ctxbreadcrumbplace (kc_cfg_load). */
 static bool kc_want_title(void)
 {
-    char buf[16] = "";
-    ReadParameterN(KI_SECTION_KITTY, KI_CTXBREADCRUMBPLACE, buf, sizeof(buf));
-    return stricmp(buf, "window") != 0;
+    if (!kc_cfg_read)
+        kc_cfg_load();
+    return kc_cfg_title;
 }
 
 /* The free part of the title bar in screen pixels: from the window's left
@@ -646,6 +665,7 @@ void kitty_ctxcrumb_owner_shown(bool shown)
  * and the other way round. */
 void kitty_ctxcrumb_restyle(void)
 {
+    kc_cfg_read = false;               /* kitty.ini read again */
     if (kc_on && kc_n >= 2)
         kc_show();
 }

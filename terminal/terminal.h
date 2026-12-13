@@ -1018,6 +1018,9 @@ struct terminal_tag {
     /* KiTTY: the job panel changed (term_panel_changed). Unconditional
      * storage, same ODR reason. */
     bool win_panel_pending;
+    /* KiTTY: the OSC 3008 chain or the screen changed for the breadcrumb
+     * (term_crumb_changed). Unconditional storage, same ODR reason. */
+    bool win_crumb_pending;
     bool win_pointer_shape_pending;
     bool win_pointer_shape_raw;
     bool win_refresh_pending;
@@ -1280,6 +1283,9 @@ void term_taskbar_changed(Terminal *term);
  * kitty/kitty_psoverlay.c): drawn at the next update, at most once per
  * update. */
 void term_panel_changed(Terminal *term);
+/* KiTTY: the OSC 3008 breadcrumb (kitty/kitty_ctxcrumb.c) follows the
+ * chain at the next update, at most once per update. */
+void term_crumb_changed(Terminal *term);
 
 struct CtxStack;
 const struct CtxStack *term_ctx3008(Terminal *term);

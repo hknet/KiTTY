@@ -274,7 +274,8 @@ void kitty_osc52_notify(Terminal *term, const char *t, const char *m, int a)
 void kitty_osc52_state_changed(Terminal *term) { osc52_state_changes++; }
 static int ctx_root_changes;
 void kitty_ctx3008_user_changed(Terminal *term) { ctx_root_changes++; }
-void kitty_ctx3008_chain_changed(Terminal *term) { }
+static int ctx_chain_changes;
+void kitty_ctx3008_chain_changed(Terminal *term) { ctx_chain_changes++; }
 /* The write confirmation box: opened, never answered here - the tests answer
  * through term_osc52_write_answer, as the platform side does once it closes. */
 static int osc52_wconfirms;
@@ -4615,6 +4616,37 @@ static void test_panel_batched(Mock *mk)
         fail("panel batched", "panel drawn again without a report");
 }
 
+/*
+ * The OSC 3008 breadcrumb (kitty_ctxcrumb.c): drawn in full per change.
+ * Followed at the next update only: 100 reports give one breadcrumb
+ * update. Was: one update per report.
+ */
+static void test_crumb_batched(Mock *mk)
+{
+    int i;
+    strbuf *sb = strbuf_new();
+
+    conf_set_bool(mk->conf, CONF_ctx3008_breadcrumb, true);
+    feed_seq(mk, "\033]3008;start=bs1;type=shell;user=harald\033\\");
+    term_update(mk->term);
+    ctx_chain_changes = 0;
+    /* One block, as one read from the network brings it. */
+    for (i = 0; i < 100; i++)
+        put_fmt(sb, "\033]3008;start=bc1;type=command;cwd=/tmp/%d\033\\", i);
+    term_data(mk->term, sb->s, sb->len);
+    strbuf_free(sb);
+    if (ctx_chain_changes != 0)
+        fail("breadcrumb batched", "breadcrumb updated before the update");
+    term_update(mk->term);
+    if (ctx_chain_changes != 1)
+        fail("breadcrumb batched", "100 reports: not one update");
+    term_update(mk->term);
+    if (ctx_chain_changes != 1)
+        fail("breadcrumb batched", "updated again without a report");
+    feed_seq(mk, "\033]3008;end=bs1\033\\");
+    term_update(mk->term);
+}
+
 static void test_hostnotify_dispatch(Mock *mk)
 {
     char *seq;
@@ -5763,6 +5795,7 @@ int main(void)
     test_title_marker_batched(mk);
     test_taskbar_batched(mk);
     test_panel_batched(mk);
+    test_crumb_batched(mk);
     test_far2l_arming_and_images(mk);   /* KiTTY: far2l events armed by 'x'; images */
     test_far2l_notify_and_overflow(mk); /* KiTTY: far2l 'n'; over-ceiling answers */
     test_modkeys_and_colour_scheme(mk); /* KiTTY: XTMODKEYS; mode 2031 reports */

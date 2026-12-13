@@ -668,7 +668,7 @@ static void term_osc3008(Terminal *term)
     if (ctx_runs_as(term->ctx3008) != as && ctx3008_user_shown(term))
         kitty_ctx3008_user_changed(term);  /* the frame and the tint follow */
     if (conf_get_bool(term->conf, CONF_ctx3008_breadcrumb))
-        kitty_ctx3008_chain_changed(term); /* and the breadcrumb */
+        term_crumb_changed(term);       /* the breadcrumb, at the update */
 }
 
 const struct CtxStack *term_ctx3008(Terminal *term)
@@ -698,7 +698,7 @@ void term_ctx3008_screen_swapped(Terminal *term)
 {
     if (term->ctx3008 && term->ctx3008->depth &&
         conf_get_bool(term->conf, CONF_ctx3008_breadcrumb))
-        kitty_ctx3008_chain_changed(term);
+        term_crumb_changed(term);       /* at the update */
 }
 
 bool term_alt_screen_shown(Terminal *term)
