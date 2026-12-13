@@ -3941,6 +3941,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 #ifdef MOD_PERSO
     /* KiTTY: the font line init_fonts could not write yet (no log then) */
     kitty_font_event(wgs);
+    if (cmdline_link_user_refused())   /* the ssh:// link's user name */
+        logevent(wgs->logctx, KT_URL_USER_REFUSED_EVENT);
     if (kitty_comp_fallback_step) {    /* renderer=d2dcomp made again plain */
         char *m = dupprintf(KT_D2D_COMP_FALLBACK_EVENT, kitty_comp_fallback_step);
         logevent(wgs->logctx, m);

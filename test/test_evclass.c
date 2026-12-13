@@ -25,6 +25,7 @@ int main(void)
 {
     static const char *const notable[] = {
         "SSH agent pipe busy: no answer within 5 s",
+        "ssh:// link: user name ignored: control character",
         "Local port 8080 forwarding to web01:80 failed: Network error: Permission denied",
         "Local IPv4 port 127.0.0.1:8080 forwarding to web01:80 failed: Network error: Address already in use",
         "Local port 1080 SOCKS dynamic forwarding failed: Network error: Address already in use",

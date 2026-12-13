@@ -580,6 +580,13 @@ int main(int argc, char **argv)
     /* KiTTY: the loaded session's stored password, unless -pw/-pwfile (cmdline.c) */
     { extern void kitty_cmdline_use_stored_password(Conf *conf);
       kitty_cmdline_use_stored_password(conf); }
+    /* KiTTY: the ssh:// link's user name held a control character (cmdline.c) */
+    if (cmdline_link_user_refused()) {
+        /* flushed: stderr to a file or pipe is buffered. The connection
+         * waits after this line. */
+        fprintf(stderr, "klink: %s\n", KT_URL_USER_REFUSED_EVENT);
+        fflush(stderr);
+    }
 
     /*
      * KiTTY: no pseudo-terminal when standard input is not a console, as

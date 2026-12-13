@@ -1308,6 +1308,7 @@
 #define KT_URLSESS_OPEN                              "Open links with:"
 #define KT_URLSESS_OPEN_DEFAULT                      "Default Settings"
 #define KT_URLSESS_OPEN_SAVED                        "A matching saved session"
+#define KT_URL_USER_REFUSED_EVENT                    "ssh:// link: user name ignored: control character"
 #define KT_URLSESS_CHOOSER_TITLE                     "Several saved sessions match this link"
 #define KT_URLSESS_CHOOSER_TEXT                      "%s matches these sessions. Choose one to open:"
 #define KT_URLSESS_CHOOSER_OPEN                      "Open"

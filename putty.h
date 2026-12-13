@@ -2724,6 +2724,7 @@ bool cmdline_host_ok(Conf *);
 bool cmdline_verbose(void);
 bool cmdline_loaded_session(void);
 bool cmdline_link(int *proto, const char **host, int *port, const char **user);   /* KiTTY: the ssh:// / telnet:// link given */
+bool cmdline_link_user_refused(void);   /* KiTTY: its user name held a control character */
 
 /*
  * Abstraction provided by each platform to represent a command-line

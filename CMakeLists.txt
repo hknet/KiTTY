@@ -313,6 +313,11 @@ add_executable(test_evclass
   test/test_evclass.c
   kitty/kitty_evclass.c)
 
+# KiTTY: unit test for the user name check of an ssh:// link
+# (kitty/kitty_urluser.h): a control character refuses the user name.
+add_executable(test_urluser
+  test/test_urluser.c)
+
 # KiTTY: unit test for accept-new (kitty/kitty_hostkey_acceptnew.c, in
 # sshcommon for ssh/common.c): which host keys are stored without a question,
 # the kitty.ini switch, the record and its text.
@@ -615,7 +620,7 @@ foreach(t
     test_termenv test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
     test_hostkey_blob
-    test_auditparse test_auditchain test_eventids test_evclass
+    test_auditparse test_auditchain test_eventids test_evclass test_urluser
     test_commentlinks test_split_into_argv)
   kitty_add_test(${t})
 endforeach()

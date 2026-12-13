@@ -107,6 +107,8 @@ static const char *const kitty_evclass_notable[] = {
     "The master password is locked: * was not saved.",
     "No master password was set up: * was not saved.",
     "Windows could not encrypt the * (DPAPI: *): * was not saved.",
+    /* the user name of an ssh:// link held a control character: ignored */
+    "ssh:// link: user name ignored: *",
     /* a session name twice in the file store: one copy unused */
     "Session \"*\": opened from *; * stands for the same name and is not used",
     /* OSC 5113 file transfers: refused, limited, failed. A refusal by the

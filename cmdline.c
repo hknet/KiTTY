@@ -21,6 +21,7 @@
  * console tools take it too, and the settings library they link carries the
  * secret store and the permission check it calls. */
 #include "kitty/kitty_text.h"   /* KiTTY: the -masterpwfile diagnostics */
+#include "kitty/kitty_urluser.h"   /* KiTTY: control characters in a link's user name */
 #include "kitty/kitty_winevent.h"   /* KiTTY: the session's name for the Event Log records */
 #include "kitty/kitty_jumphost.h"   /* KiTTY: -J, -proxyhostkey, -proxy-accept-new (utils) */
 #ifdef MOD_PERSO
@@ -248,6 +249,10 @@ bool cmdline_loaded_session(void) { return loaded_session; }
 static int link_proto = -1;
 static char *link_host = NULL, *link_user = NULL;
 static int link_port = 0;
+static bool link_user_refused = false;
+/* KiTTY: the link's user name held a control character and was ignored
+ * (kitty_url_user_has_ctrl). kitty.exe writes the Event Log line. */
+bool cmdline_link_user_refused(void) { return link_user_refused; }
 bool cmdline_link(int *proto, const char **host, int *port, const char **user)
 {
     if (link_proto < 0 || !link_host)
@@ -425,9 +430,16 @@ int cmdline_process_param(CmdlineArg *arg, CmdlineArg *nextarg,
                     }
                     if (userlen) {
                         buf = kitty_url_unescape(start, userlen);
-                        conf_set_str(conf, CONF_username, buf);
-                        sfree(link_user);
-                        link_user = buf;
+                        if (kitty_url_user_has_ctrl(buf)) {
+                            /* never printed, never sent: the session's
+                             * own user name or the prompt applies */
+                            sfree(buf);
+                            link_user_refused = true;
+                        } else {
+                            conf_set_str(conf, CONF_username, buf);
+                            sfree(link_user);
+                            link_user = buf;
+                        }
                     }
                     host = at + 1;
                 } else {
