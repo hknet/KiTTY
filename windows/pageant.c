@@ -6778,6 +6778,22 @@ struct kaf_probe {
     int trusted[KAGEANT_FWD_MAX_TARGETS];
 };
 
+/* Test builds, KITTY_TEST_FWD_PROBE_TRACE=<file>: each probe of the
+ * Forwarding page's holders, one line at its start, one at its end. */
+static void kaf_probe_trace(const char *what)
+{
+#ifdef KITTY_TEST_BUILD_LABEL
+    const char *path = getenv("KITTY_TEST_FWD_PROBE_TRACE");
+    FILE *fp;
+    if (path && *path && (fp = fopen(path, "a")) != NULL) {
+        fprintf(fp, "probe %s\n", what);
+        fclose(fp);
+    }
+#else
+    (void)what;
+#endif
+}
+
 static void kaf_probe_free(struct kaf_probe *p)
 {
     int i;
@@ -6796,8 +6812,10 @@ static DWORD WINAPI kaf_probe_thread(void *arg)
     for (i = 0; i < p->n; i++)
         p->state[i] = kageant_fwd_probe(p->target[i], &p->program[i],
                                         &p->signer[i], &p->trusted[i]);
-    if (!PostMessage(p->dlg, KAGEANT_WM_FWD_PROBED, 0, (LPARAM)p))
+    if (!PostMessage(p->dlg, KAGEANT_WM_FWD_PROBED, 0, (LPARAM)p)) {
+        kaf_probe_trace("freed: dialog gone");
         kaf_probe_free(p);        /* the dialog is gone */
+    }
     return 0;
 }
 
@@ -6815,11 +6833,14 @@ static void kaf_probe_start(HWND hwnd)
     p->n = kaf_n;
     for (i = 0; i < kaf_n; i++)
         p->target[i] = dupstr(kaf_rows[i].target);
+    kaf_probe_trace("start");
     t = CreateThread(NULL, 0, kaf_probe_thread, p, 0, NULL);
-    if (t)
+    if (t) {
         CloseHandle(t);
-    else
+    } else {
+        kaf_probe_trace("freed: no thread");
         kaf_probe_free(p);
+    }
 }
 
 static void kaf_rows_clear(void)
@@ -7954,6 +7975,7 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
       }
       case KAGEANT_WM_FWD_PROBED:
         /* KiTTY: the Forwarding page's holders */
+        kaf_probe_trace("read");
         keysettings_fwd_probed(hwnd, (struct kaf_probe *)lParam);
         return 0;
       case KAGEANT_WM_ELEV_DONE:
@@ -8174,6 +8196,20 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
             return 0;
           }
           case IDCANCEL:
+#ifdef KITTY_TEST_BUILD_LABEL
+            /* KITTY_TEST_FWD_PROBE_CLOSE_HOLD_MS=<ms>: Cancel starts one
+             * more probe of the holders, then holds this thread that long:
+             * the probe's report lands in the queue before the end. */
+            {
+                char ms[16];
+                DWORD n = GetEnvironmentVariableA(
+                    "KITTY_TEST_FWD_PROBE_CLOSE_HOLD_MS", ms, sizeof(ms));
+                if (n > 0 && n < sizeof(ms)) {
+                    kaf_probe_start(hwnd);
+                    Sleep((DWORD)atoi(ms));
+                }
+            }
+#endif
             keysettings_leave(hwnd);
             EndDialog(hwnd, 0);
             return 0;
@@ -8183,6 +8219,17 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
         keysettings_leave(hwnd);
         EndDialog(hwnd, 0);
         return 0;
+      case WM_DESTROY: {
+        MSG m;
+        /* a probe report of the holders still queued for this dialog:
+         * freed here, the dialog's end drops its queue */
+        while (PeekMessage(&m, hwnd, KAGEANT_WM_FWD_PROBED,
+                           KAGEANT_WM_FWD_PROBED, PM_REMOVE)) {
+            kaf_probe_trace("freed at close");
+            kaf_probe_free((struct kaf_probe *)m.lParam);
+        }
+        return 0;
+      }
     }
     return 0;
 }

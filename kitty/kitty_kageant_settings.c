@@ -38,6 +38,7 @@
 #include "kitty_text.h"     /* shared captions */
 #include "kitty_inikeys.h"  /* KI_*: the kitty.ini key names */
 #include "kitty_gui.h"
+#include "kitty_agentfwd.h"     /* KAGEANT_FWD_MAX_TARGETS */
 #include "kitty_pageant_int.h"
 #include "kitty_winerr.h"   /* kitty_win_reason: a setting not stored */
 
@@ -1205,9 +1206,9 @@ static char *kts_ag_fwdt(void)
 }
 static int kts_as_fwdt(const char *v)
 {
-    char *copy = dupstr(v), *p, *items[16];
+    char *copy = dupstr(v), *p, *items[KAGEANT_FWD_MAX_TARGETS];
     int n = 0, ok;
-    for (p = copy; *p && n < 16; ) {
+    for (p = copy; *p && n < KAGEANT_FWD_MAX_TARGETS; ) {
         char *bar = strchr(p, '|');
         if (bar)
             *bar = '\0';

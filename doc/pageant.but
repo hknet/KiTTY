@@ -1058,7 +1058,7 @@ adds a pipe \c{\\\\.\\pipe\\}\e{name} (KeeAgent's OpenSSH pipe:
 \c{openssh-ssh-agent}). \q{Add window} adds the Pageant window of
 another program. A window target is used only while \q{Leave the
 Pageant window to another program} is on (\k{pageant-leavewindow}).
-\q{Up} and \q{Down} set the order. \q{Held by} and \q{Signer} show the
+\q{Up} and \q{Down} set the order. The list holds 8 targets at most. \q{Held by} and \q{Signer} show the
 program holding each target now: \q{(none)} for no program, \q{(not
 trusted)} after a program kageant does not forward to.
 

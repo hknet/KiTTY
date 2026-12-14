@@ -6,7 +6,7 @@
 #define KITTY_AGENTFWD_H
 
 /* the targets kageant uses at most, in list order */
-#define KAGEANT_FWD_MAX_TARGETS 16
+#define KAGEANT_FWD_MAX_TARGETS 8
 
 /* Sets the core's hooks and the event that brings finished jobs back to
  * the message loop. Called once at the start, on the main thread, before
