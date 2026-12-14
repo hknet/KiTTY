@@ -277,11 +277,15 @@ static int sav_export( HKEY hMainKey, LPCTSTR lpSubKey, const char * filename, c
 	else if( hMainKey == HKEY_LOCAL_MACHINE ) root = "HKLM" ;
 	else return 0 ;
 	hive = dupprintf( "%s\\%s", root, TEXT(lpSubKey) ) ;
-	/* reg.exe /y overwrites, but a stale file must not survive a failed export. */
-	unlink( filename ) ;
+	/* reg.exe /y overwrites. A dated backup name is reserved by an empty file
+	 * (sav_reserved_path): it stays until the export replaces it. A failed
+	 * export: the file is removed, no stale or empty file survives. */
 	ok = kitty_reg_tool( "export", hive, filename ) ;
 	sfree( hive ) ;
 	if( !ok ) {
+		DWORD keep_err = kitty_reg_tool_winerr ;
+		unlink( filename ) ;
+		kitty_reg_tool_winerr = keep_err ;
 		if( kitty_reg_tool_winerr )
 			sav_why_set( why, dupprintf( "%s: %s", filename, kitty_win_reason( (int)kitty_reg_tool_winerr ) ) ) ;
 		else
@@ -573,6 +577,26 @@ static char *sav_timestamped_path( const char *savfile ) {
 	return out ;
 }
 
+/* sav_timestamped_path, reserved: the file is created empty and exclusive
+ * (CREATE_NEW). A name already taken (a backup of another kitty.exe or of
+ * this one in the same second): the next second's name. At most 5 s, then
+ * the last name unreserved (the export reports what fails). Was: two
+ * backups in the same second wrote the same file. */
+static char *sav_reserved_path( const char *savfile ) {
+	char *p = NULL ;
+	int i ;
+	for( i = 0 ; i < 25 ; i++ ) {
+		HANDLE h ;
+		sfree( p ) ;
+		p = sav_timestamped_path( savfile ) ;
+		h = CreateFileA( p, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL ) ;
+		if( h != INVALID_HANDLE_VALUE ) { CloseHandle( h ) ; return p ; }
+		if( GetLastError() != ERROR_FILE_EXISTS ) return p ;
+		Sleep( 200 ) ;
+		}
+	return p ;
+}
+
 /* Which hive a backup holds, from its first key line
  * "[HKEY_CURRENT_USER\<base>]" or "...\<base>\...": 1 = the hive this run
  * uses, 0 = another one, -1 = unknown (an encrypted backup of the retired
@@ -756,6 +780,11 @@ static void sav_worker_wait_exit( void ) {
 	while( InterlockedCompareExchange( &sav_worker_busy, 0, 0 ) && GetTickCount() - start < SAV_EXIT_WAIT_MS )
 		Sleep( 20 ) ;
 	}
+/* An immediate backup (before a delete or an overwrite, /savereg,
+ * -backupnow) waits for the backup thread of this process first, the same
+ * 10 s at most. Was: both ran at once, with the same file name in the same
+ * second and the reg.exe result of the other one in the report. */
+#define sav_worker_wait() sav_worker_wait_exit()
 
 struct sav_job { char *dated ; char *base ; int keep ; } ;   /* both whole */
 
@@ -821,24 +850,29 @@ static int sav_backup( int async ) {
 	 * name matches its content's save time, then keep only the newest `keep`.
 	 * (The old scheme wrote a fixed kittynew.sav and renamed the PREVIOUS one to
 	 * a now-stamped name - the timestamp then lied about the content's age.) */
-	{ char *dated = sav_timestamped_path( KittySavFile ) ;
+	{ char *dated ;
 	  if( !async ) {
-		int ok = SaveRegistryKeyEx( HKEY_CURRENT_USER, kitty_registry_base(), dated ) ;
+		int ok ;
+		sav_worker_wait() ;
+		dated = sav_reserved_path( KittySavFile ) ;
+		ok = SaveRegistryKeyEx( HKEY_CURRENT_USER, kitty_registry_base(), dated ) ;
 		if( ok ) sav_prune( KittySavFile, keep ) ;   /* never prune for a backup that failed */
 		sfree( dated ) ;
 		return ok ;
 		}
-	  if( InterlockedCompareExchange( &sav_worker_busy, 1, 0 ) != 0 ) { sfree( dated ) ; return 1 ; }
+	  if( InterlockedCompareExchange( &sav_worker_busy, 1, 0 ) != 0 ) return 1 ;
+	  dated = sav_reserved_path( KittySavFile ) ;
 	  { static int exit_wait = 0 ;
 	    if( !exit_wait ) { exit_wait = 1 ; atexit( sav_worker_wait_exit ) ; } }
 	  { struct sav_job * j = (struct sav_job *)malloc( sizeof(*j) ) ;
 	    HANDLE th ;
-	    if( j == NULL ) { sfree( dated ) ; InterlockedExchange( &sav_worker_busy, 0 ) ; return 1 ; }
+	    /* no thread: the reserved empty file goes too */
+	    if( j == NULL ) { unlink( dated ) ; sfree( dated ) ; InterlockedExchange( &sav_worker_busy, 0 ) ; return 1 ; }
 	    j->dated = dated ;
 	    j->base = dupstr( KittySavFile ) ;
 	    j->keep = keep ;
 	    th = CreateThread( NULL, 0, sav_worker, j, 0, NULL ) ;
-	    if( th == NULL ) { sfree( j->dated ) ; sfree( j->base ) ; free( j ) ; InterlockedExchange( &sav_worker_busy, 0 ) ; return 1 ; }
+	    if( th == NULL ) { unlink( j->dated ) ; sfree( j->dated ) ; sfree( j->base ) ; free( j ) ; InterlockedExchange( &sav_worker_busy, 0 ) ; return 1 ; }
 	    CloseHandle( th ) ;
 	  }
 	}
@@ -898,7 +932,8 @@ int kitty_sav_backup_report_dup( char ** path ) {
 	if( ReadParameterN( INIT_SECTION, KI_SAVBACKUPCOUNT, kb, sizeof(kb) ) ) keep = atoi( kb ) ;
 	if( keep <= 0 ) return -1 ;
 	if( keep > 50 ) keep = 50 ;
-	*path = sav_timestamped_path( KittySavFile ) ;
+	sav_worker_wait() ;
+	*path = sav_reserved_path( KittySavFile ) ;
 	if( !SaveRegistryKeyEx( HKEY_CURRENT_USER, kitty_registry_base(), *path ) ) return 0 ;
 	sav_prune( KittySavFile, keep ) ;
 	return 1 ;
