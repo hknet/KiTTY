@@ -40,6 +40,7 @@ void kitty_respawn_config_box(void) ;
 // Reapply the title decorations ([KiTTY] wintitle/size, PROTECTED/ONTOP)
 // - windows/window.c
 void kitty_refresh_title(void) ;
+void kitty_title_notice_end(void) ;   /* window.c: the update check's title notice ends */
 void kitty_menu_toggle_hyperlink(HWND hwnd) ;
 
 // KiTTY: the application-wide colour theme, [KiTTY] theme. kitty_theme_app_dark

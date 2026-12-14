@@ -651,6 +651,7 @@
  * permanent one that lies about being transient. */
 #ifndef TIMER_CLIPACTIVITY
 #define TIMER_CLIPACTIVITY 8712
+#define TIMER_TITLENOTICE 8721   /* the update check's title notice (kitty_updater.c), free across window.c + kitty.c timer ids */
 #endif
 /* Organize sessions (kitty/kitty_sessorg.c, hknet/KiTTY#55): the window, its
  * Move box, its name box (Rename / New folder) and the box that deletes a

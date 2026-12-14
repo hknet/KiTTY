@@ -12892,6 +12892,26 @@ void kitty_refresh_title(void)
     win_set_title(&wgs->termwin, kitty_raw_title, kitty_raw_title_cp);
 }
 
+/* KiTTY: the end of the update check's title notice (kitty_updater.c). The
+ * notice wrote the window text past the title the terminal holds: the held
+ * title goes back without the duplicate check (Unicode, with every title
+ * change made during the notice). The frame goes back through its owners:
+ * the theme's colours, then a clipboard tint, workplace green or root red
+ * (kitty_osc52_state_changed). */
+void kitty_title_notice_end(void)
+{
+    WinGuiSeat *wgs;
+    if (!MainHwnd) return;
+    wgs = (WinGuiSeat *)GetWindowLongPtr(MainHwnd, GWLP_USERDATA);
+    if (!wgs) return;
+    kitty_refresh_title();
+    if (wgs->window_name &&
+        (conf_get_bool(wgs->conf, CONF_win_name_always) || !IsIconic(wgs->term_hwnd)))
+        sw_SetWindowText(wgs->term_hwnd, wgs->window_name);
+    kitty_theme_frame(wgs->term_hwnd, kitty_theme_app_dark());
+    kitty_osc52_state_changed(wgs->term);
+}
+
 /*
  * KiTTY: the window's NAME ("Terminal Name...", hknet/KiTTY#54) and what
  * this window publishes about itself for the launcher.

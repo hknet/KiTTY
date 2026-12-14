@@ -700,14 +700,26 @@ void kitty_update_run_standalone( void ) {
 	}
 }
 
-/* Transient terminal-title notice: show `text` for `ms`, then restore the title.
- * Runs on a short detached thread so it never blocks; guarded by IsWindow. */
-typedef struct { HWND hwnd ; int ms ; char text[512] ; char saved[512] ; } kitty_titlenotice_t ;
+/* Transient terminal-title notice: `text` in the title for `ms`. Runs on the
+ * window's own thread: a window timer ends it (kitty_title_notice_end in
+ * window.c rebuilds the title the terminal holds and puts the frame back
+ * through its owners). */
+#ifdef KITTY_TEST_BUILD_LABEL
+/* Test builds with KITTY_TEST_NOTICE_TRACE=<file>: one line per step. */
+static void kitty_titlenotice_trace( const char *step ) {
+	const char *path = getenv( "KITTY_TEST_NOTICE_TRACE" ) ;
+	FILE *f ;
+	if( path && *path && ( f = fopen( path, "a" ) ) != NULL ) {
+		fprintf( f, "titlenotice %s %lu\n", step, (unsigned long)GetTickCount() ) ;
+		fclose( f ) ;
+	}
+}
+#endif
 
 /* Tint the title bar green while the notice shows so it is actually noticed
  * (Windows 11 DWMWA_CAPTION_COLOR/DWMWA_TEXT_COLOR; silent no-op on older
  * Windows). dwmapi.dll is loaded on demand so nothing new is linked. */
-static void kitty_caption_tint( HWND hwnd, int on ) {
+static void kitty_caption_tint( HWND hwnd, int on ) {   /* on only: see kitty_title_notice_end */
 	typedef HRESULT (WINAPI *dwmswa_t)( HWND, DWORD, LPCVOID, DWORD ) ;
 	static dwmswa_t dwmswa = NULL ;
 	static int inited = 0 ;
@@ -726,23 +738,23 @@ static void kitty_caption_tint( HWND hwnd, int on ) {
 		dwmswa( hwnd, 36, &text, sizeof(text) ) ;
 	}
 }
-static DWORD WINAPI kitty_titlenotice_thread( LPVOID p ) {
-	kitty_titlenotice_t *t = (kitty_titlenotice_t*)p ;
-	if( IsWindow(t->hwnd) ) { kitty_caption_tint( t->hwnd, 1 ) ; SetWindowTextA( t->hwnd, t->text ) ; }
-	Sleep( t->ms ) ;
-	if( IsWindow(t->hwnd) ) { kitty_caption_tint( t->hwnd, 0 ) ; SetWindowTextA( t->hwnd, t->saved ) ; }
-	free( t ) ;
-	return 0 ;
+static void CALLBACK kitty_titlenotice_timer( HWND hwnd, UINT msg, UINT_PTR id, DWORD now ) {
+	(void)msg ; (void)now ;
+	KillTimer( hwnd, id ) ;
+	kitty_title_notice_end() ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	kitty_titlenotice_trace( "end" ) ;
+#endif
 }
 static void kitty_title_notice( HWND hwnd, const char *text, int ms ) {
 	if( !hwnd || !IsWindow(hwnd) ) return ;
-	kitty_titlenotice_t *t = (kitty_titlenotice_t*)calloc( 1, sizeof(*t) ) ;
-	if( !t ) return ;
-	t->hwnd = hwnd ; t->ms = ms ;
-	GetWindowTextA( hwnd, t->saved, sizeof(t->saved)-1 ) ;
-	strncpy( t->text, text, sizeof(t->text)-1 ) ;
-	HANDLE th = CreateThread( NULL, 0, kitty_titlenotice_thread, t, 0, NULL ) ;
-	if( th ) CloseHandle( th ) ; else free( t ) ;
+	kitty_caption_tint( hwnd, 1 ) ;
+	SetWindowTextA( hwnd, text ) ;   /* the notice text: ASCII */
+	/* a second notice before the end: the timer starts again */
+	SetTimer( hwnd, TIMER_TITLENOTICE, (UINT)ms, kitty_titlenotice_timer ) ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	kitty_titlenotice_trace( "start" ) ;
+#endif
 }
 
 void CheckVersionFromWebSite( HWND hwnd, int is_terminal ) {
@@ -762,6 +774,20 @@ void CheckVersionFromWebSite( HWND hwnd, int is_terminal ) {
 	  cur_is_beta = ( cvb[3] != 0 ) || ( strstr(BuildVersionTime,"beta")!=NULL )
 	                                || ( strstr(BuildVersionTime,"BETA")!=NULL ) ; }
 
+#ifdef KITTY_TEST_BUILD_LABEL
+	/* KITTY_TEST_UPDATE_UPTODATE_MS=<ms>: a terminal's check answers "up to
+	 * date" at once, without the network, its title notice shown that long. */
+	if( is_terminal ) {
+		char ms[16] ;
+		DWORD n = GetEnvironmentVariableA( "KITTY_TEST_UPDATE_UPTODATE_MS", ms, sizeof(ms) ) ;
+		if( n > 0 && n < sizeof(ms) ) {
+			char *note = dupprintf( KT_UPD_UP_TO_DATE_TITLE, curnum, cur_is_beta ? "-beta" : "" ) ;
+			kitty_title_notice( hwnd, note, atoi( ms ) ) ;
+			sfree( note ) ;
+			return ;
+		}
+	}
+#endif
 	/* Fetch the latest release JSON from GitHub. GitHub requires a User-Agent
 	 * (set via InternetOpen); PRECONFIG honours the system/IE proxy settings. */
 	char *body = NULL ; DWORD bodylen = 0 ; int ok = 0 ;

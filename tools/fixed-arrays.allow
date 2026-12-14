@@ -399,8 +399,6 @@ kitty/kitty_updater.c | kitty_msi_owns_this_exe() | wmenu | MAX_PATH + 1 | SHGet
 kitty/kitty_updater.c | kitty_download_to_file() | buf | 16384 | download chunk, InternetReadFile(sizeof)
 kitty/kitty_updater.c | kitty_update_available() | base | 512 | registry key path, not a file path: the store's base key (one of two fixed keys), snprintf to sizeof
 kitty/kitty_updater.c | kitty_do_msi_update() | tmpbase | MAX_PATH | GetTempFileNameA output (MAX_PATH by the API); the .msi name is built with dupprintf
-kitty/kitty_updater.c | struct kitty_titlenotice_t | saved | 512 | saved window title, GetWindowTextA(sizeof-1)
-kitty/kitty_updater.c | struct kitty_titlenotice_t | text | 512 | title notice text, strncpy sizeof-1
 kitty/kitty_updater.c | CheckVersionFromWebSite() | note | 256 | up-to-date text, snprintf to sizeof
 
 kitty/kitty_url.c | struct kitty_url_hostinfo | host | 256 | host of a URL (DNS name <= 255; copies length-checked)
