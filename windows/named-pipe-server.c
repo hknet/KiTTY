@@ -28,8 +28,38 @@ typedef struct NamedPipeServerSocket {
     Plug *plug;
     char *error;
 
+    /* KiTTY: the listener thread (new_named_pipe_listener_threaded), NULL
+     * for a listener on the main thread */
+    struct nps_thread *t;
+
     Socket sock;
 } NamedPipeServerSocket;
+
+/*
+ * KiTTY: kageant's listener. On the main thread each connection waits for
+ * CreateNamedPipe of the next free instance (0.2 to 4 ms per call with a
+ * thousand instances open), so a burst of clients queues for seconds. The
+ * listener thread keeps NPS_FREE_INSTANCES free instances listening and
+ * hands each connected handle to the main thread (conns, then the ready
+ * event): the main thread only takes the connections.
+ */
+#define NPS_FREE_INSTANCES 4
+struct nps_thread {
+    HANDLE thread;
+    HANDLE stop;                  /* set by the close: the thread ends */
+    HANDLE ready;                 /* auto-reset: conns or ended changed */
+    CRITICAL_SECTION lock;        /* conns, nconns, size, ended, error */
+    HANDLE *conns;                /* connected, not yet taken */
+    size_t nconns, size;
+    bool ended;                   /* the thread ended on error */
+    DWORD error;
+    bool reported;                /* main thread: the error logged */
+    HANDLE first;                 /* the constructor's instance */
+    /* the thread's own */
+    HANDLE inst[NPS_FREE_INSTANCES];
+    OVERLAPPED ov[NPS_FREE_INSTANCES];
+    bool pending[NPS_FREE_INSTANCES];
+};
 
 static Plug *sk_namedpipeserver_plug(Socket *s, Plug *p)
 {
@@ -46,8 +76,28 @@ static void sk_namedpipeserver_close(Socket *s)
 
     if (ps->callback_handle)
         delete_handle_wait(ps->callback_handle);
-    CloseHandle(ps->pipehandle);
-    CloseHandle(ps->connect_ovl.hEvent);
+    if (ps->t) {
+        /* KiTTY: the thread ends first, then the connections it handed
+         * over that nobody took are closed */
+        struct nps_thread *t = ps->t;
+        size_t i;
+        if (t->thread) {
+            SetEvent(t->stop);
+            WaitForSingleObject(t->thread, INFINITE);
+            CloseHandle(t->thread);
+        }
+        for (i = 0; i < t->nconns; i++)
+            CloseHandle(t->conns[i]);
+        sfree(t->conns);
+        CloseHandle(t->stop);
+        CloseHandle(t->ready);
+        DeleteCriticalSection(&t->lock);
+        sfree(t);
+    }
+    if (ps->pipehandle != INVALID_HANDLE_VALUE)
+        CloseHandle(ps->pipehandle);
+    if (ps->connect_ovl.hEvent)
+        CloseHandle(ps->connect_ovl.hEvent);
     sfree(ps->error);
     sfree(ps->pipename);
     if (ps->acl)
@@ -63,18 +113,23 @@ static const char *sk_namedpipeserver_socket_error(Socket *s)
     return ps->error;
 }
 
-static bool create_named_pipe(NamedPipeServerSocket *ps, bool first_instance)
+/* KiTTY: one instance of the pipe. Called by the listener thread too: it
+ * reads name and psd only, both fixed after the constructor. */
+static HANDLE named_pipe_instance(const char *pipename,
+                                  PSECURITY_DESCRIPTOR psd,
+                                  bool first_instance)
 {
     SECURITY_ATTRIBUTES sa;
+    HANDLE h;
 
     memset(&sa, 0, sizeof(sa));
     sa.nLength = sizeof(sa);
-    sa.lpSecurityDescriptor = ps->psd;
+    sa.lpSecurityDescriptor = psd;
     sa.bInheritHandle = false;
 
-    ps->pipehandle = CreateNamedPipe(
+    h = CreateNamedPipe(
         /* lpName */
-        ps->pipename,
+        pipename,
 
         /* dwOpenMode */
         PIPE_ACCESS_DUPLEX |
@@ -106,10 +161,10 @@ static bool create_named_pipe(NamedPipeServerSocket *ps, bool first_instance)
      * pipe down entirely. Retry without the flag there. The DACL in `sa` is
      * the real access control on every Windows; the flag is defence in depth
      * that XP simply does not offer. */
-    if (ps->pipehandle == INVALID_HANDLE_VALUE &&
+    if (h == INVALID_HANDLE_VALUE &&
         GetLastError() == ERROR_INVALID_PARAMETER) {
-        ps->pipehandle = CreateNamedPipe(
-            ps->pipename,
+        h = CreateNamedPipe(
+            pipename,
             PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
             (first_instance ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
@@ -120,6 +175,13 @@ static bool create_named_pipe(NamedPipeServerSocket *ps, bool first_instance)
     }
 #endif
 
+    return h;
+}
+
+static bool create_named_pipe(NamedPipeServerSocket *ps, bool first_instance)
+{
+    ps->pipehandle = named_pipe_instance(ps->pipename, ps->psd,
+                                         first_instance);
     return ps->pipehandle != INVALID_HANDLE_VALUE;
 }
 
@@ -224,7 +286,160 @@ static const SocketVtable NamedPipeServerSocket_sockvt = {
     .endpoint_info = nullsock_endpoint_info,
 };
 
-Socket *new_named_pipe_listener(const char *pipename, Plug *plug)
+/* KiTTY: the listener thread hands a connected handle to the main thread */
+static void nps_hand_over(struct nps_thread *t, HANDLE h)
+{
+    EnterCriticalSection(&t->lock);
+    sgrowarray(t->conns, t->size, t->nconns);
+    t->conns[t->nconns++] = h;
+    LeaveCriticalSection(&t->lock);
+    SetEvent(t->ready);
+}
+
+/* KiTTY: free instance i listening (a fresh one if it has none). Clients
+ * already connected are handed over on the way. false: t->error set. */
+static bool nps_listen(NamedPipeServerSocket *ps, struct nps_thread *t,
+                       int i)
+{
+    while (1) {
+        DWORD err;
+        if (t->inst[i] == INVALID_HANDLE_VALUE) {
+            t->inst[i] = named_pipe_instance(ps->pipename, ps->psd, false);
+            if (t->inst[i] == INVALID_HANDLE_VALUE) {
+                t->error = GetLastError();
+                return false;
+            }
+        }
+        err = ConnectNamedPipe(t->inst[i], &t->ov[i]) ? 0 : GetLastError();
+        if (err == ERROR_IO_PENDING) {
+            t->pending[i] = true;
+            return true;
+        }
+        if (err == ERROR_NO_DATA) {
+            /* the client hung up first: the instance listens again */
+            DisconnectNamedPipe(t->inst[i]);
+            continue;
+        }
+        if (err == 0 || err == ERROR_PIPE_CONNECTED) {
+            nps_hand_over(t, t->inst[i]);
+            t->inst[i] = INVALID_HANDLE_VALUE;
+            continue;
+        }
+        t->error = err;
+        return false;
+    }
+}
+
+static DWORD WINAPI nps_thread_main(LPVOID arg)
+{
+    NamedPipeServerSocket *ps = (NamedPipeServerSocket *)arg;
+    struct nps_thread *t = ps->t;
+    HANDLE w[NPS_FREE_INSTANCES + 1];
+    bool ok = true;
+    int i;
+
+    for (i = 0; i < NPS_FREE_INSTANCES; i++) {
+        memset(&t->ov[i], 0, sizeof(t->ov[i]));
+        t->ov[i].hEvent = CreateEvent(NULL, true, false, NULL);
+        t->inst[i] = i == 0 ? t->first : INVALID_HANDLE_VALUE;
+        t->pending[i] = false;
+        if (!t->ov[i].hEvent) {
+            t->error = GetLastError();
+            ok = false;
+        }
+    }
+    t->first = INVALID_HANDLE_VALUE;
+    for (i = 0; ok && i < NPS_FREE_INSTANCES; i++)
+        ok = nps_listen(ps, t, i);
+
+    while (ok) {
+        DWORD r, n;
+        w[0] = t->stop;
+        for (i = 0; i < NPS_FREE_INSTANCES; i++)
+            w[i + 1] = t->ov[i].hEvent;
+        r = WaitForMultipleObjects(NPS_FREE_INSTANCES + 1, w, false,
+                                   INFINITE);
+        if (r == WAIT_OBJECT_0)
+            break;                              /* the close */
+        if (r <= WAIT_OBJECT_0 || r > WAIT_OBJECT_0 + NPS_FREE_INSTANCES) {
+            t->error = GetLastError();
+            ok = false;
+            break;
+        }
+        i = (int)(r - WAIT_OBJECT_0 - 1);
+        t->pending[i] = false;
+        if (GetOverlappedResult(t->inst[i], &t->ov[i], &n, false)) {
+            nps_hand_over(t, t->inst[i]);
+        } else {
+            /* the connect failed: the instance is replaced */
+            CloseHandle(t->inst[i]);
+        }
+        t->inst[i] = INVALID_HANDLE_VALUE;
+        ok = nps_listen(ps, t, i);
+    }
+
+    /* every free instance closed, its connect cancelled and ended first */
+    for (i = 0; i < NPS_FREE_INSTANCES; i++) {
+        if (t->inst[i] != INVALID_HANDLE_VALUE) {
+            if (t->pending[i]) {
+                DWORD n;
+                CancelIo(t->inst[i]);
+                GetOverlappedResult(t->inst[i], &t->ov[i], &n, true);
+            }
+            CloseHandle(t->inst[i]);
+        }
+        if (t->ov[i].hEvent)
+            CloseHandle(t->ov[i].hEvent);
+    }
+    if (!ok) {
+        EnterCriticalSection(&t->lock);
+        t->ended = true;
+        LeaveCriticalSection(&t->lock);
+        SetEvent(t->ready);
+    }
+    return 0;
+}
+
+/* KiTTY: main thread, the ready event: the handed-over connections taken,
+ * the thread's error logged once */
+static void nps_ready_callback(void *vps)
+{
+    NamedPipeServerSocket *ps = (NamedPipeServerSocket *)vps;
+    struct nps_thread *t = ps->t;
+    HANDLE *conns;
+    size_t n, i;
+    bool ended;
+    DWORD error;
+
+    EnterCriticalSection(&t->lock);
+    conns = t->conns;
+    n = t->nconns;
+    t->conns = NULL;
+    t->nconns = t->size = 0;
+    ended = t->ended;
+    error = t->error;
+    LeaveCriticalSection(&t->lock);
+
+    for (i = 0; i < n; i++) {
+        accept_ctx_t actx;
+        actx.p = (void *)conns[i];
+        if (plug_accepting(ps->plug, named_pipe_accept, actx))
+            CloseHandle(conns[i]);
+    }
+    sfree(conns);
+
+    if (ended && !t->reported) {
+        char *errmsg = dupprintf("Error while listening to named pipe: %s",
+                                 win_strerror(error));
+        t->reported = true;
+        plug_log(ps->plug, &ps->sock, 1, sk_namedpipe_addr(ps->pipename), 0,
+                 errmsg, error);
+        sfree(errmsg);
+    }
+}
+
+static Socket *named_pipe_listener_new(const char *pipename, Plug *plug,
+                                       bool threaded)
 {
     NamedPipeServerSocket *ps = snew(NamedPipeServerSocket);
     ps->sock.vt = &NamedPipeServerSocket_sockvt;
@@ -234,6 +449,9 @@ Socket *new_named_pipe_listener(const char *pipename, Plug *plug)
     ps->pipename = dupstr(pipename);
     ps->acl = NULL;
     ps->callback_handle = NULL;
+    ps->t = NULL;
+    ps->pipehandle = INVALID_HANDLE_VALUE;
+    memset(&ps->connect_ovl, 0, sizeof(ps->connect_ovl));
 
     assert(strncmp(pipename, "\\\\.\\pipe\\", 9) == 0);
     assert(strchr(pipename + 9, '\\') == NULL);
@@ -249,7 +467,32 @@ Socket *new_named_pipe_listener(const char *pipename, Plug *plug)
         goto cleanup;
     }
 
-    memset(&ps->connect_ovl, 0, sizeof(ps->connect_ovl));
+    if (threaded) {
+        struct nps_thread *t = snew(struct nps_thread);
+        memset(t, 0, sizeof(*t));
+        InitializeCriticalSection(&t->lock);
+        t->stop = CreateEvent(NULL, true, false, NULL);
+        t->ready = CreateEvent(NULL, false, false, NULL);
+        t->first = ps->pipehandle;
+        ps->t = t;
+        if (t->stop && t->ready)
+            t->thread = CreateThread(NULL, 0, nps_thread_main, ps, 0, NULL);
+        if (t->thread) {
+            ps->pipehandle = INVALID_HANDLE_VALUE;
+            ps->callback_handle = add_handle_wait(t->ready,
+                                                  nps_ready_callback, ps);
+            return &ps->sock;
+        }
+        /* no thread: the listener on the main thread */
+        if (t->stop)
+            CloseHandle(t->stop);
+        if (t->ready)
+            CloseHandle(t->ready);
+        DeleteCriticalSection(&t->lock);
+        sfree(t);
+        ps->t = NULL;
+    }
+
     ps->connect_ovl.hEvent = CreateEvent(NULL, true, false, NULL);
     ps->callback_handle = add_handle_wait(
         ps->connect_ovl.hEvent, named_pipe_connect_callback, ps);
@@ -257,4 +500,14 @@ Socket *new_named_pipe_listener(const char *pipename, Plug *plug)
 
   cleanup:
     return &ps->sock;
+}
+
+Socket *new_named_pipe_listener(const char *pipename, Plug *plug)
+{
+    return named_pipe_listener_new(pipename, plug, false);
+}
+
+Socket *new_named_pipe_listener_threaded(const char *pipename, Plug *plug)
+{
+    return named_pipe_listener_new(pipename, plug, true);
 }

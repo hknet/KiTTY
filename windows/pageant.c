@@ -11333,7 +11333,7 @@ static void kageant_extrapipe_apply(void)
     if (want && !extrapipe_pl) {
         Plug *pl_plug;
         struct pageant_listen_state *pl = pageant_listener_new(&pl_plug, &wpc->plc);
-        Socket *sock = new_named_pipe_listener(want, pl_plug);
+        Socket *sock = new_named_pipe_listener_threaded(want, pl_plug);
         if (sk_socket_error(sock)) {
             char *path = kageant_pipe_holder_dup(want);
             char *text = path ? dupprintf(KT_KA_EXTRAPIPE_HELD_FMT, path, want)
@@ -11556,7 +11556,7 @@ static int kageant_opensshpipe_try_open(void)
 {
     Plug *pl_plug;
     struct pageant_listen_state *pl = pageant_listener_new(&pl_plug, &wpc->plc);
-    Socket *sock = new_named_pipe_listener(KAGEANT_OPENSSH_PIPE, pl_plug);
+    Socket *sock = new_named_pipe_listener_threaded(KAGEANT_OPENSSH_PIPE, pl_plug);
     if (sk_socket_error(sock)) {
         sk_close(sock);
         pageant_listener_free(pl);
@@ -12676,7 +12676,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             struct pageant_listen_state *pl =
                 pageant_listener_new(&pl_plug, &wpc->plc);
             char *pipename = agent_named_pipe_name();
-            Socket *sock = new_named_pipe_listener(pipename, pl_plug);
+            Socket *sock = new_named_pipe_listener_threaded(pipename, pl_plug);
             if (sk_socket_error(sock)) {
                 char *err = dupprintf("Unable to open named pipe at %s "
                                       "for SSH agent:\n%s", pipename,

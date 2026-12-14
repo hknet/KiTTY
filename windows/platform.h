@@ -432,6 +432,10 @@ void setup_handle_socket(Socket *s, HANDLE send_H, HANDLE recv_H,
 void handle_socket_set_psb_prefix(Socket *s, const char *prefix);
 Socket *new_named_pipe_client(const char *pipename, Plug *plug); /* winnpc */
 Socket *new_named_pipe_listener(const char *pipename, Plug *plug); /* winnps */
+/* KiTTY: the same, the free pipe instances created on a thread of their
+ * own (kageant: a burst of clients connects without waiting for each
+ * CreateNamedPipe on the main thread) */
+Socket *new_named_pipe_listener_threaded(const char *pipename, Plug *plug);
 
 /* A lower-level function in named-pipe-client.c, which does most of
  * the work of new_named_pipe_client (including checking the ownership
