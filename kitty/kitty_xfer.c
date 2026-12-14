@@ -1024,13 +1024,65 @@ static LRESULT CALLBACK ktx_balloon_wndproc( HWND hwnd, UINT msg, WPARAM wp, LPA
 	return DefWindowProc( hwnd, msg, wp, lp ) ;
 }
 
-static void kitty_tray_balloon( struct ktx_balloon *b ) {
+/* One notification at a time per process: one thread, at most one hidden
+ * window and one tray icon. A notice while one shows ends the shown one and
+ * takes its place (the newest wins). Notices queued meanwhile: only the
+ * newest is shown. A click opens the shown notice's path. The thread ends
+ * when the display time is over and nothing waits. */
+#ifdef KITTY_TEST_BUILD_LABEL
+static void ktx_trace( const void *w, const char *step ) ;
+#endif
+static CRITICAL_SECTION ktx_bl_cs ;
+static volatile LONG ktx_bl_init = 0 ;     /* 0 no, 1 being made, 2 ready */
+static HANDLE ktx_bl_event ;               /* a notice waits */
+static struct ktx_balloon *ktx_bl_next ;   /* the newest notice not shown yet */
+static int ktx_bl_running ;                /* the notification thread runs */
+
+static void ktx_balloon_free( struct ktx_balloon *b ) {
+	if( !b ) return ;
+	sfree( b->title ) ; sfree( b->msg ) ; sfree( b->path ) ; free( b ) ;
+}
+
+static void ktx_bl_ready( void ) {
+	if( InterlockedCompareExchange( &ktx_bl_init, 1, 0 ) == 0 ) {
+		InitializeCriticalSection( &ktx_bl_cs ) ;
+		ktx_bl_event = CreateEvent( NULL, FALSE, FALSE, NULL ) ;
+		InterlockedExchange( &ktx_bl_init, 2 ) ;
+	}
+	while( ktx_bl_init != 2 ) Sleep( 0 ) ;
+}
+
+/* The next notice, or NULL with the thread marked ended (under the lock, so
+ * a notice queued at that moment starts a new thread). */
+static struct ktx_balloon *ktx_bl_take( int end_if_none ) {
+	struct ktx_balloon *b ;
+	EnterCriticalSection( &ktx_bl_cs ) ;
+	b = ktx_bl_next ; ktx_bl_next = NULL ;
+	if( !b && end_if_none ) ktx_bl_running = 0 ;
+	LeaveCriticalSection( &ktx_bl_cs ) ;
+	return b ;
+}
+
+static void ktx_bl_trace_show( struct ktx_balloon *b ) {
+#ifdef KITTY_TEST_BUILD_LABEL
+	char *s = dupprintf( "balloon-icon-add %s", b->path ? b->path : "-" ) ;
+	ktx_trace( b, s ) ;
+	sfree( s ) ;
+#else
+	(void)b ;
+#endif
+}
+
+static DWORD WINAPI ktx_balloon_thread( LPVOID p ) {
 	static volatile LONG s_uid = 0xC000 ;
 	static const char *cls = "KiTTYballoonwin" ;
-	NOTIFYICONDATA nid ;
+	struct ktx_balloon *b ;
 	HINSTANCE hi = GetModuleHandle( NULL ) ;
-	HWND hwnd ;
 	HRESULT hr ;
+	(void)p ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_trace( NULL, "balloon-start" ) ;
+#endif
 	{	/* one class for every balloon; a second registration fails with
 		 * ERROR_CLASS_ALREADY_EXISTS, which is fine */
 		WNDCLASSA wc ; memset( &wc, 0, sizeof(wc) ) ;
@@ -1040,55 +1092,88 @@ static void kitty_tray_balloon( struct ktx_balloon *b ) {
 		RegisterClassA( &wc ) ;
 	}
 	hr = CoInitializeEx( NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE ) ;
-	hwnd = CreateWindowExA( 0, cls, "", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, hi, b ) ;
-	if( hwnd ) {
-		memset( &nid, 0, sizeof(nid) ) ;
-		nid.cbSize = sizeof(nid) ;
-		nid.hWnd = hwnd ;
-		nid.uID = (UINT)InterlockedIncrement( &s_uid ) ;
-		nid.uFlags = NIF_ICON | NIF_INFO | NIF_MESSAGE ;
-		nid.uCallbackMessage = KTX_WM_BALLOON ;
-		nid.hIcon = LoadIcon( NULL, IDI_INFORMATION ) ;
-		nid.dwInfoFlags = NIIF_INFO ;
-		strncpy( nid.szInfoTitle, b->title, sizeof(nid.szInfoTitle)-1 ) ;
-		strncpy( nid.szInfo,      b->msg,   sizeof(nid.szInfo)-1 ) ;
-		if( Shell_NotifyIcon( NIM_ADD, &nid ) ) {
-			/* Keep the icon while the balloon shows: pump until Windows reports
-			 * it gone or clicked, or until the display time is over. */
-			DWORD start = GetTickCount() ;
-			while( !b->done ) {
-				DWORD spent = GetTickCount() - start ;
-				MSG m ;
-				if( spent >= KTX_BALLOON_MS ) break ;
-				MsgWaitForMultipleObjects( 0, NULL, FALSE, KTX_BALLOON_MS - spent, QS_ALLINPUT ) ;
-				while( PeekMessage( &m, NULL, 0, 0, PM_REMOVE ) ) {
-					TranslateMessage( &m ) ;
-					DispatchMessage( &m ) ;
+	b = ktx_bl_take( 1 ) ;
+	/* One notice after the other: its own window and icon (removed before
+	 * the next one is added), at most one of each at any time. */
+	while( b ) {
+		NOTIFYICONDATA nid ;
+		struct ktx_balloon *nb = NULL ;
+		HWND hwnd = CreateWindowExA( 0, cls, "", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, hi, b ) ;
+		if( hwnd ) {
+			memset( &nid, 0, sizeof(nid) ) ;
+			nid.cbSize = sizeof(nid) ;
+			nid.hWnd = hwnd ;
+			nid.uID = (UINT)InterlockedIncrement( &s_uid ) ;
+			nid.uFlags = NIF_ICON | NIF_INFO | NIF_MESSAGE ;
+			nid.uCallbackMessage = KTX_WM_BALLOON ;
+			nid.hIcon = LoadIcon( NULL, IDI_INFORMATION ) ;
+			nid.dwInfoFlags = NIIF_INFO ;
+			strncpy( nid.szInfoTitle, b->title, sizeof(nid.szInfoTitle)-1 ) ;
+			strncpy( nid.szInfo,      b->msg,   sizeof(nid.szInfo)-1 ) ;
+			if( Shell_NotifyIcon( NIM_ADD, &nid ) ) {
+				/* Keep the icon while the balloon shows: pump until Windows
+				 * reports it gone or clicked, the display time is over, or a
+				 * newer notice waits. */
+				DWORD start = GetTickCount() ;
+				ktx_bl_trace_show( b ) ;
+				while( !b->done ) {
+					DWORD spent = GetTickCount() - start ;
+					MSG m ;
+					if( spent >= KTX_BALLOON_MS ) break ;
+					if( MsgWaitForMultipleObjects( 1, &ktx_bl_event, FALSE, KTX_BALLOON_MS - spent,
+					                               QS_ALLINPUT ) == WAIT_OBJECT_0
+					    && ( nb = ktx_bl_take( 0 ) ) != NULL )
+						break ;
+					while( PeekMessage( &m, NULL, 0, 0, PM_REMOVE ) ) {
+						TranslateMessage( &m ) ;
+						DispatchMessage( &m ) ;
+					}
 				}
+				Shell_NotifyIcon( NIM_DELETE, &nid ) ;
+#ifdef KITTY_TEST_BUILD_LABEL
+				ktx_trace( b, "balloon-icon-delete" ) ;
+#endif
 			}
-			Shell_NotifyIcon( NIM_DELETE, &nid ) ;
+			SetWindowLongPtr( hwnd, GWLP_USERDATA, 0 ) ;
+			DestroyWindow( hwnd ) ;
 		}
-		DestroyWindow( hwnd ) ;
+		ktx_balloon_free( b ) ;
+		b = nb ? nb : ktx_bl_take( 1 ) ;   /* none: marked ended, the thread ends */
 	}
 	if( SUCCEEDED( hr ) ) CoUninitialize() ;
-}
-
-/* Fire the success tray balloon on its own short-lived thread. */
-static DWORD WINAPI ktx_balloon_thread( LPVOID p ) {
-	struct ktx_balloon *b = (struct ktx_balloon *)p ;
-	kitty_tray_balloon( b ) ;
-	sfree( b->title ) ; sfree( b->msg ) ; sfree( b->path ) ; free( b ) ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_trace( NULL, "balloon-end" ) ;
+#endif
 	return 0 ;
 }
 /* path: what a click opens (a file or a folder), NULL = nothing. */
 static void kitty_tray_balloon_async( const char *title, const char *msg, const char *path ) {
 	struct ktx_balloon *b = (struct ktx_balloon *)malloc( sizeof(*b) ) ;
+	struct ktx_balloon *old ;
+	int start ;
 	if( !b ) return ;
 	memset( b, 0, sizeof(*b) ) ;
 	b->title = dupstr(title) ; b->msg = dupstr(msg) ;
 	b->path = ( path && path[0] ) ? dupstr(path) : NULL ;
-	HANDLE t = CreateThread( NULL, 0, ktx_balloon_thread, b, 0, NULL ) ;
-	if( t ) CloseHandle( t ) ; else { sfree(b->title) ; sfree(b->msg) ; sfree(b->path) ; free(b) ; }
+	ktx_bl_ready() ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	ktx_trace( b, "balloon-queued" ) ;
+#endif
+	EnterCriticalSection( &ktx_bl_cs ) ;
+	old = ktx_bl_next ; ktx_bl_next = b ;
+	start = !ktx_bl_running ;
+	if( start ) ktx_bl_running = 1 ;
+	LeaveCriticalSection( &ktx_bl_cs ) ;
+	ktx_balloon_free( old ) ;              /* replaced before it was shown */
+	if( start ) {
+		HANDLE t = CreateThread( NULL, 0, ktx_balloon_thread, NULL, 0, NULL ) ;
+		if( t ) CloseHandle( t ) ;
+		else {
+			struct ktx_balloon *rest = ktx_bl_take( 1 ) ;
+			ktx_balloon_free( rest ) ;
+		}
+	} else if( ktx_bl_event )
+		SetEvent( ktx_bl_event ) ;
 }
 
 /* ---- KiTTY file-transfer window -----------------------------------------
