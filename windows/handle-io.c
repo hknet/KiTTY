@@ -86,6 +86,7 @@ struct handle_generic {
     bool busy;                         /* operation currently in progress? */
     void *privdata;                    /* for client to remember who they are */
     bool iocp;                         /* KiTTY: completion port, no subthread */
+    bool exited;                       /* KiTTY: subthread set before its last report */
 };
 
 typedef enum { HT_INPUT, HT_OUTPUT } HandleType;
@@ -110,6 +111,7 @@ struct handle_input {
     bool busy;                         /* operation currently in progress? */
     void *privdata;                    /* for client to remember who they are */
     bool iocp;                         /* KiTTY: completion port, no subthread */
+    bool exited;                       /* KiTTY: subthread set before its last report */
 
     /*
      * Data set at initialisation and then read-only.
@@ -201,6 +203,11 @@ static DWORD WINAPI handle_input_threadfunc(void *param)
          */
         finished = (ctx->len == 0);
 
+        /* KiTTY: the thread ends after this report: a pipe freed while
+         * this read was waiting is destroyed at the report itself
+         * (handle_ready), no second report comes. */
+        if (finished)
+            ctx->exited = true;
         add_to_ready_list(&ctx->ready_node);
 
         if (finished)
@@ -280,6 +287,7 @@ struct handle_output {
     bool busy;                         /* operation currently in progress? */
     void *privdata;                    /* for client to remember who they are */
     bool iocp;                         /* KiTTY: completion port, no subthread */
+    bool exited;                       /* KiTTY: subthread set before its last report */
 
     /*
      * Data set at initialisation and then read-only.
@@ -361,6 +369,8 @@ static DWORD WINAPI handle_output_threadfunc(void *param)
                 ctx->writeerr = 0;
         }
 
+        if (!writeret)
+            ctx->exited = true;        /* KiTTY: see handle_input_threadfunc */
         add_to_ready_list(&ctx->ready_node);
         if (!writeret) {
             /*
@@ -633,6 +643,7 @@ struct handle *handle_input_new(HANDLE handle, handle_inputfn_t gotdata,
     h->u.i.gotdata = gotdata;
     h->u.i.defunct = false;
     h->u.i.moribund = false;
+    h->u.i.exited = false;
     h->u.i.done = false;
     h->u.i.privdata = privdata;
     h->u.i.flags = flags;
@@ -670,6 +681,7 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
     h->u.o.busy = false;
     h->u.o.defunct = false;
     h->u.o.moribund = false;
+    h->u.o.exited = false;
     h->u.o.done = false;
     h->u.o.privdata = privdata;
     bufchain_init(&h->u.o.queued_data);
@@ -777,7 +789,10 @@ static void handle_ready(struct handle *h)
          * the actual I/O result. We just signal the thread to die if
          * we haven't yet done so, or destroy the handle if not.
          */
-        if (h->u.g.done || h->u.g.iocp) {
+        /* KiTTY: exited - the subthread ended with this report (end of
+         * file, read or write error). Signalling it would wait for a
+         * second report that never comes: handle and event leaked. */
+        if (h->u.g.done || h->u.g.iocp || h->u.g.exited) {
             handle_destroy(h);
         } else {
             h->u.g.done = true;

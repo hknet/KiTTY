@@ -199,11 +199,19 @@ static void kitty_zmodem_done(void)
     dir = dupstr(zm->dir ? zm->dir : "");
     if (zm->transfering) {
         DWORD exitcode = 0;
-        zm_close_handles(zm);   /* readers off first, then the pipes */
+        /* The helper ends first. A reader thread waits in ReadFile on its
+         * stdout or stderr. Closing that pipe blocks until the read ends.
+         * Only the helper's end ends the read (a helper that writes
+         * nothing held the window until its own timeout). */
         if (zm->pi.hProcess) {
             GetExitCodeProcess(zm->pi.hProcess, &exitcode);
-            if (exitcode == STILL_ACTIVE)
+            if (exitcode == STILL_ACTIVE) {
                 TerminateProcess(zm->pi.hProcess, 0);
+                WaitForSingleObject(zm->pi.hProcess, 2000);
+            }
+        }
+        zm_close_handles(zm);   /* readers off first, then the pipes */
+        if (zm->pi.hProcess) {
             CloseHandle(zm->pi.hProcess);
             if (zm->pi.hThread) CloseHandle(zm->pi.hThread);
         }
