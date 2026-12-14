@@ -371,14 +371,10 @@ static DWORD WINAPI kitty_update_worker( LPVOID param ) {
 	char ver[64]="" ; int is_beta=0 ;
 	if( kitty_fetch_latest_version( ver, sizeof(ver), &is_beta ) ) {
 		DWORD b = is_beta ? 1 : 0 ;
-		/* readonly=yes: the answer is not stored (KiTTYState nor hive) */
-		if( !kitty_store_readonly() &&
-		    ( !kitty_portable_store_state_string( "UpdateLatest", ver ) ||
-		      !kitty_portable_store_state_dword( "UpdateLatestBeta", b ) ) ) {
-			/* the hive through the settings module */
-			if( kitty_settings_reg_stored_set_at( kitty_registry_base(), "UpdateLatest", REG_SZ, ver, (DWORD)strlen(ver)+1 ) == ERROR_SUCCESS )
-				kitty_settings_reg_stored_set_at( kitty_registry_base(), "UpdateLatestBeta", REG_DWORD, &b, sizeof(b) ) ;
-			}
+		/* the state writer: KiTTYState in a folder store, the hive in use
+		 * otherwise. readonly=yes: not stored. */
+		kitty_state_set_string( "UpdateLatest", ver ) ;
+		kitty_state_set_dword( "UpdateLatestBeta", b ) ;
 		}
 	if( notify != NULL ) {
 		if( notify->hwnd != NULL && notify->msg != 0 )

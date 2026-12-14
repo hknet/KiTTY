@@ -799,6 +799,8 @@ static char *kts_kg_cfgbox_h(void) { return kitty_testdoor_int_dup(GetConfigBoxH
 /* a state value (KiTTYState file or the hive) and a window position */
 static char *kts_kg_state(void) { char *v = kitty_state_get_dup("QaProbeState"); return v ? v : dupstr("<null>"); }
 static int kts_ks_state(const char *v) { kitty_state_set_string("QaProbeState", v); return 1; }
+static char *kts_kg_state2(void) { char *v = kitty_state_get_dup("QaProbeOther"); return v ? v : dupstr("<null>"); }
+static int kts_ks_state2(const char *v) { kitty_state_set_string("QaProbeOther", v); return 1; }
 static int kts_ks_auxpos(const char *v) { return kitty_auxpos_seed("QaProbe", atoi(v), 2, 300, 200); }
 static char *kts_kg_mode(void) { return kitty_testdoor_int_dup(IniFileFlag); }
 static char *kts_kg_ro(void) { return kitty_testdoor_int_dup(GetReadOnlyFlag()); }
@@ -1032,6 +1034,7 @@ void kitty_testdoor_settings_kitty(void)
         { "restrictacl.state", kts_kg_restrictacl, NULL },
         { "configbox.height", kts_kg_cfgbox_h, NULL },
         { "state.QaProbeState", kts_kg_state, kts_ks_state },
+        { "state.QaProbeOther", kts_kg_state2, kts_ks_state2 },
         { "auxpos.QaProbe", NULL, kts_ks_auxpos },
         { "store.base", kts_kg_base, NULL },
         { "store.mode", kts_kg_mode, NULL },

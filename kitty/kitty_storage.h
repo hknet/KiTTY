@@ -290,6 +290,7 @@ int kitty_showforeign_may_persist(void);
 /* ---- exported from kitty/kitty_storage.c ---- */
 /* a remembered string (portable state file or the hive in use); "" removes */
 void kitty_state_set_string(const char *key, const char *value);
+void kitty_state_set_dword(const char *key, DWORD value);
 /* In full (sfree it; NULL = not set). */
 char *kitty_state_get_dup(const char *key);
 char *kitty_get_last_folder_dup(void);

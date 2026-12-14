@@ -12,6 +12,7 @@
 #include "kitty_inifile.h"
 #include "kitty_inikeys.h"
 #include "kitty_oldwin_reg.h"   /* XP: RegGetValue via oldwin */
+#include "kitty_buildlabel.h"   /* KITTY_TEST_BUILD_LABEL: the test doors */
 
 /* kitty_storage.c, in the programs that link it (kageant does not: it never
  * reads KS_HIVE_RUNTIME, the fixed key stands in) */
@@ -1150,17 +1151,108 @@ static int ks_set_line(char *line, int crlf, void *vctx)
     return 1;
 }
 
+/* One writer of a state file at a time: a write reads the file, replaces one
+ * key and writes the file back in full. Two writers at once (the update
+ * check thread beside the main thread, a second program on the same folder
+ * store) each read the old file: the later write dropped the other key.
+ * The lock is a mutex per file path in the Windows session. A writer waits
+ * for it up to KS_STATE_LOCK_MS. Past that the write is refused
+ * (ERROR_TIMEOUT), never made without the lock. A holder that ended
+ * without a release (WAIT_ABANDONED) hands the lock on. */
+#define KS_STATE_LOCK_MS 5000
+static HANDLE ks_state_lock(const char *path)
+{
+    char name[64], *full = NULL;
+    unsigned long long h = 1469598103934665603ULL;   /* FNV-1a 64 */
+    const char *p;
+    HANDLE m;
+    DWORD n = GetFullPathNameA(path, 0, NULL, NULL);
+    DWORD w;
+    if (n > 0 && (full = malloc(n)) != NULL) {
+        w = GetFullPathNameA(path, n, full, NULL);
+        if (w == 0 || w >= n) {           /* the relative path as given */
+            free(full);
+            full = NULL;
+        }
+    }
+    for (p = full ? full : path; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c == '/')
+            c = '\\';
+        if (c >= 'A' && c <= 'Z')
+            c = (unsigned char)(c - 'A' + 'a');
+        h = (h ^ c) * 1099511628211ULL;
+    }
+    free(full);
+    sprintf(name, "Local\\KiTTYState-%08lx%08lx",
+            (unsigned long)(h >> 32), (unsigned long)(h & 0xffffffffUL));
+    if ((m = CreateMutexA(NULL, FALSE, name)) == NULL)
+        return NULL;
+    w = WaitForSingleObject(m, KS_STATE_LOCK_MS);
+    if (w == WAIT_OBJECT_0 || w == WAIT_ABANDONED)
+        return m;
+    CloseHandle(m);
+    SetLastError(w == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_LOCK_VIOLATION);
+    return NULL;
+}
+static void ks_state_unlock(HANDLE m)
+{
+    DWORD err = GetLastError();
+    ReleaseMutex(m);
+    CloseHandle(m);
+    SetLastError(err);
+}
+
+static int ks_state_file_set_locked(const char *path, const char *key,
+                                    const char *value);
 int kitty_settings_state_file_set(const char *path, const char *key,
                                   const char *value)
 {
-    struct ks_set_ctx c;
-    size_t len = 0;
-    char *buf;
+    HANDLE lock;
     int ok;
     if (!path || !path[0] || !key || !key[0]) {
         SetLastError(ERROR_INVALID_PARAMETER);
         return 0;
     }
+    if ((lock = ks_state_lock(path)) == NULL)
+        return 0;
+    ok = ks_state_file_set_locked(path, key, value);
+    ks_state_unlock(lock);
+    return ok;
+}
+#ifdef KITTY_TEST_BUILD_LABEL
+/* KITTY_TEST_STATE_WRITE_DELAY_MS: a write of the test door's key
+ * QaProbeState holds the lock that long between the read and the write.
+ * KITTY_TEST_STATE_WRITE_HELD_FILE: created when the hold starts. */
+static void ks_state_test_hold(const char *key)
+{
+    char ms[16], *held;
+    DWORD n;
+    if (strcmp(key, "QaProbeState"))
+        return;
+    n = GetEnvironmentVariableA("KITTY_TEST_STATE_WRITE_DELAY_MS", ms, sizeof(ms));
+    if (n == 0 || n >= sizeof(ms))
+        return;
+    n = GetEnvironmentVariableA("KITTY_TEST_STATE_WRITE_HELD_FILE", NULL, 0);
+    if (n > 0 && (held = malloc(n)) != NULL) {
+        if (GetEnvironmentVariableA("KITTY_TEST_STATE_WRITE_HELD_FILE", held, n) < n) {
+            HANDLE f = CreateFileA(held, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, NULL);
+            if (f != INVALID_HANDLE_VALUE)
+                CloseHandle(f);
+        }
+        free(held);
+    }
+    Sleep((DWORD)atoi(ms));
+}
+#endif
+static int ks_state_file_set_locked(const char *path, const char *key,
+                                    const char *value)
+{
+    struct ks_set_ctx c;
+    size_t len = 0;
+    char *buf;
+    int ok;
     if (kitty_store_acl_new_file)
         kitty_store_acl_new_file(path);   /* a new file: the store's rights */
     buf = ks_file_dup(path, &len);
@@ -1199,6 +1291,9 @@ int kitty_settings_state_file_set(const char *path, const char *key,
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
         return 0;
     }
+#ifdef KITTY_TEST_BUILD_LABEL
+    ks_state_test_hold(key);
+#endif
     ok = kitty_write_file_whole(path, c.out, c.n) != 0;
     {
         DWORD err = GetLastError();

@@ -110,7 +110,6 @@ FLAG | kitty/kitty_storemove.c | kitty_take_folder_store | the session store and
 FLAG | kitty/kitty_storemove.c | ksm_globals_from_ini | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_termenv_hint.c | kth_mark | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_theme_pref.c | kitty_theme_pref_get | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
-FLAG | kitty/kitty_updater.c | kitty_update_worker | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_win.c | kts_kg_policy | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_win.c | kts_kg_ro | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_winpos.c | kitty_winpos_shared_set | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)

@@ -436,6 +436,13 @@ void kitty_state_set_string(const char *key, const char *value)
         kitty_settings_reg_del(KS_HIVE_RUNTIME, key);
 }
 
+/* A remembered number: the portable state file, or a REG_DWORD of the hive
+ * in use. */
+void kitty_state_set_dword(const char *key, DWORD value)
+{
+    kitty_dword_store(key, value);
+}
+
 void kitty_set_last_folder(const char *folder)
 {
     if (!folder || !*folder) folder = "Default";
@@ -2547,15 +2554,16 @@ static char *portable_state_path(void)          /* snewn'd or NULL */
 int kitty_portable_store_state_string(const char *key, const char *value)
 {
     char *path;
+    int ok;
     if (!store_is_file()) return 0;
     if (kitty_store_readonly()) return KITTY_RO_REFUSED;
     path = portable_state_path();
     if (!path) return 0;
     /* the module writes it (kitty_globalsettings.c), the store's rights on a
-     * new file included */
-    kitty_settings_state_file_set(path, key, value ? value : "");
+     * new file and the lock against a second writer included */
+    ok = kitty_settings_state_file_set(path, key, value ? value : "") != 0;
     sfree(path);
-    return 1;
+    return ok;
 }
 
 /* One value of the state file in full (sfree it); NULL = absent or empty. */
