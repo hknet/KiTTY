@@ -629,16 +629,108 @@ struct rsa_key_thread_params {
     keytype keytype;
     const PrimeGenerationPolicy *primepolicy;
     bool rsa_strong;
-    /* KiTTY: ML-DSA - the composite type plus where the new key goes */
+    /* KiTTY: ML-DSA - the composite type */
     const ssh_keyalg *mldsa_alg;
-    ssh_key **mldsa_out;
+    /*
+     * KiTTY: the key under construction lives HERE, in memory the thread
+     * owns, not in the dialog's state. The dialog can be closed while the
+     * thread runs (its state is then freed). Ownership moves at the end:
+     *   KG_RUNNING   -> KG_DONE      the thread posts WM_DONEKEY with these
+     *                                params, the dialog moves the key into
+     *                                its state and frees the params
+     *   KG_RUNNING   -> KG_ABANDONED the dialog closed first: the thread
+     *                                burns the key and frees the params
+     * One InterlockedCompareExchange each side decides which of the two.
+     */
+    volatile LONG fate;
+    ssh_key *mldsa_key;
     union {
-        RSAKey *key;
-        struct dsa_key *dsakey;
-        struct ecdsa_key *eckey;
-        struct eddsa_key *edkey;
-    };
+        RSAKey key;
+        struct dsa_key dsakey;
+        struct ecdsa_key eckey;
+        struct eddsa_key edkey;
+    } k;
 };
+enum { KG_RUNNING, KG_DONE, KG_ABANDONED };
+
+#ifdef KITTY_TEST_BUILD_LABEL
+/* Test builds with KITTY_TEST_KEYGEN_TRACE=<file>: one line per step of a
+ * generation's hand-over. */
+static void kg_trace(const char *step)
+{
+    const char *path = getenv("KITTY_TEST_KEYGEN_TRACE");
+    FILE *f;
+    if (path && *path && (f = fopen(path, "a")) != NULL) {
+        fprintf(f, "%s %lu\n", step, (unsigned long)GetTickCount());
+        fclose(f);
+    }
+}
+#define KG_TRACE(s) kg_trace(s)
+#else
+#define KG_TRACE(s) ((void)0)
+#endif
+
+/*
+ * KiTTY: free the components of a generated key held in place in `k`
+ * (never a separate allocation: the bodies of dsa_freekey / ec*_freekey /
+ * freersakey minus a final sfree of the container). mp_free zeroes what it
+ * frees: releasing the components IS the wipe of the secret numbers.
+ * Shared by the dialog (free_current_ssh2_key) and the generation thread.
+ */
+static void kg_free_key_in_place(keytype type, RSAKey *key,
+                                 struct dsa_key *dsakey,
+                                 struct ecdsa_key *eckey,
+                                 struct eddsa_key *edkey)
+{
+    switch (type) {
+      case DSA:
+        if (dsakey->p) { mp_free(dsakey->p); dsakey->p = NULL; }
+        if (dsakey->q) { mp_free(dsakey->q); dsakey->q = NULL; }
+        if (dsakey->g) { mp_free(dsakey->g); dsakey->g = NULL; }
+        if (dsakey->y) { mp_free(dsakey->y); dsakey->y = NULL; }
+        if (dsakey->x) { mp_free(dsakey->x); dsakey->x = NULL; }
+        break;
+      case ECDSA:
+        if (eckey->publicKey) {
+            ecc_weierstrass_point_free(eckey->publicKey);
+            eckey->publicKey = NULL;
+        }
+        if (eckey->privateKey) {
+            mp_free(eckey->privateKey);
+            eckey->privateKey = NULL;
+        }
+        break;
+      case EDDSA:
+        if (edkey->publicKey) {
+            ecc_edwards_point_free(edkey->publicKey);
+            edkey->publicKey = NULL;
+        }
+        if (edkey->privateKey) {
+            mp_free(edkey->privateKey);
+            edkey->privateKey = NULL;
+        }
+        break;
+      case RSA:
+        freersakey(key);
+        break;
+      case MLDSA:
+        break;                         /* never in place */
+    }
+}
+
+/* KiTTY: a generation nobody takes: its key burned, the params wiped
+ * (smemclr) and freed. Called by the thread (dialog closed first) or by
+ * the dialog (closed between the thread's end and WM_DONEKEY). */
+static void kg_params_burn(struct rsa_key_thread_params *params)
+{
+    kg_free_key_in_place(params->keytype, &params->k.key, &params->k.dsakey,
+                         &params->k.eckey, &params->k.edkey);
+    if (params->mldsa_key)
+        ssh_key_free(params->mldsa_key);
+    smemclr(params, sizeof(*params));
+    sfree(params);
+}
+
 static DWORD WINAPI generate_key_thread(void *param)
 {
     struct rsa_key_thread_params *params =
@@ -647,28 +739,37 @@ static DWORD WINAPI generate_key_thread(void *param)
     prog.progbar = params->progressbar;
 
     win_progress_initialise(&prog);
+    KG_TRACE("thread start");
 
     PrimeGenerationContext *pgc = primegen_new_context(params->primepolicy);
 
     if (params->keytype == DSA)
-        dsa_generate(params->dsakey, params->key_bits, pgc, &prog.rec);
+        dsa_generate(&params->k.dsakey, params->key_bits, pgc, &prog.rec);
     else if (params->keytype == ECDSA)
-        ecdsa_generate(params->eckey, params->curve_bits);
+        ecdsa_generate(&params->k.eckey, params->curve_bits);
     else if (params->keytype == EDDSA)
-        eddsa_generate(params->edkey, params->curve_bits);
+        eddsa_generate(&params->k.edkey, params->curve_bits);
     else if (params->keytype == MLDSA)
-        *params->mldsa_out = mldsa_generate(params->mldsa_alg);
+        params->mldsa_key = mldsa_generate(params->mldsa_alg);
     else
-        rsa_generate(params->key, params->key_bits, params->rsa_strong,
+        rsa_generate(&params->k.key, params->key_bits, params->rsa_strong,
                      pgc, &prog.rec);
 
     primegen_free_context(pgc);
-
-    PostMessage(params->dialog, WM_DONEKEY, 0, 0);
-
     win_progress_cleanup(&prog);
 
-    sfree(params);
+    /* KiTTY: hand the key over, or burn it when the dialog is gone. After
+     * a successful KG_DONE the params belong to the dialog: not touched
+     * again here. */
+    HWND dialog = params->dialog;
+    if (InterlockedCompareExchange(&params->fate, KG_DONE, KG_RUNNING)
+        == KG_RUNNING) {
+        KG_TRACE("thread end: handed over");
+        PostMessage(dialog, WM_DONEKEY, 0, (LPARAM)params);
+    } else {
+        KG_TRACE("thread end: burned");
+        kg_params_burn(params);
+    }
     return 0;
 }
 
@@ -684,6 +785,7 @@ struct InitialParams {
 
 struct MainDlgState {
     bool generation_thread_exists;
+    struct rsa_key_thread_params *gen_params;   /* KiTTY: the generation in flight */
     bool key_exists;
     /* KiTTY: event 403 - the key on screen has a file (loaded, or saved
      * once), and its protection was edited since (the passphrase fields or
@@ -761,44 +863,11 @@ static void free_current_ssh2_key(struct MainDlgState *state)
     bool in_place = (k == &state->key.sshk   || k == &state->dsakey.sshk ||
                      k == &state->eckey.sshk || k == &state->edkey.sshk);
 
-    if (!in_place) {
+    if (!in_place)
         ssh_key_free(k);
-    } else switch (state->keytype) {
-      case DSA:
-        /* the bodies of dsa_freekey / ec*_freekey, minus their final sfree()
-         * of the container, which here is not an allocation */
-        if (state->dsakey.p) { mp_free(state->dsakey.p); state->dsakey.p = NULL; }
-        if (state->dsakey.q) { mp_free(state->dsakey.q); state->dsakey.q = NULL; }
-        if (state->dsakey.g) { mp_free(state->dsakey.g); state->dsakey.g = NULL; }
-        if (state->dsakey.y) { mp_free(state->dsakey.y); state->dsakey.y = NULL; }
-        if (state->dsakey.x) { mp_free(state->dsakey.x); state->dsakey.x = NULL; }
-        break;
-      case ECDSA:
-        if (state->eckey.publicKey) {
-            ecc_weierstrass_point_free(state->eckey.publicKey);
-            state->eckey.publicKey = NULL;
-        }
-        if (state->eckey.privateKey) {
-            mp_free(state->eckey.privateKey);
-            state->eckey.privateKey = NULL;
-        }
-        break;
-      case EDDSA:
-        if (state->edkey.publicKey) {
-            ecc_edwards_point_free(state->edkey.publicKey);
-            state->edkey.publicKey = NULL;
-        }
-        if (state->edkey.privateKey) {
-            mp_free(state->edkey.privateKey);
-            state->edkey.privateKey = NULL;
-        }
-        break;
-      case RSA:
-        freersakey(&state->key);
-        break;
-      case MLDSA:
-        break;                         /* never in place */
-    }
+    else
+        kg_free_key_in_place(state->keytype, &state->key, &state->dsakey,
+                             &state->eckey, &state->edkey);
 
     state->ssh2key.key = NULL;
 }
@@ -2035,6 +2104,8 @@ static void start_generating_key(HWND hwnd, struct MainDlgState *state)
     SendDlgItemMessage(hwnd, IDC_PROGRESS, PBM_SETPOS, 0, 0);
 
     params = snew(struct rsa_key_thread_params);
+    memset(params, 0, sizeof(*params));   /* the key union starts empty */
+    params->fate = KG_RUNNING;
     params->progressbar = GetDlgItem(hwnd, IDC_PROGRESS);
     params->dialog = hwnd;
     params->key_bits = state->key_bits;
@@ -2042,10 +2113,7 @@ static void start_generating_key(HWND hwnd, struct MainDlgState *state)
     params->keytype = state->keytype;
     params->primepolicy = state->primepolicy;
     params->rsa_strong = state->rsa_strong;
-    params->key = &state->key;
-    params->dsakey = &state->dsakey;
     params->mldsa_alg = state->mldsa_alg;
-    params->mldsa_out = &state->mldsa_gen;
     state->mldsa_gen = NULL;
 
     HANDLE hThread = CreateThread(NULL, 0, generate_key_thread,
@@ -2058,6 +2126,7 @@ static void start_generating_key(HWND hwnd, struct MainDlgState *state)
     } else {
         CloseHandle(hThread);          /* we don't need the thread handle */
         state->generation_thread_exists = true;
+        state->gen_params = params;
     }
 }
 
@@ -2358,6 +2427,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
 
         state = snew(struct MainDlgState);
         state->generation_thread_exists = false;
+        state->gen_params = NULL;
         state->entropy = NULL;
         state->key_exists = false;
         state->ssh2key.key = NULL;     /* KiTTY: snew does not zero */
@@ -3564,6 +3634,27 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         return 0;
       case WM_DONEKEY:
         state = (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
+        /* KiTTY: the key moves from the thread's params into the state's
+         * union (a structure copy: the bignums change owner, nothing is
+         * duplicated). The params then hold only pointers already owned
+         * by the state: wiped and freed, not burned. */
+        {
+            struct rsa_key_thread_params *gp =
+                (struct rsa_key_thread_params *)lParam;
+            if (!gp || gp != state->gen_params)
+                break;
+            state->gen_params = NULL;
+            switch (gp->keytype) {
+              case DSA: state->dsakey = gp->k.dsakey; break;
+              case ECDSA: state->eckey = gp->k.eckey; break;
+              case EDDSA: state->edkey = gp->k.edkey; break;
+              case MLDSA: state->mldsa_gen = gp->mldsa_key; break;
+              default: state->key = gp->k.key; break;
+            }
+            smemclr(gp, sizeof(*gp));
+            sfree(gp);
+            KG_TRACE("donekey: taken");
+        }
         state->generation_thread_exists = false;
         state->key_exists = true;
         state->kitty_pp_from_file = false;   /* KiTTY: a new key has no file yet */
@@ -3757,6 +3848,20 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         if (state->entropy) {
             strbuf_free(state->entropy);
             state->entropy = NULL;
+        }
+        /* KiTTY: a generation in flight keeps its key in its own params.
+         * Still running: the thread burns it at its end. Already ended,
+         * WM_DONEKEY not yet handled: burned here. */
+        if (state->gen_params) {
+            struct rsa_key_thread_params *gp = state->gen_params;
+            state->gen_params = NULL;
+            if (InterlockedCompareExchange(&gp->fate, KG_ABANDONED, KG_RUNNING)
+                == KG_RUNNING) {
+                KG_TRACE("close: left to the thread");
+            } else {
+                KG_TRACE("close: burned");
+                kg_params_burn(gp);
+            }
         }
         burn_key_state(state);
         smemclr(state, sizeof(*state));
@@ -4108,6 +4213,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     ret = DialogBoxParam(hinst, MAKEINTRESOURCE(201), NULL, MainDlgProc,
                          (LPARAM)params) != IDOK;
 
+#ifdef KITTY_TEST_BUILD_LABEL
+    /* KITTY_TEST_KEYGEN_EXIT_WAIT_MS=<ms>: the process stays that long after
+     * the dialog ended, so a generation left to its thread reaches its end
+     * (the burn path in a test). */
+    {
+        char ms[16];
+        DWORD n = GetEnvironmentVariableA("KITTY_TEST_KEYGEN_EXIT_WAIT_MS", ms, sizeof(ms));
+        if (n > 0 && n < sizeof(ms))
+            Sleep((DWORD)atoi(ms));
+    }
+#endif
     cleanup_exit(ret);
     return ret;                        /* just in case optimiser complains */
 }
