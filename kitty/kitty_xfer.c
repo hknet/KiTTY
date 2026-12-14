@@ -2252,12 +2252,33 @@ static int kitty_run_xfer( HWND parent, char *cmdline, const char *what, const c
 	  }
 	  sfree( again ) ; }
 	w->refs = 2 ;
-	if( !DuplicateHandle( GetCurrentProcess(), w->proc, GetCurrentProcess(), &w->rproc,
-	                      0, FALSE, DUPLICATE_SAME_ACCESS ) )
-		w->rproc = NULL ;
-	w->thread = w->rproc ? CreateThread( NULL, 0, ktx_reader_thread, w, 0, NULL ) : NULL ;
-	if( !w->thread )
+	{ DWORD err = 0 ;
+#ifdef KITTY_TEST_BUILD_LABEL
+	  if( GetEnvironmentVariableA( "KITTY_TEST_XFER_NO_READER", NULL, 0 ) ) {
+		w->rproc = NULL ; err = ERROR_NOT_ENOUGH_MEMORY ;   /* as a refused start */
+	  } else
+#endif
+	  if( !DuplicateHandle( GetCurrentProcess(), w->proc, GetCurrentProcess(), &w->rproc,
+	                        0, FALSE, DUPLICATE_SAME_ACCESS ) ) {
+		err = GetLastError() ; w->rproc = NULL ;
+	  }
+	  w->thread = w->rproc ? CreateThread( NULL, 0, ktx_reader_thread, w, 0, NULL ) : NULL ;
+	  if( !w->thread ) {
+		/* No reader: nothing would read kscp's output or report its end.
+		 * kscp is ended, the window finishes as a failed transfer with the
+		 * Windows error code of the refused start. */
+		if( !err ) err = GetLastError() ;
+		if( !err ) err = ERROR_NOT_ENOUGH_MEMORY ;
+		if( w->rproc ) { CloseHandle( w->rproc ) ; w->rproc = NULL ; }
 		w->refs = 1 ;            /* the window alone */
+		TerminateProcess( w->proc, err ) ;
+		WaitForSingleObject( w->proc, 5000 ) ;
+		CloseHandle( w->rd ) ; w->rd = NULL ;
+		w->exit_code = err ;
+		w->ended = 1 ;
+		SendMessage( hwnd, KTX_WM_DONE, (WPARAM)err, 0 ) ;
+	  }
+	}
 	return 0 ;
 }
 
