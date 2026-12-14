@@ -62,6 +62,7 @@
 #include "kitty_regbackup.h"
 #include "kitty_int.h"   /* the paths and flags kitty.c owns */
 #include "kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
+#include "kitty_buildlabel.h"
 #include "kitty_store_acl.h"   /* the Backups folder: owner-only rights */
 
 /* Run Windows' own registry tool, hidden, and report whether it succeeded.
@@ -287,6 +288,15 @@ static int sav_export( HKEY hMainKey, LPCTSTR lpSubKey, const char * filename, c
 			sav_why_set( why, dupprintf( KT_SAV_EXPORT_FAILED_FMT, filename, (unsigned long)kitty_reg_tool_exit ) ) ;
 		return 0 ;
 		}
+#ifdef KITTY_TEST_BUILD_LABEL
+	/* KITTY_TEST_SAV_WORKER_DELAY_MS: the backup thread (sav_worker, the only
+	 * call with why NULL) waits between the export and the repair. */
+	if( why == NULL ) {
+		char ms[16] ;
+		DWORD n = GetEnvironmentVariableA( "KITTY_TEST_SAV_WORKER_DELAY_MS", ms, sizeof(ms) ) ;
+		if( n > 0 && n < sizeof(ms) ) Sleep( (DWORD)atoi( ms ) ) ;
+		}
+#endif
 	if( !kitty_reg_fix_multiline( filename ) ) {
 		sav_why_set( why, dupprintf( "%s: %s", filename, kitty_win_reason( (int)GetLastError() ) ) ) ;
 		return 0 ;
@@ -737,6 +747,15 @@ int sav_find_for_restore( const char *savfile, char *out, size_t outlen ) {
  * a time: a request arriving while one is in flight is dropped, since it would
  * only write a near-identical snapshot a moment later. */
 static LONG sav_worker_busy = 0 ;
+/* Program exit: the backup thread finishes its file first, at most 10 s.
+ * Was: the thread ended with the process, the newest backup left without its
+ * repair (values with a line break lost on a restore) or a .tmp file left. */
+#define SAV_EXIT_WAIT_MS 10000
+static void sav_worker_wait_exit( void ) {
+	DWORD start = GetTickCount() ;
+	while( InterlockedCompareExchange( &sav_worker_busy, 0, 0 ) && GetTickCount() - start < SAV_EXIT_WAIT_MS )
+		Sleep( 20 ) ;
+	}
 
 struct sav_job { char *dated ; char *base ; int keep ; } ;   /* both whole */
 
@@ -810,6 +829,8 @@ static int sav_backup( int async ) {
 		return ok ;
 		}
 	  if( InterlockedCompareExchange( &sav_worker_busy, 1, 0 ) != 0 ) { sfree( dated ) ; return 1 ; }
+	  { static int exit_wait = 0 ;
+	    if( !exit_wait ) { exit_wait = 1 ; atexit( sav_worker_wait_exit ) ; } }
 	  { struct sav_job * j = (struct sav_job *)malloc( sizeof(*j) ) ;
 	    HANDLE th ;
 	    if( j == NULL ) { sfree( dated ) ; InterlockedExchange( &sav_worker_busy, 0 ) ; return 1 ; }
