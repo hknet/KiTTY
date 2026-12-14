@@ -11369,18 +11369,35 @@ static void kageant_extrapipe_apply(void)
  * own setting (allowwmcopydata). The program's reading is cached by path,
  * file time and size: a signature check per connection would hold up the
  * agent. The entries are read on every connection, so a new one counts at
- * once.
+ * once. At most KAC_CACHE programs, each allocated at its first connection,
+ * the oldest replaced first.
  */
-#define KAC_CACHE 16
-static struct kac_cached {
+#define KAC_CACHE 32
+struct kac_cached {
     char *path;
     FILETIME written;
     DWORD size_hi, size_lo;
     int ours;                     /* kitty_program_is_ours */
     int idok;                     /* id read */
     struct kitty_program_id id;   /* its SHA-256 filled on demand, kept */
-} kac_cache[KAC_CACHE];
-static int kac_cache_next;
+};
+static struct kac_cached *kac_cache[KAC_CACHE];
+static int kac_cache_n, kac_cache_next;
+
+/* Test builds, KITTY_TEST_KAC_TRACE=<file>: one line per new entry */
+static void kac_trace_new(const char *path)
+{
+#ifdef KITTY_TEST_BUILD_LABEL
+    const char *tp = getenv("KITTY_TEST_KAC_TRACE");
+    FILE *fp;
+    if (tp && *tp && (fp = fopen(tp, "a")) != NULL) {
+        fprintf(fp, "kac new %s\n", path);
+        fclose(fp);
+    }
+#else
+    (void)path;
+#endif
+}
 static const void *kac_unix_pl;   /* the -unix listener, and its path */
 static const char *kac_unix_path;
 
@@ -11391,17 +11408,24 @@ static struct kac_cached *kac_lookup(const char *path)
     int i;
     if (!GetFileAttributesExA(path, GetFileExInfoStandard, &fa))
         return NULL;
-    for (i = 0; i < KAC_CACHE; i++) {
-        c = &kac_cache[i];
-        if (c->path && !stricmp(c->path, path) &&
+    for (i = 0; i < kac_cache_n; i++) {
+        c = kac_cache[i];
+        if (!stricmp(c->path, path) &&
             !CompareFileTime(&c->written, &fa.ftLastWriteTime) &&
             c->size_hi == fa.nFileSizeHigh && c->size_lo == fa.nFileSizeLow)
             return c;
     }
-    c = &kac_cache[kac_cache_next];
-    kac_cache_next = (kac_cache_next + 1) % KAC_CACHE;
-    sfree(c->path);
+    if (kac_cache_n < KAC_CACHE) {
+        c = snew(struct kac_cached);
+        kac_cache[kac_cache_n++] = c;
+    } else {
+        /* full: the oldest entry replaced */
+        c = kac_cache[kac_cache_next];
+        kac_cache_next = (kac_cache_next + 1) % KAC_CACHE;
+        sfree(c->path);
+    }
     memset(c, 0, sizeof(*c));
+    kac_trace_new(path);
     c->path = dupstr(path);
     c->written = fa.ftLastWriteTime;
     c->size_hi = fa.nFileSizeHigh;
