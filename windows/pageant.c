@@ -5980,7 +5980,10 @@ static INT_PTR CALLBACK AuditDetailProc(HWND hwnd, UINT msg,
  * button is off while it runs, the verdict line reads "Checking..."; the
  * report comes back to the window as KAGEANT_WM_VERIFY_DONE (lParam = the
  * strbuf, the window frees it). A window closed meanwhile: the thread frees
- * it itself.
+ * it itself. A window closed with the report still in its queue: freed at
+ * WM_DESTROY. The one-check flag is cleared by the thread at its end, not by
+ * the window: a report dropped with its window left the flag set, every
+ * later Verify did nothing.
  */
 #define KAGEANT_WM_VERIFY_DONE  (WM_APP + 14)
 static volatile LONG auditview_verifying = 0;
@@ -5995,13 +5998,12 @@ static DWORD WINAPI auditview_verify_thread(LPVOID arg)
     struct auditview_verify_job *j = (struct auditview_verify_job *)arg;
     strbuf *rep = strbuf_new();
     kitty_auditverify(j->path, NULL, j->run, rep);
-    if (!PostMessage(j->hwnd, KAGEANT_WM_VERIFY_DONE, 0, (LPARAM)rep)) {
+    if (!PostMessage(j->hwnd, KAGEANT_WM_VERIFY_DONE, 0, (LPARAM)rep))
         strbuf_free(rep);
-        InterlockedExchange(&auditview_verifying, 0);
-    }
     sfree(j->path);
     sfree(j->run);
     sfree(j);
+    InterlockedExchange(&auditview_verifying, 0);
     return 0;
 }
 
@@ -6026,7 +6028,6 @@ static INT_PTR CALLBACK AuditViewProc(HWND hwnd, UINT msg,
         auditview_verify_show(hwnd, rep);
         strbuf_free(rep);
         EnableWindow(GetDlgItem(hwnd, IDC_AUDIT_VERIFY), TRUE);
-        InterlockedExchange(&auditview_verifying, 0);
         return 0;
       }
       case WM_INITDIALOG: {
@@ -6277,6 +6278,18 @@ static INT_PTR CALLBACK AuditViewProc(HWND hwnd, UINT msg,
             th = CreateThread(NULL, 0, auditview_verify_thread, j, 0, NULL);
             if (th) {
                 CloseHandle(th);
+#ifdef KITTY_TEST_BUILD_LABEL
+                /* KITTY_TEST_AUDITVERIFY_HOLD_MS=<ms>: this window's thread
+                 * busy that long after the check started, so a close posted
+                 * meanwhile lands before the check's report. */
+                {
+                    char ms[16];
+                    DWORD n = GetEnvironmentVariableA(
+                        "KITTY_TEST_AUDITVERIFY_HOLD_MS", ms, sizeof(ms));
+                    if (n > 0 && n < sizeof(ms))
+                        Sleep((DWORD)atoi(ms));
+                }
+#endif
             } else {
                 /* no thread: the check here, as before */
                 strbuf *rep = strbuf_new();
@@ -6328,11 +6341,17 @@ static INT_PTR CALLBACK AuditViewProc(HWND hwnd, UINT msg,
         auditview_save_geometry(hwnd);
         DestroyWindow(hwnd);
         return 0;
-      case WM_DESTROY:
+      case WM_DESTROY: {
+        MSG m;
+        /* a check's report still queued for this window: freed here */
+        while (PeekMessage(&m, hwnd, KAGEANT_WM_VERIFY_DONE,
+                           KAGEANT_WM_VERIFY_DONE, PM_REMOVE))
+            strbuf_free((strbuf *)m.lParam);
         auditview_free_lines();
         auditview_layout_ready = false;
         auditview = NULL;
         return 0;
+      }
     }
     return 0;
 }
