@@ -87,6 +87,7 @@ struct handle_generic {
     void *privdata;                    /* for client to remember who they are */
     bool iocp;                         /* KiTTY: completion port, no subthread */
     bool exited;                       /* KiTTY: subthread set before its last report */
+    HANDLE close_os;                   /* KiTTY: closed by handle_destroy (handle_free_close) */
 };
 
 typedef enum { HT_INPUT, HT_OUTPUT } HandleType;
@@ -112,6 +113,7 @@ struct handle_input {
     void *privdata;                    /* for client to remember who they are */
     bool iocp;                         /* KiTTY: completion port, no subthread */
     bool exited;                       /* KiTTY: subthread set before its last report */
+    HANDLE close_os;                   /* KiTTY: closed by handle_destroy (handle_free_close) */
 
     /*
      * Data set at initialisation and then read-only.
@@ -288,6 +290,7 @@ struct handle_output {
     void *privdata;                    /* for client to remember who they are */
     bool iocp;                         /* KiTTY: completion port, no subthread */
     bool exited;                       /* KiTTY: subthread set before its last report */
+    HANDLE close_os;                   /* KiTTY: closed by handle_destroy (handle_free_close) */
 
     /*
      * Data set at initialisation and then read-only.
@@ -644,6 +647,7 @@ struct handle *handle_input_new(HANDLE handle, handle_inputfn_t gotdata,
     h->u.i.defunct = false;
     h->u.i.moribund = false;
     h->u.i.exited = false;
+    h->u.i.close_os = NULL;
     h->u.i.done = false;
     h->u.i.privdata = privdata;
     h->u.i.flags = flags;
@@ -682,6 +686,7 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
     h->u.o.defunct = false;
     h->u.o.moribund = false;
     h->u.o.exited = false;
+    h->u.o.close_os = NULL;
     h->u.o.done = false;
     h->u.o.privdata = privdata;
     bufchain_init(&h->u.o.queued_data);
@@ -738,6 +743,8 @@ static void handle_destroy(struct handle *h)
     if (h->u.g.ev_from_main)           /* KiTTY: none in iocp mode */
         CloseHandle(h->u.g.ev_from_main);
     remove_from_ready_list(&h->u.g.ready_node);
+    if (h->u.g.close_os)               /* KiTTY: its subthread has ended */
+        CloseHandle(h->u.g.close_os);
     sfree(h);
 }
 
@@ -776,6 +783,26 @@ void handle_free(struct handle *h)
         h->u.g.busy = true;
         SetEvent(h->u.g.ev_from_main);
     }
+}
+
+/*
+ * KiTTY: handle_free, then the underlying HANDLE closed. A subthread
+ * waiting in a synchronous ReadFile or WriteFile on it would make
+ * CloseHandle block until that call ends (a helper program that writes
+ * nothing: until it exits). Such a HANDLE is closed by handle_destroy,
+ * after the subthread has ended. No subthread (completion port mode, or
+ * already gone): closed here at once - in completion port mode that
+ * close is what ends the operation in flight.
+ */
+void handle_free_close(struct handle *h, HANDLE os)
+{
+    bool now = (os == NULL || os == INVALID_HANDLE_VALUE || h->u.g.iocp ||
+                (!h->u.g.busy && h->u.g.defunct));
+    if (!now)
+        h->u.g.close_os = os;
+    handle_free(h);                    /* h may be gone from here on */
+    if (now && os != NULL && os != INVALID_HANDLE_VALUE)
+        CloseHandle(os);
 }
 
 static void handle_ready(struct handle *h)

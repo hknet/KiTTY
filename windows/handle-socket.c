@@ -157,12 +157,23 @@ static void sk_handle_close(Socket *s)
         return;
     }
 
-    handle_free(hs->send_h);
-    handle_free(hs->recv_h);
-    if (hs->send_H != INVALID_HANDLE_VALUE)
-        CloseHandle(hs->send_H);
-    if (hs->recv_H != INVALID_HANDLE_VALUE && hs->recv_H != hs->send_H)
-        CloseHandle(hs->recv_H);
+    /* KiTTY: handle_free_close - a pipe whose read waits (a local proxy
+     * command) is closed after its reader thread ends, not here: the close
+     * would block the window until the proxy exits. The stderr pipe is
+     * freed too (it was left with its thread. A late stderr line reached
+     * the freed socket). One bidirectional HANDLE for both
+     * directions: closed once, as before. */
+    if (hs->recv_H == hs->send_H) {
+        handle_free(hs->send_h);
+        handle_free(hs->recv_h);
+        if (hs->send_H != INVALID_HANDLE_VALUE)
+            CloseHandle(hs->send_H);
+    } else {
+        handle_free_close(hs->send_h, hs->send_H);
+        handle_free_close(hs->recv_h, hs->recv_H);
+    }
+    if (hs->stderr_h)
+        handle_free_close(hs->stderr_h, hs->stderr_H);
     bufchain_clear(&hs->inputdata);
 
     if (hs->addr)
@@ -387,6 +398,7 @@ Socket *make_handle_socket(HANDLE send_H, HANDLE recv_H, HANDLE stderr_H,
     hs->send_H = send_H;
     hs->send_h = handle_output_new(hs->send_H, handle_sentdata, hs, flags);
     hs->stderr_H = stderr_H;
+    hs->stderr_h = NULL;               /* KiTTY: sk_handle_close frees it */
     if (hs->stderr_H)
         hs->stderr_h = handle_input_new(hs->stderr_H, handle_stderr,
                                         hs, flags);

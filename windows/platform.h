@@ -788,6 +788,7 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
 size_t handle_write(struct handle *h, const void *data, size_t len);
 void handle_write_eof(struct handle *h);
 void handle_free(struct handle *h);
+void handle_free_close(struct handle *h, HANDLE os);   /* KiTTY */
 void handle_unthrottle(struct handle *h, size_t backlog);
 size_t handle_backlog(struct handle *h);
 void *handle_get_privdata(struct handle *h);
