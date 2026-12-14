@@ -3408,6 +3408,7 @@
 #define KT_KA_CLI_L_NOT_LOADED                       "not loaded"
 #define KT_KA_CLI_L_NONE                             "kageant holds no key and no destination rule."
 #define KT_KA_CLI_L_FAILED                           "-l: the destination rules could not be read (a damaged rule file, or an older kageant)."
+#define KT_KA_CLI_NO_ANSWER_FMT                      "%s: kageant closed the connection without an answer: this program refused as pipe client (Settings > Clients), or kageant ended."
 #define KT_KA_CLI_NOT_RUNNING_FMT                    "%s acts on a running kageant: none is running."
 /* kageant -verifylog (windows/pageant.c, kitty/kitty_auditverify.c) */
 #define KT_KA_CLI_VERIFY_NEEDS_FILE                  "-verifylog needs the agent log file.\n\n" \

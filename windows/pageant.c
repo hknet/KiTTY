@@ -11790,6 +11790,12 @@ static bool kageant_cli_apply_rules(const char *path, const kar_rules *r)
     return ok;
 }
 
+/* KiTTY: the reply type of a request with no answer at all (the
+ * connection closed, pageant_client_op_query): a refused pipe client or an
+ * agent that ended. A damaged rule file or an older kageant answers with
+ * SSH_AGENT_FAILURE. */
+#define KAGEANT_CLI_NO_ANSWER 256
+
 /* KiTTY: one key of rules-list-v00@kapper.net's answer (or of the rule
  * file read directly): its fingerprint as the rule store files it, its
  * comment, loaded or not, its rules as Key details lists them ("" = none). */
@@ -11809,12 +11815,15 @@ static void kageant_cli_rk_free(struct kageant_cli_rk *v, size_t n)
 
 /* The running agent's answer (this agent's own, in process, when it is
  * the first instance). false when it refused or did not understand. */
-static bool kageant_cli_rules_query(struct kageant_cli_rk **out, size_t *n)
+static bool kageant_cli_rules_query(struct kageant_cli_rk **out, size_t *n,
+                                    unsigned *reply_type)
 {
     unsigned rt;
     strbuf *rep = pageant_kapper_ext_query("rules-list-v00@kapper.net",
                                            make_ptrlen("", 0), &rt);
     BinarySource src[1];
+    if (reply_type)
+        *reply_type = rt;
     unsigned long cnt;
     struct kageant_cli_rk *v = NULL;
     size_t nv = 0, size = 0;
@@ -11914,7 +11923,7 @@ static void kageant_cli_report_rules(char *const *paths, size_t np, int nh)
 {
     struct kageant_cli_rk *v = NULL;
     size_t nv = 0;
-    bool have = kageant_cli_rules_query(&v, &nv);
+    bool have = kageant_cli_rules_query(&v, &nv, NULL);
     for (size_t i = 0; i < np; i++) {
         Filename *fn = filename_from_str(paths[i]);
         strbuf *blob = strbuf_new();
@@ -11983,7 +11992,11 @@ static bool kageant_cli_remove_rules(const char *arg)
     rep = pageant_kapper_ext_query("rules-remove-v00@kapper.net",
                                    ptrlen_from_strbuf(data), &rt);
     strbuf_free(data);
-    if (!rep || rep->len < 4) {
+    if (!rep && rt == KAGEANT_CLI_NO_ANSWER) {
+        m = dupprintf(KT_KA_CLI_NO_ANSWER_FMT, "-R");
+        kageant_cli_report(m, KT_CAP_KA_CMDLINE_ERROR, MB_ICONERROR);
+        sfree(m);
+    } else if (!rep || rep->len < 4) {
         kageant_cli_report(KT_KA_CLI_R_REFUSED, KT_CAP_KA_CMDLINE_ERROR,
                            MB_ICONERROR);
     } else {
@@ -12917,8 +12930,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     if (cli_list) {
         struct kageant_cli_rk *lv = NULL;
         size_t ln = 0;
-        if (kageant_cli_rules_query(&lv, &ln)) {
+        unsigned lrt = 0;
+        if (kageant_cli_rules_query(&lv, &ln, &lrt)) {
             kageant_cli_print_rules(lv, ln);
+        } else if (lrt == KAGEANT_CLI_NO_ANSWER) {
+            char *m = dupprintf(KT_KA_CLI_NO_ANSWER_FMT, "-l");
+            kageant_cli_report(m, KT_CAP_KA_CMDLINE_ERROR, MB_ICONERROR);
+            sfree(m);
+            cli_exit = 1;
         } else {
             kageant_cli_report(KT_KA_CLI_L_FAILED, KT_CAP_KA_CMDLINE_ERROR,
                                MB_ICONERROR);
