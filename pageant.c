@@ -114,6 +114,12 @@ struct PageantClientInfo {
      * A restricted key is refused on a connection whose bind failed
      * (OpenSSH's session_bind_attempted). */
     bool bind_attempted;
+    /* KiTTY: a session-bind on this connection failed. Sticky: a later
+     * bind that succeeds does not clear it. The bindings recorded before
+     * the failure no longer describe the path, so every restricted key is
+     * refused on this connection from then on (OpenSSH's
+     * session_bind_failed). */
+    bool bind_failed;
     /* KiTTY: the agent's own client (pageant_client_op_query with
      * pageant_local): kageant's windows. PuTTY's list-extended and
      * re-encrypt extensions are served to it only (kar_ext_local_only). */
@@ -849,7 +855,7 @@ static bool restrict_allows(PageantClientInfo *info, ptrlen full_pub,
     }
     if (!r)
         r = kar_rules_new();
-    nb = info_binds(info, b);
+    nb = kar_usable_binds(info_binds(info, b), info && info->bind_failed);
     if (sigdata && st->damaged) {
         ok = false;
         *why = KAR_WHY_STORE_DAMAGED;
@@ -1171,6 +1177,7 @@ void pageant_register_client(PageantClient *pc)
     pc->info->head.prev = pc->info->head.next = &pc->info->head;
     pc->info->nbindings = 0;
     pc->info->bind_attempted = false;
+    pc->info->bind_failed = false;
     pc->info->in_process = false;
     pc->info->nokey_noticed = false;
 }
@@ -2123,6 +2130,9 @@ static const char *session_bind_verify(ptrlen hostkey, ptrlen sid,
     ssh_key *key, *base, *rsakey = NULL;
     const char *why = NULL;
 
+    /* an exchange hash: SHA-512 at most (OpenSSH: SSH_DIGEST_MAX_LENGTH) */
+    if (sid.len == 0 || sid.len > 64)
+        return "session id of a wrong length";
     BinarySource_BARE_INIT_PL(src, hostkey);
     ptrlen keytype = get_string(src);
     if (!get_err(src))
@@ -2201,7 +2211,9 @@ static void nokey_report(PageantClient *pc)
         pageant_count_ssh2_keys() <= 0)
         return;
     why = kar_nokey_reason(kar_store_get()->damaged, b,
-                           info_binds(info, b), info->bind_attempted);
+                           kar_usable_binds(info_binds(info, b),
+                                            info->bind_failed),
+                           info->bind_attempted);
     if (!why)
         return;
     info->nokey_noticed = true;
@@ -3824,6 +3836,10 @@ static PageantAsyncOp *pageant_make_op(
             /* KiTTY: attempted, whatever comes of it - a restricted key is
              * refused on a connection whose bind failed */
             info->bind_attempted = true;
+            /* failed until it succeeds: every "goto responded" below is a
+             * failed bind, the two successes put the old value back */
+            bool was_failed = info->bind_failed;
+            info->bind_failed = true;
             if (get_err(msg)) {
                 fail("session-bind: unable to decode request");
                 goto responded;
@@ -3853,6 +3869,7 @@ static PageantAsyncOp *pageant_make_op(
                         info->bindings[i].forwarding == forwarding)
                         same = true;
                 if (same) {
+                    info->bind_failed = was_failed;
                     put_byte(sb, SSH_AGENT_SUCCESS);
                     pageant_client_log(pc, reqid, "reply: SSH_AGENT_SUCCESS "
                                        "(a repeat of an identical binding)");
@@ -3888,6 +3905,7 @@ static PageantAsyncOp *pageant_make_op(
             if (kageant_bind_hook)
                 kageant_bind_hook(hostkey, forwarding, pageant_external_pid);
 
+            info->bind_failed = was_failed;
             put_byte(sb, SSH_AGENT_SUCCESS);
             pageant_client_log(pc, reqid, "reply: SSH_AGENT_SUCCESS "
                                "(session bound%s)",

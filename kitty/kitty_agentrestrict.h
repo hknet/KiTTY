@@ -296,6 +296,10 @@ bool kar_permitted(const kar_rules *r, const kar_bind *b, size_t nb,
  * KAR_VIA_KNOWN_HOSTS - a hop passed only through a name read from
  * known_hosts (KAR_MATCH_STORED_LATER), which the agent log records. */
 #define KAR_VIA_KNOWN_HOSTS 1
+/* The bindings a destination rule may use: none once a session-bind on
+ * the connection failed (sticky), else all nb. With none and
+ * bind_attempted set, a restricted key is refused (KAR_WHY_BIND_FAILED). */
+size_t kar_usable_binds(size_t nb, bool bind_failed);
 bool kar_permitted_ex(const kar_rules *r, const kar_bind *b, size_t nb,
                       bool bind_attempted, const char *user,
                       const char **why, unsigned *via);

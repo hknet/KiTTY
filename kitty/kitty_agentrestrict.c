@@ -965,6 +965,11 @@ bool kar_permitted(const kar_rules *r, const kar_bind *b, size_t nb,
     return kar_permitted_ex(r, b, nb, bind_attempted, user, why, NULL);
 }
 
+size_t kar_usable_binds(size_t nb, bool bind_failed)
+{
+    return bind_failed ? 0 : nb;
+}
+
 bool kar_permitted_ex(const kar_rules *r, const kar_bind *b, size_t nb,
                       bool bind_attempted, const char *user,
                       const char **why, unsigned *via)

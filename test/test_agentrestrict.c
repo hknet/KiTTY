@@ -418,6 +418,24 @@ static void test_walk(strbuf *user, strbuf *web01, strbuf *web02,
            kar_sign_permitted(r, b, 1, true, ukey, ptrlen_from_strbuf(data),
                               &why), true);
     strbuf_free(data);
+    /* bound to web01, then a session-bind failed on the connection: the
+     * binding is kept but no longer used (sticky, OpenSSH 6f6dbf10d) */
+    expect("bound, then a failed bind: no bindings left",
+           kar_usable_binds(1, true) == 0, true);
+    expect("bound, no failed bind: the binding is used",
+           kar_usable_binds(1, false) == 1, true);
+    expect("bound, then a failed bind: hidden",
+           kar_permitted(r, b, kar_usable_binds(1, true), true, NULL, &why),
+           false);
+    expect_why("bound, then a failed bind: the reason", why,
+               KAR_WHY_BIND_FAILED);
+    data = userauth(s1, "alice", "publickey", ukey, none);
+    expect("bound, then a failed bind: no signature",
+           kar_sign_permitted(r, b, kar_usable_binds(1, true), true, ukey,
+                              ptrlen_from_strbuf(data), &why), false);
+    expect_why("bound, then a failed bind, signing: the reason", why,
+               KAR_WHY_BIND_FAILED);
+    strbuf_free(data);
     data = userauth(s2, "alice", "publickey", ukey, none);
     expect("another session id: refused",
            kar_sign_permitted(r, b, 1, true, ukey, ptrlen_from_strbuf(data),
