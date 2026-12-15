@@ -29,7 +29,7 @@ The fields, by name:
 
 \b \c{bytes} - 240, 241, 330, 331: the file's bytes moved; empty when not known.
 
-\b \c{check} - 900: the check that refused the program file; values: rename, signature, integrity.
+\b \c{check} - 900: the check that refused the program file; values: rename, signature, integrity, self-start.
 
 \b \c{comment} - 100-170: the comment of the key concerned; 400, 401: of the key generated or saved.
 
@@ -67,7 +67,7 @@ The fields, by name:
 
 \b \c{forwarding} - 102: yes when the client bound the connection for agent forwarding, else no.
 
-\b \c{found} - 900: what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check.
+\b \c{found} - 900: what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check. Self-start (kitty.exe starting kitty.exe, kageant.exe starting kageant.exe as administrator): changed since the start, not signed by the publisher, or open for writing by another program.
 
 \b \c{fp} - the key fingerprint; 100-170: as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...); 210-221, 310-321, 400-403: the hash alone (SHA256:...; an SSH-1 key's MD5 hash, aa:bb:...), empty for a proxy's login; 164: empty but for result timeout with reason sign.
 

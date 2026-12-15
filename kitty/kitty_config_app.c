@@ -27,6 +27,7 @@
 #include "kitty_storage.h" /* the one-time old-sessions notice bits */
 #include "kitty_migrate.h" /* Application > Migration: the session importer */
 #include "kitty_text.h"    /* the words the panels show */
+#include "kitty_selfstart.h"   /* kitty.exe starting kitty.exe: the file identity check */
 #include "kitty_inikeys.h" /* KI_*: the kitty.ini key names */
 #include "kitty_algbaseline.h" /* kitty_hostkey_type_name: the Type column */
 #include "kitty_globalsettings.h"   /* a policy key's savemode */
@@ -2464,7 +2465,10 @@ static void khard_btn_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data,
     sei.nShow = SW_HIDE;
     sfree(khard_result);
     khard_result = NULL;
-    if (ShellExecuteExA(&sei)) {
+    HANDLE hold;
+    BOOL ok = kitty_selfstart_check(exe, NULL, &hold) && ShellExecuteExA(&sei);
+    kitty_selfstart_release(hold);
+    if (ok) {
         DWORD code = 1;
         if (sei.hProcess) {
             WaitForSingleObject(sei.hProcess, 30000);

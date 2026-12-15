@@ -10,8 +10,11 @@
 
 #include <windows.h>
 #include <consoleapi.h>
+#include <tlhelp32.h>
 #include "../kitty/kitty_oldwin_reg.h"   /* XP: post-XP APIs via oldwin */
 #include "../kitty/kitty_text.h"         /* KiTTY: the Local type's texts */
+#include "../kitty/kitty_oldwin.h"        /* KiTTY: kitty_module_path_dup */
+#include "../kitty/kitty_selfstart.h"     /* KiTTY: the file identity check */
 
 /*
  * KiTTY: this backend is the "Local" connection type of kitty.exe
@@ -64,6 +67,8 @@ struct ConPTY {
     struct handle *out, *in;
     HandleWait *subprocess;
     bool exited;
+    bool hungup;                       /* KiTTY: SIGHUP closed the console */
+    DWORD pid;                         /* KiTTY: the program, for Break */
     DWORD exitstatus;
     Seat *seat;
     LogContext *logctx;
@@ -157,11 +162,20 @@ static size_t conpty_gotdata(
     if (err || len == 0) {
         char *error_msg;
 
+        /* KiTTY: after SIGHUP the end of output is expected. The program
+         * gets CTRL_CLOSE_EVENT: its exit code is taken when it has ended
+         * within 2 s. */
+        if (!err && conpty->hungup && !conpty->exited &&
+            conpty->hprocess != INVALID_HANDLE_VALUE &&
+            WaitForSingleObject(conpty->hprocess, 2000) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(conpty->hprocess, &conpty->exitstatus))
+            conpty->exited = true;
+
         conpty_terminate(conpty);
 
         seat_notify_remote_exit(conpty->seat);
 
-        if (!err && conpty->exited) {
+        if (!err && (conpty->exited || conpty->hungup)) {
             /*
              * The clean-exit case: our subprocess terminated, we
              * deleted the PseudoConsole ourself, and now we got the
@@ -349,6 +363,7 @@ static char *conpty_init(const BackendVtable *vt, Seat *seat,
     conpty->subprocess = add_handle_wait(
         pi.hProcess, conpty_process_wait_callback, conpty);
     conpty->hprocess = pi.hProcess;
+    conpty->pid = pi.dwProcessId;
     CloseHandle(pi.hThread);
     conpty->exited = false;
     conpty->exitstatus = 0;
@@ -425,13 +440,142 @@ static void conpty_size(Backend *be, int width, int height)
     p_ResizePseudoConsole(conpty->pseudoconsole, size);
 }
 
+/*
+ * KiTTY: Break for a Local session. CTRL_BREAK_EVENT reaches the programs
+ * of a console only from a process attached to that console. The
+ * attaching process gets the event as well. kitty.exe therefore starts
+ * itself as a short helper (-conpty-break <pid>) that attaches, sends the
+ * event and ends. The Ctrl+Break key event through the pseudo-console
+ * works on Windows 11 only: the Windows 10 console host drops it.
+ */
+static DWORD conpty_parent_of(DWORD pid)
+{
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32 pe;
+    DWORD parent = 0;
+
+    if (snap == INVALID_HANDLE_VALUE)
+        return 0;
+    pe.dwSize = sizeof(pe);
+    if (Process32First(snap, &pe)) {
+        do {
+            if (pe.th32ProcessID == pid) {
+                parent = pe.th32ParentProcessID;
+                break;
+            }
+        } while (Process32Next(snap, &pe));
+    }
+    CloseHandle(snap);
+    return parent;
+}
+
+static BOOL WINAPI conpty_break_absorb(DWORD type)
+{
+    return TRUE;                       /* the helper's own copy of Break */
+}
+
+/* -conpty-break <pid>: -1 when the command line is something else. The
+ * event is sent only to a program started by the kitty.exe that started
+ * this helper (both have the same parent). */
+int conpty_break_helper(const char *cmdline)
+{
+    const char *p = cmdline;
+    DWORD pid, caller;
+
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (strncmp(p, "-conpty-break", 13) || (p[13] != ' ' && p[13] != '\t'))
+        return -1;
+    pid = strtoul(p + 14, NULL, 10);
+    caller = conpty_parent_of(GetCurrentProcessId());
+    if (!pid || !caller || conpty_parent_of(pid) != caller)
+        return 1;
+    FreeConsole();
+    if (!AttachConsole(pid))
+        return 1;
+    SetConsoleCtrlHandler(conpty_break_absorb, TRUE);
+    GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, 0);
+    Sleep(200);
+    FreeConsole();
+    return 0;
+}
+
+static void conpty_send_break(ConPTY *conpty)
+{
+    char *exe, *cmd;
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    HANDLE hold;
+
+    if (!conpty->pid || conpty->exited)
+        return;
+    if ((exe = kitty_module_path_dup(NULL)) == NULL)
+        return;
+    cmd = dupprintf("\"%s\" -conpty-break %lu", exe,
+                    (unsigned long)conpty->pid);
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    if (!kitty_selfstart_check(exe, cmd, &hold)) {
+        logevent(conpty->logctx, KT_CONPTY_BREAK_REFUSED_LOG);
+    } else if (CreateProcessA(exe, cmd, NULL, NULL, false, 0, NULL, NULL,
+                              &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    kitty_selfstart_release(hold);
+    sfree(cmd);
+    sfree(exe);
+}
+
+/*
+ * KiTTY: special commands of a Local session. A pseudo-console carries
+ * characters and key events only: each entry sends the key a user would
+ * type. A Linux program in WSL gets the signal from its terminal's
+ * control character (Ctrl+C SIGINT, Ctrl+\ SIGQUIT, Ctrl+Z SIGTSTP),
+ * a Windows console program a CTRL_C_EVENT. Break: conpty_send_break.
+ */
 static void conpty_special(Backend *be, SessionSpecialCode code, int arg)
 {
+    ConPTY *conpty = container_of(be, ConPTY, backend);
+    const char *keys = NULL;
+
+    switch (code) {
+      case SS_BRK:
+        conpty_send_break(conpty);
+        return;
+      case SS_SIGINT: case SS_IP: keys = "\003"; break;
+      case SS_SIGQUIT: keys = "\034"; break;
+      case SS_SUSP: keys = "\032"; break;
+      case SS_EOF: keys = "\004"; break;
+      case SS_EC: keys = "\177"; break;
+      case SS_EL: keys = "\025"; break;
+      case SS_SIGHUP:
+        if (conpty->pseudoconsole != INVALID_HANDLE_VALUE) {
+            conpty->hungup = true;
+            logevent(conpty->logctx, KT_CONPTY_HANGUP_LOG);
+            p_ClosePseudoConsole(conpty->pseudoconsole);
+            conpty->pseudoconsole = INVALID_HANDLE_VALUE;
+        }
+        return;
+      default:
+        return;
+    }
+    conpty_send(be, keys, strlen(keys));
 }
 
 static const SessionSpecial *conpty_get_specials(Backend *be)
 {
     static const SessionSpecial specials[] = {
+        {KT_CONPTY_SPECIAL_BREAK, SS_BRK},
+        {NULL, SS_SEP},
+        {KT_CONPTY_SPECIAL_SIGINT, SS_SIGINT},
+        {KT_CONPTY_SPECIAL_SIGQUIT, SS_SIGQUIT},
+        {KT_CONPTY_SPECIAL_SUSP, SS_SUSP},
+        {KT_CONPTY_SPECIAL_SIGHUP, SS_SIGHUP},
+        {NULL, SS_SEP},
+        {KT_CONPTY_SPECIAL_EOF, SS_EOF},
+        {KT_CONPTY_SPECIAL_EC, SS_EC},
+        {KT_CONPTY_SPECIAL_EL, SS_EL},
         {NULL, SS_EXITMENU}
     };
     return specials;

@@ -289,6 +289,7 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_settings.c   # KiTTY: the agent settings facade
   ${CMAKE_SOURCE_DIR}/kitty/kitty_agentfwd.c   # KiTTY: forwarding to other agents (the core's jobs, pageant.h)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_oldwin.c   # KiTTY: APIs newer than the oldest Windows we load on
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_selfstart.c   # KiTTY: the elevated copy is this file (settings, run as administrator)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winkeys.c   # KiTTY: Windows' own keys (kitty_winkeys.h)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_crashlog.c   # KiTTY: crash log beside the exe; MUST be listed per-target - as an archive member the linker drops it (nothing references a bare constructor)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_anchor.c    # KiTTY: edge anchoring for the resizable windows
@@ -912,6 +913,7 @@ set(KITTY_CORE_SOURCES
   ${KITTY_DIR}/blocnote/notepad.c
   ${KITTY_DIR}/kitty_win.c
   ${KITTY_DIR}/kitty_winutil.c
+  ${KITTY_DIR}/kitty_selfstart.c  # KiTTY: kitty.exe starting kitty.exe, the file identity check
   ${KITTY_DIR}/kitty_dlgbox.c
   ${KITTY_DIR}/kitty_demotpl.c   # KiTTY: the -demo-templates walk (kitty.exe only)
   ${KITTY_DIR}/kitty_crashlog.c   # KiTTY: crash log; per-target on purpose, see the other listings

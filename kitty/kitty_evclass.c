@@ -26,6 +26,10 @@ static const char *const kitty_evclass_notable[] = {
     /* no instance of the agent's pipe came free within agentpipewait: the
      * agent request failed (KT_WIN_AGENT_PIPE_BUSY_FMT) */
     "SSH agent pipe busy: no answer within * s",
+    /* Break of a Local session not sent: the program file at kitty.exe's
+     * path changed since the start (KT_CONPTY_BREAK_REFUSED_LOG, event 900).
+     * No notice of its own: the badge is the only sign. */
+    "Break not sent: the program file changed since the start*",
     /* a reconnect attempt cannot connect (window.c) */
     "Unable to open connection to*",
     /* the connection drops with auto-reconnect on */

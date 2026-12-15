@@ -912,6 +912,9 @@ extern const struct BackendVtable conpty_backend;
  * LocalCommand without its quotes, "cmd.exe" when it is empty. The caller
  * frees it. Only in the kitty targets (conpty.c). */
 char *conpty_program_name(Conf *conf);
+/* KiTTY: kitty.exe -conpty-break <pid> (Break for a Local session): -1 when
+ * the command line is something else, else the helper's exit code. */
+int conpty_break_helper(const char *cmdline);
 
 /* Functions that parametrise window.c between the GUI programs */
 void gui_term_process_cmdline(Conf *conf, char *cmdline);

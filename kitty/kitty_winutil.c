@@ -28,6 +28,7 @@
 #include "kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
 #include "kitty_params.h"   /* GetNoticeSeconds: RunCommand's start-failure notice */
 #include "kitty_secretmask.h"   /* kitty_mask_line: no password in the failure report */
+#include "kitty_selfstart.h"    /* kitty.exe starting kitty.exe: the file identity check */
 #include <shellapi.h>       /* ShellExecuteExA: RunCommand's fallback */
 /* wincrypt.h (CryptQueryObject / signer cert) comes in via windows.h */
 
@@ -883,10 +884,28 @@ static int run_command_ex( HWND hwnd, const char * cmd, int report ) {
 	 * program makes Windows put up its own modal "Unsupported 16-Bit
 	 * Application" box, which stood in front of the session. SetErrorMode,
 	 * not SetThreadErrorMode: the latter does not exist on XP. */
-	UINT olderr = SetErrorMode( 0 ) ;
+	UINT olderr ;
 	BOOL started ;
+	HANDLE hold ;
+	if( !kitty_selfstart_check( NULL, cmd, &hold ) ) {
+		DWORD err = GetLastError() ;
+		if( report ) kitty_start_failed_report( cmd, err ) ;
+		SetLastError( err ) ;
+		return 0 ;
+	}
+	olderr = SetErrorMode( 0 ) ;
 	SetErrorMode( olderr | SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX ) ;
 	started = CreateProcess(NULL,(CHAR*)cmd,NULL,NULL,FALSE,NORMAL_PRIORITY_CLASS,NULL,NULL,&StartUpInfo,&ProcessInformation) ;
+	if( !started && hold != INVALID_HANDLE_VALUE ) {
+		/* the program's own path held: no second try through the shell */
+		DWORD err = GetLastError() ;
+		kitty_selfstart_release( hold ) ;
+		SetErrorMode( olderr ) ;
+		if( report ) kitty_start_failed_report( cmd, err ) ;
+		SetLastError( err ) ;
+		return 0 ;
+	}
+	kitty_selfstart_release( hold ) ;
 	if( !started ) {
 		DWORD err = GetLastError() ;
 		/* The shell's fallback with NO_UI: plain ShellExecute puts up its
@@ -942,7 +961,27 @@ typedef struct { STARTUPINFOA StartupInfo ; void * lpAttributeList ; } kitty_sta
  * falls back to plain inheritance for that moment. No usable handle: an
  * ordinary start without inheritance. Returns CreateProcessA's result, with
  * its GetLastError() kept for the caller. */
+static BOOL create_process_with_handles( const char * app, char * cmdline, DWORD flags,
+                                        const char * dir, STARTUPINFOA * si,
+                                        PROCESS_INFORMATION * pi,
+                                        const HANDLE * h, int nh ) ;
+
+/* The same, behind the file identity check of a start of kitty.exe itself
+ * (kitty_selfstart.h): most callers hand the new process the master key. */
 BOOL kitty_create_process_with_handles( const char * app, char * cmdline, DWORD flags,
+                                        const char * dir, STARTUPINFOA * si,
+                                        PROCESS_INFORMATION * pi,
+                                        const HANDLE * h, int nh ) {
+	HANDLE hold ;
+	BOOL ok ;
+	if( !kitty_selfstart_check( app, cmdline, &hold ) )
+		return FALSE ;
+	ok = create_process_with_handles( app, cmdline, flags, dir, si, pi, h, nh ) ;
+	kitty_selfstart_release( hold ) ;
+	return ok ;
+}
+
+static BOOL create_process_with_handles( const char * app, char * cmdline, DWORD flags,
                                         const char * dir, STARTUPINFOA * si,
                                         PROCESS_INFORMATION * pi,
                                         const HANDLE * h, int nh ) {

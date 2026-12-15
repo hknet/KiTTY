@@ -107,7 +107,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 - `bits` - 400: the key size in bits (255 for Ed25519, the curve size for ECDSA).
 - `broken` - 113: startup keys whose file could not be read.
 - `bytes` - 240, 241, 330, 331: the file's bytes moved; empty when not known.
-- `check` - 900: the check that refused the program file; values: rename, signature, integrity.
+- `check` - 900: the check that refused the program file; values: rename, signature, integrity, self-start.
 - `comment` - 100-170: the comment of the key concerned; 400, 401: of the key generated or saved.
 - `count` - 172: how often the record of seq of was repeated after it was written in full or after the last 172 for it: every field the same, the time aside.
 - `credentials` - 225, 325: yes when a user name or password went to the proxy, else no.
@@ -126,7 +126,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 - `for` - 220, 221, 225, 320, 321, 325: what the connection served; empty for the connection's own login; session for a jump host's login and for a proxy the session went through; forward for a port forwarding's connection, x11 for an X11 forwarding's.
 - `format` - 401: ppk3, ppk2, openssh, ssh.com or ssh1; 402: rfc4716, openssh or ssh1.
 - `forwarding` - 102: yes when the client bound the connection for agent forwarding, else no.
-- `found` - 900: what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check.
+- `found` - 900: what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check. Self-start (kitty.exe starting kitty.exe, kageant.exe starting kageant.exe as administrator): changed since the start, not signed by the publisher, or open for writing by another program.
 - `fp` - the key fingerprint; 100-170: as the agent shows it (ssh-ed25519 255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...); 210-221, 310-321, 400-403: the hash alone (SHA256:...; an SSH-1 key's MD5 hash, aa:bb:...), empty for a proxy's login; 164: empty but for result timeout with reason sign.
 - `fragment` - 171 resumed: the bytes of the incomplete record a crash left at the end of the file, closed with CRLF before this record.
 - `from` - 200, 300: the local end of the connection, address and port.

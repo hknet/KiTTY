@@ -19,6 +19,7 @@
 #include "../windows/putty-rc.h"   /* -demo-templates: the shared dialog ids */
 #include "kitty_oldwin.h"   /* APIs newer than the oldest Windows we load on */
 #include "kitty_text.h"     /* shared captions */
+#include "kitty_selfstart.h"   /* kitty.exe starting kitty.exe: the file identity check */
 #include "kitty_inikeys.h"  /* KI_*: the kitty.ini key names */
 #include "kitty_algbaseline.h"   /* the algorithm baseline hook */
 #include <wininet.h>   /* CheckVersionFromWebSite: GitHub releases query */
@@ -269,7 +270,12 @@ void kitty_respawn_config_box(void)
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     ZeroMemory(&pi, sizeof(pi));
-    if (CreateProcess(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+    HANDLE hold;
+    BOOL ok = kitty_selfstart_check(NULL, cmd, &hold) &&
+              CreateProcess(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL,
+                            &si, &pi);
+    kitty_selfstart_release(hold);
+    if (ok) {
         /* let the new config box take the foreground despite us being the
          * dying foreground process (same dance as RunCommand) */
         AllowSetForegroundWindow(pi.dwProcessId);

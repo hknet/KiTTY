@@ -400,7 +400,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "240, 241, 330, 331: the file's bytes moved; empty when not known" },
     { "check",
       "900: the check that refused the program file; values: "
-      "rename, signature, integrity" },
+      "rename, signature, integrity, self-start" },
     { "comment",
       "100-170: the comment of the key concerned; 400, 401: of the "
       "key generated or saved" },
@@ -466,7 +466,10 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "900: what the check found; rename: the program's file name; "
       "signature: bad digest, not signed, or signer: followed by "
       "the signer name; integrity: no stamp, truncated, bad stamp, "
-      "modified or cannot check" },
+      "modified or cannot check. Self-start (kitty.exe starting "
+      "kitty.exe, kageant.exe starting kageant.exe as administrator): "
+      "changed since the start, not signed by the publisher, "
+      "or open for writing by another program" },
     { "fp",
       "the key fingerprint; 100-170: as the agent shows it (ssh-ed25519 "
       "255 SHA256:...; an SSH-1 key's bits and MD5 hash, 2048 aa:bb:...); "

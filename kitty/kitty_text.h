@@ -3932,6 +3932,8 @@
 #define KT_KAC_SIGNER_MODIFIED                       "(broken signature)"
 #define KT_KAC_PROGRAM_UNKNOWN_FMT                   "(pid %lu, program not readable)"
 #define KT_CAP_KA_PIPECLIENTS                        "kageant - pipe clients"
+/* kageant settings: the elevated copy refused by the self-start check */
+#define KT_KAC_SELFSTART_REFUSED                     "Nothing changed: elevated start refused by the self-start check (event 900)"
 #define KT_KAC_Q_TRUSTED                             "Serve only KiTTY++ programs and trusted programs on kageant's pipes, for all users of this PC?\n\n" \
         "Every other program is refused: Windows' ssh.exe and ssh-add, git, WinSCP, FileZilla, scripts and the WSL relay " \
         "need an entry with the role client first. Windows' own ssh.exe has no signature Windows can read here: its " \
@@ -5254,6 +5256,18 @@
 #define KT_CFG_LOCAL_COMMAND                         "Command line"
 #define KT_CFG_LOCAL_FOLDER                          "Start folder"
 #define KT_CONPTY_FOLDER_FAILED_FMT                  "Start folder %s: %s"
+/* Special Command submenu of a Local session: the key each entry sends */
+#define KT_CONPTY_SPECIAL_BREAK                      "Break (Ctrl+Break)"
+#define KT_CONPTY_SPECIAL_SIGINT                     "SIGINT (Ctrl+C)"
+#define KT_CONPTY_SPECIAL_SIGQUIT                    "SIGQUIT (Ctrl+\\)"
+#define KT_CONPTY_SPECIAL_SUSP                       "Suspend Process (Ctrl+Z)"
+#define KT_CONPTY_SPECIAL_SIGHUP                     "SIGHUP (ends the session)"
+#define KT_CONPTY_SPECIAL_EOF                        "End Of File (Ctrl+D)"
+#define KT_CONPTY_SPECIAL_EC                         "Erase Character"
+#define KT_CONPTY_SPECIAL_EL                         "Erase Line (Ctrl+U)"
+/* Terminal Window's Event Log */
+#define KT_CONPTY_HANGUP_LOG                         "SIGHUP: pseudo-console closed"
+#define KT_CONPTY_BREAK_REFUSED_LOG                  "Break not sent: the program file changed since the start (event 900)"
 /* hknet/KiTTY#86, serial lines: the port lists (kitty_serialports.c), the
  * terminal window's Serial submenu and Find speed (kitty_serialmenu.c), a
  * setting the port refused (windows/serial.c), Quick Connect Serial

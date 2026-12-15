@@ -1927,8 +1927,8 @@ Source `KiTTY++`, `%1` = `program-refused`.
 
 | Position | Label | Meaning |
 |---:|---|---|
-| `%2` | `check` | the check that refused the program file; values: rename, signature, integrity |
-| `%3` | `found` | what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check |
+| `%2` | `check` | the check that refused the program file; values: rename, signature, integrity, self-start |
+| `%3` | `found` | what the check found; rename: the program's file name; signature: bad digest, not signed, or signer: followed by the signer name; integrity: no stamp, truncated, bad stamp, modified or cannot check. Self-start (kitty.exe starting kitty.exe, kageant.exe starting kageant.exe as administrator): changed since the start, not signed by the publisher, or open for writing by another program |
 | `%4` | `program` | the refused program file's path. 161: the program that holds the Pageant window. 162 held: the program that serves the pipe, empty for a service or another user. 163: the refused program's path, empty when it could not be read. 164: the program holding the target pipe or window, empty when it could not be read. 165, 166: the agent holding the key: the program serving the target, empty when it could not be read |
 
 ### 901 log-retention

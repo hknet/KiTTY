@@ -48,6 +48,7 @@
 #include "../kitty/kitty_text.h"     /* KiTTY: shared captions and menu words */
 #include "../kitty/kitty_certinfo.h" /* KiTTY: a key's certificates in the key list */
 #include "../kitty/kitty_renameguard.h"  /* KiTTY: refuse a foreign file name */
+#include "../kitty/kitty_selfstart.h"    /* KiTTY: the elevated copy is this file */
 #include "../kitty/kitty_selfcheck.h"    /* KiTTY: refuse a file changed after release */
 #include "../kitty/kitty_trustedagents.h"  /* KiTTY: Pipe clients, -trustclient */
 #include <time.h>                        /* KiTTY: the refused list's times */
@@ -6610,6 +6611,8 @@ static DWORD WINAPI kac_elev_thread(void *arg)
     SHELLEXECUTEINFOA sei;
     char *exe = kitty_module_path_dup(NULL);
     DWORD code = KAC_EXIT_LAUNCH;
+    HANDLE hold = INVALID_HANDLE_VALUE;
+    BOOL ok = FALSE;
     HRESULT co = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED |
                                       COINIT_DISABLE_OLE1DDE);
     memset(&sei, 0, sizeof(sei));
@@ -6620,7 +6623,13 @@ static DWORD WINAPI kac_elev_thread(void *arg)
     sei.lpFile = exe;
     sei.lpParameters = e->args;
     sei.nShow = SW_SHOWNORMAL;
-    if (exe && ShellExecuteExA(&sei)) {
+    if (exe) {
+        /* the elevated copy must be this file or one signed by the
+         * publisher: refused, event 900 with check self-start */
+        ok = kitty_selfstart_check(exe, NULL, &hold) && ShellExecuteExA(&sei);
+        kitty_selfstart_release(hold);
+    }
+    if (ok) {
         code = 1;
         if (sei.hProcess) {
             /* the elevated copy asks first: no time limit */
@@ -6696,6 +6705,9 @@ static void kac_elev_done(HWND hwnd, DWORD code, int which, const char *path)
         kac_nrefused = j;
     } else if (code == 3) {
         msg = dupstr(KT_TA_NOT_TRUSTABLE);
+    } else if (code == KAC_EXIT_LAUNCH &&
+               kac_elev_err == ERROR_INVALID_IMAGE_HASH) {
+        msg = dupstr(KT_KAC_SELFSTART_REFUSED);
     } else if (code == KAC_EXIT_LAUNCH && kac_elev_err != ERROR_CANCELLED) {
         msg = dupprintf(KT_SEC_HARD_FAILED_FMT, kitty_win_reason(kac_elev_err));
     } else if (code == 1) {
@@ -12164,6 +12176,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * integrity stamp? Compiled to nothing in a dev or test build. */
     if (kitty_selfcheck_guard(1))
         ExitProcess(1);
+    /* KiTTY: the identity of this file, for the elevated copies the
+     * settings start (kitty_selfstart.h) */
+    kitty_selfstart_init();
     /* KiTTY: KITTYPP_DIR, this program's folder (windows/utils/defaults.c) */
     kitty_publish_kittypp_dir();
 

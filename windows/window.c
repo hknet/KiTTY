@@ -64,6 +64,7 @@
 #include "../kitty/kitty_modkeys.h"   /* KiTTY: xterm modifyOtherKeys */
 #include "../kitty/kitty_kittykeys.h" /* KiTTY: kitty keyboard protocol */
 #include "../kitty/kitty_text.h"   /* KiTTY: shared captions and menu words */
+#include "../kitty/kitty_selfstart.h"   /* kitty.exe starting kitty.exe: the file identity check */
 #include "../kitty/kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
 #include "../kitty/kitty_renameguard.h"   /* KiTTY: refuse a foreign file name */
 #include "../kitty/kitty_selfcheck.h"     /* KiTTY: refuse a file changed after release */
@@ -216,7 +217,12 @@ static void kitty_open_cfgpanel_window_args(HWND hwnd, const char *panel,
     /* in full: the switches after the panel carry a host name */
     cmd = dupprintf("\"%s\" -cfgpanel \"%s\"%s%s", exe, panel,
                     extra ? " " : "", extra ? extra : "");
-    if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+    HANDLE hold;
+    BOOL ok = kitty_selfstart_check(NULL, cmd, &hold) &&
+              CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL,
+                             &si, &pi);
+    kitty_selfstart_release(hold);
+    if (ok) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     } else {
@@ -3272,6 +3278,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * integrity stamp? Compiled to nothing in a dev or test build. */
     if (kitty_selfcheck_guard(1))
         ExitProcess(1);
+    /* KiTTY: the running program file's identity, before anything can start
+     * kitty.exe again (kitty_selfstart.h). */
+    kitty_selfstart_init();
+    /* KiTTY: Break for a Local session (conpty.c): the helper attaches to
+     * the program's console, sends the event and ends - before any
+     * window, ini or registry access. */
+    {
+        int brk = conpty_break_helper(cmdline);
+        if (brk >= 0)
+            ExitProcess(brk);
+    }
 #endif
 
     hinst = inst;

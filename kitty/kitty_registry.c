@@ -16,6 +16,7 @@
 #include "kitty_msgbox.h"   /* themed MessageBox routing */
 #include "kitty_oldwin_reg.h"   /* XP: RegDeleteTree/RegGetValue via oldwin */
 #include "kitty_text.h"     /* shared captions */
+#include "kitty_selfstart.h"   /* kitty.exe starting kitty.exe: the file identity check */
 #include "kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
 #include "kitty_dlgbox.h"   /* kitty_info_modeless: an outcome beside a live session */
 #include "kitty_inikeys.h"  /* KI_* and KR_*: the stored value names */
@@ -1015,7 +1016,10 @@ static int ClassRegTarget( const char *path, const char *relaunch,
 		sei.lpFile = path ;
 		sei.lpParameters = params ;
 		sei.nShow = SW_SHOWNORMAL ;
-		if( ShellExecuteExA( &sei ) ) {
+		HANDLE hold ;
+		BOOL ok = kitty_selfstart_check( path, NULL, &hold ) && ShellExecuteExA( &sei ) ;
+		kitty_selfstart_release( hold ) ;
+		if( ok ) {
 			if( sei.hProcess ) {
 				WaitForSingleObject( sei.hProcess, INFINITE ) ;
 				CloseHandle( sei.hProcess ) ;

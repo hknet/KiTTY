@@ -11,6 +11,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### New
 
+- **Local session: Special Command menu** (terminal window menu > Special
+  Command): Break, SIGINT, SIGQUIT, Suspend Process, SIGHUP, End Of File,
+  Erase Character, Erase Line. Break: Ctrl+Break to the program's console
+  through the helper process `kitty.exe -conpty-break`, Windows 10 included.
+  SIGHUP: pseudo-console closed, program ended. Other entries: the control
+  character (`Ctrl+C`, `Ctrl+\`, `Ctrl+Z`, `Ctrl+D`, DEL, `Ctrl+U`). Was:
+  menu empty.
 - **Port forwarding not opened: notice** (Connection > SSH > Tunnels,
   "Notice for a forwarding not opened", `PortForwardFailNotice`). Local or
   dynamic port in use or not allowed, remote forwarding refused by the
@@ -164,6 +171,17 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **Self-start check**: kitty.exe starting kitty.exe (launcher, New Session,
+  Duplicate Session, `-cfgpanel`, configuration box restart, starts as
+  administrator, Break helper of a Local session) and kageant.exe starting
+  kageant.exe as administrator (Settings > Clients, Settings > Forwarding).
+  File at the program path: the running file or a file signed by the
+  publisher. Other file, or file open for writing by another program: no
+  start, Windows Event Log 900 with check `self-start`. Break refused:
+  notable line in the Terminal Window's Event Log. kageant: message box
+  "Nothing changed: elevated start refused by the self-start check (event
+  900)". Windows XP: an updated file starts after a restart of the running
+  program. Was: the file at the program path started unchecked.
 - **kageant: one rule for kitty.exe and kittygen.exe next to it** (tray
   session launch, Key List "New key"). Not signed by the publisher of a
   signed kageant: refused, message box without "start anyway". Was:

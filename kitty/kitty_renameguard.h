@@ -117,8 +117,15 @@ int kitty_file_has_cert_table(const char *path);
 #define KG_CHECK_RENAME    "rename"
 #define KG_CHECK_SIGNATURE "signature"
 #define KG_CHECK_INTEGRITY "integrity"
+#define KG_CHECK_SELFSTART "self-start"
+/* found, self-start (kitty_selfstart.c): the file at the program's path */
+#define KG_SELFSTART_FOUND_OTHER "changed since the start, not signed by the publisher"
+#define KG_SELFSTART_FOUND_INUSE "open for writing by another program"
 int kitty_guard_interactive(void);
 void kitty_guard_report(const char *check, const char *found, int gui,
                         int allow_box);
+/* kitty_guard_event(): event 900 only, no box, no stderr line: a refusal
+ * inside a running program, which reports to its user on its own. */
+void kitty_guard_event(const char *check, const char *found);
 
 #endif /* KITTY_RENAMEGUARD_H */

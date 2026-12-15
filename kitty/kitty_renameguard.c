@@ -142,6 +142,11 @@ void kitty_guard_report(const char *check, const char *found, int gui,
     kg_report(msg, check, found, gui);
 }
 
+void kitty_guard_event(const char *check, const char *found)
+{
+    kg_eventlog(check, found);
+}
+
 int kitty_rename_guard(const char *const *prefixes, int nprefixes, int gui)
 {
     /*

@@ -18,6 +18,7 @@
 #include <windows.h>
 #include "kitty_config_int.h"
 #include "kitty_text.h"            /* KT_TA_* */
+#include "kitty_selfstart.h"   /* kitty.exe starting kitty.exe: the file identity check */
 #include "kitty_oldwin.h"          /* kitty_module_path_dup, kitty_process_image_path_dup */
 #include "kitty_authenticode.h"    /* agent_serving_find, KITTY_AGENT_TRANSPORT_* */
 #include "kitty_renameguard.h"     /* KG_SIG_* */
@@ -250,7 +251,10 @@ static void ta_elevated(struct ta_data *t, dlgparam *dlg, const char *args,
     sei.lpFile = exe;
     sei.lpParameters = args;
     sei.nShow = SW_SHOWNORMAL;
-    if (ShellExecuteExA(&sei)) {
+    HANDLE hold;
+    BOOL ok = kitty_selfstart_check(exe, NULL, &hold) && ShellExecuteExA(&sei);
+    kitty_selfstart_release(hold);
+    if (ok) {
         DWORD code = 1;
         if (sei.hProcess) {
             /* the elevated copy shows its confirmation: no time limit */
