@@ -2630,6 +2630,12 @@ void cleanup_all(void)
      */
     clear_jumplist();
 
+    /* KiTTY: a folder store - its files deleted, the registry not written */
+    if (store_is_file()) {
+        kitty_folder_store_cleanup();
+        return;
+    }
+
     /* ------------------------------------------------------------
      * Destroy all registry information associated with PuTTY.
      */
@@ -2643,29 +2649,36 @@ void cleanup_all(void)
         close_regkey(key);
     }
     /*
-     * Now open the parent key and remove the PuTTY main key. Once
-     * we've done that, see if the parent key has any other
-     * children.
+     * KiTTY: remove the main key in use (KiClassName selects it), then its
+     * parent when it has no other children. Never a fixed key: that is the
+     * key of another copy.
      */
-    if ((key = open_regkey_rw(HKEY_CURRENT_USER, PUTTY_REG_PARENT)) != NULL) {
-        del_regkey(key, PUTTY_REG_PARENT_CHILD);
-        char *name = enum_regkey(key, 0);
-        close_regkey(key);
-
-        /*
-         * If the parent key had no other children, we must delete
-         * it in its turn. That means opening the _grandparent_
-         * key.
-         */
-        if (name) {
-            sfree(name);
-        } else {
-            if ((key = open_regkey_rw(HKEY_CURRENT_USER,
-                                      PUTTY_REG_GPARENT)) != NULL) {
-                del_regkey(key, PUTTY_REG_GPARENT_CHILD);
+    {
+        char *path = dupstr(reg_base_buf);
+        char *child = strrchr(path, '\\');
+        if (child) {
+            *child++ = '\0';
+            if ((key = open_regkey_rw(HKEY_CURRENT_USER, path)) != NULL) {
+                char *name;
+                del_regkey(key, child);
+                name = enum_regkey(key, 0);
                 close_regkey(key);
+                if (name) {
+                    sfree(name);
+                } else {
+                    char *pchild = strrchr(path, '\\');
+                    if (pchild) {
+                        *pchild++ = '\0';
+                        if ((key = open_regkey_rw(HKEY_CURRENT_USER,
+                                                  path)) != NULL) {
+                            del_regkey(key, pchild);
+                            close_regkey(key);
+                        }
+                    }
+                }
             }
         }
+        sfree(path);
     }
     /*
      * Now we're done.

@@ -167,3 +167,4 @@ INI | kitty/kitty_store.c | kstore_store_endings | the folder store's layout key
 INI | kitty/kitty_store.c | loadPath | the folder store's layout keys (sessions=, configdir=, the endings): kitty.ini only
 INI | kitty/kitty_storemove.c | ksm_globals_from_ini | the store move: the source kitty.ini read whole
 INI | kitty/kitty_onetime.c | * | the one-time steps of the start, each marked with its release
+FLAG | kitty/kitty_storage.c | kitty_folder_store_cleanup | the session store and its files: -cleanup in a folder store refuses under readonly=yes itself (TODO one session-store module)

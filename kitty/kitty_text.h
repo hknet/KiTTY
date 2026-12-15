@@ -5621,6 +5621,24 @@
 #define KT_STOREMOVE_TAKEN_DUPS                      "\n\nNot taken, another file gives the same session:\n%s"
 #define KT_STOREMOVE_TAKEN_REPROTECTED               "\n\nSaved passwords were re-protected for the store " \
         "in use. Settings apply after a restart."
+/* kitty -cleanup: the question before anything is deleted */
+#define KT_CLEANUP_Q_REGISTRY                        "-cleanup deletes:\n" \
+    "- all saved sessions, host keys, proxies and settings of %s in\n" \
+    "  HKEY_CURRENT_USER\\%s\n" \
+    "- the random seed file\n" \
+    "- the jump list entries\n" \
+    "Kept: the .sav backups of the Registry entries.\n\n" \
+    "ALL SAVED SESSIONS WILL BE DELETED.\n" \
+    "Continue?"
+#define KT_CLEANUP_Q_FOLDER                          "-cleanup deletes from the folder store\n%s:\n" \
+    "- all saved sessions, host keys, proxies and the master password check\n" \
+    "- the remembered state, window positions and menus\n" \
+    "- the random seed file\n" \
+    "Also deleted: the random seed file in the profile folder, the jump list " \
+    "entries.\n" \
+    "Kept: kitty.ini, the program files, the Backups folder.\n\n" \
+    "ALL SAVED SESSIONS WILL BE DELETED.\n" \
+    "Continue?"
 #define KT_STOREMOVE_NOT_WRITABLE                    "Nothing can be written to\n%s\n\nChoose another folder."
 #define KT_STOREMOVE_ALREADY_STORE_Q                 "%s\n\nalready holds a KiTTY or KiTTY++ store. Files of the same name " \
         "are overwritten, others stay.\n\nContinue?"

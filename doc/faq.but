@@ -397,8 +397,10 @@ feature.
 
 On a public PC or another person's PC, remove this information before
 leaving: run the command \c{kitty \-cleanup}. See \k{using-cleanup}.
-(On \i{multi-user systems} this removes settings for the currently
-logged-in user only.)
+It deletes all saved sessions. (On \i{multi-user systems} it deletes
+the data of the Windows account it runs under only.)
 
 A portable copy keeps its sessions and other state in files beside the
-program instead (see \k{config-file}).
+program instead (see \k{config-file}). There \c{kitty \-cleanup}
+deletes these files. Kept: \c{kitty.ini}, the program files, the
+\c{Backups} folder.

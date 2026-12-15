@@ -814,6 +814,17 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                 /* readonly=yes: nothing is wiped - refused before the question */
                 kitty_cli_store_refused(KT_CAP_KITTY);
 #endif
+#ifdef MOD_PERSO
+                /* the store in use: a folder store keeps kitty.ini and the
+                 * program, the registry is not written */
+                if (store_is_file()) {
+                    char *root = portable_root_dir();
+                    s1 = dupprintf(KT_CLEANUP_Q_FOLDER, root ? root : "");
+                    sfree(root);
+                } else
+                    s1 = dupprintf(KT_CLEANUP_Q_REGISTRY, kitty_product_name(),
+                                   kitty_registry_base());
+#else
                 s1 = dupprintf("This procedure will remove ALL Registry entries\n"
                                "associated with %s, and will also remove\n"
                                "the random seed file. (This only affects the\n"
@@ -822,6 +833,7 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                                "THIS PROCESS WILL DESTROY YOUR SAVED SESSIONS.\n"
                                "Are you really sure you want to continue?",
                                kitty_product_name());
+#endif
                 s2 = dupprintf("%s Warning", kitty_product_name());
                 if (message_box(NULL, s1, s2,
                                 MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,

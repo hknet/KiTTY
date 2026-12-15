@@ -686,15 +686,23 @@ To start an existing saved session called \c{sessionname}, use the
 
 \S{using-cleanup} \i\c{\-cleanup}
 
-With the \c{\-cleanup} option, KiTTY++ does not run as normal. It
-removes its \I{removing registry entries}registry entries and
-\i{random seed file} from the local machine (after a confirmation by
-the user). It also tries to remove the information about recently
-launched sessions in the \q{jump list} on Windows 7 and later.
+With the \c{\-cleanup} option, KiTTY++ does not run as normal. After
+a confirmation it deletes the saved data of the store in use, the
+\i{random seed file} and the entries of recently launched sessions in
+the Windows \q{jump list}. All saved sessions are deleted.
 
-On \i{multi-user systems}, \c{\-cleanup} removes only the registry
-entries and files of the currently logged-in user. With
-\c{readonly=yes} in \c{kitty.ini} it is refused.
+\b Registry store: the \I{removing registry entries}registry entries
+of KiTTY++ (sessions, host keys, proxies, settings). Kept: the
+\c{.sav} backups.
+
+\b Folder store (\k{folderstore}): sessions, host keys, proxies, the
+master password check, the remembered state, window positions and
+menus, the random seed file in the folder. Also deleted: the random
+seed file in the profile folder. Kept: \c{kitty.ini}, the program
+files, the \c{Backups} folder. The registry is not changed.
+
+\c{\-cleanup} deletes data of the Windows account it runs under only.
+With \c{readonly=yes} in \c{kitty.ini} it is refused.
 
 \S{using-general-opts} Standard command-line options
 

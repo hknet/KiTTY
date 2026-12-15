@@ -2634,3 +2634,111 @@ void ksp_order_store_current(struct ksp_order_store *st)
         st->regbase = dupstr(kitty_registry_base());
     }
 }
+
+/* -cleanup in a folder store: the files of one store folder deleted, its
+ * subfolders emptied and removed. A linked folder is removed as a link, the
+ * folder it points to is not entered. */
+static void ksc_empty_tree(const char *dir)
+{
+    WIN32_FIND_DATAA fd;
+    char *pat = dupprintf("%s\\*", dir);
+    HANDLE h = FindFirstFileA(pat, &fd);
+    sfree(pat);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    do {
+        char *p;
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, ".."))
+            continue;
+        p = dupprintf("%s\\%s", dir, fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                ksc_empty_tree(p);
+            RemoveDirectoryA(p);
+        } else {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
+                SetFileAttributesA(p, fd.dwFileAttributes &
+                                      ~FILE_ATTRIBUTE_READONLY);
+            DeleteFileA(p);
+        }
+        sfree(p);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+static void ksc_empty_dir(char *dir)      /* sfrees dir */
+{
+    if (dir) {
+        ksc_empty_tree(dir);
+        sfree(dir);
+    }
+}
+
+static void ksc_delete_file(char *path)   /* sfrees path */
+{
+    if (path) {
+        DeleteFileA(path);
+        sfree(path);
+    }
+}
+
+/* -cleanup in a folder store: every saved item of the store deleted.
+ * Kept: kitty.ini, the program files, the Backups folder. The registry is
+ * not written. The random seed files and the Windows jump list: cleanup_all
+ * (windows/storage.c). */
+void kitty_folder_store_cleanup(void)
+{
+    static const char *const root_dirs[] = {
+        "SshHostKeys", "SshHostCAs", "Security", "TermEnvHint", "WindowPos",
+    };
+    static const char *const config_dirs[] = {
+        "Proxies", "Launcher", "Commands", "Folders", "Sessions_Commands",
+    };
+    settings_e *se;
+    char *root, *exe;
+    int i;
+
+    if (!store_is_file() || kitty_store_readonly())
+        return;
+
+    /* the sessions, by their files: a session folder outside the store
+     * root keeps the files that are no session */
+    if ((se = enum_settings_start()) != NULL) {
+        strbuf *name = strbuf_new();
+        while (enum_settings_next(se, name)) {
+            char *path = ksf_session_find(name->s);
+            if (path) {
+                DeleteFileA(path);
+                ksf_prune_empty_dirs(path);
+                sfree(path);
+            }
+            strbuf_clear(name);
+        }
+        strbuf_free(name);
+        enum_settings_finish(se);
+    }
+    {   /* Default Settings: a file of the store, not listed as a session */
+        char *path = ksf_session_find("Default Settings");
+        if (path) {
+            DeleteFileA(path);
+            sfree(path);
+        }
+    }
+
+    for (i = 0; i < lenof(root_dirs); i++)
+        ksc_empty_dir(portable_subdir_path(root_dirs[i]));
+    for (i = 0; i < lenof(config_dirs); i++)
+        ksc_empty_dir(portable_config_subdir(config_dirs[i]));
+
+    root = portable_root_dir();
+    if (root) {
+        ksc_delete_file(dupprintf("%s\\KiTTYState", root));
+        ksc_delete_file(dupprintf("%s\\Jumplist", root));
+        sfree(root);
+    }
+    exe = kitty_module_dir_dup(NULL);
+    if (exe) {
+        ksc_delete_file(dupprintf("%s\\kitty_windowpos.ini", exe));
+        sfree(exe);
+    }
+}

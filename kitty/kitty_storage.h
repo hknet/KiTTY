@@ -267,6 +267,9 @@ int ksf_list_rewrite_decoded(struct ksf_item *h, const char *key);
 /* The same; a changed or new line as "key\value\" (the named-proxy files) */
 bool ksf_save_classic(const char *path, struct ksf_item *h);
 char *portable_root_dir(void);                    /* snewn'd or NULL */
+/* -cleanup in a folder store: its saved items deleted. Kept: kitty.ini, the
+ * program files, Backups. The registry is not written. */
+void kitty_folder_store_cleanup(void);
 char *portable_subdir_path(const char *subdir);   /* snewn'd */
 char *portable_item_path(const char *subdir, const char *name);
 int portable_write_text_file(const char *subdir, const char *name,
