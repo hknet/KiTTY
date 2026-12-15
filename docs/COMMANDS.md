@@ -235,7 +235,8 @@ replaced**, but only by a complete copy: the sessions are copied aside first.
 When that fails, PuTTY's own sessions stay as they were. KiTTY++-specific
 settings are stripped from the copies. The result line shows how many
 sessions were copied, or the reason none were. Nothing at all is copied when
-this copy already uses PuTTY's hive (`KiClassName=PuTTY`).
+this copy already uses PuTTY's hive (`KiClassName=PuTTY`) or a folder store
+(savemode=dir).
 
 **Persists:** registry (PuTTY's).
 

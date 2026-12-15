@@ -604,6 +604,11 @@ static int cmd_copytoputty( HWND hwnd, char * arg ) {
 		cmd_say( "%s", KT_CMD_RES_COPYTOPUTTY_SAME_HIVE ) ;
 		return 1 ;
 	}
+	/* a folder store: the registry hive is another copy's */
+	if( store_is_file() ) {
+		cmd_say( "%s", KT_CMD_RES_COPYTOPUTTY_FOLDER ) ;
+		return 1 ;
+	}
 	/* Copied into a staging key FIRST, PuTTY's sessions replaced only by
 	 * a whole copy: they were deleted before an unchecked copy, so a copy
 	 * that failed left PuTTY with nothing - and the command reported nothing. */

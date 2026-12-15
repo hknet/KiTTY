@@ -2373,6 +2373,7 @@
 #define KT_CMD_RES_DELREG_PENDING                    "Waiting for the answer: delete HKCU\\%s?"
 #define KT_CMD_RES_SAVEKTX_PENDING                   "Waiting for the file name in the Save-As box"
 #define KT_CMD_RES_SAVEKTX_OPEN                      "The Save-As box is open already"
+#define KT_CMD_RES_COPYTOPUTTY_FOLDER                "Not copied: the store in use is a folder store (savemode=dir). /copytoputty copies a registry store only."
 #define KT_CMD_RES_COPYTOPUTTY_SAME_HIVE             "Nothing copied: this KiTTY++ uses PuTTY's hive already (KiClassName=PuTTY)"
 #define KT_CMD_RES_SWITCHCRYPT_REMOVED               "Removed: .ktx files are no longer written encrypted (the key was built into every copy). Encrypted .ktx files are still read."
 #define KT_CMD_RES_RUTTY_ALSO                        "Login script loaded. This session also has a rutty script " \
