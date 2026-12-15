@@ -33,6 +33,7 @@
 
 #include "putty.h"
 #include "tree234.h"
+#include "kitty_buildlabel.h"   /* the test build's label, if this is one */
 
 /* ----------------------------------------------------------------------
  * Generic definitions.
@@ -311,6 +312,7 @@ struct handle_output {
      */
     DWORD lenwritten;                  /* how much data we actually wrote */
     int writeerr;                      /* return value from WriteFile */
+    int starterr;                      /* KiTTY: subthread not started (its error) */
 
     /*
      * Data only ever read or written by the main thread.
@@ -395,6 +397,8 @@ static DWORD WINAPI handle_output_threadfunc(void *param)
 
 static void handle_try_output(struct handle_output *ctx)
 {
+    if (ctx->starterr)                 /* KiTTY: no subthread, error reported */
+        return;
     if (!ctx->busy && bufchain_size(&ctx->queued_data)) {
         ptrlen data = bufchain_prefix(&ctx->queued_data);
         ctx->buffer = data.ptr;
@@ -634,11 +638,27 @@ static void iocp_write(struct handle_output *ctx)
     LeaveCriticalSection(ready_critsec);
 }
 
+/*
+ * KiTTY: the subthread of one handle. NULL: not started, GetLastError()
+ * holds the reason (no memory left, the process thread limit).
+ */
+static HANDLE handle_thread_start(LPTHREAD_START_ROUTINE fn, void *param)
+{
+    DWORD tid;                         /* required for Win9x */
+#ifdef KITTY_TEST_BUILD_LABEL
+    /* test switch: every start refused, as with no memory left */
+    if (getenv("KITTY_TEST_HANDLE_THREAD_FAIL")) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return NULL;
+    }
+#endif
+    return CreateThread(NULL, 0, fn, param, 0, &tid);
+}
+
 struct handle *handle_input_new(HANDLE handle, handle_inputfn_t gotdata,
                                 void *privdata, int flags)
 {
     struct handle *h = snew(struct handle);
-    DWORD in_threadid; /* required for Win9x */
 
     h->type = HT_INPUT;
     h->u.i.h = handle;
@@ -664,10 +684,20 @@ struct handle *handle_input_new(HANDLE handle, handle_inputfn_t gotdata,
         return h;
     }
     h->u.i.ev_from_main = CreateEvent(NULL, false, false, NULL);
-    HANDLE hThread = CreateThread(NULL, 0, handle_input_threadfunc,
-                                  &h->u.i, 0, &in_threadid);
-    if (hThread)
+    HANDLE hThread = handle_thread_start(handle_input_threadfunc, &h->u.i);
+    if (hThread) {
         CloseHandle(hThread);          /* we don't need the thread handle */
+    } else {
+        /* KiTTY: no subthread. Reported as a read error through the ready
+         * list: the caller's gotdata closes the connection. exited: the
+         * report is the last, handle_free destroys the handle after it.
+         * Was: busy for good, no data, no error, the handle never freed. */
+        DWORD err = GetLastError();
+        h->u.i.len = 0;
+        h->u.i.readerr = err ? (int)err : ERROR_NOT_ENOUGH_MEMORY;
+        h->u.i.exited = true;
+        add_to_ready_list(&h->u.i.ready_node);
+    }
     h->u.i.busy = true;
 
     return h;
@@ -677,7 +707,6 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
                                  void *privdata, int flags)
 {
     struct handle *h = snew(struct handle);
-    DWORD out_threadid; /* required for Win9x */
 
     h->type = HT_OUTPUT;
     h->u.o.h = handle;
@@ -693,6 +722,7 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
     h->u.o.outgoingeof = EOF_NO;
     h->u.o.sentdata = sentdata;
     h->u.o.sentdata_param = h;
+    h->u.o.starterr = 0;
     h->u.o.flags = flags;
     h->u.o.op.h = h;
     h->u.o.ready_node.next = h->u.o.ready_node.prev = &h->u.o.ready_node;
@@ -703,10 +733,23 @@ struct handle *handle_output_new(HANDLE handle, handle_outputfn_t sentdata,
     if (h->u.o.iocp)
         return h;
     h->u.o.ev_from_main = CreateEvent(NULL, false, false, NULL);
-    HANDLE hThread = CreateThread(NULL, 0, handle_output_threadfunc,
-                                  &h->u.o, 0, &out_threadid);
-    if (hThread)
+    HANDLE hThread = handle_thread_start(handle_output_threadfunc, &h->u.o);
+    if (hThread) {
         CloseHandle(hThread);          /* we don't need the thread handle */
+    } else {
+        /* KiTTY: no subthread. Reported at once as a write error through
+         * the ready list: the caller's sentdata closes the connection.
+         * Data written later stays queued (handle_try_output). exited: the
+         * report is the last, handle_free destroys the handle after it.
+         * Was: every write queued for good, no error, never freed. */
+        DWORD err = GetLastError();
+        h->u.o.starterr = err ? (int)err : ERROR_NOT_ENOUGH_MEMORY;
+        h->u.o.lenwritten = 0;
+        h->u.o.writeerr = h->u.o.starterr;
+        h->u.o.exited = true;
+        h->u.o.busy = true;
+        add_to_ready_list(&h->u.o.ready_node);
+    }
 
     return h;
 }
