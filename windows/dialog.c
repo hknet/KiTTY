@@ -548,6 +548,12 @@ static void update_logbox_horizontal_extent(HWND logbox)
  * listbox to the dialog with the buttons centred underneath. Sizes derive
  * from the buttons' current (template+DPI-scaled) metrics, so this stays
  * correct at any DPI. */
+static void logbox_redraw(HWND hwnd)
+{
+    RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE |
+                 RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+}
+
 static void logbox_layout(HWND hwnd)
 {
     RECT rc, rb;
@@ -562,7 +568,6 @@ static void logbox_layout(HWND hwnd)
     bw = rb.right - rb.left; bh = rb.bottom - rb.top;
     m = bh / 3;
     btop = rc.bottom - bh - m;
-    MoveWindow(list, m, m, rc.right - 2*m, btop - 2*m, true);
     gap = bw / 4;
     left = (rc.right - (3*bw + 2*gap)) / 2;
     /* KiTTY: Close, Copy, Clear - in that order left to right, matching the
@@ -573,9 +578,28 @@ static void logbox_layout(HWND hwnd)
      * than by reordering the template keeps the two useful properties of the
      * current order: the initial focus is the default button, and it is not
      * the destructive one. */
-    MoveWindow(btnok, left, btop, bw, bh, true);
-    MoveWindow(btncopy, left + bw + gap, btop, bw, bh, true);
-    MoveWindow(btnclear, left + 2*(bw + gap), btop, bw, bh, true);
+    /* KiTTY: all four in one step, SWP_NOCOPYBITS: a moved button is drawn
+     * at its new place, not a copy of its old pixels. The copies left
+     * button fragments behind on a fast resize. One redraw of the window
+     * and its controls after the move. */
+    {
+        HDWP dw = BeginDeferWindowPos(4);
+        const UINT f = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS;
+        if (dw)
+            dw = DeferWindowPos(dw, list, NULL, m, m, rc.right - 2*m,
+                                btop - 2*m, f);
+        if (dw)
+            dw = DeferWindowPos(dw, btnok, NULL, left, btop, bw, bh, f);
+        if (dw)
+            dw = DeferWindowPos(dw, btncopy, NULL, left + bw + gap, btop,
+                                bw, bh, f);
+        if (dw)
+            dw = DeferWindowPos(dw, btnclear, NULL, left + 2*(bw + gap),
+                                btop, bw, bh, f);
+        if (dw)
+            EndDeferWindowPos(dw);
+    }
+    logbox_redraw(hwnd);
 }
 
 /* KiTTY: the terminal's icon (the session's own when it carries one) in the
@@ -774,6 +798,9 @@ static INT_PTR CALLBACK LogProc(HWND hwnd, UINT msg,
       case WM_SIZE:
         if (wParam != SIZE_MINIMIZED)
             logbox_layout(hwnd);
+        return 0;
+      case WM_EXITSIZEMOVE:
+        logbox_redraw(hwnd);    /* KiTTY: one clean redraw after the drag */
         return 0;
       case WM_GETMINMAXINFO: {
         /* KiTTY: the three buttons in a row and a few rows of the log, at
