@@ -105,6 +105,15 @@ static int ksm_file_only_key(const char *name)
     return 0;
 }
 
+/* The folder as the message boxes show it: in full. The folder dialog
+ * returns the 8.3 short form of a path longer than MAX_PATH. The copy and
+ * the take keep using that form. sfree the result. */
+static char *ksm_shown_dir(const char *dir)
+{
+    char *full = (dir && *dir) ? kitty_long_path_dup(dir) : NULL;
+    return full ? full : dupstr(dir ? dir : "");
+}
+
 static void ksm_wipe(char **p)
 {
     if (*p) { smemclr(*p, strlen(*p)); free(*p); *p = NULL; }
@@ -935,7 +944,7 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
 {
     char *sessdir = dupprintf("%s\\Sessions", dir);
     char *ini = dupprintf("%s\\" KSM_INI, dir);
-    char *skips = NULL;
+    char *skips = NULL, *shown;
     /* the KDF and key the copy's passwords were wrapped with */
     kmpw_kdf bkdf;
     unsigned char bkey[KITTY_MPW_DERIVED_LEN];
@@ -957,7 +966,9 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
         get_sesslist(&sl, false);
         if (blk) {
             char *why = dupprintf(KT_SP_PATH_BLOCKED, blk);
-            put_fmt(msg, KT_STOREMOVE_COPY_BLOCKED, dir, why);
+            char *shown = ksm_shown_dir(dir);
+            put_fmt(msg, KT_STOREMOVE_COPY_BLOCKED, shown, why);
+            sfree(shown);
             sfree(why);
             sfree(blk);
             sfree(sessdir);
@@ -1049,13 +1060,15 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
 
     r->programs = ksm_copy_programs(dir, &r->fail);
 
+    shown = ksm_shown_dir(dir);
     put_fmt(msg,
              KT_STOREMOVE_COPY_DONE,
-             dir, r->sessions, r->sessions == 1 ? "" : "s",
+             shown, r->sessions, r->sessions == 1 ? "" : "s",
              r->proxies, r->proxies == 1 ? "y" : "ies",
              r->hostkeys, r->hostkeys == 1 ? "" : "s",
              r->settings, r->settings == 1 ? "" : "s",
              r->programs, r->programs == 1 ? "" : "s");
+    sfree(shown);
     if (!dpapi)
         put_dataz(msg, KT_STOREMOVE_COPY_MPW);
     else
@@ -1097,7 +1110,7 @@ int kitty_take_folder_needs_password(const char *dir)
 int kitty_take_folder_core(const char *dir, const char *pw, int overwrite,
                            struct ksm_result *r, char **msgp)
 {
-    char *ini;
+    char *ini, *shown;
     char *stage;
     strbuf *dups, *msg;
     int ndup = 0, nstagefail = 0;
@@ -1153,12 +1166,14 @@ int kitty_take_folder_core(const char *dir, const char *pw, int overwrite,
     if (ksm_file_exists(ini)) r->settings = ksm_globals_from_ini(ini, &r->fail);
 
     msg = strbuf_new();
+    shown = ksm_shown_dir(dir);
     put_fmt(msg,
              KT_STOREMOVE_TAKEN,
-             dir, r->sessions, r->sessions == 1 ? "" : "s",
+             shown, r->sessions, r->sessions == 1 ? "" : "s",
              r->proxies, r->proxies == 1 ? "y" : "ies",
              r->hostkeys, r->hostkeys == 1 ? "" : "s",
              r->settings, r->settings == 1 ? "" : "s");
+    sfree(shown);
     if (r->skipped > 0)
         put_fmt(msg, KT_STOREMOVE_TAKEN_KEPT, r->skipped);
     if (r->fail > 0)
@@ -1177,7 +1192,7 @@ int kitty_take_folder_core(const char *dir, const char *pw, int overwrite,
 
 void kitty_make_portable_copy(HWND hwnd)
 {
-    char *dir;
+    char *dir, *shown;
     char *sessdir, *ini, *pw = NULL, *msg;
     int dpapi = 0;
     struct ksm_result r;
@@ -1187,10 +1202,12 @@ void kitty_make_portable_copy(HWND hwnd)
     if ((dir = kitty_pick_dir_dup(hwnd, NULL, NULL)) == NULL) return;
     ksm_trim_slashes(dir);
 
+    shown = ksm_shown_dir(dir);
     if (!ksm_probe_writable(dir)) {
-        msg = dupprintf(KT_STOREMOVE_NOT_WRITABLE, dir);
+        msg = dupprintf(KT_STOREMOVE_NOT_WRITABLE, shown);
         MessageBoxA(hwnd, msg, KT_STOREMOVE_TITLE_OUT, MB_OK | MB_ICONWARNING);
         sfree(msg);
+        sfree(shown);
         sfree(dir);
         return;
     }
@@ -1198,16 +1215,17 @@ void kitty_make_portable_copy(HWND hwnd)
     ini = dupprintf("%s\\" KSM_INI, dir);
     if (ksm_dir_exists(sessdir) || ksm_file_exists(ini)) {
         int a;
-        msg = dupprintf(KT_STOREMOVE_ALREADY_STORE_Q, dir);
+        msg = dupprintf(KT_STOREMOVE_ALREADY_STORE_Q, shown);
         a = MessageBoxA(hwnd, msg, KT_STOREMOVE_TITLE_OUT,
                         MB_YESNO | MB_ICONQUESTION);
         sfree(msg);
         if (a != IDYES) {
-            sfree(sessdir); sfree(ini); sfree(dir); return;
+            sfree(sessdir); sfree(ini); sfree(shown); sfree(dir); return;
         }
     }
     sfree(sessdir);
     sfree(ini);
+    sfree(shown);
     if (!kitty_ask_store_password(hwnd, &pw, &dpapi)) { sfree(dir); return; }
 
     kitty_mpw_user_action_begin();   /* prompts again after a cancel */
@@ -1241,7 +1259,9 @@ void kitty_take_folder_store(HWND hwnd)
     sessdir = ksm_source_path(dir, KI_SESSIONS, "Sessions", "Sessions");
     ini = dupprintf("%s\\" KSM_INI, dir);
     if (!ksm_dir_exists(sessdir) && !ksm_file_exists(ini)) {
-        msg = dupprintf(KT_STOREMOVE_NO_STORE_PREFIX KSM_INI ".", dir);
+        char *shown = ksm_shown_dir(dir);
+        msg = dupprintf(KT_STOREMOVE_NO_STORE_PREFIX KSM_INI ".", shown);
+        sfree(shown);
         MessageBoxA(hwnd, msg, KT_STOREMOVE_TITLE_IN, MB_OK | MB_ICONWARNING);
         sfree(msg);
         sfree(sessdir); sfree(ini); sfree(dir); return;
