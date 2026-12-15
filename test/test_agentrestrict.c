@@ -1719,6 +1719,14 @@ static void kh_key_add(void *ctx, ptrlen blob, bool is_ca)
     put_fmt(sb, "%s%s;", is_ca ? "CA " : "", fp);
     sfree(fp);
 }
+/* kkh_revoked_hook: "host fingerprint;" per revoked key left out */
+static strbuf *kh_revoked_seen = NULL;
+static void kh_revoked_add(const char *host, ptrlen blob)
+{
+    char *fp = ssh2_fingerprint_blob(blob, SSH_FPTYPE_SHA256);
+    put_fmt(kh_revoked_seen, "%s %s;", host, fp);
+    sfree(fp);
+}
 static char *kh_fp(strbuf *blob, bool is_ca)
 {
     char *fp = ssh2_fingerprint_blob(ptrlen_from_strbuf(blob),
@@ -2002,6 +2010,49 @@ static void test_known_hosts(strbuf *user, strbuf *web01, strbuf *web02,
         sfree(fp);
         kar_store_free(s);
         kar_store_free(u);
+    }
+
+    /* A key on a @revoked line is never taken, whatever host that line
+     * holds: web02 revoked for another host, the hashed entry of
+     * hashed.example.com (web02) gives no key. web01 stays. */
+    kh_on = true;
+    kkh_path_hook = kh_hook;
+    fp = fopen(kh_path, "a");
+    expect("known_hosts: the @revoked line is written", fp != NULL, true);
+    if (fp) {
+        fprintf(fp, "@revoked other.example.org ssh-ed25519 %s\n",
+                b64_02->s);
+        fclose(fp);
+        char *a = kh_fp(web01, false), *c = kh_fp(ca2, true);
+        char *r = ssh2_fingerprint_blob(ptrlen_from_strbuf(web02),
+                                        SSH_FPTYPE_SHA256);
+        kh_revoked_seen = strbuf_new();
+        kkh_revoked_hook = kh_revoked_add;
+        strbuf_clear(got);
+        kkh_lookup("hashed.example.com", 22, false, kh_key_add, got);
+        want = dupprintf("%s", c);
+        expect("known_hosts: a key revoked for another host is not taken",
+               !strcmp(got->s, want), true);
+        sfree(want);
+        want = dupprintf("hashed.example.com %s;", r);
+        expect("known_hosts: the revoked key left out is reported once",
+               !strcmp(kh_revoked_seen->s, want), true);
+        sfree(want);
+        strbuf_clear(kh_revoked_seen);
+        strbuf_clear(got);
+        kkh_lookup("kh-web.example.com", 22, false, kh_key_add, got);
+        want = dupprintf("%s%s", a, c);
+        expect("known_hosts: a key not revoked is still taken",
+               !strcmp(got->s, want), true);
+        expect("known_hosts: nothing left out, nothing reported",
+               kh_revoked_seen->len == 0, true);
+        sfree(want);
+        kkh_revoked_hook = NULL;
+        strbuf_free(kh_revoked_seen);
+        kh_revoked_seen = NULL;
+        sfree(r);
+        sfree(a);
+        sfree(c);
     }
 
     kh_on = false;

@@ -15,6 +15,7 @@
 #include "kitty_agentrestrict.h"    /* kar_wildcard */
 
 char *(*kkh_path_hook)(void) = NULL;
+void (*kkh_revoked_hook)(const char *host, ptrlen blob) = NULL;
 unsigned long kkh_opened = 0;
 
 /* The file, opened for reading; NULL when the setting is off or it is not
@@ -258,16 +259,41 @@ static bool kkh_names_take(const char *pattern, int port, const char *field)
     return ok;
 }
 
+/* Is blob one of the n revoked keys? */
+static bool kkh_revoked(strbuf **revoked, size_t n, ptrlen blob)
+{
+    for (size_t i = 0; i < n; i++)
+        if (ptrlen_eq_ptrlen(ptrlen_from_strbuf(revoked[i]), blob))
+            return true;
+    return false;
+}
+
 void kkh_lookup(const char *host, int port, bool pattern,
                 void (*add)(void *ctx, ptrlen blob, bool is_ca), void *ctx)
 {
     FILE *fp;
     char *line, *target;
+    strbuf **revoked = NULL;
+    size_t nrevoked = 0, revokedsize = 0;
 
     if (!host || !*host || (fp = kkh_open()) == NULL)
         return;
     if (port <= 0)
         port = 22;
+    /* First pass: every key on a @revoked line, whatever its host field.
+     * Such a key is never taken, also not from a plain or a
+     * @cert-authority line (stricter than OpenSSH, which revokes per
+     * host). */
+    while ((line = fgetline(fp)) != NULL) {
+        char *marker, *hosts, *b64;
+        if (kkh_split(line, &marker, &hosts, &b64) &&
+            !strcmp(marker, "revoked")) {
+            sgrowarray(revoked, revokedsize, nrevoked);
+            revoked[nrevoked++] = base64_decode_sb(ptrlen_from_asciz(b64));
+        }
+        sfree(line);
+    }
+    rewind(fp);
     target = kkh_target(host, port);
     while ((line = fgetline(fp)) != NULL) {
         char *marker, *hosts, *b64;
@@ -288,11 +314,17 @@ void kkh_lookup(const char *host, int port, bool pattern,
         if (pattern ? kkh_names_take(host, port, hosts)
                     : kkh_hosts_match(hosts, target)) {
             strbuf *blob = base64_decode_sb(ptrlen_from_asciz(b64));
-            add(ctx, ptrlen_from_strbuf(blob), is_ca);
+            if (!kkh_revoked(revoked, nrevoked, ptrlen_from_strbuf(blob)))
+                add(ctx, ptrlen_from_strbuf(blob), is_ca);
+            else if (kkh_revoked_hook)
+                kkh_revoked_hook(target, ptrlen_from_strbuf(blob));
             strbuf_free(blob);
         }
         sfree(line);
     }
+    for (size_t i = 0; i < nrevoked; i++)
+        strbuf_free(revoked[i]);
+    sfree(revoked);
     sfree(target);
     fclose(fp);
 }

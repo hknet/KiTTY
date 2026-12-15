@@ -1169,7 +1169,7 @@ static void test_event_copies(void)
         sfree(s);
         sfree(buf);
     }
-    ok_if(nids == 33 && !bad,
+    ok_if(nids == 34 && !bad,          /* 34 agent IDs: 142 knownhosts-revoked */
           "events: the line rebuilt from the event, every agent ID (quotes, backslashes, empty fields, a control byte)");
     tl_free(&t);
 

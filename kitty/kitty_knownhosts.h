@@ -18,6 +18,11 @@
 /* The file to read, a new string (sfree it); NULL = not read. kageant sets
  * it from its setting and %USERPROFILE%. NULL hook = never read. */
 extern char *(*kkh_path_hook)(void);
+/* Called when kkh_lookup leaves out a key that a @revoked line holds and
+ * that would have been taken for host (as looked up, with a port when not
+ * 22). kageant writes the warning to its agent log (event 142). NULL =
+ * not reported. */
+extern void (*kkh_revoked_hook)(const char *host, ptrlen blob);
 /* How often a known_hosts file was opened - every read counts: each
  * kkh_names and kkh_lookup call, one per program rule in Key details and
  * the editor's tree (kar_origin_text). The tests prove that nothing is read

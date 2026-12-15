@@ -40,6 +40,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 | `132` | `KiTTY++_agent` | `hello-unlock` | Information; Warning for a refusal or failure | `path`, `result`, `detail`, `seq`, `sig`, `ts`, `prev` |
 | `140` | `KiTTY++_agent` | `keyfile-warning` | Warning | `path`, `warning`, `seq`, `sig`, `ts`, `prev` |
 | `141` | `KiTTY++_agent` | `certificate` | Information; Warning for expired and not-yet-valid | `fp`, `comment`, `result`, `valid`, `seq`, `sig`, `ts`, `prev` |
+| `142` | `KiTTY++_agent` | `knownhosts-revoked` | Warning | `host`, `fp`, `path`, `seq`, `sig`, `ts`, `prev` |
 | `150` | `KiTTY++_agent` | `reencrypt-all` | Information; Warning for a refusal or failure | `fp`, `comment`, `result`, `reason`, `req`, `reqpath`, `pid`, `seq`, `sig`, `ts`, `prev` |
 | `151` | `KiTTY++_agent` | `reencrypt` | Information; Warning for a refusal or failure | `fp`, `comment`, `result`, `reason`, `req`, `reqpath`, `pid`, `seq`, `sig`, `ts`, `prev` |
 | `152` | `KiTTY++_agent` | `decrypt` | Information; Warning for a refusal or failure | `fp`, `comment`, `result`, `trigger`, `req`, `reqpath`, `pid`, `seq`, `sig`, `ts`, `prev` |
@@ -130,7 +131,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 - `fragment` - 171 resumed: the bytes of the incomplete record a crash left at the end of the file, closed with CRLF before this record.
 - `from` - 200, 300: the local end of the connection, address and port.
 - `fwd` - 100, 101, 103, 104, 165, 166: the agent forwarding hops of the client's verified session-binds, in the order bound, each as in dest, separated by a comma; empty when there is none.
-- `host` - the host name as given for the connection; a serial line's name (COM3); a Local session's program (wsl.exe); with proxy set and in 225, 325: the proxy's; 225, 325 local-command: the program's file name.
+- `host` - the host name as given for the connection; a serial line's name (COM3); a Local session's program (wsl.exe); with proxy set and in 225, 325: the proxy's; 225, 325 local-command: the program's file name; 142: the destination looked up in known_hosts, with :port when not 22.
 - `kb` - 901: the kilobytes freed.
 - `keep` - 171 rotate: agentlogkeep at this rotation, the rotated generations kept on disk.
 - `keytype` - 210-213, 310-313: the host key's type as its fingerprint names it (ssh-ed25519, ssh-rsa, ...), rsa1 for an SSH-1 key, empty in a 213, 313 refused; 400: the key's SSH type.
@@ -145,7 +146,7 @@ Each record carries its kind as insertion string `%1` and its fields as `%2` onw
 - `of` - 172: the seq of the record repeated, empty when the file is not written.
 - `oldfp` - 213, 313: the hash of the stored key a replaced key took the place of, for added the hash of key 1 of its type (SHA256:...), empty for every other result.
 - `ownerpid` - 161: the process id of the program that holds the Pageant window.
-- `path` - 100-170: the key file; 401-403: the file written; 903: the session file; 904: the folder or file created without the access rights; 905: the program file the Applications panel marked red; 906: the helper program's file; 907: the session log file; 908: the backup file refused.
+- `path` - 100-141, 150-170: the key file; 142: the known_hosts file; 401-403: the file written; 903: the session file; 904: the folder or file created without the access rights; 905: the program file the Applications panel marked red; 906: the helper program's file; 907: the session log file; 908: the backup file refused.
 - `pattern` - 901: the folder and the log file name pattern searched.
 - `pid` - 100-170 except 164: the process that sent the request, empty when none did; 164: the process holding the target pipe or window, empty when it could not be read; 200-403: the process writing the record.
 - `pipe` - 162: the further pipe kageant serves: openssh-ssh-agent, or the name of [Agent] extrapipe; 163: the full name of the pipe the program connected to, or the path of the -unix socket.

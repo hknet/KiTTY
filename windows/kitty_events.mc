@@ -152,6 +152,12 @@ Language=English
 %1%nfp: %2%ncomment: %3%nresult: %4%nvalid: %5%nseq: %6%nsig: %7%nts: %8%nprev: %9%0
 .
 
+MessageId=142
+SymbolicName=KITTY_AGENT_KNOWNHOSTS_REVOKED
+Language=English
+%1%nhost: %2%nfp: %3%npath: %4%nseq: %5%nsig: %6%nts: %7%nprev: %8%0
+.
+
 MessageId=150
 SymbolicName=KITTY_AGENT_REENCRYPT_ALL
 Language=English

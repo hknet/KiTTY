@@ -12094,6 +12094,18 @@ static void kageant_modal_watch(bool on)
     }
 }
 
+/* KiTTY: a key on a @revoked line of known_hosts left out of a destination
+ * (kkh_lookup): a warning in the agent log (event 142). */
+static void kageant_known_hosts_revoked(const char *host, ptrlen blob)
+{
+    char *fp = ssh2_fingerprint_blob(blob, SSH_FPTYPE_SHA256);
+    char *path = kageant_known_hosts_path();
+    kitty_audit("knownhosts-revoked", "host", host, "fp", fp,
+                "path", path, (const char *)NULL);
+    sfree(path);
+    sfree(fp);
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     MSG msg;
@@ -12689,6 +12701,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         kar_hostkey_names = kageant_dest_names;
         kar_ca_lookup = kageant_ca_by_name;           /* CA destinations */
         kkh_path_hook = kageant_known_hosts_path;     /* known_hosts opt-in */
+        kkh_revoked_hook = kageant_known_hosts_revoked; /* event 142 */
         kageant_req_path_hook = kageant_req_path_dup; /* a rule's origin */
         /* forwarding to other agents: the hooks and the event that
          * brings finished jobs back (Windows XP: none, forwarding off) */

@@ -23,6 +23,7 @@ release 0.85.1.23
 132 hello-unlock path result detail seq sig ts prev
 140 keyfile-warning path warning seq sig ts prev
 141 certificate fp comment result valid seq sig ts prev
+142 knownhosts-revoked host fp path seq sig ts prev
 150 reencrypt-all fp comment result reason req reqpath pid seq sig ts prev
 151 reencrypt fp comment result reason req reqpath pid seq sig ts prev
 152 decrypt fp comment result trigger req reqpath pid seq sig ts prev

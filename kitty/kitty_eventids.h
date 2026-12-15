@@ -170,6 +170,9 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 141, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "certificate",
       "fp comment result valid seq sig ts prev",
       "Information; Warning for expired and not-yet-valid" },
+    { 142, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "knownhosts-revoked",
+      "host fp path seq sig ts prev",
+      "Warning" },
     { 150, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "reencrypt-all",
       "fp comment result reason req reqpath pid seq sig ts prev",
       "Information; Warning for a refusal or failure" },
@@ -482,7 +485,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
     { "host",
       "the host name as given for the connection; a serial line's name "
       "(COM3); a Local session's program (wsl.exe); with proxy set and in 225, 325: the proxy's; 225, 325 "
-      "local-command: the program's file name" },
+      "local-command: the program's file name; 142: the destination "
+      "looked up in known_hosts, with :port when not 22" },
     { "kb",
       "901: the kilobytes freed" },
     { "keep",
@@ -530,7 +534,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "161: the process id of the program that holds the Pageant "
       "window" },
     { "path",
-      "100-170: the key file; 401-403: the file written; 903: the "
+      "100-141, 150-170: the key file; 142: the known_hosts file; 401-403: the file written; 903: the "
       "session file; 904: the folder or file created without the "
       "access rights; 905: the program file the Applications panel "
       "marked red; 906: the helper program's file; 907: the session log "
