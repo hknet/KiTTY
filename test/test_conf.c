@@ -1333,17 +1333,19 @@ static void check_list(const char *what, const char *key, const char *saved,
 static void test_algorithm_lists(void)
 {
     /* nothing saved: the new default order */
+    /* group 14 and RSA below WARN (112 bits), each SHA-1 form after them */
     static const int kex_default[] = {
         KEX_MLKEM1024_NIST_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
         KEX_ECDH, KEX_ECDH_P384, KEX_ECDH_P521, KEX_ECDH_CURVE25519, KEX_ECDH_P256, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
-        KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
+        KEX_DHGROUP15, KEX_WARN, KEX_DHGROUP14, KEX_RSA,
         KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
     };
-    /* 0.85.1.23's default as a session saved it */
+    /* 0.85.1.23's default as a session saved it: the unchanged default
+     * list, read as the current default */
     static const int kex_saved_default[] = {
-        KEX_MLKEM1024_NIST_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_MLKEM_NIST_HYBRID,
+        KEX_MLKEM1024_NIST_HYBRID, KEX_MLKEM_25519_HYBRID, KEX_NTRU_HYBRID, KEX_MLKEM_NIST_HYBRID,
         KEX_ECDH, KEX_ECDH_P384, KEX_ECDH_P521, KEX_ECDH_CURVE25519, KEX_ECDH_P256, KEX_DHGEX, KEX_DHGROUP18, KEX_DHGROUP17, KEX_DHGROUP16,
-        KEX_DHGROUP15, KEX_DHGROUP14, KEX_RSA, KEX_WARN,
+        KEX_DHGROUP15, KEX_WARN, KEX_DHGROUP14, KEX_RSA,
         KEX_DHGEX_SHA1, KEX_DHGROUP14_SHA1, KEX_RSA1024_SHA1, KEX_DHGROUP1,
     };
     /* a reordered list with WARN near the top */
