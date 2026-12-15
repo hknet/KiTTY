@@ -466,6 +466,13 @@ this way. The manual, Host Keys panel, "Host key update".
 program writes to the settings store: a new host key is accepted for one
 connection only. The host key update does not run.
 
+**Old RSA host key value** (registry store: the value under the bare host
+name, from releases before the key type in the name). Read only when no
+current `rsa` key exists for the host. **Does:** converted only in its
+valid form, two groups of hex digits, each a non-zero multiple of 4 long.
+**Does not:** a malformed value is not converted: the host counts as
+unknown.
+
 ### Cipher panel
 
 Connection > SSH > Cipher, **Encryption cipher selection policy:**,
@@ -698,7 +705,10 @@ integrity stamp decides there.
 policy keys only). Foreign agents an administrator accepts without the
 warning, identified by signer, issuing CA and the program's
 `OriginalFilename`, or by SHA-256 for an unsigned program. The user's own
-store is never read for this list.
+store is never read for this list. Each entry has roles. `agent`: accepted
+as the agent by kitty.exe, klink, kscp and ksftp, accepted as a forwarding
+target by kageant. `client`: served by kageant under
+`pipeclients=trusted`.
 
 **Agent pipes only:** **Agent over window messages (Pageant before 0.75)**
 (`[KiTTY]
@@ -729,6 +739,22 @@ restricted key. A host name the client sends is shown for orientation only:
 the host key fingerprint is the verified part. The manual, kageant chapter,
 "Restricting a key to destinations".
 
+**A failed binding.** A connection with one failed `session-bind` (a bad
+signature, a session id of 0 or more than 64 bytes) gets no signature from
+a restricted key for the rest of the connection, also after a later
+binding that succeeds. Bindings recorded before the failure are kept, not
+used.
+
+**known_hosts as a host-key source** (kageant Settings, **Read the OpenSSH
+known_hosts file**, `[Agent] readknownhosts`, Group Policy `ReadKnownHosts`,
+default off: the file is never opened). Destinations "Checked at each
+login" also accept the host keys of `%USERPROFILE%\.ssh\known_hosts`, plain
+and `@cert-authority` lines. **Does:** a key on a `@revoked` line is left
+out for every host, also where the same key stands on a plain line. Each
+key left out: agent log event 142 `knownhosts-revoked` (Warning) with the
+host, the fingerprint and the file. **Does not:** KiTTY++ never writes
+known_hosts.
+
 **Agent forwarding to the server** (session setting **Allow agent
 forwarding**). kageant knows a forwarded request by the binding marked for
 forwarding. **Block changes through agent forwarding (add, remove, lock)**
@@ -741,15 +767,34 @@ both only while forwarding is on for the session. The manual, kageant
 chapter, "Using agent forwarding" and "Security considerations".
 
 **kageant forwarding to other agents** is a different feature: kageant
-passes requests for keys it does not hold to other agents on the same PC.
-It is configured in kageant and described in
-[AGENT-FORWARDING.md](AGENT-FORWARDING.md).
+passes requests for keys it does not hold to other agents on the same PC
+(`[Agent] forwardtargetN`, 8 targets at most). **Does:** by default a
+target is used only while a KiTTY++ program or a Trusted Agents entry with
+the role `agent` holds its pipe or window. Every other holder gets no
+request: agent log event 164 `forward-target` refused, reason
+`not-trusted`. kageant's confirmation and destination rules apply before
+a request goes on. Pipe targets get the client's session-binds first (not
+after an RSA host key). Tested targets: KeeAgent, gpg-agent, the Windows
+OpenSSH agent, Bitwarden. **Does not:** `forwardholders=any` (Group Policy
+or machine key) serves every holder, with event 164 `served not-trusted`
+per request. Windows XP cannot identify a pipe's program: forwarding stays
+off there. Setup per agent: [AGENT-FORWARDING.md](AGENT-FORWARDING.md).
 
 **Clients of kageant.** `pipeclients=trusted` (Group Policy or machine key
 only) makes kageant serve KiTTY++'s programs and the trusted clients only.
 Every other program stops working with kageant, Windows' own `ssh.exe`
 included until it has an entry. See [GROUP-POLICY.md](GROUP-POLICY.md),
 "kageant's pipe clients".
+
+**Connection limits.** kageant: at most 4096 open connections from all
+clients, the packet buffer sized by the message. Agent channels a server
+opens to kitty.exe, klink, kscp or ksftp (`auth-agent@openssh.com`,
+`agent-connect`): at most 1024 open per process. Above a limit the
+connection or channel is refused, one Event Log line per run of refusals.
+kageant forwarding: 8 worker threads, at most 256 jobs waiting. Key lists
+with the same targets and session-binds share one query (at most 1024).
+Above these limits a request is answered without the targets: event 164,
+reason `busy`.
 
 ### Process hardening
 
@@ -760,6 +805,27 @@ example to read session passwords or loaded keys from their memory. The
 restriction also blocks same-user tools such as screen readers.
 KiTTY++ ends instead of running unprotected when the ACL cannot be set.
 kittygen reads only the command-line switch.
+
+### Links and helper programs
+
+**ssh:// links.** A user name with a percent-encoded control character
+(`%1B`, below 0x20, 0x7F) is ignored: the session's user name or the
+prompt applies. kitty.exe writes the notable Event Log line "ssh:// link:
+user name ignored: control character". klink writes the same line to
+standard error.
+
+**WinSCP and FileZilla** (`WinSCPPath`, `FileZillaPath`). These helpers
+receive the session's login and password. **Does:** the first start of a
+program shows a confirmation with the file and its signer. Yes remembers
+the signer for this path (an update with a valid signature of the same
+signer starts without a confirmation), or the SHA-256 of an unsigned
+program. A broken signature is refused. **Does not:** a program another
+signer signed needs a new confirmation.
+
+**Programs kageant starts** (tray session launch, Key List **New key**). A
+signed kageant starts kitty.exe and kittygen.exe only when the publisher
+signed them too. Other files are refused. Another version of a signed file
+shows a warning with No as the default.
 
 
 ## 3. The strictest configuration

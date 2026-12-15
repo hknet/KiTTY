@@ -44,7 +44,7 @@ OpenSSH agent pipe** in kageant.
 | gpg-agent (Gpg4win) | pipe `openssh-ssh-agent`, or window | GnuPG 2.5.24 | |
 | Windows OpenSSH agent | pipe `openssh-ssh-agent` | OpenSSH for Windows 9.5 | takes no key with destination rules |
 | Another program's Pageant window | window | (the window path, with KeeAgent and gpg-agent) | |
-| Bitwarden | pipe `openssh-ssh-agent` | not tested | its agent serves keys only after a vault login |
+| Bitwarden | pipe `openssh-ssh-agent` | Bitwarden desktop 2026.11.0 | keys served only while the vault is unlocked |
 | 1Password | - | not tested | its agent serves keys only after a sign-in |
 
 ### KeePass with KeeAgent
@@ -90,11 +90,21 @@ KeeAgent then fails at such a server.
 The service (9.5) refuses a key added with destination rules: only
 kageant's own rules apply.
 
-### Bitwarden, 1Password
+### Bitwarden
 
-Not tested: both serve keys only after a vault login. Bitwarden serves
-`\\.\pipe\openssh-ssh-agent`: kageant **Add pipe...**
-`openssh-ssh-agent`, **Trust...** for Bitwarden.exe.
+1. Stop the Windows service OpenSSH Authentication Agent. kageant's
+   **Serve the Windows OpenSSH agent pipe** stays off.
+2. Bitwarden: **File > Settings**, tab **App settings (all accounts)**,
+   **Enable SSH agent**. The SSH keys: vault items of the type SSH key.
+3. kageant **Add pipe...** `openssh-ssh-agent`, **Trust...** for
+   Bitwarden.exe.
+
+Bitwarden serves its keys only while its vault is unlocked. Tested with
+**Ask for authorization when using SSH agent** set to **Never**.
+
+### 1Password
+
+Not tested: its agent serves keys only after a sign-in.
 
 ## Not a target
 
