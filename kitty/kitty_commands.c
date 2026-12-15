@@ -479,6 +479,11 @@ static int cmd_loadreg( HWND hwnd, char * arg ) {
 	char * found = NULL, * dir ;   /* both in full */
 	(void)hwnd ; (void)arg ;
 	if( cmd_store_refused() ) return 1 ;   /* nothing loaded into the store */
+	/* a folder store: the registry hive is another copy's */
+	if( store_is_file() ) {
+		cmd_say( "%s", KT_CMD_RES_LOADREG_FOLDER ) ;
+		return 1 ;
+	}
 	if( (KittySavFile == NULL) || !KittySavFile[0] ||
 	    ( found = sav_find_for_restore_dup( KittySavFile ) ) == NULL ) {
 		dir = kitty_sav_dir_dup() ;

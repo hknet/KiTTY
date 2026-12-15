@@ -204,7 +204,9 @@ start-up would restore from. Only a backup of the hive in use counts. A copy
 with `KiClassName=PuTTY` skips the backups of the default hive. A copy with
 the default hive skips the backups of PuTTY's hive. Backups written by older
 KiTTY versions are recognised and read as well. The result line shows the
-file loaded, or that there was none.
+file loaded, or that there was none. In a folder store (savemode=dir)
+`/loadreg` is refused. A folder store backup in `Backups` is restored by
+hand: close every KiTTY++ program, copy the backup back into the folder.
 
 **Persists:** registry.
 

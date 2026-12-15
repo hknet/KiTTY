@@ -2487,6 +2487,7 @@
 #define KT_CMD_RES_HOSTKEYS_NOT_COPIED               "Copied to PuTTY: %lu session(s), but NOT the host keys: %s"
 #define KT_EXPORT_NOT_SAVED_FMT                      "Not saved: %s\n\n%s"
 #define KT_CMD_RES_NO_SESSIONS                       "Nothing saved: there are no saved sessions (HKCU\\%s)"
+#define KT_CMD_RES_LOADREG_FOLDER                    "Not loaded: the store in use is a folder store (savemode=dir). /loadreg loads into a registry store only."
 #define KT_CMD_RES_NOTHING_TO_LOAD                   "Nothing loaded: no backup in %s"
 #define KT_CMD_RES_BACKUP_OFF                        "No backup written: backups are switched off (savbackupcount=0 in kitty.ini)"
 #define KT_CMD_RES_BACKUP_OFF_DIR                    "No backup written: backups are switched off (portablebackupcount=0 in kitty.ini)"
