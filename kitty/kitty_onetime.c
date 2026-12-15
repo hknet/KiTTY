@@ -339,8 +339,13 @@ static void ShortcutsRenameOldKeys( void ) {
  * Hive paths are spelled out as string literals on purpose (not PUTTY_REG_POS): this is
  * a one-off migration between two FIXED endpoints -- the legacy 9bis hive and the current
  * kapper.net hive -- so we specifically do NOT want the runtime-flippable base. The
- * 9bis side has no global macro anyway. */
+ * 9bis side has no global macro anyway.
+ *
+ * Only for a registry store (savemode=registry, savemode=file) and not under
+ * readonly=yes: a folder store never writes the registry. The check is here,
+ * not at the callers, so the -launcher start keeps it too. */
 void MigrateOldKittyHive( void ) {
+	if( GetReadOnlyFlag() || !( (IniFileFlag == SAVEMODE_REG) || (IniFileFlag == SAVEMODE_FILE) ) ) return ;
 	if( !RegTestKey( HKEY_CURRENT_USER, "Software\\kapper.net\\KiTTY" )
 	    && RegTestKey( HKEY_CURRENT_USER, "Software\\9bis.com\\KiTTY" ) ) {
 		/* a partial copy must not stay: the key's presence is what marks the
