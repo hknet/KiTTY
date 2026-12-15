@@ -1610,12 +1610,11 @@ static char *hostkey_value_read(HKEY rkey, const char *name)
     return rkey ? get_reg_sz(rkey, name) : NULL;
 }
 
-static void hostkey_value_write(HKEY rkey, const char *name, const char *v)
+static bool hostkey_value_write(HKEY rkey, const char *name, const char *v)
 {
     if (store_is_file())
-        portable_write_text_file("SshHostKeys", name, v);
-    else if (rkey)
-        put_reg_sz(rkey, name, v);
+        return portable_write_text_file("SshHostKeys", name, v) == 1;
+    return rkey && put_reg_sz(rkey, name, v);
 }
 
 static bool hostkey_value_delete(HKEY rkey, const char *name)
@@ -1722,6 +1721,22 @@ void kitty_hostkey_slot_write(const char *host, int port, const char *keytype,
     hostkey_slot_put(rkey, host, port, keytype, n, key);
     if (rkey)
         close_regkey(rkey);
+}
+
+bool kitty_hostkey_value_put(const char *name, const char *value)
+{
+    HKEY rkey;
+    bool ok;
+    if (kitty_store_readonly())
+        return false;
+    kitty_store_mark_dirty();
+    rkey = hostkey_open_rw();
+    if (!store_is_file() && !rkey)
+        return false;
+    ok = hostkey_value_write(rkey, name, value);
+    if (rkey)
+        close_regkey(rkey);
+    return ok;
 }
 
 /* Key n and its two stamps: delete them (to == 0), or move them to key

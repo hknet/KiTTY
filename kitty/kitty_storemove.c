@@ -315,7 +315,8 @@ static int ksm_copy_dir_files(const char *from, const char *to, int *fail)
     return n;
 }
 
-/* <src>\SshHostKeys\* -> values under the hive in use. */
+/* <src>\SshHostKeys\* -> the store in use: registry values or folder-store
+ * files (kitty_hostkey_value_put). */
 static int ksm_hostkeys_from_dir(const char *src, int *fail)
 {
     /* KiTTY (hknet/KiTTY#56): the folder the store records for them,
@@ -335,7 +336,6 @@ static int ksm_hostkeys_from_dir(const char *src, int *fail)
     char *pat = dupprintf("%s\\*", dir);
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA(pat, &fd);
-    HKEY k = NULL;
     int n = 0;
     if (h != INVALID_HANDLE_VALUE) {
         do {
@@ -345,26 +345,19 @@ static int ksm_hostkeys_from_dir(const char *src, int *fail)
             val = ksm_read_text(path);
             sfree(path);
             if (!val) { (*fail)++; continue; }
-            if (!k && RegCreateKeyExA(HKEY_CURRENT_USER, kitty_reg_hostkeys(),
-                                      0, NULL, 0, KEY_WRITE, NULL, &k, NULL)
-                          != ERROR_SUCCESS) {
-                k = NULL; (*fail)++; sfree(val); continue;
-            }
             {
                 char *fname = dupstr(fd.cFileName);
                 ksp_strip_suffix(fname, keysuf ? keysuf : "");
                 name = ksf_unmunge(fname);
                 sfree(fname);
             }
-            if (RegSetValueExA(k, name, 0, REG_SZ, (const BYTE *)val,
-                               (DWORD)strlen(val) + 1) == ERROR_SUCCESS) n++;
+            if (kitty_hostkey_value_put(name, val)) n++;
             else (*fail)++;
             sfree(name);
             sfree(val);
         } while (FindNextFileA(h, &fd));
         FindClose(h);
     }
-    if (k) RegCloseKey(k);
     sfree(keysuf);
     sfree(pat);
     sfree(dir);

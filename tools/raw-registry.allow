@@ -32,7 +32,6 @@ kitty/kitty_kageant_dest.c | reg_sz_dup | the session store's reader in kageant 
 kitty/kitty_kageant_dest.c | ca_enum_registry | the session store's reader in kageant (narrow route): SshHostCAs
 kitty/kitty_hostkeys.c | hostkeys_enumerate | the session store: SshHostKeys
 kitty/kitty_storemove.c | ksm_hostkeys_to_dir | the session store's move: SshHostKeys to the folder store
-kitty/kitty_storemove.c | ksm_hostkeys_from_dir | the session store's move: SshHostKeys from the folder store
 kitty/kitty_winpos.c | kitty_winpos_session_copy | the session store: a session's window places copied with it
 kitty/kitty_config_app.c | hk_watch_arm | the session store: SshHostKeys changes watched
 kitty/kitty_commands.c | cmd_savesessions | the session store's tree: /savesessions exports the Sessions key

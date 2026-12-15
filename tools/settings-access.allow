@@ -137,6 +137,7 @@ FLAG | windows/storage.c | host_ca_delete | the session store and its files: its
 FLAG | windows/storage.c | host_ca_save | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | kitty_hostkey_slot_delete | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | kitty_hostkey_slot_write | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
+FLAG | windows/storage.c | kitty_hostkey_value_put | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | kitty_hostkey_type_delete | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | kitty_reg_defaults_pass | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | kitty_session_file_save | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)

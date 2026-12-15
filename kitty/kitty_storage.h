@@ -99,6 +99,10 @@ int kitty_hostkey_slot_count(const char *host, int port, const char *keytype);
  * ":when" always. */
 void kitty_hostkey_slot_write(const char *host, int port, const char *keytype,
                               int n, const char *key);
+/* One host-key entry by its store name (a key or its ":first" / ":when"
+ * stamp) into the store in use: registry value or folder-store file. false:
+ * not written (readonly=yes, the key or file not writable). */
+bool kitty_hostkey_value_put(const char *name, const char *value);
 /* Delete key n and its stamps. The keys after it move up one number. true
  * when key n was there and is gone. */
 bool kitty_hostkey_slot_delete(const char *host, int port, const char *keytype,
