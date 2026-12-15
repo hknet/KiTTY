@@ -889,18 +889,31 @@ static int kageant_policy_set(const char *inikey, const char *regname, int on)
  * refused every key change over IPC, exactly what blockipcadd and
  * blockipcremove do together. A yes turns both on, then the old value goes
  * from kitty.ini and the registry. Under readonly=yes the writers keep both
- * for this run only and the old value stays, so it holds at every start. */
+ * for this run only and the old value stays, so it holds at every start.
+ * kitty.ini in charge (folder store): its own lockdownmode line only. The
+ * registry value is neither read nor deleted: it belongs to a registry
+ * setup of the same account. */
 void kageant_lockdown_retire(void)
 {
-    int on = kageant_policy_read(KI_AGENT_LOCKDOWNMODE, "LockdownMode", -1);
-    if (on < 0)
-        return;
+    int on;
+    if (!kitty_inifile_registry_authoritative()) {
+        char buf[32];
+        if (!kitty_inifile_read(KI_SECTION_AGENT, KI_AGENT_LOCKDOWNMODE,
+                                buf, sizeof(buf)))
+            return;
+        on = !stricmp(buf, "yes");
+    } else {
+        on = kageant_policy_read(KI_AGENT_LOCKDOWNMODE, "LockdownMode", -1);
+        if (on < 0)
+            return;
+    }
     if (on) {
         kageant_policy_set(KI_AGENT_BLOCKIPCADD, "BlockIpcAdd", 1);
         kageant_policy_set(KI_AGENT_BLOCKIPCREMOVE, "BlockIpcRemove", 1);
     }
     kitty_inifile_write(KI_SECTION_AGENT, KI_AGENT_LOCKDOWNMODE, NULL);
-    kitty_settings_reg_del(KS_HIVE_FIXED, "LockdownMode");
+    if (kitty_inifile_registry_authoritative())
+        kitty_settings_reg_del(KS_HIVE_FIXED, "LockdownMode");
 }
 int  kageant_blockadd_get(void)
 {
