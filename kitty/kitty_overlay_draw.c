@@ -173,7 +173,10 @@ HFONT kov_font(int px, bool bold)
     lf.lfHeight = -px;
     lf.lfWeight = bold ? FW_SEMIBOLD : FW_NORMAL;
     lf.lfCharSet = DEFAULT_CHARSET;
-    lf.lfQuality = ANTIALIASED_QUALITY;
+    /* ClearType with the font's own letter widths: the text is drawn on
+     * the overlay's opaque fill, the alpha comes afterwards. Grey
+     * smoothing when ClearType is off in Windows. */
+    lf.lfQuality = CLEARTYPE_NATURAL_QUALITY;
     wcscpy(lf.lfFaceName, L"Segoe UI");
     return CreateFontIndirectW(&lf);
 }
