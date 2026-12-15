@@ -292,7 +292,9 @@ KiTTY++ configuration window on Application > Security > Trusted Agents
 \c{%USERPROFILE%\\.ssh\\kageant.conf} with an \c{IdentityAgent} line for
 its pipe and adds a block to \c{.ssh\\config} that includes it, so
 Windows' \c{ssh.exe} uses kageant (\k{pageant-cmdline-openssh}). Off
-removes the block again.
+removes the block again. Registry store: the setting is stored in the
+registry. Folder store (\c{savemode=dir}): nothing stored, the block in
+\c{.ssh\\config} is the setting.
 
 \b \q{Serve the Windows OpenSSH agent pipe (ssh.exe, ssh-add, KeePassXC)}:
 kageant also serves \c{\\\\.\\pipe\\openssh-ssh-agent}, the pipe

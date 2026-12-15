@@ -44,7 +44,8 @@
  * KiTTY: optional integration with the Windows OpenSSH client.        *
  *                                                                     *
  * OFF BY DEFAULT. When the user ticks the tray item "Register as      *
- * Windows OpenSSH agent" (persisted in the registry), kageant:        *
+ * Windows OpenSSH agent" (registry store: a registry value, folder    *
+ * store: the managed block itself), kageant:                          *
  *   - writes %USERPROFILE%\.ssh\kageant.conf with an IdentityAgent    *
  *     line pointing at its named pipe, and                            *
  *   - adds a marker-delimited managed block to %USERPROFILE%\.ssh\    *
@@ -59,18 +60,43 @@
 #define KAGEANT_SSH_BEGIN  "# >>> kageant managed (KiTTY) >>>"
 #define KAGEANT_SSH_END    "# <<< kageant managed (KiTTY) <<<"
 
+static int kageant_read_file(const char *path, char **out, size_t *outlen);
+
+/* The marked block in %USERPROFILE%\.ssh\config: 1 present, 0 absent, no
+ * such file or not readable. */
+static int kageant_openssh_block_present(void)
+{
+    char *path = kageant_ssh_path("config");
+    char *cfg = NULL;
+    size_t len = 0;
+    int on = 0;
+    if (path && kageant_read_file(path, &cfg, &len) > 0) {
+        on = strstr(cfg, KAGEANT_SSH_BEGIN) != NULL;
+        sfree(cfg);
+    }
+    sfree(path);
+    return on;
+}
+
+/* Registry store: the registry value. Folder store (kitty.ini in charge):
+ * no stored value, the marked block in %USERPROFILE%\.ssh\config is the
+ * state. A folder store never writes the registry. A kitty.ini carried to
+ * another machine claims no integration that machine never had. */
 int kageant_openssh_get(void)
 {
     int on;
+    if (!kitty_inifile_registry_authoritative())
+        return kageant_openssh_block_present();
     /* kageant_reg_read: under readonly=yes the value this run set */
     return kageant_reg_read(KAGEANT_REG_VALUE, &on) ? on : 0;
 }
 
-/* Registry only, in either store mode: the flag describes THIS machine's
- * %USERPROFILE%\.ssh\config. A kitty.ini carried to another machine
- * must not claim an integration that machine never had. */
+/* Registry store only: the registry value. Folder store: nothing stored
+ * (the block written or removed by kageant_openssh_apply is the state). */
 int kageant_openssh_set(int on)
 {
+    if (!kitty_inifile_registry_authoritative())
+        return 1;
     return kageant_set_note(kageant_reg_write(KAGEANT_REG_VALUE, on),
                             KAGEANT_REG_VALUE);
 }
