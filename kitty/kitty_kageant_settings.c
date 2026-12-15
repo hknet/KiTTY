@@ -41,6 +41,7 @@
 #include "kitty_agentfwd.h"     /* KAGEANT_FWD_MAX_TARGETS */
 #include "kitty_pageant_int.h"
 #include "kitty_winerr.h"   /* kitty_win_reason: a setting not stored */
+#include "kitty_auxpos.h"   /* a folder store's window state file */
 
 /*
  * KiTTY: the notify/confirm settings live in the registry by default, but
@@ -639,13 +640,17 @@ int kageant_retry_keys_set(int mode)
 }
 /* The colour theme is application-wide and lives in kitty_theme_pref.c, not
  * here: kittygen and kitty read the same setting. */
-/* The settings dialog's last page. Window state, so registry only - a
- * portable install that never writes the registry simply always opens on the
- * first page, which is what the window geometry already does. */
+/* The settings dialog's last page: window state, kept where the dialog's
+ * place is kept. Registry in charge: SettingsTab in the registry. Folder
+ * store: kitty_windowpos.ini beside the exe, never the registry (no file
+ * there: page 1, nothing stored). */
 int kageant_settings_tab_get(void)
 {
     int v;
-    if (!kageant_reg_read_dword("SettingsTab", &v) || v < 0 || v > 15)
+    int got = kitty_inifile_registry_authoritative() ?
+        kageant_reg_read_dword("SettingsTab", &v) :
+        kitty_auxpos_state_get("SettingsTab", &v);
+    if (!got || v < 0 || v > 15)
         return 0;
     return v;
 }
@@ -653,6 +658,8 @@ int kageant_settings_tab_set(int page)
 {
     if (page < 0 || page > 15)
         page = 0;
+    if (!kitty_inifile_registry_authoritative())
+        return kitty_auxpos_state_set("SettingsTab", page);
     return kageant_reg_write_dword("SettingsTab", page);
 }
 int kageant_unload_on_remove_set(int on)

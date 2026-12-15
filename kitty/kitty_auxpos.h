@@ -54,5 +54,12 @@ int kitty_auxpos_seed(const char *key, int x, int y, int w, int h);
 void kitty_auxpos_set_persist(int on);   /* default on; 0 => place only, nothing stored */
 void kitty_auxpos_set_file_beside_exe(void);   /* portable: the file, not the registry */
 void kitty_auxpos_set_regbase(const char *base);   /* <base>\AuxWinPos, not kapper.net's */
+/* Window state other than a place (kageant Settings: the last page), with
+ * the file beside the exe in use: [WinState] of KITTY_AUXPOS_FILE.
+ * kitty_auxpos_state_get: 1 = read into *val, 0 = no file in use or no
+ * value. kitty_auxpos_state_set: the file write's result, 0 = no file in
+ * use. The registry place of such state stays the caller's. */
+int kitty_auxpos_state_get(const char *name, int *val);
+int kitty_auxpos_state_set(const char *name, int val);
 
 #endif

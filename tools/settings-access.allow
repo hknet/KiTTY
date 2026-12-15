@@ -6,6 +6,7 @@
 FILE | kitty/kitty_startup.c | InitNameConfigFile | kitty.ini named and moved into place at start, before the module is pinned to it
 FLAG | kitty/kitty.c | CreateIniFile | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_auxpos.c | kitty_auxpos_write | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
+FLAG | kitty/kitty_auxpos.c | kitty_auxpos_state_set | window state beside a place in kitty_windowpos.ini: refuses under readonly=yes itself, as kitty_auxpos_write
 FLAG | kitty/kitty_commands.c | cmd_policy_held | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_commands.c | cmd_savemode | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_commands.c | cmd_store_refused | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses

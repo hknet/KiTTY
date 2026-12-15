@@ -187,6 +187,31 @@ static void kitty_auxpos_write(const char *key, int x, int y, int w, int h)
                                   (DWORD)strlen(val) + 1);
 }
 
+#define KITTY_AUXPOS_STATE_SECTION "WinState"
+
+int kitty_auxpos_state_get(const char *name, int *val)
+{
+    char *v;
+    if (!kitty_auxpos_file) return 0;
+    v = kitty_settings_file_read_dup(kitty_auxpos_file,
+                                     KITTY_AUXPOS_STATE_SECTION, name);
+    if (!v) return 0;
+    *val = atoi(v);
+    free(v);
+    return 1;
+}
+
+int kitty_auxpos_state_set(const char *name, int val)
+{
+    char buf[16];
+    if (!kitty_auxpos_file) return 0;
+    /* readonly=yes: nothing stored, as for a place */
+    if (kitty_store_readonly()) return 1;
+    snprintf(buf, sizeof(buf), "%d", val);
+    return kitty_settings_file_write(kitty_auxpos_file,
+                                     KITTY_AUXPOS_STATE_SECTION, name, buf);
+}
+
 /* ---- placement ---- */
 
 /* Move dlg so its top-left is (x,y) and, with w,h > 0, give it that size -
