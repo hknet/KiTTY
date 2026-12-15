@@ -33,6 +33,7 @@
 #include "../kitty/kitty_globalsettings.h"   /* KiTTY: the store's reads and writes */
 #include "kitty_gui.h"
 #include "kitty_buildlabel.h"   /* the test build's label, if this is one */
+#include "../kitty/kitty_storage.h" /* store_is_file: the old WindowPos\ConfigBox stays for a folder store */
 
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
@@ -3043,7 +3044,8 @@ static int kitty_cfgbox_restore_pos(HWND hwnd)
 {
     /* Before 0.85.1.14 the place was one value for every monitor layout,
      * WindowPos\ConfigBox in the registry (even for a portable copy):
-     * carried over once as this layout's entry, then removed. */
+     * carried over once as this layout's entry, then removed by a
+     * registry store. */
     char *base = dupprintf("%s\\WindowPos", kitty_registry_base());
     int ok;
     DWORD sz = 0, type = 0;
@@ -3053,8 +3055,11 @@ static int kitty_cfgbox_restore_pos(HWND hwnd)
         if (type == REG_BINARY && sz == 2 * sizeof(LONG))
             kitty_auxpos_seed(KR_DLGPOS_CONFIGBOX, (int)xy[0], (int)xy[1], 0, 0);
         free(xy);
-        /* readonly=yes: the module's delete leaves the old value */
-        kitty_settings_reg_del_at(base, KR_DLGPOS_CONFIGBOX);
+        /* readonly=yes: the module's delete leaves the old value. A folder
+         * store reads it only: a registry setup of this account reads it
+         * too, so the value stays. */
+        if (!store_is_file())
+            kitty_settings_reg_del_at(base, KR_DLGPOS_CONFIGBOX);
         kitty_cfgpos_dbg("RESTORE carried the old WindowPos\\ConfigBox over");
     }
     sfree(base);
