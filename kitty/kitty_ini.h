@@ -1995,6 +1995,8 @@ char default_init_file_content[] =
 ; renderers. A font that is not installed is skipped, as with fallback=.\n\
 ; Does not affect plain Latin/ANSI text under GDI: GDI draws such text on a\n\
 ; fast path that never reads this section. Under Direct2D it does.\n\
+; No control in the configuration window: a list of ranges and fonts\n\
+;    does not fit one field.\n\
 ;override=E000-F8FF:Symbols Nerd Font Mono;1F600-1F64F:Segoe UI Emoji\n\
 \n\
 ; log: off|error|warn|info|debug|trace. Troubleshooting log for the fallback\n\
@@ -2002,6 +2004,7 @@ char default_init_file_content[] =
 ;    executable unless logfile sets another file (see the note there about\n\
 ;    that folder not always being writable). debug and trace are high\n\
 ;    volume: a busy session writes megabytes.\n\
+; No control in the configuration window: diagnostic setting.\n\
 ;log=off\n\
 \n\
 ; logfile: where to write that log instead of the default. Unset, it goes to\n\
@@ -2012,5 +2015,6 @@ char default_init_file_content[] =
 ;    written out (this key does not expand environment variables).\n\
 ;    The file is appended to. One previous copy is kept alongside it\n\
 ;    with a .1 suffix.\n\
+; No control in the configuration window: diagnostic setting.\n\
 ;logfile=\n\
 " ;

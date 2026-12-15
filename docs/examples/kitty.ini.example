@@ -1991,6 +1991,8 @@
 ; renderers. A font that is not installed is skipped, as with fallback=.
 ; Does not affect plain Latin/ANSI text under GDI: GDI draws such text on a
 ; fast path that never reads this section. Under Direct2D it does.
+; No control in the configuration window: a list of ranges and fonts
+;    does not fit one field.
 ;override=E000-F8FF:Symbols Nerd Font Mono;1F600-1F64F:Segoe UI Emoji
 
 ; log: off|error|warn|info|debug|trace. Troubleshooting log for the fallback
@@ -1998,6 +2000,7 @@
 ;    executable unless logfile sets another file (see the note there about
 ;    that folder not always being writable). debug and trace are high
 ;    volume: a busy session writes megabytes.
+; No control in the configuration window: diagnostic setting.
 ;log=off
 
 ; logfile: where to write that log instead of the default. Unset, it goes to
@@ -2008,4 +2011,5 @@
 ;    written out (this key does not expand environment variables).
 ;    The file is appended to. One previous copy is kept alongside it
 ;    with a .1 suffix.
+; No control in the configuration window: diagnostic setting.
 ;logfile=
