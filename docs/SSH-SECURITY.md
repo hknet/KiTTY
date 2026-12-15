@@ -184,6 +184,19 @@ a server that supports several algorithms gets: in SSH the client's order wins.
 - **Key exchange.** ML-KEM-1024 with P-384 first: the NSA's CNSA 2.0
   approves only ML-KEM-1024. OpenSSH 10.6p2 has no ML-KEM-1024. An OpenSSH
   server gets ML-KEM-768 / Curve25519, OpenSSH's own default.
+- **Key exchange, post-quantum hybrids before the classical methods.** A
+  hybrid stays secure while one of its two parts holds: the post-quantum
+  part against a future quantum computer, the classical curve against a
+  flaw in the new algorithm. Recorded traffic stays protected against a
+  later quantum computer ("store now, decrypt later"). ML-KEM-768 /
+  Curve25519 before NTRU Prime / Curve25519: OpenSSH's default since 10.0.
+  Upstream PuTTY puts NTRU Prime first.
+- **Key exchange, finite-field Diffie-Hellman after ECDH.** Group exchange
+  (SHA-256), then groups 18, 17, 16, 15: upstream PuTTY's order. Every
+  fixed group above the line has 3072 bits or more (BSI TR-02102-4: at
+  least 3000 bits). Group exchange: KiTTY++ prefers at least 3072 bits. A
+  server group below 3072 bits counts as group 14 or group 1, both below
+  the line.
 - **Key exchange, ECDH.** One entry per curve since 0.85.1.24, as
   OpenSSH lists them. Order: Curve448, P-384, P-521, Curve25519, P-256,
   stronger before weaker. Before: one entry, Curve448, Curve25519, P-256,
@@ -210,6 +223,9 @@ a server that supports several algorithms gets: in SSH the client's order wins.
   1.0 uses P-384 for ECDSA. Its advisory of December 2026 lists curves
   other than P-384 or P-521 as not approved. BSI TR-02102-4 lists all
   three.
+- **Host keys, RSA.** RSA (SHA-512) before RSA (SHA-256), one entry each
+  since 0.85.1.24: OpenSSH's order. SHA-1 (`ssh-rsa`) below the line (see
+  above).
 - **Ciphers.** AES-GCM (256-bit first), AES-CTR, ChaCha20-Poly1305.
   - BSI TR-02102-4, table 3, recommends AES-GCM and AES-CTR only.
   - The NSA's CNSA uses AES with 256-bit keys.

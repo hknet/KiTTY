@@ -5,7 +5,7 @@ the free Windows SSH/Telnet client. This branch is a **forward-port of the old K
 onto current PuTTY 0.85**: many extras on top of a modern, security-patched
 PuTTY core (≈1,300 upstream commits newer than KiTTY's original 0.76b base).
 
-> **Beta release** (`0.85.1.23-beta`). The full KiTTY++ feature set on a modern, security-patched PuTTY 0.85 core, including a post-quantum key-exchange warning and a console CLI key generator (`kittygen-cli.exe`). Read the known issues below as well.
+> **Beta release** (`0.85.1.23-beta`). Post-quantum SSH (ML-KEM key exchange, ML-DSA keys), an algorithm baseline with weak algorithms below a warning line, kageant forwarding to other SSH agents. Read the known issues below as well.
 
 ## Screenshots
 
@@ -59,10 +59,6 @@ The floor is Windows XP. The 32-bit ZIP runs there: every program of the suite, 
 Telnet sessions, verified by an automated run on an XP SP3 virtual machine. Every
 API the suite needs beyond XP is loaded dynamically with a fallback instead of being
 imported. An old system therefore starts the programs instead of failing in the loader.
-Pictures other than BMP (a JPEG or PNG background image, far2l's images, the `/screenshot`
-command) use the Windows Imaging Component, which Vista and later have built in. On XP,
-install the Microsoft .NET Framework 3.0 (or the WIC redistributable) to get them as on
-later Windows.
 The 64-bit builds need a 64-bit Windows from Vista / Server 2008 on. Day-to-day testing and
 the QA gate run on Windows 10 and Windows 11. Versions in between should run but are not
 verified. Reports are welcome.
@@ -71,7 +67,7 @@ verified. Reports are welcome.
 
 ## What's included (KiTTY++ features on PuTTY 0.85)
 
-~46 old KiTTY features are ported and verified, including:
+Features include:
 
 - **Window:** transparency, maximize / fullscreen / saved position on start, always-on-top, roll-up,
   send-to-tray (auto + on-minimize), per-session icons, background image.
@@ -87,13 +83,27 @@ verified. Reports are welcome.
   **master password** for the portable store by default (the protection travels between machines), a **post-quantum
   key-exchange warning** and a built-in **update checker** that verifies the download's
   Authenticode signature chain.
-- **SSH agent (kageant):** per-key or global use-confirmation, key-use notifications, a
-  remembered startup-key list, a Windows-OpenSSH-agent bridge, `kitty.ini` configuration and
-  registry-free autostart for portable installs.
+- **SSH agent (kageant):** per-key or global use-confirmation, Windows Hello unlock, FIDO
+  security keys, keys restricted to destinations (`ssh-add -h` or the rule editor), forwarding to other SSH
+  agents (KeeAgent, Bitwarden, gpg-agent), key-use notifications, a remembered startup-key list, a Windows-OpenSSH-agent bridge, `kitty.ini`
+  configuration and registry-free autostart for portable installs.
+- **SSH certificates and FIDO keys:** user and host certificates from an OpenSSH CA. FIDO
+  security keys (a YubiKey, for example) for login. See [`docs/SSH-CERTIFICATES.md`](docs/SSH-CERTIFICATES.md),
+  [`docs/FIDO-KEYS.md`](docs/FIDO-KEYS.md).
+- **Trusted Agents:** the foreign SSH agents the terminal, klink, kscp and ksftp accept without
+  a warning, checked by the hash of the program file. kageant pipe clients: kageant serves its
+  pipes only to KiTTY++ programs and listed programs (opt-in).
+- **Administration:** a Group Policy template (ADMX) for the settings of the suite, mandatory
+  and recommended values. Windows Event Log records of the terminal and kageant. See
+  [`docs/GROUP-POLICY.md`](docs/GROUP-POLICY.md), [`docs/WINDOWS-EVENT-LOG.md`](docs/WINDOWS-EVENT-LOG.md).
+- **Post-quantum SSH:** ML-KEM-768 and ML-KEM-1024 hybrid key exchange, ML-DSA user and host
+  keys, certificates for both. See [`docs/MLDSA.md`](docs/MLDSA.md).
+- **Algorithm baseline:** stronger algorithms first, weak ones below a "warn below here"
+  entry. `weakcrypto=refuse` leaves them out of the offer. Stored weak host keys migrate to
+  stronger ones. Reasons: [`docs/SSH-SECURITY.md`](docs/SSH-SECURITY.md).
 - **Transfers / backends:** ZModem send/receive, WinSCP, FileZilla, kitten-in-terminal-filetransfer & **kscp/ksftp** file transfer with
   **directory-aware uploads/downloads** (OSC 7, see the callout below), **adb** (Android) backend.
 - **Terminal:** font resize, protect, print, negative/B&W colours, clear/restart log, far2l extensions.
-- **Demo script:** copy [`docs/examples/kittypp-demo.sh`](docs/examples/kittypp-demo.sh) to an SSH server and run `bash kittypp-demo.sh` in a KiTTY++ window. It walks through the display and notification features one step at a time (underline styles, inline pictures and animation, the program status in the title bar, the notice and the overlay). At each step it shows the expected result.
 - **Storage:** registry **or** portable file/dir storage (`kitty_portable.exe`), `kitty.ini` configuration
   and a **portable copy** made from the configuration window (Migration > KiTTY++ Storage). A folder
   store can also be taken back into the registry.
@@ -102,8 +112,6 @@ verified. Reports are welcome.
   `kitty://` links and `.ktx` files with Windows.
 - Plus the standard PuTTY tools, renamed KiTTY-style: `klink`, `kscp`, `ksftp`, `kageant`, `kittygen`.
 - `kittygen-cli.exe`: a console-mode CLI key generator (generate, convert, fingerprint) for scripts and pipelines. `kittygen-cli --help` lists the options.
-- **Quick-Connect or Last-Session Mode:** "loadlastsession=yes/no" selects between loading the last session at once and placing the cursor in the host name field for a quick connection. Also set in Application > Config Window > Session Panel.
-- **Folder navigation by mouse or keyboard:** with "foldernavigation=yes" the folders are clicked through in the Session list. With "foldernavigation=no", Ctrl+F and Ctrl+G locate sessions.
 - **No modal message boxes:** KiTTY++ can show notices in the terminal window instead of message boxes. With "modalerrors=no" a message for another terminal no longer blocks work. kitty.ini has more modal settings. They are recommended for work without message boxes.
 - **Workplace Proxy Mode:** sets one proxy for all connections at a workplace. With named proxies configured, activate one from the launcher or with the workplace proxy in the KiTTY++ configuration window (Connection > Proxy).
 - **Dark Mode:** one setting draws every window in the suite: `[KiTTY] theme=system` (the default, follows Windows), `light` or `dark`, also in kageant under *Settings… → Agent*. Needs Windows 10 1809 or newer. See [`FEATURES.md`](FEATURES.md#dark-mode), limits in [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md). Also set in Application > KiTTY++ Settings > Appearance.
@@ -149,24 +157,12 @@ or still need real-world testing. The full per-release list is in
   executables. The `-upx.zip` flavour and the installers carry UPX-packed
   `kitty.exe`/`kitty_portable.exe` (smallest download), which can trip heuristic AV. If
   flagged, use the standard ZIP.
-- **far2l shared clipboard, pictures:** both directions are verified over the wire (a
-  remote writing the Windows clipboard and reading it, including an 80 KB payload). far2l's
-  vertical-block mark survives the round trip through the Windows clipboard. Formatted
-  text copied in Windows arrives in far2l as plain text. A picture on the Windows clipboard
-  pastes nothing in far2l's editor, which takes text only. A picture round trip through
-  far2l is untested.
-- **far2l clipboard "Ask" mode** (Window → Copy & Paste): **Allow** opens the clipboard for
-  that far2l run. **Always allow this far2l** opens it without the prompt in that session
-  (`Far2lClientIds`). "Forget always-allowed far2l clients" clears the list. far2l reads the clipboard only within
-  5 seconds of a paste sent from this window. Choose **Deny** if a remote `far2l` must not
-  reach the Windows clipboard.
 - **adb backend:** verified against test fixtures, not yet against a real Android device.
 - **Stored passwords:** saving passwords is optional. Saved ones are encrypted at rest:
-  Windows **DPAPI** in registry mode (bound to the user account and machine), an opt-in **master
-  password** in portable mode (travels between machines). The master password is never stored. A forgotten
+  Windows **DPAPI** in registry mode (bound to the user account and machine), a **master
+  password** in portable mode by default (travels between machines). The master password is never stored. A forgotten
   master password makes the passwords it protected unrecoverable. Neither method defends against malware already
   running as the same user. For the strongest security, prefer SSH keys (kageant).
-- **Background image:** the thin margin outside the terminal cell grid is still solid-filled (cosmetic).
 
 To report another problem, **[open an issue](https://github.com/hknet/KiTTY/issues)**.
 

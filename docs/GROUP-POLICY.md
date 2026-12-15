@@ -510,7 +510,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Set SSH_AUTH_SOCK | KiTTY++ > kageant (SSH agent) > Requests from client programs | `SetSshAuthSock` | REG_DWORD: 1 on, 0 off | yes |
 | Serve only KiTTY++ programs and trusted programs | KiTTY++ > kageant (SSH agent) > Requests from client programs | `pipeclients` | REG_SZ: trusted (Enabled), the value deleted (Disabled) | no |
 | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `TrustedAgents` | a subkey: one REG_SZ value per entry, any name (a label) | no |
-| Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardTargets` | a subkey: one REG_SZ value per entry, named target1, target2, ... | no |
+| Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardTargets` | a subkey: one REG_SZ value per entry, named target1, target2, ..., 8 at most | no |
 | Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | REG_SZ: any (Enabled), the value deleted (Disabled) | no |
 | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | REG_DWORD: 1 to 30, default 2 | yes |
 | Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | REG_DWORD: 5 to 300, default 60 | yes |

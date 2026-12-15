@@ -258,11 +258,11 @@ Registry value: LockWithWindows (REG_DWORD 0, 1 or 2).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="ReadKnownHosts">Read the OpenSSH known_hosts file</string>
-      <string id="ReadKnownHosts_Help">If you enable this policy setting, %USERPROFILE%\.ssh\known_hosts is a source of host names for the agent log, the confirmation dialog and the rule editor. If you disable this policy setting (the default), kageant never opens the file. KiTTY++ never writes to it.
+      <string id="ReadKnownHosts_Help">If you enable this policy setting, %USERPROFILE%\.ssh\known_hosts is a source of host names for the agent log, the confirmation dialog and the rule editor. It is also the source of host keys for destinations &quot;Checked at each login&quot;. A key on a @revoked line is never taken (agent log event 142). If you disable this policy setting (the default), kageant never opens the file. KiTTY++ never writes to it.
 
 Registry value: ReadKnownHosts (REG_DWORD).</string>
       <string id="ReadKnownHosts_Recommended">Read the OpenSSH known_hosts file</string>
-      <string id="ReadKnownHosts_Recommended_Help">If you enable this policy setting, %USERPROFILE%\.ssh\known_hosts is a source of host names for the agent log, the confirmation dialog and the rule editor. If you disable this policy setting (the default), kageant never opens the file. KiTTY++ never writes to it.
+      <string id="ReadKnownHosts_Recommended_Help">If you enable this policy setting, %USERPROFILE%\.ssh\known_hosts is a source of host names for the agent log, the confirmation dialog and the rule editor. It is also the source of host keys for destinations &quot;Checked at each login&quot;. A key on a @revoked line is never taken (agent log event 142). If you disable this policy setting (the default), kageant never opens the file. KiTTY++ never writes to it.
 
 Registry value: ReadKnownHosts (REG_DWORD).
 
@@ -370,7 +370,7 @@ program: original:&lt;name&gt; (the OriginalFilename of the version resource), f
 
 Registry key: TrustedAgents (one REG_SZ value per entry, any name).</string>
       <string id="ForwardTargets">Forwarding targets</string>
-      <string id="ForwardTargets_Help">Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\.\pipe\&lt;name&gt; (KeeAgent's OpenSSH pipe: \\.\pipe\openssh-ssh-agent), or window for the Pageant window of another program (used only while &quot;Leave the Pageant window to another program&quot; is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. A target is served only while a trusted program holds it (&quot;Forwarding targets: any program&quot;). The users' own list is not used while this policy setting is enabled. Windows Vista and later.
+      <string id="ForwardTargets_Help">Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\.\pipe\&lt;name&gt; (KeeAgent's OpenSSH pipe: \\.\pipe\openssh-ssh-agent), or window for the Pageant window of another program (used only while &quot;Leave the Pageant window to another program&quot; is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. 8 targets at most: entries after the 8th are ignored. A target is served only while a trusted program holds it (&quot;Forwarding targets: any program&quot;). The users' own list is not used while this policy setting is enabled. Windows Vista and later.
 
 Registry key: ForwardTargets (one REG_SZ value per entry, target1, target2, ...).</string>
       <string id="ForwardHolders">Forwarding targets: any program</string>

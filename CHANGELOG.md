@@ -27,7 +27,7 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **kageant: forwarding to other SSH agents** (kageant Settings >
   Forwarding, `[Agent] forwardtargetN`, Group Policy). Targets: KeePass with
   KeeAgent, Bitwarden, gpg-agent, another program's Pageant window.
-  Default: no targets.
+  8 targets at most. Default: no targets.
   - Key List: the targets' keys after kageant's own. Column **Held by**
     shows the program. Key details and Remove work for these keys.
   - A sign or remove request for a key kageant does not hold goes to the
@@ -171,6 +171,22 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   update of one of the two, a portable copy mixed with an installed one):
   a warning, default No. Was: a tray session launch refused. Test builds
   are unsigned: the version check only.
+- **kageant: known_hosts keys on a `@revoked` line never taken**
+  (destination rules with "Read the OpenSSH known_hosts file" on): a key on
+  a `@revoked` line is left out for every host, plain entries and
+  `@cert-authority` entries alike. Each key left out: agent log event 142
+  `knownhosts-revoked` (Warning) with the host, the fingerprint and the
+  file. Was: `@revoked` lines skipped, the same key on a plain line for the
+  host taken.
+- **Agent connections: limits** (the terminal, klink, kscp, ksftp,
+  kageant): at most 1024 agent channels a server opens per process
+  (`auth-agent@openssh.com`, `agent-connect`). kageant: at most 4096 open
+  connections from all clients, the packet buffer sized by the message.
+  Above a limit: connection or channel refused, one Event Log line per run
+  of refusals. Was: no limits, 256 KB per kageant connection.
+- **Overlays drawn with ClearType** (program status, context breadcrumb,
+  switch notice): text with ClearType natural quality. Was: grey edges,
+  soft at 100 % scaling. ClearType off in Windows: grey smoothing.
 
 - **`weakcrypto=refuse`: entries below the "warn below here" entry not
   offered** (Application > Security > Algorithms, Group Policy): kex, host key,
@@ -385,6 +401,17 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kageant: restricted keys after a failed session-bind**: a connection
+  with a failed `session-bind` gets no signature from a key restricted to
+  destinations for the rest of the connection, also after a later binding
+  that succeeds. A session id of 0 or more than 64 bytes: binding refused.
+  Was: a failed binding after a successful one left the earlier binding in
+  use.
+- **Old RSA host key value** (registry store, the value under the bare host
+  name): converted only in its valid form, two groups of hex digits, each a
+  non-zero multiple of 4 long. Was: a malformed value read up to 4 bytes
+  before or 3 bytes past the value. A malformed value: not converted, the
+  host counts as unknown.
 - **Command-line import: a "this PC only" bundle of another account refused**
   (`kitty.exe -importdir`): a bundle exported with "this PC only" protection
   by another Windows account or on another PC: nothing imported, the message

@@ -210,8 +210,8 @@ Known limitations of this release:
   host key, every `ssh-dss` signature). The login goes on without a
   destination, so a key restricted to destinations is not used on it.
 - **Hashed `known_hosts` entries never match a destination pattern.**
-  kageant reads `known_hosts` only with "Use OpenSSH's known_hosts as a
-  host-key source" on.
+  kageant reads `known_hosts` only with "Read the OpenSSH known_hosts
+  file" on.
 - **Host keys a server offers after login (hostkeys-00) are not stored for
   DSA** or for a type below the warn line of the session's host-key list.
 - **kageant refuses requests by window messages by default** (programs

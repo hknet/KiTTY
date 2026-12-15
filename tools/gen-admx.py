@@ -71,6 +71,9 @@ REC = KEY + r"\Recommended"
 
 # id, valueName, category, kind, params, display, help, recommended
 P = []
+# The most entries a list policy takes (kageant reads target1..target8).
+LIST_MAX = {"target": 8}
+
 def add(*a): P.append(a)
 
 # --- the settings store (no Recommended: they decide where settings live)
@@ -182,7 +185,7 @@ add("LockWithWindows", "LockWithWindows", "AgentKeys", "enum_dword",
     "Registry value: LockWithWindows (REG_DWORD 0, 1 or 2).", True)
 add("ReadKnownHosts", "ReadKnownHosts", "AgentKeys", B, None,
     "Read the OpenSSH known_hosts file",
-    "If you enable this policy setting, %USERPROFILE%\\.ssh\\known_hosts is a source of host names for the agent log, the confirmation dialog and the rule editor. If you disable this policy setting (the default), kageant never opens the file. KiTTY++ never writes to it.\n\n"
+    "If you enable this policy setting, %USERPROFILE%\\.ssh\\known_hosts is a source of host names for the agent log, the confirmation dialog and the rule editor. It is also the source of host keys for destinations \"Checked at each login\". A key on a @revoked line is never taken (agent log event 142). If you disable this policy setting (the default), kageant never opens the file. KiTTY++ never writes to it.\n\n"
     "Registry value: ReadKnownHosts (REG_DWORD).", True)
 
 # --- kageant: requests from other programs
@@ -240,7 +243,7 @@ add("TrustedAgents", "TrustedAgents", "AgentAccess", "list", None,
 # --- kageant: forwarding to other agents
 add("ForwardTargets", "ForwardTargets", "AgentAccess", "list", "target",
     "Forwarding targets",
-    "Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\\\.\\pipe\\<name> (KeeAgent's OpenSSH pipe: \\\\.\\pipe\\openssh-ssh-agent), or window for the Pageant window of another program (used only while \"Leave the Pageant window to another program\" is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. A target is served only while a trusted program holds it (\"Forwarding targets: any program\"). The users' own list is not used while this policy setting is enabled. Windows Vista and later.\n\n"
+    "Lists the SSH agents kageant forwards to, in order. One entry per line: a pipe as \\\\.\\pipe\\<name> (KeeAgent's OpenSSH pipe: \\\\.\\pipe\\openssh-ssh-agent), or window for the Pageant window of another program (used only while \"Leave the Pageant window to another program\" is on). kageant lists the targets' keys after its own. A signature or a removal for a key kageant does not hold goes to the first target that lists it. 8 targets at most: entries after the 8th are ignored. A target is served only while a trusted program holds it (\"Forwarding targets: any program\"). The users' own list is not used while this policy setting is enabled. Windows Vista and later.\n\n"
     "Registry key: ForwardTargets (one REG_SZ value per entry, target1, target2, ...).", False)
 add("ForwardHolders", "forwardholders", "AgentAccess", "strdel", "any",
     "Forwarding targets: any program",
@@ -486,7 +489,8 @@ def values(kind, prm):
     if kind == "list" and prm is None:
         return "a subkey: one REG_SZ value per entry, any name (a label)"
     if kind == "list":
-        return f"a subkey: one REG_SZ value per entry, named {prm}1, {prm}2, ..."
+        most = f", {LIST_MAX[prm]} at most" if prm in LIST_MAX else ""
+        return f"a subkey: one REG_SZ value per entry, named {prm}1, {prm}2, ...{most}"
     if kind == "dec":
         return f"REG_DWORD: {prm[0]} to {prm[1]}, default {prm[2]}"
     if kind == "text":
