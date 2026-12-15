@@ -2477,6 +2477,7 @@
 #define KT_CMD_RES_NOT_LOADED                        "Not loaded: %s"
 #define KT_CMD_RES_CANCELLED                         "Cancelled: nothing was saved"
 #define KT_CMD_RES_LAUNCHER_REFRESH                  "Launcher menu refresh sent to the running launchers"
+#define KT_CMD_RES_DELREG_FOLDER                     "Not deleted: the store in use is a folder store (savemode=dir). /delreg deletes a registry store only."
 #define KT_CMD_RES_NOTHING_DELETED                   "Nothing deleted"
 #define KT_CMD_RES_DELETED                           "Deleted: HKCU\\%s"
 #define KT_CMD_RES_NOT_DELETED                       "Not deleted: HKCU\\%s: %s"

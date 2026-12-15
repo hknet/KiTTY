@@ -29,7 +29,6 @@ int LoadRegistryKey( HWND hdlg );   /* 1 loaded, 0 not: kitty_sav_load_reason() 
  * over it). */
 int LoadRegistryKeyLive( void );
 const char *kitty_sav_load_reason( void );   /* "<file> (<reason>)" of the last failed load */
-void DelRegistryKey( void ) ;
 
 /* /savereg: a backup now, whether or not the store changed since the last
  * one, waited for. path gets what was written (the .sav, or a portable copy's

@@ -538,6 +538,12 @@ static int cmd_delreg( HWND hwnd, char * arg ) {
 	(void)arg ;
 	/* readonly=yes: refused before the question - nothing would be deleted */
 	if( cmd_store_refused() ) return 1 ;
+	/* a folder store never writes the registry: the hive there is another
+	 * copy's */
+	if( store_is_file() ) {
+		cmd_say( "%s", KT_CMD_RES_DELREG_FOLDER ) ;
+		return 1 ;
+	}
 	if( delreg_question != NULL && IsWindow( delreg_question ) ) {
 		SetForegroundWindow( delreg_question ) ;   /* one question at a time */
 		cmd_say( KT_CMD_RES_DELREG_PENDING, kitty_registry_base() ) ;

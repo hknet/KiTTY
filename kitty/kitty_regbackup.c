@@ -1239,7 +1239,3 @@ int LoadRegistryKeyLive( void ) {
 	return r ;
 	}
 
-void DelRegistryKey( void ) {
-	/* readonly=yes: RegDelTree refuses the vendor key above the store */
-	RegDelTree( HKEY_CURRENT_USER, TEXT(PUTTY_REG_PARENT) ) ;
-	}

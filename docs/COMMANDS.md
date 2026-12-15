@@ -213,7 +213,8 @@ file loaded, or that there was none.
 **Deletes the whole KiTTY++ registry tree**: all saved sessions, host keys
 and settings stored in the registry. Before the delete, a Yes/No question shows the key and defaults to No. The question does not hold up the session. Closing the
 question, or the command box, counts as No. Configurations saved in file or
-dir mode are not touched. Use with care. Run `/savereg` first for a backup.
+dir mode are not touched. In a folder store (savemode=dir) `/delreg` is
+refused before the question. Use with care. Run `/savereg` first for a backup.
 The result line shows the key deleted, or the reason it is still there.
 
 **Persists:** destructive registry action.
