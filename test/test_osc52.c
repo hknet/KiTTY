@@ -4433,6 +4433,52 @@ static void test_write_confirm(Mock *mk)
     if (osc52_sends != 0 || osc52_set_calls != 0)
         fail("confirm 5522, No mid-write", "packets of the refused write were not ignored");
 
+    /* OSC 5522, Yes before any data: the write streams on and ends as usual */
+    wc_reset(mk);
+    feed_5522_raw(mk, "type=write:id=c6", NULL);
+    term_osc52_write_answer(mk->term, true);
+    if (osc52_sends != 0)
+        fail("confirm 5522, Yes before data", "answered before the write ended");
+    feed_5522_raw(mk, M, "SGVsbG8=");
+    feed_5522_raw(mk, "type=wdata", NULL);
+    expect_last(mk, "confirm 5522, Yes before data", "type=write:status=DONE:id=c6");
+    if (osc52_sends != 1 || osc52_set_calls != 1 || strcmp(osc52_set_text, "Hello"))
+        fail("confirm 5522, Yes before data", "the payload did not land exactly once");
+
+    /* OSC 5522, a new write while the box is open: the earlier write is
+     * discarded without a reply, the same box answers the new one */
+    wc_reset(mk);
+    feed_5522_raw(mk, "type=write:id=c7", NULL);
+    feed_5522_raw(mk, M, "T2xk");                                       /* Old */
+    feed_5522_raw(mk, "type=write:id=c8", NULL);
+    feed_5522_raw(mk, M, "TmV3");                                       /* New */
+    feed_5522_raw(mk, "type=wdata", NULL);
+    if (osc52_sends != 0 || osc52_set_calls != 0)
+        fail("confirm 5522, write replaces write", "answered or set before the box was");
+    if (osc52_wconfirms != 1)
+        fail("confirm 5522, write replaces write", "the box was not opened exactly once");
+    term_osc52_write_answer(mk->term, true);
+    if (osc52_sends != 1 || strstr(osc52_all, "id=c7"))
+        fail("confirm 5522, write replaces write", "the replaced write was answered");
+    expect_last(mk, "confirm 5522, write replaces write", "type=write:status=DONE:id=c8");
+    if (osc52_set_calls != 1 || strcmp(osc52_set_text, "New"))
+        fail("confirm 5522, write replaces write", "the new payload did not land exactly once");
+
+    /* OSC 5522, an invalid packet while the box is open: EINVAL once, at once;
+     * the box stays open (it answers the session permission) and its answer
+     * sends nothing more */
+    wc_reset(mk);
+    feed_5522_raw(mk, "type=write:id=c9", NULL);
+    feed_5522_raw(mk, "type=wdata:mime=!!!", "SGVsbG8=");
+    expect_last(mk, "confirm 5522, EINVAL with the message box open", "type=write:status=EINVAL:id=c9");
+    if (osc52_sends != 1)
+        fail("confirm 5522, EINVAL with the message box open", "expected exactly one reply, EINVAL");
+    term_osc52_write_answer(mk->term, false);
+    if (osc52_sends != 1 || osc52_set_calls != 0)
+        fail("confirm 5522, EINVAL with the message box open", "the answer sent a second reply or set the clipboard");
+    if (mk->term->osc52_allowed != OSC52_CLIPBOARD_DENY)
+        fail("confirm 5522, EINVAL with the message box open", "the answer was not latched");
+
     /* A read behind the write waits and runs AFTER it: DONE first, then the
      * clipboard goes out (reads allowed here without their own dialog) */
     wc_reset(mk);
