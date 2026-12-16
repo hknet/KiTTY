@@ -26,6 +26,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   `"x\ny"`. Was: shown as it is: a `,` made one principal read as two, a
   line feed added a fake line, a NUL byte cut the rest. Host name check:
   unchanged.
+- **Configuration window: "Save Session" button, Ctrl+S** (bottom row,
+  between Help and Start). Writes the loaded session back in place from
+  any panel. Active only with a session loaded and its name and folder
+  unchanged since the load. Mid-session window: left of Apply. Also: the
+  bottom row buttons 1/6 narrower.
 - **Load last used Session: Save without the overwrite question**
   (configuration window). The session loaded at the start of the window
   counts as loaded, as with Load: Save writes it back without the question

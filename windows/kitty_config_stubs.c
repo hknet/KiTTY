@@ -71,6 +71,7 @@ void kitty_cfgbox_launcher_changed(struct dlgparam *dp) { (void)dp; }
 /* No shared session store to follow either. */
 UINT kitty_cfgbox_store_msg(void) { return 0; }
 void kitty_config_session_store_reread(void) { }
+bool kitty_config_session_quicksave(struct dlgparam *dlg) { (void)dlg; return false; }
 
 /* No settings field here holds its write back, so there is none to flush. */
 void kitty_cfgbox_flush_pending(void) { }

@@ -240,6 +240,8 @@ struct sessionsaver_data {
     dlgcontrol *editbox, *listbox, *loadbutton, *savebutton, *delbutton;
     dlgcontrol *okbutton, *cancelbutton;
     dlgcontrol *startbutton;     /* KiTTY: open session without closing config box */
+    dlgcontrol *savesessbutton;  /* KiTTY: bottom row "Save Session": the loaded
+                                  * session in place (sessionsaver_quicksave_ok) */
     dlgcontrol *folderlist;      /* KiTTY: editable session-folder combo */
     dlgcontrol *createbutton, *delfolderbutton; /* KiTTY folder mgmt */
     dlgcontrol *commentbox;      /* KiTTY: read-only comment of selected session */

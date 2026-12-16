@@ -19,6 +19,8 @@ void kitty_cfgbox_open_loaded(void);
 /* "Load last used Session": what Load adds to load_settings, for the
  * session read in before the box exists (kitty_config_session.c) */
 void kitty_cfgbox_startup_loaded(const char *name, Conf *conf);
+/* Ctrl+S: "Save Session" of the configuration window (stub: false) */
+bool kitty_config_session_quicksave(struct dlgparam *dlg);
 void kitty_cfgbox_open_on_panel(const char *path);
 /* The Host Keys leaf opens filtered to `host` with the key `hash`
  * (SHA256:...) selected. Either may be empty. */

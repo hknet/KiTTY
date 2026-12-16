@@ -2870,9 +2870,57 @@ static void sessionsaver_offer_hide_default(struct sessionsaver_data *ssd,
  * Nothing legitimate is lost - saving Default Settings still works by selecting
  * it, which fills the box with its name.
  */
+/* "Save Session" (bottom row, Ctrl+S): active only with a loaded session
+ * whose name and folder are unchanged since the load, so it can only write
+ * that session in place - never rename, move or create one. Default
+ * Settings, quick connect and a folder row selected: greyed. The Session
+ * panel must be built: the save refreshes its name field. */
+static bool sessionsaver_quicksave_ok(struct sessionsaver_data *ssd,
+                                      dlgparam *dlg)
+{
+    if (!ssd->savesessbutton || GetReadOnlyFlag() || ssd->selected_folder)
+        return false;
+    if (!ssd->loaded_from || !ssd->loaded_from[0] ||
+        !strcmp(ssd->loaded_from, KITTY_DEFAULT_SESSION))
+        return false;
+    if (!ssd->savedsession || strcmp(ssd->savedsession, ssd->loaded_from))
+        return false;
+    if (!kitty_dlg_ctrl_hwnd(dlg, ssd->editbox))
+        return false;
+    if (!ssd->midsession && kitty_folders_available(ssd) &&
+        ssd->folder_at_load &&
+        strcmp(!CurrentFolder[0] ? "Default" : CurrentFolder,
+               ssd->folder_at_load))
+        return false;
+    return true;
+}
+
+static void sessionsaver_update_savesess_button(struct sessionsaver_data *ssd,
+                                                dlgparam *dlg)
+{
+    if (ssd->savesessbutton)
+        kitty_dlg_enable_button(ssd->savesessbutton, dlg,
+                                sessionsaver_quicksave_ok(ssd, dlg));
+}
+
+static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                 void *data, int event);
+/* Ctrl+S in the configuration window (windows/dialog.c keyboard hook): what
+ * a click on "Save Session" does. Greyed: nothing. True: the key is used. */
+bool kitty_config_session_quicksave(dlgparam *dlg)
+{
+    struct sessionsaver_data *ssd = session_filter_ssd;
+    if (!ssd || !ssd->savesessbutton || !dlg || !kcs_conf)
+        return false;
+    if (sessionsaver_quicksave_ok(ssd, dlg))
+        sessionsaver_handler(ssd->savesessbutton, dlg, kcs_conf, EVENT_ACTION);
+    return true;
+}
+
 static void sessionsaver_update_save_button(struct sessionsaver_data *ssd,
                                             dlgparam *dlg)
 {
+    sessionsaver_update_savesess_button(ssd, dlg);
     if (!ssd->savebutton)
         return;
     /* KiTTY: the button shows what it will do. With a folder row selected the
@@ -3735,6 +3783,10 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                             ssd->folder_at_load = dupstr(
                                 !CurrentFolder[0] ? "Default" : CurrentFolder);
                     }
+                    /* Mid-session: the running session counts as loaded, as
+                     * the save guard seeds it at Save ("Save Session") */
+                    if (ssd->midsession && !ssd->loaded_from)
+                        ssd->loaded_from = dupstr(sn);
                 }
             }
             ssd->suppress_edit_valchange++;
@@ -3958,6 +4010,10 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
         else if (ssd->commentbox && ctrl == ssd->commentbox) {
             update_comment_display(ssd, dlg);
         }
+        /* "Save Session": its own refresh plus every list refresh (a
+         * folder change in view rebuilds the list) */
+        if (ctrl == ssd->savesessbutton || ctrl == ssd->listbox)
+            sessionsaver_update_savesess_button(ssd, dlg);
     } else if (event == EVENT_VALCHANGE) {
         int top, bottom, halfway, i;
         if (ctrl == ssd->editbox) {
@@ -4197,8 +4253,13 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                 }
                 dlg_end(dlg, 1);       /* it's all over, and succeeded */
             }
-        } else if (ctrl == ssd->savebutton) {
+        } else if (ctrl == ssd->savebutton ||
+                   (ssd->savesessbutton && ctrl == ssd->savesessbutton)) {
             bool isdef;
+            /* "Save Session": the Save below, for the loaded session only */
+            if (ctrl == ssd->savesessbutton &&
+                !sessionsaver_quicksave_ok(ssd, dlg))
+                return;
             if (kitty_cfg_ro_control(ctrl, dlg, event))
                 return;                 /* readonly=yes: greyed */
             /* KiTTY: with a folder row selected this button is "Rename" and
@@ -5792,7 +5853,9 @@ void scb_panel_session(struct controlbox *b, bool midsession)
      * Open, Cancel, Apply etc.
      */
     s = ctrl_getset(b, "", "", "");
-    ctrl_columns(s, 5, 20, 20, 20, 20, 20);
+    /* Six columns: About, Help, Save Session, Start, Open, Exit. Mid-session:
+     * Save Session, Apply, Cancel in the right three. */
+    ctrl_columns(s, 6, 16, 17, 17, 17, 17, 16);
     ssd->okbutton = ctrl_pushbutton(s,
                                     (midsession ? KT_CFG_BTN_APPLY : KT_CFG_BTN_OPEN),
                                     (char)(midsession ? 'a' : 'o'),
@@ -5801,14 +5864,22 @@ void scb_panel_session(struct controlbox *b, bool midsession)
     /* the default button (Enter, the marked border) follows the
      * double-click action: Start with [ConfigBox] dblclick=start */
     ssd->okbutton->button.isdefault = midsession || GetDblClickFlag() != 1;
-    ssd->okbutton->column = 3;
+    ssd->okbutton->column = 4;
+    /* "Save Session": the loaded session written back in place, from any
+     * panel. Greyed unless a session is loaded and its name and folder are
+     * unchanged (sessionsaver_quicksave_ok). No Alt key: its letters are
+     * taken on the panels. Ctrl+S (windows/dialog.c keyboard hook). */
+    ssd->savesessbutton = ctrl_pushbutton(s, KT_CFG_BTN_SAVE_SESSION,
+                                          NO_SHORTCUT, HELPCTX(no_help),
+                                          sessionsaver_handler, P(ssd));
+    ssd->savesessbutton->column = midsession ? 3 : 2;
     /* KiTTY "Start": launch the session in a new window without closing the
-     * config box (only when launchable). col 2 is free in this 5-col row. */
+     * config box (only when launchable). */
     if (!midsession) {
         ssd->startbutton = ctrl_pushbutton(s, KT_KITTY_START, 'a',
                                            HELPCTX(no_help),
                                            sessionsaver_handler, P(ssd));
-        ssd->startbutton->column = 2;
+        ssd->startbutton->column = 3;
         ssd->startbutton->button.isdefault = GetDblClickFlag() == 1;
     } else {
         ssd->startbutton = NULL;
@@ -5836,8 +5907,8 @@ void scb_panel_session(struct controlbox *b, bool midsession)
                                         HELPCTX(no_help),
                                         sessionsaver_handler, P(ssd));
     ssd->cancelbutton->button.iscancel = true;
-    ssd->cancelbutton->column = 4;
-    /* We carefully don't close the 5-column part, so that platform-
+    ssd->cancelbutton->column = 5;
+    /* We carefully don't close the 6-column part, so that platform-
      * specific add-ons can put extra buttons alongside Open and Cancel. */
 
     /*

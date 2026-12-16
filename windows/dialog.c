@@ -3138,6 +3138,8 @@ void kitty_config_session_store_reread(void);        /* kitty_config_session.c /
 /* A settings field that holds its write back until the typing stops wants
  * writing before the panel changes under it, and before the box goes. */
 void kitty_cfgbox_flush_pending(void);               /* kitty_config.c / stub */
+/* Ctrl+S: "Save Session" (kitty_config_session.c / stub: false) */
+bool kitty_config_session_quicksave(dlgparam *dp);
 
 /* KiTTY: the loaded session's name, on the tab strip's row and centred over
  * the panel area. However deep in the tree the reader goes, whose settings
@@ -3266,6 +3268,21 @@ void kitty_cfgbox_apply_size(void)
 static LRESULT CALLBACK kitty_cfg_kbd_hookproc(int code, WPARAM wParam,
                                                LPARAM lParam)
 {
+    /* Ctrl+S: "Save Session" in the bottom row, from any panel. Key-down
+     * only, no auto-repeat, no Alt or Shift. Swallowed in the window also
+     * while the button is greyed. */
+    if (code == HC_ACTION && wParam == 'S' &&
+        !(lParam & 0x80000000) && !(lParam & 0x40000000) &&
+        (GetKeyState(VK_CONTROL) & 0x8000) &&
+        !(GetKeyState(VK_MENU) & 0x8000) &&
+        !(GetKeyState(VK_SHIFT) & 0x8000) &&
+        kitty_cfg_hwnd && kitty_cfg_dp) {
+        HWND focus = GetFocus();
+        if (focus &&
+            (focus == kitty_cfg_hwnd || IsChild(kitty_cfg_hwnd, focus)) &&
+            kitty_config_session_quicksave(kitty_cfg_dp))
+            return 1;
+    }
     if (code == HC_ACTION && (wParam == 'F' || wParam == 'G') &&
         !(lParam & 0x80000000) &&               /* key-down only */
         (GetKeyState(VK_CONTROL) & 0x8000) &&

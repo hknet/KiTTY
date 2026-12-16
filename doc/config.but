@@ -202,6 +202,15 @@ session and tag, with the tag pane in its last state.
 window. \q{Edit...} then opens the configuration window on the selected
 session. See \k{kitty-cfg-folders}.
 
+\b \e{Save Session.} The button between \q{Help} and \q{Start} (mid-session:
+left of \q{Apply}) writes the loaded session back in place, from any
+panel. Shortcut: Ctrl+S. Active only with a session loaded and its name
+and folder unchanged since the load. Greyed: no session loaded, Default
+Settings, another name in the \q{Saved Sessions} box, another folder in
+view, \c{readonly=yes}. Saving under a new name or into another folder:
+\q{Save} on the Session panel. No Alt key: its letters are taken on the
+panels.
+
 \b \e{Exit, Cancel and Close.} Before a session, the button beside
 \q{Open} reads \q{Exit} and ends the program. The Application settings
 are saved as they change. During a session (\q{Change Settings}) it

@@ -27,6 +27,7 @@ FLAG | kitty/kitty_config_session.c | kcs_row_action | a panel, box or command: 
 FLAG | kitty/kitty_config_session.c | kcs_row_menu | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_session.c | sessionsaver_offer_hide_default | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_session.c | sessionsaver_update_save_button | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
+FLAG | kitty/kitty_config_session.c | sessionsaver_quicksave_ok | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_shared.c | kitty_cfg_ro_control | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_shared.c | kitty_kset_policy_held | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_shared.c | kset_write | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses

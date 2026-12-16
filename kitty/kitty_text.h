@@ -5249,6 +5249,7 @@
 #define KT_CFG_SESSION_LOAD_SAVE_DELETE              "Load, save or delete a stored session"
 #define KT_CFG_BTN_APPLY                             "Apply"
 #define KT_CFG_BTN_OPEN                              "Open"
+#define KT_CFG_BTN_SAVE_SESSION                      "Save Session"
 #define KT_CFG_PROTO_OTHER                           "Other:"
 #define KT_CFG_SERIAL_LINE                           "Serial line"
 #define KT_CFG_SPEED                                 "Speed"
