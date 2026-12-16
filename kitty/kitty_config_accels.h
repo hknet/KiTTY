@@ -303,6 +303,7 @@ A("Connection/SSH/Auth", "methods", "Attempt \"keyboard-interactive\" auth (SSH-
 A("Connection/SSH/Auth", "aux", "Allow agent forwarding", 0, "f")
 A("Connection/SSH/Auth", "aux", "Allow attempted changes of username in SSH-2", 0, "u")
 A("Connection/SSH/Auth/Credentials", "publickey", "Private key file for authentication\nor a public key file as ssh-agent key selector (see Help):", 0, "k")
+A("Connection/SSH/Auth/Credentials", "publickey", "Create new Key...", 0, "w")
 A("Connection/SSH/Auth/Credentials", "publickey", "Certificate to use with the private key (optional):", 0, "e")
 A("Connection/SSH/Auth/Credentials", "publickey", "Pinned key fingerprint (empty = no check):", 0, "p")
 A("Connection/SSH/Auth/Credentials", "publickey", "Record fingerprint of the key file", 0, "r")

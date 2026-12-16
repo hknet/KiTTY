@@ -65,6 +65,8 @@
 #include "kitty_logkeep.h"      /* the Logging panel greys on its time-code test */
 #include "kitty_url_regex.h"    /* kitty_urlregex_error: the custom-regex field's red line */
 #include "kitty_commentview.h"  /* the comment box under the list: links that open */
+#include "kitty_authenticode.h"  /* kitty_verify_sibling_why: Create new Key... */
+#include "kitty_winerr.h"        /* kitty_win_reason */
 #include "kitty_scriptbridge.h" /* the script bridge key: the installation's */
 
 #define KITTY_WORKPLACE_BOX_TITLE "Workplace proxy mode"
@@ -527,6 +529,58 @@ static void kitty_keyfile_pin_record_handler(dlgcontrol *ctrl, dlgparam *dlg,
     sfree(alg);
     sfree(comment);
     strbuf_free(blob);
+}
+
+/* KiTTY: "Create new Key..." - start the key generator beside this program
+ * (kittygen.exe in a release, puttygen.exe in a dev build), with the gate of
+ * kageant's "New key..." (windows/pageant.c): a kittygen not signed by our
+ * publisher is refused, a kittygen of another version needs a Yes (default
+ * No). A restricted process starts a restricted key generator. */
+static void kitty_new_key_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                  void *data, int event)
+{
+    static const char *const names[] = { "kittygen.exe", "puttygen.exe" };
+    char *self, *g = NULL, *slash;
+    HWND owner = kitty_cfg_modal_owner();
+    int why;
+    (void)ctrl; (void)dlg; (void)data;
+    if (event != EVENT_ACTION) return;
+    self = kitty_module_path_dup(NULL);
+    slash = self ? strrchr(self, '\\') : NULL;
+    if (slash) {
+        *slash = '\0';
+        for (size_t i = 0; i < lenof(names) && !g; i++) {
+            char *c = dupprintf("%s\\%s", self, names[i]);
+            if (GetFileAttributesA(c) != INVALID_FILE_ATTRIBUTES)
+                g = c;
+            else
+                sfree(c);
+        }
+    }
+    sfree(self);
+    if (!g) {
+        MessageBox(owner, KT_CFG_KITTYGEN_MISSING, KT_CAP_CFG_KEYGEN,
+                   MB_ICONINFORMATION | MB_OK);
+        return;
+    }
+    why = kitty_verify_sibling_why(g);
+    if (why == KITTY_SIBLING_SIGNATURE) {
+        MessageBox(owner, KT_CFG_KITTYGEN_BLOCKED, KT_CAP_CFG_KEYGEN_BLOCKED,
+                   MB_ICONERROR | MB_OK);
+    } else if (why != KITTY_SIBLING_VERSION ||
+               MessageBox(owner, KT_CFG_KITTYGEN_UNVERIFIED_Q,
+                          KT_CAP_CFG_KEYGEN_UNVERIFIED,
+                          MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) {
+        if ((INT_PTR)ShellExecuteA(owner, NULL, g,
+                                   restricted_acl() ? "-restrict-acl" : NULL,
+                                   NULL, SW_SHOWNORMAL) <= 32) {
+            char *m = dupprintf(KT_START_FAILED_FMT, g,
+                                kitty_win_reason(GetLastError()));
+            MessageBox(owner, m, KT_CAP_CFG_KEYGEN, MB_ICONERROR | MB_OK);
+            sfree(m);
+        }
+    }
+    sfree(g);
 }
 
 /* KiTTY: open the modeless window-title placeholder reference (kitty_win.c).
@@ -8915,6 +8969,10 @@ void scb_panel_ssh(struct controlbox *b, bool midsession, int protocol, int prot
                          FILTER_KEY_OR_PUB_FILES, false, KT_CREDENTIALS_SELECT_PRIVATE_KEY_FILE,
                          HELPCTX(ssh_auth_privkey),
                          conf_filesel_handler, I(CONF_keyfile));
+            /* KiTTY: start kittygen, as kageant's "New key..." */
+            ctrl_pushbutton(s, KT_CREDENTIALS_CREATE_NEW_KEY, NO_SHORTCUT,
+                            HELPCTX(ssh_auth_privkey),
+                            kitty_new_key_handler, P(NULL));
             ctrl_filesel(s, KT_CREDENTIALS_CERTIFICATE_TO_USE, 'e',
                          FILTER_ALL_FILES, false, KT_CREDENTIALS_SELECT_CERTIFICATE_FILE,
                          HELPCTX(ssh_auth_cert),

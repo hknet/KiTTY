@@ -9,6 +9,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ## 0.85.1.25-beta — unreleased
 
+### Added
+
+- **Auth > Credentials: "Create new Key..."** (kitty.exe configuration
+  window, below the private key file). Starts kittygen. Checks: as
+  kageant's "New key...": a kittygen not signed by the KiTTY++ publisher
+  is refused, a kittygen of another version needs a Yes (default No).
+  `-restrict-acl`: passed on to kittygen.
+
 ### Fixed
 
 - **Certificate details: odd values shown quoted** (kitty.exe "More info"

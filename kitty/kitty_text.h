@@ -879,6 +879,7 @@
 #define KT_CREDENTIALS_SELECT_CERTIFICATE_FILE       "Select certificate file"
 #define KT_CREDENTIALS_PINNED_KEY_FINGERPRINT_EMPTY_NO "Pinned key fingerprint (empty = no check):"
 #define KT_CREDENTIALS_RECORD_FINGERPRINT_OF_THE_KEY "Record fingerprint of the key file"
+#define KT_CREDENTIALS_CREATE_NEW_KEY                "Create new Key..."
 #define KT_CREDENTIALS_PLUGIN_TO_PROVIDE_AUTHENTICATION_RESPONSES "Plugin to provide authentication responses"
 #define KT_CREDENTIALS_PLUGIN_COMMAND_TO_RUN         "Plugin command to run"
 
@@ -5492,6 +5493,20 @@
 #define KT_CFG_HOSTKEY_INVALID                       "Host key is not in a valid format"
 #define KT_CFG_HOSTKEY_LISTED                        "Specified host key is already listed"
 #define KT_CAP_KEY_FINGERPRINT_PIN                   "KiTTY++ key fingerprint pin"
+/* Auth > Credentials, "Create new Key...": kageant's kittygen texts, for
+ * kitty.exe */
+#define KT_CAP_CFG_KEYGEN                            "KiTTY++ key generator"
+#define KT_CAP_CFG_KEYGEN_BLOCKED                    "KiTTY++ - key generator blocked"
+#define KT_CAP_CFG_KEYGEN_UNVERIFIED                 "KiTTY++ - key generator of another version"
+#define KT_CFG_KITTYGEN_MISSING                      "The KiTTY++ key generator (kittygen) was not found " \
+        "next to KiTTY++."
+#define KT_CFG_KITTYGEN_BLOCKED                      "Key generator not started: the kittygen.exe next to " \
+        "KiTTY++ is not signed by the publisher of KiTTY++.\n\n" \
+        "A new private key and its passphrase pass through the key generator."
+#define KT_CFG_KITTYGEN_UNVERIFIED_Q                 "The kittygen.exe next to KiTTY++ has another version " \
+        "than KiTTY++. Cause: an update of one of the two, or a portable " \
+        "copy mixed with an installed one.\n\n" \
+        "Start it?"
 #define KT_CFG_PIN_CHOOSE_KEY_FIRST                  "Choose a private key file first - the pin records THAT " \
         "file's fingerprint."
 #define KT_CFG_PIN_READ_FAILED                       "Unable to read the key file's public half:\n\n%s"

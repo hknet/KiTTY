@@ -3584,6 +3584,12 @@ private key in another format, see \k{puttygen-conversions}.
 The file name can use Windows environment variables, such as
 \c{%USERPROFILE%\\.ssh\\id.ppk}. See \k{kitty-cfg-envvars}.
 
+\q{Create new Key...} starts the KiTTY++ key generator (\k{pubkey-puttygen})
+from the folder of KiTTY++, with the checks of kageant's \q{New key...}
+button: a key generator not signed by the KiTTY++ publisher is refused,
+one of another version starts only after a confirmation. Save the new
+key, then enter its file name here.
+
 With KiTTY++'s authentication agent, \i{kageant}, no key needs to be
 configured here. See \k{pageant}.
 
