@@ -1296,6 +1296,18 @@ The full-screen feature is also available from the \ii{System menu},
 even when it is not available on the Alt-Enter key. See
 \k{using-fullscreen}.
 
+\S{config-copyall} \q{Enable the \q{Copy All to Clipboard} menu item}
+
+Enabled (the default): \q{Copy All to Clipboard} in the window menu
+copies the terminal text with the scrollback to the clipboard
+(\k{using-copyall}).
+
+Disabled: the menu entry is greyed. The command is ignored, also when
+another program sends it to the window with the Windows
+\cw{SendMessage} call. Monitoring programs are known to send it to every
+terminal window and to read the clipboard: a record of the session,
+with the user's own clipboard content overwritten.
+
 \H{config-translation} The Translation panel
 
 The Translation panel controls the translation between the

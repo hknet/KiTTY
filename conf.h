@@ -912,6 +912,11 @@ CONF_OPTION(fullscreenonaltenter,
     DEFAULT_BOOL(true),    /* KiTTY: Alt+Enter toggles full screen by default */
     SAVE_KEYWORD("FullScreenOnAltEnter"),
 )
+CONF_OPTION(copyall,
+    VALUE_TYPE(BOOL),
+    DEFAULT_BOOL(true),
+    SAVE_KEYWORD("CopyAllEnabled"),
+)
 CONF_OPTION(scroll_on_key,
     VALUE_TYPE(BOOL),
     DEFAULT_BOOL(false),

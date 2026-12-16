@@ -13,6 +13,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 
 | Change | Key | Was | Now |
 |---|---|---|---|
+| added | `CopyAllEnabled` | - | bool |
 | added | `MAC` | - | list |
 | added | `PortForwardFailNotice` | - | bool |
 | default changed | `Cipher` | - | `aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour` |
@@ -112,6 +113,7 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 | `ContextFailNotice` | `0` / `1` | `0` | Terminal/Notifications | With OSC 3008 on the host (systemd 257 or later: `run0`, `systemd-nspawn`, `systemd-vmspawn` and its shell profile script), every command the shell runs is a context that reports its outcome when it ends. |
 | `ContextRootFrame` | `0` / `1` | `1` | Terminal/Shell Integration | `1` colours the window frame dark red while the host reports a root context (OSC 3008). Windows 11 only. |
 | `ContextRootTint` | `0` / `1` | `1` | Terminal/Shell Integration | `1` tints the default background red while the host reports a root context (OSC 3008), yellow for a switched user. |
+| `CopyAllEnabled` | `0` / `1` | `1` | Window/Behaviour | Enabled (the default): "Copy All to Clipboard" in the window menu copies the terminal text with the scrollback to the clipboard (see "Copy All to Clipboard"). |
 | `CRImpliesLF` | `0` / `1` | `0` | Terminal | `1` treats every CR from the host as CR plus LF. |
 | `CtrlAltKeys` | `0` / `1` | `1` | Terminal/Keyboard | Some old keyboards have no AltGr key. |
 | `CtrlShiftCV` | `none`, `implicit`, `explicit`, `custom:<name>` | `none` | - | Clipboard of Ctrl+Shift+C and Ctrl+Shift+V: `explicit` the Windows clipboard, `implicit` the terminal's own selection, `none` and `custom:` no action on Windows. |
