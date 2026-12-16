@@ -69,7 +69,9 @@ client's session-binds (`session-bind@openssh.com`) on to a pipe target
 before each request. After a server with an RSA host key kageant passes
 no binding on: KeeAgent 0.13.8 checks such a binding as `ssh-rsa` only
 and its error path stops the connection. A key with destination rules in
-KeeAgent then fails at such a server.
+KeeAgent then fails at such a server. Version tested: KeeAgent 0.13.8.
+A later version: not tested, the rule stays until a test shows its check
+of `rsa-sha2-256` and `rsa-sha2-512` signatures works.
 
 ### gpg-agent (Gpg4win)
 
