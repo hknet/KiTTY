@@ -5,7 +5,7 @@ the free Windows SSH/Telnet client. This branch is a **forward-port of the old K
 onto current PuTTY 0.85**: many extras on top of a modern, security-patched
 PuTTY core (≈1,300 upstream commits newer than KiTTY's original 0.76b base).
 
-> **Beta release** (`0.85.1.23-beta`). Post-quantum SSH (ML-KEM key exchange, ML-DSA keys), an algorithm baseline with weak algorithms below a warning line, kageant forwarding to other SSH agents. Read the known issues below as well.
+> **Beta release** (`0.85.1.24-beta`). Post-quantum SSH (ML-KEM key exchange, ML-DSA keys), an algorithm baseline with weak algorithms below a warning line, kageant forwarding to other SSH agents. Read the known issues below as well.
 
 ## Screenshots
 
@@ -36,16 +36,16 @@ The script [`docs/examples/kittypp-demo.sh`](docs/examples/kittypp-demo.sh) gene
 
 The latest build is on the **[Releases page →](https://github.com/hknet/KiTTY/releases/latest)**.
 
-Current release: **[KiTTY++ 0.85.1.23-beta](https://github.com/hknet/KiTTY/releases/tag/kitty-0.85.1.23-beta)**
+Current release: **[KiTTY++ 0.85.1.24-beta](https://github.com/hknet/KiTTY/releases/tag/kitty-0.85.1.24-beta)**
 
 | Download | Use it when |
 |---|---|
-| **[Installer: per-user (no admin)](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.23-beta/KiTTY-0.85.1.23-beta-x64-peruser.msi)** | **Recommended.** Installs for the current user only, **no UAC prompt** (`%LOCALAPPDATA%\Programs\KiTTY`). |
-| **[Installer: system-wide](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.23-beta/KiTTY-0.85.1.23-beta-x64-system.msi)** | All users, into `Program Files` (requires admin). |
-| **[Portable ZIP](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.23-beta/kitty-0.85.1.23-beta.zip)** | No install: run from a folder or USB stick. Includes `kitty_portable.exe` and all command-line tools. Executables are **not** UPX-packed (antivirus-friendly). |
-| **[Portable ZIP (UPX)](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.23-beta/kitty-0.85.1.23-beta-upx.zip)** | Same contents with `kitty.exe`/`kitty_portable.exe` UPX-packed for the smallest download. Some antivirus engines flag UPX. If in doubt, take the standard ZIP. |
-| **[Portable ZIP: 32-bit](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.23-beta/kitty-0.85.1.23-beta-32bit.zip)** | The same suite built for 32-bit Windows, for systems a 64-bit binary cannot run on. |
-| **[ISO image](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.23-beta/kitty-0.85.1.23-beta.iso)** | Both builds (64-bit and 32-bit) as plain files on one ISO. Mount it into a virtual machine: no network or install needed. |
+| **[Installer: per-user (no admin)](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.24-beta/KiTTY-0.85.1.24-beta-x64-peruser.msi)** | **Recommended.** Installs for the current user only, **no UAC prompt** (`%LOCALAPPDATA%\Programs\KiTTY`). |
+| **[Installer: system-wide](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.24-beta/KiTTY-0.85.1.24-beta-x64-system.msi)** | All users, into `Program Files` (requires admin). |
+| **[Portable ZIP](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.24-beta/kitty-0.85.1.24-beta.zip)** | No install: run from a folder or USB stick. Includes `kitty_portable.exe` and all command-line tools. Executables are **not** UPX-packed (antivirus-friendly). |
+| **[Portable ZIP (UPX)](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.24-beta/kitty-0.85.1.24-beta-upx.zip)** | Same contents with `kitty.exe`/`kitty_portable.exe` UPX-packed for the smallest download. Some antivirus engines flag UPX. If in doubt, take the standard ZIP. |
+| **[Portable ZIP: 32-bit](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.24-beta/kitty-0.85.1.24-beta-32bit.zip)** | The same suite built for 32-bit Windows, for systems a 64-bit binary cannot run on. |
+| **[ISO image](https://github.com/hknet/KiTTY/releases/download/kitty-0.85.1.24-beta/kitty-0.85.1.24-beta.iso)** | Both builds (64-bit and 32-bit) as plain files on one ISO. Mount it into a virtual machine: no network or install needed. |
 
 Both installers add Start-Menu shortcuts and an Add/Remove-Programs entry. Both uninstall
 cleanly. The Desktop shortcut is added only on request:
