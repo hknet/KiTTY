@@ -2209,8 +2209,10 @@ current settings}.
 
 \b \q{Font size: larger}: one point bigger. Ctrl+Num +.
 
-\b \q{Font size: reset}: the size back to the session's setting.
-Ctrl+Num 0.
+\b \q{Font size: reset}: the size before the first \q{larger} or
+\q{smaller} step. Ctrl+Num 0, NumLock on. NumLock off: Num 0 is Insert,
+Ctrl+Num 0 is Ctrl+Insert (copy). Also: the window menu, Window > Font
+Reset.
 
 \b \q{Font size: smaller}: one point smaller. Ctrl+Num -.
 
