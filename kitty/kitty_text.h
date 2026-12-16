@@ -1194,6 +1194,9 @@
 #define KT_SECURITY_AGENT_PIPE_WAIT                  "Busy agent pipe: wait up to, in seconds (0 = no wait):"
 /* [KiTTY] agentwmcopydata (agent-client.c agent_query, agent_exists) */
 #define KT_SECURITY_AGENT_WMCOPYDATA                 "Agent over window messages (Pageant before 0.75)"
+/* [KiTTY] copyallremote (windows/window.c kitty_copyall_remote_allowed) */
+#define KT_SECURITY_TERMWIN_GROUP                    "Terminal windows"
+#define KT_SECURITY_COPYALLREMOTE                    "Allow Copy All to Clipboard sent by another program"
 /* [KiTTY] weakcrypto (ssh/transport2.c kitty_weakcrypto_refused) */
 #define KT_SECURITY_WEAKCRYPTO                       "Algorithms below \"warn below here\":"
 #define KT_SECURITY_WEAKCRYPTO_PROMPT                "Prompt"
@@ -5267,6 +5270,14 @@
 #define KT_CONPTY_SPECIAL_EL                         "Erase Line (Ctrl+U)"
 /* Terminal Window's Event Log */
 #define KT_CONPTY_HANGUP_LOG                         "SIGHUP: pseudo-console closed"
+/* Copy All to Clipboard refused (window.c): the first refusal, then the
+ * summaries (count, time word, interval such as "30 s" or "5 min") */
+#define KT_COPYALL_REFUSED_SESSION_LOG               "Copy All to Clipboard refused: turned off in Window > Behaviour"
+#define KT_COPYALL_REFUSED_REMOTE_LOG                "Copy All to Clipboard refused: sent by another program (Application > Security)"
+#define KT_COPYALL_REFUSED_SESSION_REPEAT_FMT        "Copy All to Clipboard refused %u %s in the last %s: turned off in Window > Behaviour"
+#define KT_COPYALL_REFUSED_REMOTE_REPEAT_FMT         "Copy All to Clipboard refused %u %s in the last %s: sent by another program"
+#define KT_COPYALL_TIME                              "time"
+#define KT_COPYALL_TIMES                             "times"
 #define KT_CONPTY_BREAK_REFUSED_LOG                  "Break not sent: the program file changed since the start (event 900)"
 /* hknet/KiTTY#86, serial lines: the port lists (kitty_serialports.c), the
  * terminal window's Serial submenu and Find speed (kitty_serialmenu.c), a

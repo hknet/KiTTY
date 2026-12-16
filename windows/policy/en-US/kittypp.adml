@@ -417,6 +417,16 @@ Registry value: agentwmcopydata (REG_SZ).</string>
 Registry value: agentwmcopydata (REG_SZ).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="CopyAllRemote">Copy All to Clipboard sent by another program</string>
+      <string id="CopyAllRemote_Help">If you enable this policy setting, a terminal window carries out Copy All to Clipboard sent by another program (a window message): the other program gets the terminal text with the scrollback in the clipboard. If you disable this policy setting, the command is refused. Refusals write notable lines in the Terminal Window's Event Log: the first one at once, later ones as a count at 10 s, 30 s, 1 min, 5 min, 15 min and 1 h after the first, then every hour. The window menu, the context menu and the Copy All shortcut are not affected. If you do not configure this policy setting, the user's setting applies (default off).
+
+Registry value: copyallremote (REG_SZ).</string>
+      <string id="CopyAllRemote_Recommended">Copy All to Clipboard sent by another program</string>
+      <string id="CopyAllRemote_Recommended_Help">If you enable this policy setting, a terminal window carries out Copy All to Clipboard sent by another program (a window message): the other program gets the terminal text with the scrollback in the clipboard. If you disable this policy setting, the command is refused. Refusals write notable lines in the Terminal Window's Event Log: the first one at once, later ones as a count at 10 s, 30 s, 1 min, 5 min, 15 min and 1 h after the first, then every hour. The window menu, the context menu and the Copy All shortcut are not affected. If you do not configure this policy setting, the user's setting applies (default off).
+
+Registry value: copyallremote (REG_SZ).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
       <string id="WeakCrypto">Algorithms below &quot;warn below here&quot;</string>
       <string id="WeakCrypto_Help">Refuse: the terminal, klink, kscp and ksftp do not offer the algorithms below the &quot;warn below here&quot; entry of the session's lists. No common algorithm above the line: the connection ends instead of prompting. It covers the Terrapin confirmation as well. The lists of each session decide which algorithms are above the line, with the algorithm baseline applied also the baseline's lists. If you do not configure this policy setting, the user's setting applies (default Prompt).
 

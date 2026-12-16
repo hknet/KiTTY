@@ -629,6 +629,18 @@ int ShortcutsOffKey( HWND hwnd, int key_num, int shift_flag, int control_flag, i
 	return 1 ;
 }
 
+/* Copy All from a shortcut key: KiTTY++'s own only while the key is down
+ * on the keyboard. A key message posted by another program leaves the key
+ * up: the command then counts as sent by another program ([KiTTY]
+ * copyallremote, window.c). true: the clipboard holds the text. */
+static bool copyall_key( HWND hwnd, int key_num )
+{
+	if( GetAsyncKeyState( key_num ) & 0x8000 )
+		return kitty_copyall_own( hwnd ) ;
+	SendMessage( hwnd, WM_COMMAND, IDM_COPYALL, 0 ) ;
+	return false ;
+}
+
 int ManageShortcuts( Terminal *term, Conf *conf, HWND hwnd, const int* clips_system, int key_num, int shift_flag, int control_flag, int alt_flag, int altgr_flag, int win_flag ) {
 	int key, i ;
 	/* No key: an unassigned action holds 0, so a virtual key 0 (synthetic
@@ -683,8 +695,9 @@ int ManageShortcuts( Terminal *term, Conf *conf, HWND hwnd, const int* clips_sys
 	if( key == shortcuts_tab.selectcommand ) return term_mark_select_command( term ) ;
 
 	if( key == shortcuts_tab.printall ) {		
-		SendMessage( hwnd, WM_COMMAND, IDM_COPYALL, 0 ) ;
-		SendMessage( hwnd, WM_COMMAND, IDM_PRINT, 0 ) ;
+		/* KiTTY++'s own Copy All. Refused: nothing printed. */
+		if( copyall_key( hwnd, key_num ) )
+			SendMessage( hwnd, WM_COMMAND, IDM_PRINT, 0 ) ;
 		return 1 ;
 	}
 
@@ -779,7 +792,7 @@ int ManageShortcuts( Terminal *term, Conf *conf, HWND hwnd, const int* clips_sys
 	else if( key == shortcuts_tab.fontdown )		// Font down
 		{ SendMessage( hwnd, WM_COMMAND, IDM_FONTDOWN, 0 ) ; return 1 ; }
 	else if( key == shortcuts_tab.copyall )			// Copy all to clipboard
-		{ SendMessage( hwnd, WM_COMMAND, IDM_COPYALL, 0 ) ; return 1 ; }
+		{ copyall_key( hwnd, key_num ) ; return 1 ; }
 	else if( key == shortcuts_tab.fontnegative )		// Font negative
 		{ SendMessage( hwnd, WM_COMMAND, IDM_FONTNEGATIVE, 0 ) ; return 1 ; }
 	else if( key == shortcuts_tab.fontblackandwhite )	// Font black and white

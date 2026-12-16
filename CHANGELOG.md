@@ -11,6 +11,18 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### New
 
+- **Copy All to Clipboard: option, refused when sent by another program**
+  (Window > Behaviour, "Enable the "Copy All to Clipboard" menu item",
+  `CopyAllEnabled`. Application > Security, "Allow Copy All to Clipboard
+  sent by another program", `[KiTTY] copyallremote`, also a Group Policy).
+  Menu entry disabled: greyed, the command ignored. Sent by another program
+  (a window message): refused. Was: carried out, the terminal text with the
+  scrollback in the clipboard for the sending program. Not affected: the
+  window menu, the context menu, the Copy All shortcut. Refusals: notable
+  lines in the Terminal Window's Event Log, the first one at once, later
+  ones as a count at 10 s, 30 s, 1 min, 5 min, 15 min, 1 h, then every hour.
+  Default: menu entry on, another program refused. The menu entry option is
+  from upstream PuTTY.
 - **Local session: Special Command menu** (terminal window menu > Special
   Command): Break, SIGINT, SIGQUIT, Suspend Process, SIGHUP, End Of File,
   Erase Character, Erase Line. Break: Ctrl+Break to the program's console

@@ -59,7 +59,8 @@ SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
          "ForwardListWait": "0.85.1.24", "ForwardSignWait": "0.85.1.24",
          "HostKeyMigration": "0.85.1.24", "CryptoBaseline": "0.85.1.24",
          "BaselineCipher": "0.85.1.24", "BaselineMac": "0.85.1.24",
-         "BaselineKex": "0.85.1.24", "BaselineHostKey": "0.85.1.24"}
+         "BaselineKex": "0.85.1.24", "BaselineHostKey": "0.85.1.24",
+         "CopyAllRemote": "0.85.1.24"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -269,6 +270,10 @@ add("AgentWmCopyData", "agentwmcopydata", "KiTTYpp", "boolstr", None,
     "Use window messages when no agent pipe exists (Pageant before 0.75)",
     "If you enable this policy setting, or do not configure it, the terminal, klink, kscp and ksftp send agent requests by window messages to the program holding the \"Pageant\" window when no agent pipe exists (Pageant before 0.75, KeeAgent in its window mode): for logins and for agent forwarding. If you disable this policy setting, they use agent pipes only: a program that holds only the Pageant window counts as no agent. kageant's forwarding to other agents is not affected.\n\n"
     "Registry value: agentwmcopydata (REG_SZ).", True)
+add("CopyAllRemote", "copyallremote", "KiTTYpp", "boolstr", None,
+    "Copy All to Clipboard sent by another program",
+    "If you enable this policy setting, a terminal window carries out Copy All to Clipboard sent by another program (a window message): the other program gets the terminal text with the scrollback in the clipboard. If you disable this policy setting, the command is refused. Refusals write notable lines in the Terminal Window's Event Log: the first one at once, later ones as a count at 10 s, 30 s, 1 min, 5 min, 15 min and 1 h after the first, then every hour. The window menu, the context menu and the Copy All shortcut are not affected. If you do not configure this policy setting, the user's setting applies (default off).\n\n"
+    "Registry value: copyallremote (REG_SZ).", True)
 add("WeakCrypto", "weakcrypto", "KiTTYpp", "enum_str",
     [("WeakCryptoPrompt", "prompt"), ("WeakCryptoRefuse", "refuse")],
     "Algorithms below \"warn below here\"",

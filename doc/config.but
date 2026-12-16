@@ -1304,9 +1304,18 @@ copies the terminal text with the scrollback to the clipboard
 
 Disabled: the menu entry is greyed. The command is ignored, also when
 another program sends it to the window with the Windows
-\cw{SendMessage} call. Monitoring programs are known to send it to every
+\cw{SendMessage} call. Refused commands write notable lines in the
+Terminal Window's Event Log: the first one at once, later ones as a
+count at 10 s, 30 s, 1 min, 5 min, 15 min and 1 h after the first, then
+every hour. An interval without a refusal ends the series.
+
+Copy All sent by another program is refused by default in every
+session: \q{Allow Copy All to Clipboard sent by another program} on
+Application > Security, \c{copyallremote} in \c{kitty.ini}, also a Group
+Policy. Monitoring programs are known to send the command to every
 terminal window and to read the clipboard: a record of the session,
-with the user's own clipboard content overwritten.
+with the user's own clipboard content overwritten. The window menu, the
+context menu and the Copy All shortcut are not affected.
 
 \H{config-translation} The Translation panel
 

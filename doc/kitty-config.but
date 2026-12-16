@@ -3458,6 +3458,18 @@ installation, as \c{agentwmcopydata} in \c{kitty.ini}. A Group Policy
 can set it (\q{Use window messages when no agent pipe exists (Pageant
 before 0.75)}).
 
+\q{Allow Copy All to Clipboard sent by another program}, off by default.
+
+Copy All to Clipboard sent to a terminal window by another program (a
+window message) is refused. The other program gets nothing. Refusals
+write notable lines in the Terminal Window's Event Log, as for the menu
+entry option (\k{config-copyall}). The window menu, the context menu and the Copy All shortcut
+are not affected. A window message carries no sender: KiTTY++ accepts
+only its own menus and shortcuts. On: the other program gets the
+terminal text with the scrollback in the clipboard. It is stored per
+installation, as \c{copyallremote} in \c{kitty.ini}. A Group Policy can
+set it (\q{Copy All to Clipboard sent by another program}).
+
 \q{Diagnostics}, at the bottom of the panel: \q{Extra tracing in the
 Terminal Window's Event Log} logs session lookups, the automatic
 command, key remappings and the helper command lines. It traces more

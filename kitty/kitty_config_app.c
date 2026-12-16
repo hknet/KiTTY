@@ -2521,6 +2521,10 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
     ctrl_checkbox(s, KT_SECURITY_AGENT_WMCOPYDATA, NO_SHORTCUT,
                   HELPCTX(kitty_verifyagent), kitty_kset_handler,
                   KSET(KI_AGENTWMCOPYDATA));
+    s = ctrl_getset(b, KCFG_PATH_SECURITY, "termwin", KT_SECURITY_TERMWIN_GROUP);
+    ctrl_checkbox(s, KT_SECURITY_COPYALLREMOTE, NO_SHORTCUT,
+                  HELPCTX(behaviour_copyall), kitty_kset_handler,
+                  KSET(KI_COPYALLREMOTE));
 
     /* What this Windows is too old to provide. On the Security panel because
      * most of what goes missing on an old system protects something - Windows

@@ -20,6 +20,7 @@
 /* seconds to wait for a busy agent pipe, 0-60 (agent-client.c agent_pipe_open) */
 #define KI_AGENTPIPEWAIT                    "agentpipewait"
 #define KI_AGENTWMCOPYDATA                  "agentwmcopydata"
+#define KI_COPYALLREMOTE                    "copyallremote"
 /* prompt|refuse: an algorithm below the "warn below here" entry
  * (ssh/transport2.c) */
 #define KI_WEAKCRYPTO                       "weakcrypto"

@@ -116,6 +116,116 @@ static int kitty_scriptbridge_armed( WinGuiSeat *wgs )
 }
 #endif /* MOD_PERSO */
 #ifdef MOD_PERSO
+/* KiTTY: Copy All to Clipboard sent by another program ([KiTTY]
+ * copyallremote, Application > Security, default no). A window message
+ * carries no sender, so KiTTY++'s own sources are recognised instead:
+ *  - the keyboard shortcuts: kitty_copyall_own (kitty_shortcuts.c);
+ *  - the context menu: TrackPopupMenu returns the chosen command;
+ *  - the window menu: Copy All highlighted while Windows reports this
+ *    thread in menu mode (WM_MENUSELECT, GetGUIThreadInfo), good for the
+ *    next command only, which arrives after the menu has closed. A
+ *    command while the menu is still open is not the menu's. Any other
+ *    message from the queue clears the token.
+ * Anything else counts as sent by another program. */
+static bool kitty_copyall_from_own = false;
+static bool kitty_copyall_menu_token = false;
+static bool kitty_copyall_copied = false;
+static bool kitty_copyall_remote_allowed(void)
+{
+    int ReadParameterN(const char *, const char *, char *, size_t);
+    char v[16];
+    return ReadParameterN(KI_SECTION_KITTY, KI_COPYALLREMOTE, v, sizeof(v)) &&
+           !stricmp(v, "yes");
+}
+/* Copy All from KiTTY++ itself. true: the clipboard holds the text. */
+bool kitty_copyall_own(HWND hwnd)
+{
+    kitty_copyall_from_own = true;
+    kitty_copyall_copied = false;
+    SendMessage(hwnd, WM_COMMAND, IDM_COPYALL, 0);
+    kitty_copyall_from_own = false;
+    return kitty_copyall_copied;
+}
+#endif
+/* KiTTY: Copy All to Clipboard. 0 allowed, 1 off by the session
+ * (CopyAllEnabled). */
+static int copyall_refused(WinGuiSeat *wgs)
+{
+    return conf_get_bool(wgs->conf, CONF_copyall) ? 0 : 1;
+}
+#ifdef MOD_PERSO
+/* KiTTY: the refused Copy All commands in the Terminal Window's Event Log,
+ * per reason (0 the session's CopyAllEnabled, 1 sent by another program).
+ * The first refusal: one line. Later ones: counted, one summary line at
+ * 10 s, 30 s, 1 min, 5 min, 15 min and 1 h after the first, then every
+ * hour (a timer per reason), only for an interval with refusals. An
+ * interval without one ends the series: the next refusal is a first one
+ * again. */
+#define TIMER_COPYALL_LOG 8722   /* + reason: 8722, 8723 */
+static const DWORD kitty_copyall_marks[] = {
+    10000, 30000, 60000, 300000, 900000, 3600000 };
+static struct {
+    bool active;
+    int step;               /* the next mark */
+    unsigned count;         /* refusals since the last line */
+} kitty_copyall_log[2];
+static DWORD kitty_copyall_mark(int step)
+{
+    int n = lenof(kitty_copyall_marks);
+    return step < n ? kitty_copyall_marks[step]
+                    : kitty_copyall_marks[n - 1] + (DWORD)(step - n + 1) * 3600000;
+}
+static void kitty_copyall_span(char *buf, size_t len, DWORD ms)
+{
+    if (ms < 60000)
+        snprintf(buf, len, "%lu s", (unsigned long)(ms / 1000));
+    else if (ms < 3600000)
+        snprintf(buf, len, "%lu min", (unsigned long)(ms / 60000));
+    else
+        snprintf(buf, len, "%lu h", (unsigned long)(ms / 3600000));
+}
+static void kitty_copyall_refusal(WinGuiSeat *wgs, int reason)
+{
+    if (kitty_copyall_log[reason].active) {
+        kitty_copyall_log[reason].count++;
+        return;
+    }
+    kitty_copyall_log[reason].active = true;
+    kitty_copyall_log[reason].step = 0;
+    kitty_copyall_log[reason].count = 0;
+    logevent(wgs->logctx, reason ? KT_COPYALL_REFUSED_REMOTE_LOG
+                                 : KT_COPYALL_REFUSED_SESSION_LOG);
+    SetTimer(wgs->term_hwnd, TIMER_COPYALL_LOG + reason,
+             kitty_copyall_mark(0), NULL);
+}
+static void kitty_copyall_log_timer(WinGuiSeat *wgs, int reason)
+{
+    int step = kitty_copyall_log[reason].step;
+    DWORD span = kitty_copyall_mark(step) -
+                 (step ? kitty_copyall_mark(step - 1) : 0);
+    KillTimer(wgs->term_hwnd, TIMER_COPYALL_LOG + reason);
+    if (!kitty_copyall_log[reason].count) {
+        kitty_copyall_log[reason].active = false;   /* the series ends */
+        return;
+    }
+    {
+        char sp[24];
+        unsigned n = kitty_copyall_log[reason].count;
+        char *line;
+        kitty_copyall_span(sp, sizeof(sp), span);
+        line = dupprintf(reason ? KT_COPYALL_REFUSED_REMOTE_REPEAT_FMT
+                                : KT_COPYALL_REFUSED_SESSION_REPEAT_FMT,
+                         n, n == 1 ? KT_COPYALL_TIME : KT_COPYALL_TIMES, sp);
+        logevent(wgs->logctx, line);
+        sfree(line);
+    }
+    kitty_copyall_log[reason].count = 0;
+    kitty_copyall_log[reason].step = step + 1;
+    SetTimer(wgs->term_hwnd, TIMER_COPYALL_LOG + reason,
+             kitty_copyall_mark(step + 1) - kitty_copyall_mark(step), NULL);
+}
+#endif
+#ifdef MOD_PERSO
 #ifndef IDM_NEWDUPSESS
 #define IDM_NEWDUPSESS  0xB1B0  /* new duplicated session (new window) */
 #endif
@@ -4156,7 +4266,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             AppendMenu(m, MF_ENABLED, IDM_RECONF, "Chan&ge Settings...");
             AppendMenu(m, MF_SEPARATOR, 0, 0);
             AppendMenu(m, MF_ENABLED, IDM_PASTE, "&Paste");
-            bool copyall_enabled = conf_get_bool(wgs->conf, CONF_copyall);
+            bool copyall_enabled = !copyall_refused(wgs);
             AppendMenu(m, copyall_enabled ? MF_ENABLED : MF_GRAYED,
                        IDM_COPYALL, "C&opy All to Clipboard");
 #ifdef MOD_PERSO
@@ -4489,6 +4599,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         while (sw_PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT)
                 goto finished;         /* two-level break */
+#ifdef MOD_PERSO
+            /* the window menu's Copy All token: the next command only */
+            if (!((msg.message == WM_COMMAND || msg.message == WM_SYSCOMMAND) &&
+                  (msg.wParam & ~0xF) == IDM_COPYALL))
+                kitty_copyall_menu_token = false;
+#endif
 
             HWND logbox = event_log_window();
             if (!(IsWindow(logbox) && IsDialogMessage(logbox, &msg)) &&
@@ -7274,6 +7390,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         return 0;
       case WM_TIMER:
 #ifdef MOD_PERSO
+        if ((UINT_PTR)wParam == TIMER_COPYALL_LOG ||
+            (UINT_PTR)wParam == TIMER_COPYALL_LOG + 1) {
+            kitty_copyall_log_timer(wgs, (int)((UINT_PTR)wParam -
+                                               TIMER_COPYALL_LOG));
+            return 0;
+        }
         if ((UINT_PTR)wParam == TIMER_MODALPUMP) {
             kitty_modal_pump();        /* inside a modal loop */
             /* started for another window's move or scroll
@@ -8407,7 +8529,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
 
             /* Update the enablement of IDM_COPYALL */
             {
-                bool copyall_enabled = conf_get_bool(wgs->conf, CONF_copyall);
+                bool copyall_enabled = !copyall_refused(wgs);
                 for (int i = 0; i < lenof(wgs->popup_menus); i++)
                     EnableMenuItem(wgs->popup_menus[i].menu, IDM_COPYALL,
                                    MF_BYCOMMAND |
@@ -8630,8 +8752,31 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
              * have been maliciously injected from outside our
              * process, so we can't rely on setting the menu item to
              * MF_GRAYED to prevent it happening. */
-            if (conf_get_bool(wgs->conf, CONF_copyall))
-                term_copyall(wgs->term, clips_system, lenof(clips_system));
+            {
+                int why = copyall_refused(wgs);
+#ifdef MOD_PERSO
+                /* KiTTY: sent by another program ([KiTTY] copyallremote) */
+                bool own = kitty_copyall_from_own;
+                if (!own && kitty_copyall_menu_token && !InSendMessage()) {
+                    GUITHREADINFO gti;
+                    memset(&gti, 0, sizeof(gti));
+                    gti.cbSize = sizeof(gti);
+                    own = !(GetGUIThreadInfo(GetCurrentThreadId(), &gti) &&
+                            (gti.flags & GUI_INMENUMODE));
+                }
+                kitty_copyall_menu_token = false;
+                if (!why && !own && !kitty_copyall_remote_allowed())
+                    why = 2;
+                kitty_copyall_copied = !why;
+#endif
+                if (!why)
+                    term_copyall(wgs->term, clips_system,
+                                 lenof(clips_system));
+#ifdef MOD_PERSO
+                else
+                    kitty_copyall_refusal(wgs, why == 2);   /* notable lines */
+#endif
+            }
             break;
           case IDM_COPY:
             term_request_copy(wgs->term, clips_system, lenof(clips_system));
@@ -9075,10 +9220,26 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
 
             show_mouseptr(wgs, true);    /* make sure pointer is visible */
             GetCursorPos(&cursorpos);
+#ifdef MOD_PERSO
+            /* KiTTY: the chosen command returned, not posted: Copy All
+             * from here is KiTTY++'s own (kitty_copyall_own). Any other
+             * command is posted as TrackPopupMenu posts it. */
+            {
+                UINT_PTR cmd = (UINT_PTR)TrackPopupMenu(
+                    wgs->popup_menus[CTXMENU].menu,
+                    TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON |
+                    TPM_RETURNCMD, cursorpos.x, cursorpos.y, 0, hwnd, NULL);
+                if ((cmd & ~0xF) == IDM_COPYALL)
+                    kitty_copyall_own(hwnd);
+                else if (cmd)
+                    PostMessage(hwnd, WM_COMMAND, cmd, 0);
+            }
+#else
             TrackPopupMenu(wgs->popup_menus[CTXMENU].menu,
                            TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
                            cursorpos.x, cursorpos.y,
                            0, hwnd, NULL);
+#endif
             break;
         }
         {
@@ -9465,6 +9626,20 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         term_update(wgs->term);
         break;
 #ifdef MOD_PERSO
+      case WM_MENUSELECT:
+        /* KiTTY: the window menu's Copy All token (kitty_copyall_own).
+         * The close notification keeps it for the command that follows. */
+        if (!(HIWORD(wParam) == 0xFFFF && !lParam)) {
+            GUITHREADINFO gti;
+            memset(&gti, 0, sizeof(gti));
+            gti.cbSize = sizeof(gti);
+            kitty_copyall_menu_token =
+                !(HIWORD(wParam) & MF_POPUP) &&
+                (LOWORD(wParam) & ~0xF) == IDM_COPYALL && !InSendMessage() &&
+                GetGUIThreadInfo(GetCurrentThreadId(), &gti) &&
+                (gti.flags & GUI_INMENUMODE);
+        }
+        break;
       case WM_ENTERMENULOOP:
         kitty_in_menu_loop = true;   /* see kitty_post_quit */
         SetTimer(hwnd, TIMER_MODALPUMP, KITTY_MODALPUMP_MS, NULL);

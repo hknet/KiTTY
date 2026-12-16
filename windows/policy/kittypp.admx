@@ -313,6 +313,12 @@
       <enabledValue><string>yes</string></enabledValue>
       <disabledValue><string>no</string></disabledValue>
     </policy>
+    <policy name="CopyAllRemote" class="Both" displayName="$(string.CopyAllRemote)" explainText="$(string.CopyAllRemote_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="copyallremote">
+      <parentCategory ref="KiTTYpp" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>yes</string></enabledValue>
+      <disabledValue><string>no</string></disabledValue>
+    </policy>
     <policy name="WeakCrypto" class="Both" displayName="$(string.WeakCrypto)" explainText="$(string.WeakCrypto_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.WeakCrypto)">
       <parentCategory ref="KiTTYpp" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
@@ -611,6 +617,12 @@
       </elements>
     </policy>
     <policy name="AgentWmCopyData_Recommended" class="Both" displayName="$(string.AgentWmCopyData_Recommended)" explainText="$(string.AgentWmCopyData_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="agentwmcopydata">
+      <parentCategory ref="KiTTYpp_Rec" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
+      <enabledValue><string>yes</string></enabledValue>
+      <disabledValue><string>no</string></disabledValue>
+    </policy>
+    <policy name="CopyAllRemote_Recommended" class="Both" displayName="$(string.CopyAllRemote_Recommended)" explainText="$(string.CopyAllRemote_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="copyallremote">
       <parentCategory ref="KiTTYpp_Rec" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_24" />
       <enabledValue><string>yes</string></enabledValue>

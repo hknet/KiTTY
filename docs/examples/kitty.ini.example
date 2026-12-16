@@ -648,6 +648,16 @@
 ;    key authentication.
 ;agentwmcopydata=yes
 
+; copyallremote: Copy All to Clipboard sent to a terminal window by another
+;    program (a window message). no (the default): refused, notable lines
+;    in the Terminal Window's Event Log: the first refusal at once, later
+;    ones as a count at 10 s, 30 s, 1 min, 5 min, 15 min, 1 h, then every
+;    hour. The window menu, the context menu and the Copy All shortcut are
+;    not affected. yes: the other program gets the terminal text with the
+;    scrollback in the clipboard. Application -> Security, group Terminal
+;    windows. Also a Group Policy.
+;copyallremote=no
+
 ; weakcrypto: what happens when a connection would use an algorithm below
 ;    the "warn below here" entry of the session's Kex, Host keys or Cipher
 ;    list, or is open to the Terrapin attack. prompt (the default): a

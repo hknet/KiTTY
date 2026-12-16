@@ -659,6 +659,9 @@ void xyz_updateMenuItems(Terminal *term) ;
 #ifndef IDM_COPYALL
 #define IDM_COPYALL   0x0170
 #endif
+/* Copy All from KiTTY++ itself, not refused by [KiTTY] copyallremote
+ * (windows/window.c). true: the clipboard holds the text. */
+bool kitty_copyall_own(HWND hwnd);
 #ifndef IDM_SHOWLOG
 #define IDM_SHOWLOG   0x0010
 #endif

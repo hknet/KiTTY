@@ -25,6 +25,8 @@ Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml wh
 | added | Algorithms below "warn below here" | KiTTY++ - Default Settings (users can override) | `weakcrypto` | - | REG_SZ: prompt, refuse |
 | added | Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
 | added | Apply the algorithm baseline to all sessions | KiTTY++ - Default Settings (users can override) | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
+| added | Copy All to Clipboard sent by another program | KiTTY++ | `copyallremote` | - | REG_SZ: yes (Enabled), no (Disabled) |
+| added | Copy All to Clipboard sent by another program | KiTTY++ - Default Settings (users can override) | `copyallremote` | - | REG_SZ: yes (Enabled), no (Disabled) |
 | added | Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `target*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\ForwardTargets |
 | added | Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | - | REG_SZ: any (Enabled), the value deleted (Disabled) |
 | added | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | - | REG_DWORD: 1 to 30 |
@@ -516,6 +518,7 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | REG_DWORD: 5 to 300, default 60 | yes |
 | Busy agent pipe: maximum wait (seconds) | KiTTY++ | `agentpipewait` | REG_DWORD: 0 to 60, default 5 | yes |
 | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ | `agentwmcopydata` | REG_SZ: yes, no | yes |
+| Copy All to Clipboard sent by another program | KiTTY++ | `copyallremote` | REG_SZ: yes, no | yes |
 | Algorithms below "warn below here" | KiTTY++ | `weakcrypto` | REG_SZ: prompt, refuse | yes |
 | Host key migration from weak stored keys | KiTTY++ | `hostkeymigration` | REG_SZ: yes, no | yes |
 | Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | REG_SZ: yes, no | yes |

@@ -605,8 +605,7 @@ char default_init_file_content[] =
 \n\
 ; proxychainmax: how many chained SSH proxies (jump hosts) a connection may use\n\
 ;    before it is refused with an error. Stops a proxy chain that loops back on\n\
-;    itself from hanging. Default 5. Values below 1 are ignored. Values\n\
-;    over 100 count as 100.\n\
+;    itself from hanging. Default 5. Values below 1 are ignored.\n\
 ;proxychainmax=5\n\
 \n\
 ; namedproxy: how a named proxy's Host field is read when the proxy entry\n\
@@ -651,6 +650,16 @@ char default_init_file_content[] =
 ;    forwarding. no: agent pipes only. Application -> Security, group SSH\n\
 ;    key authentication.\n\
 ;agentwmcopydata=yes\n\
+\n\
+; copyallremote: Copy All to Clipboard sent to a terminal window by another\n\
+;    program (a window message). no (the default): refused, notable lines\n\
+;    in the Terminal Window's Event Log: the first refusal at once, later\n\
+;    ones as a count at 10 s, 30 s, 1 min, 5 min, 15 min, 1 h, then every\n\
+;    hour. The window menu, the context menu and the Copy All shortcut are\n\
+;    not affected. yes: the other program gets the terminal text with the\n\
+;    scrollback in the clipboard. Application -> Security, group Terminal\n\
+;    windows. Also a Group Policy.\n\
+;copyallremote=no\n\
 \n\
 ; weakcrypto: what happens when a connection would use an algorithm below\n\
 ;    the \"warn below here\" entry of the session's Kex, Host keys or Cipher\n\

@@ -30,6 +30,10 @@ static const char *const kitty_evclass_notable[] = {
      * path changed since the start (KT_CONPTY_BREAK_REFUSED_LOG, event 900).
      * No notice of its own: the badge is the only sign. */
     "Break not sent: the program file changed since the start*",
+    /* Copy All to Clipboard refused (window.c): turned off in the session
+     * or sent by another program, the first refusal and the summaries. No
+     * notice of its own. */
+    "Copy All to Clipboard refused*",
     /* a reconnect attempt cannot connect (window.c) */
     "Unable to open connection to*",
     /* the connection drops with auto-reconnect on */
