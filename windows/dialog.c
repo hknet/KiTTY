@@ -1866,13 +1866,19 @@ static int kitty_cfg_scroll_base(void)
 /* kitty.c, a weak default further down (builds without kitty.c) */
 int ReadParameterN(const char *key, const char *name, char *value, size_t size);
 
-/* [ConfigBox] animate: read at each scroll request, so a change takes
- * effect in the same window. */
+/* [ConfigBox] animate: read once per process, at the first scroll request.
+ * A change takes effect at the next start. The checkbox "Animated
+ * scrolling" (hidden, KITTY_CFG_ANIMATE_CONTROL) has to set this value
+ * when it is shown. */
 static bool kitty_cfg_scroll_animated(void)
 {
-    char v[16] = "";
-    ReadParameterN(KI_SECTION_CONFIGBOX, KI_CONFIGBOX_ANIMATE, v, sizeof(v));
-    return !stricmp(v, "yes");
+    static int animated = -1;
+    if (animated < 0) {
+        char v[16] = "";
+        ReadParameterN(KI_SECTION_CONFIGBOX, KI_CONFIGBOX_ANIMATE, v, sizeof(v));
+        animated = !stricmp(v, "yes");
+    }
+    return animated != 0;
 }
 
 /* Scroll the host to a position over KITTY_PANEL_SCROLL_MS (one step when

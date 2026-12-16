@@ -1938,7 +1938,8 @@ static void kitty_cfgwin_flag_handler(dlgcontrol *ctrl, dlgparam *dlg,
         return;
     }
 
-    /* read at every scroll (windows/dialog.c), no running copy */
+    /* read once per process at the first scroll (windows/dialog.c,
+     * kitty_cfg_scroll_animated): a change takes effect at the next start */
     if (!strcmp(key, KI_CONFIGBOX_ANIMATE)) {
         if (event == EVENT_REFRESH) {
             char v[16] = "";
