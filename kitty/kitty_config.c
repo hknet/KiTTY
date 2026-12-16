@@ -106,16 +106,13 @@ const char *kitty_cfgbox_wanted_panel(void)
 }
 
 /*
- * Whether the session this box restores at startup counts as DELIBERATELY
- * loaded ("-cfgloaded", set beside -cfgpanel by the launcher's
- * hotkey-conflict balloon, which shows a session and opens it for fixing).
- *
- * The distinction matters to the overwrite guard: an ordinary fresh box
- * restores the last session merely for convenience, so saving over it still
- * warns - typing a new session's settings into a fresh box must not
- * silently destroy the restored one. A balloon click IS a load in the
- * user's mind: warning about the very session the balloon showed makes the
- * requested fix look destructive.
+ * Whether the session this box restores at startup counts as loaded, as
+ * the Load button does: "-cfgloaded" (the launcher's hotkey-conflict
+ * balloon, which shows a session and opens it for fixing), Manage
+ * Sessions' Edit... or "Load last used Session"
+ * (kitty_cfgbox_startup_loaded). Loaded: the name field shows it and Save
+ * writes it back without the overwrite question. The question stays for a
+ * Save with an empty name field (target taken from the list highlight).
  */
 int kitty_cfgbox_loaded_deliberate = 0;
 

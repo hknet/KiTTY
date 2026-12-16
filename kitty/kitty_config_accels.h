@@ -460,7 +460,7 @@ A("Application/Config Window/Session Panel", "list", "Reset Default Settings", 0
 A("Application/Config Window/Session Panel", "list", "Foldernavigation in the List", 0, "f")
 A("Application/Config Window/Session Panel", "list", "Search the list as you type", 0, "t")
 A("Application/Config Window/Session Panel", "list", "Require confirmation before deleting a session", 0, "b")
-A("Application/Config Window/Session Panel", "opening", "Open on the last used session (off = quick connect)", 0, "u")
+A("Application/Config Window/Session Panel", "opening", "Load last used Session (off = quick connect)", 0, "u")
 A("Application/Config Window/Session Panel", "opening", "Double-click a session to:", 0, "d")
 A("Application/Config Window/Session Panel", "proxy", "Show the proxy chooser:", 0, "p")
 A("Application/KiTTY++ Settings/Storage & Backup", "status", "Host Keys Folder", 0, "k")

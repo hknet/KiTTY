@@ -38,6 +38,7 @@ void kitty_demo_templates(void);
 #include "../kitty/kitty_globalsettings.h"   /* -machinelock: the machine key */
 #include "../kitty/kitty_trustedagents.h"    /* -trustagent: the entry for a program */
 #include "../kitty/kitty_serialports.h"   /* quick connect to a serial line */
+#include "../kitty/kitty_config.h"   /* kitty_cfgbox_startup_loaded: Load last used Session */
 #include "kitty_gui.h"
 #endif
 /* -exportall <dir> / -importdir <dir>: whole-store move; stashed here and run
@@ -1177,6 +1178,9 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
                         kitty_set_defer_mpw_prompt(1);
                         load_settings(lastsess, conf);
                         kitty_set_defer_mpw_prompt(0);
+                        /* counted as Load: Save writes it back without
+                         * the overwrite question */
+                        kitty_cfgbox_startup_loaded(lastsess, conf);
                     }
                 }
                 sfree(lastsess);

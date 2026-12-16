@@ -26,8 +26,17 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   `"x\ny"`. Was: shown as it is: a `,` made one principal read as two, a
   line feed added a fake line, a NUL byte cut the rest. Host name check:
   unchanged.
+- **Load last used Session: Save without the overwrite question**
+  (configuration window). The session loaded at the start of the window
+  counts as loaded, as with Load: Save writes it back without the question
+  "replace a session not loaded". Also: the remembered window position and
+  the proxy override as after Load. Was: a confirmation before Save.
 
 ### Changed
+
+- **Application > Config Window > Session Panel: "Load last used
+  Session"**. Was: "Open on the last used session". Setting:
+  `[ConfigBox] loadlastsession`, unchanged.
 
 - **Random seed file: `KITTY.RND`** (kitty.exe, klink, kittygen, kageant).
   Locations: unchanged (`%LOCALAPPDATA%`, a folder store's root). Folder

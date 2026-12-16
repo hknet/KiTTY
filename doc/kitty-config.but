@@ -2005,8 +2005,9 @@ the confirmation \q{Delete the session ...?} first. When off, they
 delete at once. A backup of the store is taken before the delete in
 both cases.
 
-\b \q{Open on the last used session} starts each KiTTY++ on the last
-used session. When off, KiTTY++ starts in \e{quick connect}: every
+\b \q{Load last used Session} loads the last used session into each
+new configuration window, as \q{Load} does: Save writes it back with no
+overwrite question. When off, KiTTY++ starts in \e{quick connect}: every
 window opens on \q{Default Settings} with the cursor already in \q{Host
 Name}. Type an address and press Enter.
 

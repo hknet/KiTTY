@@ -1866,6 +1866,20 @@ int kitty_config_session_load_named(const char *name)
     return 0;
 }
 
+/* KiTTY: "Load last used Session" (windows/putty.c): the last session was
+ * read into `conf` before the box exists. What Load adds to load_settings,
+ * so the box holds the same as after Load: the remembered window position
+ * of this monitor layout, a neutral proxy override, the session counted as
+ * loaded (the folder in view at that moment counts as its load folder, see
+ * the name field's refresh). No second load_settings: that would prompt for
+ * a master password the startup fill defers. */
+void kitty_cfgbox_startup_loaded(const char *name, Conf *conf)
+{
+    kitty_winpos_load_into_conf(name, conf);
+    kitty_proxy_override_reset(conf);
+    kitty_cfgbox_open_loaded();
+}
+
 /* Load the store's session number `i` (an index of ssd->sesslist) into the
  * box: the body Load, a double click and Enter share. */
 static bool load_session_at(struct sessionsaver_data *ssd, dlgparam *dlg,
@@ -3709,13 +3723,18 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                 if (sn && *sn) {
                     sfree(ssd->savedsession);
                     ssd->savedsession = dupstr(sn);
-                    /* -cfgloaded (the hotkey balloon): the restored session
-                     * is the one the box was opened to fix, so treat it as
-                     * loaded and let Save write it back without the
-                     * overwrite warning. An ordinary fresh box leaves
-                     * loaded_from NULL on purpose - see the guard. */
-                    if (kitty_cfgbox_loaded_deliberate && !ssd->loaded_from)
+                    /* Loaded at startup (-cfgloaded, Manage Sessions'
+                     * Edit..., "Load last used Session"): counted as Load,
+                     * so Save writes it back without the overwrite
+                     * question. The folder in view counts as the load
+                     * folder, as after Load: Save keeps the session's own
+                     * folder unless the view is changed first. */
+                    if (kitty_cfgbox_loaded_deliberate && !ssd->loaded_from) {
                         ssd->loaded_from = dupstr(sn);
+                        if (kitty_folders_available(ssd) && !ssd->folder_at_load)
+                            ssd->folder_at_load = dupstr(
+                                !CurrentFolder[0] ? "Default" : CurrentFolder);
+                    }
                 }
             }
             ssd->suppress_edit_valchange++;
@@ -4390,12 +4409,10 @@ static void sessionsaver_handler(dlgcontrol *ctrl, dlgparam *dlg,
                  * worse than no warning at all: it makes a safe action look
                  * destructive. Seed it from the session's own name instead.
                  */
-                /* Only MID-SESSION, which is the case this seeding is for. In a
-                 * fresh config box CONF_sessionname can still name the session
-                 * that was restored at startup, and seeding from it there made
-                 * the guard below believe that session had been loaded - so a
-                 * box the user had typed new settings into saved over it in
-                 * silence. */
+                /* Only MID-SESSION, which is the case this seeding is for. A
+                 * fresh box counts a session as loaded only when the startup
+                 * marked it so (kitty_cfgbox_loaded_deliberate: the name field
+                 * shows it). CONF_sessionname alone is no load. */
                 if (ssd->midsession && !ssd->loaded_from) {
                     const char *sn = conf_get_str(conf, CONF_sessionname);
                     if (sn && *sn)

@@ -16,6 +16,9 @@ void conf_radiobutton_bool_handler(struct dlgcontrol *ctrl, struct dlgparam *dlg
 bool kitty_bold_caption(const char *text);
 void kitty_cfgbox_flush_pending(void);
 void kitty_cfgbox_open_loaded(void);
+/* "Load last used Session": what Load adds to load_settings, for the
+ * session read in before the box exists (kitty_config_session.c) */
+void kitty_cfgbox_startup_loaded(const char *name, Conf *conf);
 void kitty_cfgbox_open_on_panel(const char *path);
 /* The Host Keys leaf opens filtered to `host` with the key `hash`
  * (SHA256:...) selected. Either may be empty. */

@@ -2078,7 +2078,7 @@
 #define KT_SESSION_PARAMETER_SEARCH_THE_LIST_AS_YOU  "Search the list as you type"
 #define KT_SESSION_PARAMETER_CONFIRM_DELETE          "Require confirmation before deleting a session"
 #define KT_SESSION_PARAMETER_OPENING                 "Load Last Session / Quick-Connect-Mode"
-#define KT_SESSION_PARAMETER_OPEN_ON_THE_LAST_USED   "Open on the last used session (off = quick connect)"
+#define KT_SESSION_PARAMETER_OPEN_ON_THE_LAST_USED   "Load last used Session (off = quick connect)"
 #define KT_SESSION_PARAMETER_QUICK_CONNECT_STARTS_EVERY_KITTY "Quick connect starts every KiTTY++ on Default Settings with the " \
         "cursor already in Host Name: type an address and press Enter."
 #define KT_SESSION_PARAMETER_DOUBLE_CLICK_A_SESSION  "Double-click a session to:"
@@ -5327,7 +5327,7 @@
         "working. It only stops taking up a row.\n\n" \
         "It is also the way into quick connect: selecting it puts the " \
         "cursor in Host Name to type an address. With the row hidden, " \
-        "quick connect is the box \"Open on the last used session\" " \
+        "quick connect is the box \"Load last used Session\" " \
         "switched off, in Application > Config Window > Session Panel.\n\n" \
         "Hide it?\n\n" \
         "To show it again: Application > Config Window > Session Panel, " \
