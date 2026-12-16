@@ -4,7 +4,7 @@
  *
  * A store folder (Sessions, SshHostKeys, SshHostCAs, Security, Proxies,
  * Launcher, Backups, TermEnvHint, WindowPos, a sessions= or sshhostkeys=
- * folder) and a file of the store root (KiTTYState, Jumplist, PUTTY.RND, a
+ * folder) and a file of the store root (KiTTYState, Jumplist, KITTY.RND, a
  * generated kitty.ini) get, when KiTTY++ creates them, a protected access
  * list: the user, SYSTEM and the local Administrators, full control,
  * inherited by what a folder holds. Set at creation, never afterwards: what

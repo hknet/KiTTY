@@ -94,8 +94,11 @@ keep working.) With \c{savemode=dir} all of this lives in a folder
 store instead: see \k{config-file}.
 
 KiTTY++ also requires a random number seed file. It improves the
-unpredictability of random data in the SSH cryptography. By default it is stored in the file \i\c{PUTTY.RND} in the \q{Application Data} directory,
-or failing that, in one of several fallback locations. To change the
+unpredictability of random data in the SSH cryptography. By default it is stored in the file \i\c{KITTY.RND} in the \q{Application Data} directory,
+or failing that, in one of several fallback locations. Up to 0.85.1.24
+the file was \c{PUTTY.RND}, the name PuTTY uses. An existing
+\c{PUTTY.RND} is read as extra entropy while no \c{KITTY.RND} exists.
+It is never written or deleted. To change the
 location of the random number seed file, set the path in the Registry
 at:
 

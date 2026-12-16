@@ -22,7 +22,7 @@ Every session key with its format and default: [SESSION-FILES.md](SESSION-FILES.
 - kitty.exe creates a missing session folder. The command-line tools do not.
 - **The store's other files follow the session folder.** When its last
   component is not `Sessions` (e.g. `sessions=D:\ops\mysess`), `KiTTYState`,
-  `Jumplist`, `PUTTY.RND`, `SshHostKeys\`, `SshHostCAs\`, `Security\`,
+  `Jumplist`, `KITTY.RND`, `SshHostKeys\`, `SshHostCAs\`, `Security\`,
   `TermEnvHint\` and `WindowPos\` are inside it. They are never listed as
   sessions. A tool that regenerates the folder must not delete them.
   `Proxies\`, `Launcher\`, `Backups\`, `Commands\` and `Sessions_Commands\`

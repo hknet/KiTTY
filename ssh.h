@@ -1589,7 +1589,7 @@ extern bool ssh_fallback_cmd(Backend *backend);
 /*
  * The PRNG type, defined in prng.c. Visible data fields are
  * 'savesize', which suggests how many random bytes you should request
- * from a particular PRNG instance to write to putty.rnd, and a
+ * from a particular PRNG instance to write to KITTY.RND, and a
  * BinarySink implementation which you can use to write seed data in
  * between calling prng_seed_{begin,finish}.
  */

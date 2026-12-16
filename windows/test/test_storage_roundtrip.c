@@ -20,7 +20,7 @@
  *
  * readonly=yes (kitty.ini in charge, kitty_inifile.c): every store write -
  * a session save and delete, a host key, the jump list, the state values
- * (kitty_dword_store and the rest), PUTTY.RND - leaves a %TEMP% folder store
+ * (kitty_dword_store and the rest), KITTY.RND - leaves a %TEMP% folder store
  * byte-identical, and in registry mode creates nothing below a throwaway
  * base key (Software\KiTTYpp-selftest-ro-<pid>, never the live hive). The
  * kitty.ini in charge is pinned for the whole run: a file of the test's own,
@@ -1520,7 +1520,7 @@ static void ro_try_writes(const char *what, int folder)
     kitty_set_last_session("zz-ro-other");
     kitty_set_last_folder("zz-ro-folder");
     kitty_state_set_string("ManageSession", "zz-ro-other");
-    /* PUTTY.RND only where it is the store's: in registry mode it lives in
+    /* KITTY.RND only where it is the store's: in registry mode it lives in
      * %LOCALAPPDATA%, outside the store, and is written as ever */
     if (folder) {
         memset(seed, 0x5a, sizeof(seed));
@@ -1571,7 +1571,7 @@ static void test_readonly_folder(const char *roini, const char *noini)
     before = strbuf_new();
     ro_snap(root, "", before);
     check(strstr(before->s, "zz-ro-session") && strstr(before->s, "KiTTYState") &&
-          strstr(before->s, "PUTTY.RND") && strstr(before->s, "SshHostKeys"),
+          strstr(before->s, "KITTY.RND") && strstr(before->s, "SshHostKeys"),
           "readonly folder: the seeded store holds a session, state, seed and a host key");
 
     ro_try_writes("readonly folder", 1);
@@ -1588,6 +1588,103 @@ static void test_readonly_folder(const char *roini, const char *noini)
     strbuf_free(after);
 
     kitty_inifile_pin(noini);
+    kitty_set_storage_mode(0);
+    kitty_set_session_dir("");
+    ro_rmtree(root);
+}
+
+/* The seed file name: KITTY.RND. PUTTY.RND of a folder store (older
+ * version): read, renamed to KITTY.RND - under readonly=yes read under its
+ * old name, not renamed. */
+static strbuf *seed_got;
+static void seed_take(void *data, int len)
+{
+    put_data(seed_got, data, len);
+}
+
+static bool seed_file_is(const char *path, unsigned char byte, size_t len)
+{
+    unsigned char buf[64];
+    size_t n, i;
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    n = fread(buf, 1, sizeof(buf), fp);
+    fclose(fp);
+    if (n != len) return false;
+    for (i = 0; i < n; i++)
+        if (buf[i] != byte) return false;
+    return true;
+}
+
+static bool seed_got_is(unsigned char byte, size_t len)
+{
+    size_t i;
+    if (seed_got->len != len) return false;
+    for (i = 0; i < len; i++)
+        if ((unsigned char)seed_got->s[i] != byte) return false;
+    return true;
+}
+
+static void test_seed_file_name(const char *roini, const char *noini)
+{
+    char *tmp, *root, *sess, *knew, *kold;
+    char seed[32];
+    FILE *fp;
+
+    tmp = st_temp();
+    root = st_path("%skitty-selftest-rnd-%lu",
+             tmp, (unsigned long)GetCurrentProcessId());
+    sess = st_path("%s\\Sessions", root);
+    knew = st_path("%s\\KITTY.RND", root);
+    kold = st_path("%s\\PUTTY.RND", root);
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+    seed_got = strbuf_new();
+
+    /* PUTTY.RND written by an older version */
+    if ((fp = fopen(kold, "wb")) != NULL) {
+        memset(seed, 0x42, 16);
+        fwrite(seed, 1, 16, fp);
+        fclose(fp);
+    }
+
+    kitty_inifile_pin(roini);
+    read_random_seed(seed_take);
+    check(seed_got_is(0x42, 16),
+          "seed file: readonly=yes, PUTTY.RND read");
+    check(GetFileAttributesA(knew) == INVALID_FILE_ATTRIBUTES &&
+          seed_file_is(kold, 0x42, 16),
+          "seed file: readonly=yes, PUTTY.RND not renamed");
+
+    kitty_inifile_pin(noini);
+    seed_got->len = 0;
+    read_random_seed(seed_take);
+    check(seed_got_is(0x42, 16), "seed file: PUTTY.RND read");
+    check(GetFileAttributesA(kold) == INVALID_FILE_ATTRIBUTES &&
+          seed_file_is(knew, 0x42, 16),
+          "seed file: PUTTY.RND renamed to KITTY.RND");
+
+    memset(seed, 0x33, sizeof(seed));
+    write_random_seed(seed, sizeof(seed));
+    check(seed_file_is(knew, 0x33, sizeof(seed)) &&
+          GetFileAttributesA(kold) == INVALID_FILE_ATTRIBUTES,
+          "seed file: written as KITTY.RND, no PUTTY.RND");
+
+    /* both files: KITTY.RND read, PUTTY.RND left as it is */
+    if ((fp = fopen(kold, "wb")) != NULL) {
+        memset(seed, 0x42, 16);
+        fwrite(seed, 1, 16, fp);
+        fclose(fp);
+    }
+    seed_got->len = 0;
+    read_random_seed(seed_take);
+    check(seed_got_is(0x33, 32) && seed_file_is(kold, 0x42, 16),
+          "seed file: both present, KITTY.RND read, PUTTY.RND unchanged");
+
+    strbuf_free(seed_got);
+    seed_got = NULL;
     kitty_set_storage_mode(0);
     kitty_set_session_dir("");
     ro_rmtree(root);
@@ -3620,6 +3717,8 @@ int main(int argc, char **argv)
     printf("== readonly=yes: the store is not written ==\n");
     test_readonly_folder(roini, noini);
     test_readonly_registry(roini, noini);
+    printf("== the seed file: KITTY.RND, PUTTY.RND renamed ==\n");
+    test_seed_file_name(roini, noini);
     printf("== a refused wrap: DPAPI failing, the master password locked ==\n");
     test_dpapi_fail_registry();
     test_dpapi_fail_portable();

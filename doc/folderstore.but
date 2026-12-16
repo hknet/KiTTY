@@ -47,7 +47,7 @@ By default store root and configuration directory are one folder:
 \c     kitty.ini        global options, when it lives here
 \c     KiTTYState       remembered state
 \c     Jumplist         recent sessions
-\c     PUTTY.RND        random seed
+\c     KITTY.RND        random seed
 \c     Sessions\        session files, folders as directories
 \c     SshHostKeys\     accepted host keys
 \c     SshHostCAs\      trusted host certificate authorities
@@ -64,7 +64,7 @@ By default store root and configuration directory are one folder:
 When \c{sessions} points elsewhere, \c{Proxies}, \c{Launcher},
 \c{Commands}, \c{Folders}, \c{Sessions_Commands} and \c{Backups} stay in
 the configuration directory. \c{KiTTYState}, \c{Jumplist},
-\c{PUTTY.RND}, \c{SshHostKeys} (unless \c{sshhostkeys} is set),
+\c{KITTY.RND}, \c{SshHostKeys} (unless \c{sshhostkeys} is set),
 \c{SshHostCAs}, \c{Security}, \c{TermEnvHint} and \c{WindowPos} are in
 the store root. Files of the store root are never listed as sessions.
 A tool that regenerates the session folder must leave them in place.
@@ -85,7 +85,7 @@ access rights: the user, \c{SYSTEM} and the local Administrators group
 have full control. Nothing is inherited from the folder above. The
 contents of such a folder inherit the same rights. This covers the
 folders of the layout above, a folder set with \c{sessions} or
-\c{sshhostkeys}, \c{KiTTYState}, \c{Jumplist}, \c{PUTTY.RND} and a
+\c{sshhostkeys}, \c{KiTTYState}, \c{Jumplist}, \c{KITTY.RND} and a
 generated \c{kitty.ini}. The store root itself is left as it is.
 
 The rights are set when the folder or file is created. An existing
@@ -373,7 +373,8 @@ the list), \c{SessionArrangeOffered}, \c{UpdateLatest},
 \b \c{Jumplist}: one escaped session name per line, newest first.
 Entries of deleted sessions are dropped on change.
 
-\b \c{PUTTY.RND}: binary random seed.
+\b \c{KITTY.RND}: binary random seed. Was \c{PUTTY.RND}: renamed on
+the first read.
 
 \b \c{TermEnvHint}: one file per host holding \c{1}, marking that the
 \c{COLORTERM}/\c{TERM_PROGRAM} notice was shown.

@@ -293,9 +293,9 @@ saved sessions from
 \IM{removing registry entries} registry entries, removing
 
 \IM{random seed file} random seed file
-\IM{random seed file} \c{putty.rnd} (random seed file)
+\IM{random seed file} \c{kitty.rnd} (random seed file)
 
-\IM{putty.rnd} \c{putty.rnd} (random seed file)
+\IM{kitty.rnd} \c{kitty.rnd} (random seed file)
 
 \IM{suppressing remote shell} remote shell, suppressing
 \IM{suppressing remote shell} shell, remote, suppressing

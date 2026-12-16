@@ -120,7 +120,7 @@ team does not recommend enabling this option routinely.
 \S{privacy-randomseed} Random seed file
 
 KiTTY++ stores a small file of random bytes under the name
-\cq{putty.rnd}. It is reloaded at the next start and seeds the random
+\cq{KITTY.RND}. It is reloaded at the next start and seeds the random
 number generator. These bytes are meaningless random data. They do not
 contain an encrypted version of anything.
 

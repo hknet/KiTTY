@@ -844,7 +844,7 @@ char default_init_file_content[] =
 ;    store it.\n\
 ;    Not covered, outside the store: the kageant autostart Run key, file\n\
 ;    associations, PATH, shortcuts, the notifications' name (AppUserModelId),\n\
-;    logs, exports to an outside folder, .ssh/kageant.conf, PUTTY.RND in\n\
+;    logs, exports to an outside folder, .ssh/kageant.conf, KITTY.RND in\n\
 ;    registry mode.\n\
 ;    Not the same as conf=no, which is about KiTTY++ maintaining its OWN files\n\
 ;    (auto-creating kitty.ini, the kitty.sav and portable backups).\n\

@@ -11,7 +11,7 @@ executable or in its configuration directory, not in the Windows registry.
 |---|---|---|
 | Saved sessions | Windows registry (`HKCU\Software\kapper.net\KiTTY`) | files beside the exe or in the configuration directory, one file per session at its folder path (`Sessions\Linux\web\srv01`) |
 | SSH host keys / host CAs | Windows registry | `SshHostKeys\` (configurable: `[KiTTY] sshhostkeys`) / `SshHostCAs\` in the portable configuration directory |
-| Random seed | user profile / PuTTY's location | `PUTTY.RND` in the portable configuration directory |
+| Random seed | `KITTY.RND` in the user profile | `KITTY.RND` in the portable configuration directory (was `PUTTY.RND`: renamed on the first read) |
 | Recent sessions, jump list, update check | Windows registry / profile | portable files such as `Jumplist` and `KiTTYState` |
 | Window positions (configuration window, Manage Sessions, kageant's key list and agent log, About boxes, ...) | Windows registry (`AuxWinPos`) | `kitty_windowpos.ini` beside the exe |
 | Global options (`kitty.ini`) | beside the exe / `%APPDATA%` | beside the exe or in the configuration directory |

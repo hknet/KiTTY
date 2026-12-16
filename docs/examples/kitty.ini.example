@@ -841,7 +841,7 @@
 ;    store it.
 ;    Not covered, outside the store: the kageant autostart Run key, file
 ;    associations, PATH, shortcuts, the notifications' name (AppUserModelId),
-;    logs, exports to an outside folder, .ssh/kageant.conf, PUTTY.RND in
+;    logs, exports to an outside folder, .ssh/kageant.conf, KITTY.RND in
 ;    registry mode.
 ;    Not the same as conf=no, which is about KiTTY++ maintaining its OWN files
 ;    (auto-creating kitty.ini, the kitty.sav and portable backups).

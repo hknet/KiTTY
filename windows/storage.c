@@ -2262,23 +2262,57 @@ static bool try_random_seed_and_free(char *path, int action, HANDLE *hout)
     return retd;
 }
 
-static HANDLE access_random_seed(int action)
+/*
+ * KiTTY: the seed file is KITTY.RND. Was PUTTY.RND: in registry mode the
+ * same file as an installed PuTTY's (read and overwritten by both, deleted
+ * by kitty.exe -cleanup). PUTTY.RND of a folder store is ours: renamed to
+ * KITTY.RND on the first read. PUTTY.RND outside a folder store is read
+ * once as extra entropy while no KITTY.RND exists (read_random_seed), never
+ * written or deleted.
+ */
+#define KITTY_SEED_NAME "KITTY.RND"
+#define KITTY_SEED_OLD_NAME "PUTTY.RND"
+
+/* legacy: the old name outside a folder store, read only - no folder
+ * store, no RandSeedFile (that path is the user's, tried under any name) */
+static HANDLE access_random_seed_named(int action, const char *name,
+                                       bool legacy)
 {
     HANDLE rethandle;
 
-    if (store_is_file()) {
+    if (!legacy && store_is_file()) {
         char *root = portable_root_dir();
         if (root) {
-            char *path = dupprintf("%s\\PUTTY.RND", root);
+            char *path = dupprintf("%s\\%s", root, name);
+            char *old = dupprintf("%s\\%s", root, KITTY_SEED_OLD_NAME);
+            bool ro = kitty_store_readonly();
+            bool ok;
             /* KiTTY: the seed file is the folder store's - under readonly=yes
              * read only (write_random_seed, cleanup_all stop first) */
-            if (!kitty_store_readonly())
+            if (!ro)
                 CreateDirectoryA(root, NULL);
             sfree(root);
+            /* KiTTY: PUTTY.RND of an older version: renamed to KITTY.RND on
+             * the first read. readonly=yes: read under its old name. */
+            if (action == OPEN_R &&
+                GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES &&
+                GetFileAttributesA(old) != INVALID_FILE_ATTRIBUTES) {
+                if (ro) {
+                    sfree(path);
+                    path = dupstr(old);
+                } else {
+                    MoveFileA(old, path);
+                }
+            }
+            /* KiTTY: -cleanup deletes the old name too: it is the store's */
+            if (action == DEL)
+                try_random_seed(old, DEL, &rethandle);
+            sfree(old);
             /* KiTTY: a new seed file gets the store's rights */
-            if (action == OPEN_W && !kitty_store_readonly())
+            if (action == OPEN_W && !ro)
                 kitty_store_acl_new_file(path);
-            if (try_random_seed_and_free(path, action, &rethandle))
+            ok = try_random_seed_and_free(path, action, &rethandle);
+            if (ok)
                 return rethandle;
             if (action != DEL)
                 return INVALID_HANDLE_VALUE;
@@ -2300,7 +2334,7 @@ static HANDLE access_random_seed(int action)
      * First, try the location specified by the user in the
      * Registry, if any.
      */
-    {
+    if (!legacy) {
         HKEY rkey = open_regkey_ro(HKEY_CURRENT_USER, reg_base_buf);
         if (rkey) {
             char *regpath = get_reg_sz(rkey, "RandSeedFile");
@@ -2335,13 +2369,13 @@ static HANDLE access_random_seed(int action)
         char profile[MAX_PATH + 1];
         if (SUCCEEDED(p_SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA,
                                          NULL, SHGFP_TYPE_CURRENT, profile)) &&
-            try_random_seed_and_free(dupcat(profile, "\\PUTTY.RND"),
+            try_random_seed_and_free(dupcat(profile, "\\", name),
                                      action, &rethandle))
             return rethandle;
 
         if (SUCCEEDED(p_SHGetFolderPathA(NULL, CSIDL_APPDATA,
                                          NULL, SHGFP_TYPE_CURRENT, profile)) &&
-            try_random_seed_and_free(dupcat(profile, "\\PUTTY.RND"),
+            try_random_seed_and_free(dupcat(profile, "\\", name),
                                      action, &rethandle))
             return rethandle;
     }
@@ -2364,7 +2398,7 @@ static HANDLE access_random_seed(int action)
 
         if (drvlen < lenof(drv) && pathlen < lenof(path) && pathlen > 0 &&
             try_random_seed_and_free(
-                dupcat(drv, path, "\\PUTTY.RND"), action, &rethandle))
+                dupcat(drv, path, "\\", name), action, &rethandle))
             return rethandle;
     }
 
@@ -2376,7 +2410,7 @@ static HANDLE access_random_seed(int action)
         DWORD len = GetWindowsDirectory(windir, sizeof(windir));
         if (len < lenof(windir) &&
             try_random_seed_and_free(
-                dupcat(windir, "\\PUTTY.RND"), action, &rethandle))
+                dupcat(windir, "\\", name), action, &rethandle))
             return rethandle;
     }
 
@@ -2386,9 +2420,19 @@ static HANDLE access_random_seed(int action)
     return INVALID_HANDLE_VALUE;
 }
 
+static HANDLE access_random_seed(int action)
+{
+    return access_random_seed_named(action, KITTY_SEED_NAME, false);
+}
+
 void read_random_seed(noise_consumer_t consumer)
 {
     HANDLE seedf = access_random_seed(OPEN_R);
+
+    /* KiTTY: registry mode without KITTY.RND: PUTTY.RND read as extra
+     * entropy, never written or deleted (KITTY_SEED_OLD_NAME above) */
+    if (seedf == INVALID_HANDLE_VALUE && !store_is_file())
+        seedf = access_random_seed_named(OPEN_R, KITTY_SEED_OLD_NAME, true);
 
     if (seedf != INVALID_HANDLE_VALUE) {
         while (1) {
@@ -2406,7 +2450,7 @@ void read_random_seed(noise_consumer_t consumer)
 
 void write_random_seed(void *data, int len)
 {
-    /* KiTTY: the folder store's PUTTY.RND is not rewritten under
+    /* KiTTY: the folder store's KITTY.RND is not rewritten under
      * readonly=yes; in registry mode the seed lives outside the store
      * (%LOCALAPPDATA%) and is written as ever */
     if (store_is_file() && kitty_store_readonly())

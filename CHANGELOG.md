@@ -19,6 +19,17 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   line feed added a fake line, a NUL byte cut the rest. Host name check:
   unchanged.
 
+### Changed
+
+- **Random seed file: `KITTY.RND`** (kitty.exe, klink, kittygen, kageant).
+  Locations: unchanged (`%LOCALAPPDATA%`, a folder store's root). Folder
+  store: `PUTTY.RND` renamed to `KITTY.RND` on the first read.
+  `readonly=yes`: read under its old name. Registry mode: `PUTTY.RND` read
+  as extra entropy while no `KITTY.RND` exists, never written or deleted.
+  `-cleanup`: `KITTY.RND` deleted, also `PUTTY.RND` of a folder store. Was:
+  `PUTTY.RND`, in registry mode the file of an installed PuTTY, overwritten
+  by both programs and deleted by `kitty.exe -cleanup`.
+
 ## 0.85.1.24-beta — 2026-12-16
 
 ### New

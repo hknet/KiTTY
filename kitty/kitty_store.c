@@ -318,7 +318,7 @@ int loadPath(void) {
 	kstore_set(&initialsesspath, dupstr(sesspath));
 	kstore_set(&sshkpath, dupprintf("%s\\SshHostKeys", base));
 	kstore_set(&jumplistpath, dupprintf("%s\\Jumplist", base));
-	kstore_set(&seedpath, dupprintf("%s\\putty.rnd", base));
+	kstore_set(&seedpath, dupprintf("%s\\KITTY.RND", base));
 	/* KiTTY: kept for kitty_store_ini_takeover(), which resolves kitty.ini's
 	 * paths the way putty.conf's are resolved below. */
 	kstore_set(&kstore_basepath, dupstr(puttypath));

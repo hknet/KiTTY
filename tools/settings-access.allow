@@ -129,7 +129,7 @@ FLAG | windows/pageant.c | WinMain | a panel, box or command: greys a control or
 FLAG | windows/pageant.c | ka_policy_holds | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | windows/pageant.c | keysettings_held | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | windows/putty.c | kitty_cli_store_refused | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
-FLAG | windows/storage.c | access_random_seed | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
+FLAG | windows/storage.c | access_random_seed_named | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | check_stored_host_key | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | cleanup_all | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | windows/storage.c | del_settings | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
