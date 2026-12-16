@@ -234,6 +234,10 @@ or later (webauthn.dll)*, this Windows has no security-key support.
 
 ## Limitations
 
+- Keys with an application other than `ssh:` (`ssh-keygen -O
+  application=<string>`): not loaded by kageant, kittygen, kittygen-cli,
+  kitty.exe, klink, kscp and ksftp. Such a key makes the device sign a web
+  site's WebAuthn assertion.
 - kageant's `-h` destinations on the command line take PPK key files only:
   use the PPK from kittygen there.
 - Resident keys (`ssh-keygen -O resident`, `ssh-add -K`): Windows cannot

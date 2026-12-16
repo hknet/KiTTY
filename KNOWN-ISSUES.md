@@ -24,6 +24,29 @@ Known limitations of this release:
     `-- warn below here --` on the panel shown in the log line and save.
     Every other session keeps its lists. Scripts use that session
     (`klink -batch -load <session>`).
+- **Key exchange: group 14 (SHA-256) and RSA-based (2048-bit) below the
+  "warn below here" entry.** Saved sessions with the unchanged default list
+  of an earlier release get the new order. A changed list keeps its order.
+  A server that offers only one of these: the weak-crypto confirmation as
+  above. A Diffie-Hellman group exchange group of 2048 to 3071 bits counts
+  as "Diffie-Hellman group 14 (2048-bit, SHA-256)", a smaller one as
+  "Diffie-Hellman group 1 (1024-bit)". Fix: as above, or for all sessions
+  Application > Security > Algorithms, "Apply the algorithm baseline to
+  all sessions".
+- **Portable store with a master password: migrated at the first master
+  password prompt.** The passwords are written again at the new cost
+  (Argon2id, 64 MiB). KiTTY++ 0.85.1.23 and older report a wrong master
+  password for the migrated store and change nothing in it. `.ktx` exports
+  keep the old cost.
+- **Copy All to Clipboard sent by another program: refused.** A program
+  that sent the window message gets no terminal text. On: Application >
+  Security, "Allow Copy All to Clipboard sent by another program"
+  (`[KiTTY] copyallremote`, also a Group Policy). The window menu, the
+  context menu and the Copy All shortcut are not affected.
+- **DSA host certificates: refused by default**, also for CA records
+  stored before 0.85.1.24. On per CA record: Connection > SSH > Host keys >
+  Configure host CAs, **Accept DSA host certificates (ssh-dss-cert,
+  SHA-1)**.
 
 ## Functional limitations
 

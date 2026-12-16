@@ -10,6 +10,9 @@ before the request leaves kageant.
 The full reference is in the help, kageant chapter, section "Forwarding
 to other agents". This page covers the setup for each agent.
 
+Requirement: Windows Vista or later. On Windows XP the Forwarding page is
+greyed.
+
 ## Setup in kageant
 
 1. kageant **Settings > Forwarding**.

@@ -89,6 +89,16 @@ same format. That name ends in `@openssh.com` but is not OpenSSH's, as
 OpenSSH has no Ed448. KiTTY++ accepts both names. The tests check Ed448
 certificates against AsyncSSH ([SSH-SECURITY.md](SSH-SECURITY.md) section 6).
 
+DSA host certificates (`ssh-dss-cert-v01@openssh.com`, SHA-1, 1024 bits):
+refused by default, as draft-ietf-sshm-cert section 6 recommends. On per
+CA record: *Connection → SSH → Host keys → Configure host CAs*, **Accept
+DSA host certificates (ssh-dss-cert, SHA-1)**. Default: off, also for CA
+records stored before 0.85.1.24. With the setting off, kitty.exe, klink,
+kscp and ksftp do not offer the type. kageant's destination rules apply the
+same setting. The setting also applies to a host certificate of any type
+signed by a DSA CA key. A server with a plain DSA host key is verified by
+that key.
+
 ## How to certify a key
 
 The CA signs the **public** half. The private key stays on its machine. The

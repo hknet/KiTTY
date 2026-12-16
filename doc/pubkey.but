@@ -191,7 +191,7 @@ the key. It applies to RSA and DSA keys only. (The other key types
 need no prime numbers.)
 
 The prime-generation method does not affect compatibility: a key
-generated with any of these methods works with the same SSH servers.
+created by any of these methods works with the same SSH servers.
 
 The available methods are:
 
@@ -500,7 +500,7 @@ OpenSSH 6.5 or newer (released in 2014).
 
 Most clients for the older SSH-1 protocol use a standard format for
 private keys on disk. KiTTY++ uses this format as well: an SSH-1
-private key generated with OpenSSH or \cw{ssh.com}'s client works with
+private key created by OpenSSH or \cw{ssh.com}'s client works with
 KiTTY++. A KiTTY++ SSH-1 key works with them. The export options are therefore not
 available for an SSH-1 key.
 
