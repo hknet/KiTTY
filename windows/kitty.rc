@@ -492,5 +492,5 @@ BEGIN
 END
 
 #ifndef NO_MANIFESTS
-1 RT_MANIFEST "putty.mft"
+1 RT_MANIFEST "kitty.mft"
 #endif /* NO_MANIFESTS */

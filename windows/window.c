@@ -16278,7 +16278,7 @@ void kitty_apply_transparency(WinGuiSeat *wgs)
  * kitty/kitty_winpos.c. Uses PHYSICAL screen coordinates (GetWindowRect on
  * save / SetWindowPos on restore) rather than GetWindowPlacement/
  * SetWindowPlacement: under Per-Monitor-V2 DPI awareness (see
- * windows/putty.mft) WINDOWPLACEMENT.rcNormalPosition is NOT reinterpreted
+ * windows/kitty.mft) WINDOWPLACEMENT.rcNormalPosition is NOT reinterpreted
  * for the target monitor's DPI, so a placement captured on a secondary
  * monitor at a different scale is misapplied on restore (the window ends up
  * at a default position) -- the exact failure seen on mixed-DPI

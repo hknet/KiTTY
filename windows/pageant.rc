@@ -751,7 +751,7 @@ END
 #include "version.rc2"
 
 #ifndef NO_MANIFESTS
-1 RT_MANIFEST "pageant.mft"
+1 RT_MANIFEST "kageant.mft"
 #endif /* NO_MANIFESTS */
 
 /* KiTTY: protect a key with Windows Hello - writes a protected COPY beside

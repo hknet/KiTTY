@@ -6,9 +6,9 @@
 <assemblyIdentity
    version="0.0.0.0"
    processorArchitecture="*"
-   name="KiTTYgen"
+   name="KiTTY"
    type="win32" />
-   <description>SSH key generator for KiTTY</description>
+   <description>KiTTY++ SSH, Telnet and serial terminal</description>
    <dependency>
    <dependentAssembly>
         <!-- Load Common Controls 6 instead of 5 to get WinXP native-
@@ -21,9 +21,9 @@
              processorArchitecture="*"/>
    </dependentAssembly>
    </dependency>
-   <!-- Declare us to be "DPI-aware". PerMonitorV2 like kitty.exe and
-        kageant (see pageant.mft for why); older Windows falls back to the
-        system-aware line. -->
+   <!-- Declare us to be "DPI-aware". PerMonitorV2 like kageant and
+        KiTTYgen (see kageant.mft for why); older Windows falls back to
+        the system-aware line. -->
    <asmv3:application xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
      <asmv3:windowsSettings
          xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">
