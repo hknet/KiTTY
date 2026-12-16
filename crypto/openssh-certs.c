@@ -851,7 +851,7 @@ static SeatDialogText *opensshcert_cert_info(ssh_key *key)
                 break;
             put_dataz(tmp, sep);
             sep = ",";
-            put_datapl(tmp, principal);
+            put_display_value(tmp, principal);  /* KiTTY: ',' or control */
         }
         /* KiTTY: an empty list is a warning, not an empty line */
         if (kitty_noname && ck->type == SSH_CERT_TYPE_HOST)
@@ -913,8 +913,10 @@ static SeatDialogText *opensshcert_cert_info(ssh_key *key)
                 ptrlen addresslist = get_string(src2);
                 seat_dialog_text_append(text, SDT_MORE_INFO_KEY,
                                         "Permitted client IP addresses");
+                strbuf_clear(tmp);
+                put_display_value(tmp, addresslist);    /* KiTTY */
                 seat_dialog_text_append(text, SDT_MORE_INFO_VALUE_SHORT,
-                                        "%.*s", PTRLEN_PRINTF(addresslist));
+                                        "%s", tmp->s);
             } else if (ck->type == SSH_CERT_TYPE_USER &&
                        ptrlen_eq_string(key, "force-command")) {
                 BinarySource src2[1];
@@ -922,8 +924,10 @@ static SeatDialogText *opensshcert_cert_info(ssh_key *key)
                 ptrlen command = get_string(src2);
                 seat_dialog_text_append(text, SDT_MORE_INFO_KEY,
                                         "Forced remote command");
+                strbuf_clear(tmp);
+                put_display_value(tmp, command);        /* KiTTY */
                 seat_dialog_text_append(text, SDT_MORE_INFO_VALUE_SHORT,
-                                        "%.*s", PTRLEN_PRINTF(command));
+                                        "%s", tmp->s);
             }
         }
     }
@@ -993,8 +997,10 @@ static SeatDialogText *opensshcert_cert_info(ssh_key *key)
 
     seat_dialog_text_append(text, SDT_MORE_INFO_KEY,
                             "Certificate ID string");
+    strbuf_clear(tmp);
+    put_display_value(tmp, ptrlen_from_strbuf(ck->key_id));    /* KiTTY */
     seat_dialog_text_append(text, SDT_MORE_INFO_VALUE_SHORT,
-                            "%s", ck->key_id->s);
+                            "%s", tmp->s);
     seat_dialog_text_append(text, SDT_MORE_INFO_KEY,
                             "Certificate serial number");
     seat_dialog_text_append(text, SDT_MORE_INFO_VALUE_SHORT,

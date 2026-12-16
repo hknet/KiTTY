@@ -31,6 +31,31 @@ void BinarySink_put_c_string_literal(BinarySink *bs, ptrlen str)
     }
 }
 
+/*
+ * KiTTY: a value from a certificate (principal, key ID, critical option)
+ * for display. A ',' makes one principal read as two, a line feed adds a
+ * fake line, a NUL cuts the rest. Such a value is shown quoted as a C
+ * string literal. Any other value (UTF-8 included) is shown unchanged.
+ */
+void BinarySink_put_display_value(BinarySink *bs, ptrlen str)
+{
+    bool odd = false;
+    for (size_t i = 0; i < str.len; i++) {
+        unsigned char c = ((const unsigned char *)str.ptr)[i];
+        if (c < 32 || c == 127 || c == ',' || c == '"') {
+            odd = true;
+            break;
+        }
+    }
+    if (!odd) {
+        put_datapl(bs, str);
+        return;
+    }
+    put_byte(bs, '"');
+    BinarySink_put_c_string_literal(bs, str);
+    put_byte(bs, '"');
+}
+
 void write_c_string_literal(FILE *fp, ptrlen str)
 {
     stdio_sink s;

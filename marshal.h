@@ -155,6 +155,10 @@ struct BinarySink {
 /* More complicated function implemented in write_c_string_literal.c */
 #define put_c_string_literal(bs, str) \
     BinarySink_put_c_string_literal(BinarySink_UPCAST(bs), str)
+/* KiTTY: a value from the peer for display: unchanged, or quoted as a C
+ * string literal when it holds a control character, ',' or '"' */
+#define put_display_value(bs, str) \
+    BinarySink_put_display_value(BinarySink_UPCAST(bs), str)
 
 /* More complicated function implemented in encode_utf8.c */
 #define put_utf8_char(bs, c) \
@@ -195,6 +199,7 @@ void BinarySink_put_mp_ssh2(BinarySink *bs, mp_int *x);
 void BinarySink_put_fmt(BinarySink *, const char *fmt, ...) PRINTF_LIKE(2, 3);
 void BinarySink_put_fmtv(BinarySink *, const char *fmt, va_list ap);
 void BinarySink_put_c_string_literal(BinarySink *, ptrlen);
+void BinarySink_put_display_value(BinarySink *, ptrlen);
 void BinarySink_put_utf8_char(BinarySink *, unsigned);
 /* put_mb_to_wc / put_wc_to_mb return false if the codepage is invalid */
 bool BinarySink_put_mb_to_wc(

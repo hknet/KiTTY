@@ -65,6 +65,9 @@ static const char *const B64_KEY =
 static const char *const B64_CA =
     "AAAAC3NzaC1lZDI1NTE5AAAAIH/vQofRFaKADuSxqWxImjxsSufce7bDr+P9IP0aILxu";
 
+/* the key ID of the next make_cert() */
+static ptrlen cert_key_id = PTRLEN_DECL_LITERAL("qa-key-id");
+
 /* A user certificate of B64_KEY signed by B64_CA, laid out as OpenSSH
  * does. The signature is not checked by anything here: filler. */
 static strbuf *make_cert(uint64_t after, uint64_t before,
@@ -83,7 +86,7 @@ static strbuf *make_cert(uint64_t after, uint64_t before,
     put_datapl(c, get_data(src, get_avail(src)));     /* the key's field */
     put_uint64(c, 7);                                 /* serial */
     put_uint32(c, 1);                                 /* user */
-    put_stringz(c, "qa-key-id");
+    put_stringpl(c, cert_key_id);
     for (; principals && *principals; principals++)
         put_stringz(list, *principals);
     put_stringsb(c, list);
@@ -166,6 +169,68 @@ static void test_fields(void)
            kcert_info_get(ptrlen_from_strbuf(c), &ci), false);
     strbuf_free(c);
     strbuf_free(key);
+}
+
+/* the value after the key "key" in kitty.exe's "More info" text of a
+ * certificate (crypto/openssh-certs.c). NULL when absent. Freed by the
+ * caller. */
+static char *more_info_value(SeatDialogText *t, const char *key)
+{
+    for (size_t i = 0; i + 1 < t->nitems; i++)
+        if (t->items[i].type == SDT_MORE_INFO_KEY &&
+            !strcmp(t->items[i].text, key))
+            return dupstr(t->items[i + 1].text);
+    return NULL;
+}
+
+/* A principal, key ID or critical option with a ',', a '"' or a control
+ * character: shown quoted as a C string literal, in kageant's details and
+ * in kitty.exe's "More info". Any other value (UTF-8 too) unchanged. */
+static void test_display(void)
+{
+    static const char *const odd[] = {
+        "web1.example.com,web2.example.com", "x\ny", "plain",
+        "caf\xc3\xa9", "q\"t", NULL };
+    strbuf *c;
+    kcert_info ci;
+    ssh_key *k;
+    SeatDialogText *t;
+    char *v;
+
+    cert_key_id = make_ptrlen("id\0tail", 7);
+    c = make_cert(0, UINT64_MAX, odd, "rm\n-rf");
+    memset(&ci, 0, sizeof(ci));
+    expect("odd values: read", kcert_info_get(ptrlen_from_strbuf(c), &ci),
+           true);
+    expect_str("kageant: principals", ci.principals,
+               "\"web1.example.com,web2.example.com\", \"x\\ny\", plain, "
+               "caf\xc3\xa9, \"q\\\"t\"");
+    expect_str("kageant: critical options", ci.critical,
+               "force-command=\"rm\\n-rf\"");
+    expect_str("kageant: key id", ci.key_id, "\"id\\000tail\"");
+    kcert_info_free(&ci);
+
+    k = ssh_key_new_pub(find_pubkey_alg("ssh-ed25519-cert-v01@openssh.com"),
+                        ptrlen_from_strbuf(c));
+    expect("odd values: key made", k != NULL, true);
+    if (k) {
+        t = ssh_key_cert_info(k);
+        v = more_info_value(t, "Valid user names");
+        expect_str("More info: principals", v,
+                   "\"web1.example.com,web2.example.com\",\"x\\ny\",plain,"
+                   "caf\xc3\xa9,\"q\\\"t\"");
+        sfree(v);
+        v = more_info_value(t, "Forced remote command");
+        expect_str("More info: forced command", v, "\"rm\\n-rf\"");
+        sfree(v);
+        v = more_info_value(t, "Certificate ID string");
+        expect_str("More info: key id", v, "\"id\\000tail\"");
+        sfree(v);
+        seat_dialog_text_free(t);
+        ssh_key_free(k);
+    }
+    strbuf_free(c);
+    cert_key_id = PTRLEN_LITERAL("qa-key-id");
 }
 
 static int state_of(uint64_t after, uint64_t before, uint64_t now,
@@ -266,6 +331,8 @@ int main(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("certificate fields\n");
     test_fields();
+    printf("odd values shown quoted\n");
+    test_display();
     printf("states\n");
     test_states();
     printf("the Certificate column\n");

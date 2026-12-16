@@ -7,6 +7,18 @@ Versions below are this port's own `0.85.1.x` line.
 For current known limitations see [KNOWN-ISSUES.md](KNOWN-ISSUES.md);
 for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
+## 0.85.1.25-beta — unreleased
+
+### Fixed
+
+- **Certificate details: odd values shown quoted** (kitty.exe "More info"
+  of a host certificate, kageant certificate details). A principal, key ID
+  or critical option value with a `,`, a `"` or a control character: shown
+  as a quoted C string, e.g. `"web1.example.com,web2.example.com"`,
+  `"x\ny"`. Was: shown as it is: a `,` made one principal read as two, a
+  line feed added a fake line, a NUL byte cut the rest. Host name check:
+  unchanged.
+
 ## 0.85.1.24-beta — 2026-12-16
 
 ### New

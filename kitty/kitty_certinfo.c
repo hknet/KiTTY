@@ -10,7 +10,8 @@
 #include "kitty_text.h"     /* KT_KACERT_* */
 
 /* "a, b, c" from an SSH string list; with values ("name=value") for the
- * name/value pairs of the critical options */
+ * name/value pairs of the critical options. A name or value with a ',',
+ * a '"' or a control character is shown quoted (put_display_value). */
 static char *kcert_list(ptrlen list, bool pairs)
 {
     BinarySource src[1];
@@ -32,10 +33,10 @@ static char *kcert_list(ptrlen list, bool pairs)
             break;
         if (out->len)
             put_datapl(out, PTRLEN_LITERAL(", "));
-        put_datapl(out, name);
+        put_display_value(out, name);
         if (value.len) {
             put_byte(out, '=');
-            put_datapl(out, value);
+            put_display_value(out, value);
         }
     }
     return strbuf_to_str(out);
@@ -93,7 +94,11 @@ bool kcert_info_get(ptrlen blob, kcert_info *ci)
     ci->valid_before = before;
     ci->principals = kcert_list(principals, false);
     ci->critical = kcert_list(critical, true);
-    ci->key_id = mkstr(key_id);
+    {
+        strbuf *id = strbuf_new();
+        put_display_value(id, key_id);
+        ci->key_id = strbuf_to_str(id);
+    }
     return true;
 }
 
