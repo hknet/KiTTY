@@ -1,10 +1,10 @@
-# The kitty.ini keys of release 0.85.1.23, one [section] key per line, from
+# The kitty.ini keys of release 0.85.1.24, one [section] key per line, from
 # docs/examples/kitty.ini.example of the release tag. Check 7 of
 # tools/check-kitty-ini-example.py fails when the example loses one of them.
 # Written by --write-baseline. release.ps1 -NextBaseline refreshes it.
-release 0.85.1.23
+release 0.85.1.24
 Agent agentlog
-Agent agentlogcolumns
+Agent agentlogcolumns2
 Agent agentlogexpiredays
 Agent agentloggeometry
 Agent agentlogkeep
@@ -20,10 +20,14 @@ Agent blockforwardedchanges
 Agent blockipcadd
 Agent blockipcremove
 Agent extrapipe
+Agent forwardlistwait
+Agent forwardsignwait
+Agent forwardtarget1
 Agent hellocacheseconds
 Agent helloconfirm
-Agent keylistcolumns
+Agent keylistcolumns2
 Agent keylistgeometry
+Agent leavepageantwindow
 Agent loadkeysonstartup
 Agent lockwithwindows
 Agent messageonkeyarrival
@@ -77,10 +81,15 @@ KiTTY WinSCPPath
 KiTTY WorkplaceMinutes
 KiTTY WorkplaceProxy
 KiTTY agentpipewait
+KiTTY agentwmcopydata
 KiTTY antiidle
 KiTTY antiidledelay
 KiTTY autoreconnect
 KiTTY autostoresshkey
+KiTTY baselinecipher
+KiTTY baselinehostkey
+KiTTY baselinekex
+KiTTY baselinemac
 KiTTY bcdelay
 KiTTY bgimage
 KiTTY browsedirectory
@@ -89,6 +98,8 @@ KiTTY clieventlog
 KiTTY commanddelay
 KiTTY conf
 KiTTY configdir
+KiTTY copyallremote
+KiTTY cryptobaseline
 KiTTY cryptsalt
 KiTTY ctrltab
 KiTTY ctxbreadcrumbopacity
@@ -105,6 +116,7 @@ KiTTY framepace
 KiTTY funkeys
 KiTTY hostkeyextension
 KiTTY hostkeyextensionapplied
+KiTTY hostkeymigration
 KiTTY hostkeyspertype
 KiTTY hyperlink
 KiTTY iconfile
@@ -182,6 +194,7 @@ KiTTY urlsessions
 KiTTY userpasssshnosave
 KiTTY verifyagent
 KiTTY warnmissingfeatures
+KiTTY weakcrypto
 KiTTY winroll
 KiTTY winscpdir
 KiTTY wintitle

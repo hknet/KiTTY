@@ -9,15 +9,9 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 - **Default** applies when the key is missing (`-`: computed at load, e.g. `PortNumber` from `Protocol`, fonts from the system). With `[KiTTY] inheritdefaultsettings=yes` a missing key comes from `Default Settings` instead.
 - **What it does** is the line for the key in `tools/session-key-descriptions.txt` where it has one, else the first sentence of the help topic of the key's control. `-` where neither exists.
 
-## Changed since 0.85.1.23
+## Changed since 0.85.1.24
 
-| Change | Key | Was | Now |
-|---|---|---|---|
-| added | `CopyAllEnabled` | - | bool |
-| added | `MAC` | - | list |
-| added | `PortForwardFailNotice` | - | bool |
-| default changed | `Cipher` | - | `aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour` |
-| default changed | `HostKey` | `ed25519,ecdsa,rsa,dsa,WARN` | `ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa` |
+No key added, removed or changed.
 
 ## Keys
 

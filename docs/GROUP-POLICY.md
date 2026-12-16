@@ -7,40 +7,9 @@ language file), with Microsoft Intune, or with registry values set by a
 script.
 
 <!-- gen-admx: the changes since the last release, written by tools/gen-admx.py -->
-## Changed since 0.85.1.23
+## Changed since 0.85.1.24
 
-Template revision 1.2 (0.85.1.23: 1.1). Replace kittypp.admx and kittypp.adml where they are stored: [The template files](#the-template-files).
-
-| Change | Policy | Folder | Value name | Was | Now |
-|---|---|---|---|---|---|
-| added | Algorithm baseline: Cipher | KiTTY++ | `baselinecipher` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: Cipher | KiTTY++ - Default Settings (users can override) | `baselinecipher` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: Host key | KiTTY++ | `baselinehostkey` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: Host key | KiTTY++ - Default Settings (users can override) | `baselinehostkey` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: Key exchange | KiTTY++ | `baselinekex` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: Key exchange | KiTTY++ - Default Settings (users can override) | `baselinekex` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: MAC | KiTTY++ | `baselinemac` | - | REG_SZ: up to 1024 characters |
-| added | Algorithm baseline: MAC | KiTTY++ - Default Settings (users can override) | `baselinemac` | - | REG_SZ: up to 1024 characters |
-| added | Algorithms below "warn below here" | KiTTY++ | `weakcrypto` | - | REG_SZ: prompt, refuse |
-| added | Algorithms below "warn below here" | KiTTY++ - Default Settings (users can override) | `weakcrypto` | - | REG_SZ: prompt, refuse |
-| added | Apply the algorithm baseline to all sessions | KiTTY++ | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Apply the algorithm baseline to all sessions | KiTTY++ - Default Settings (users can override) | `cryptobaseline` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Copy All to Clipboard sent by another program | KiTTY++ | `copyallremote` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Copy All to Clipboard sent by another program | KiTTY++ - Default Settings (users can override) | `copyallremote` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Forwarding targets | KiTTY++ > kageant (SSH agent) > Requests from client programs | `target*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\ForwardTargets |
-| added | Forwarding targets: any program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `forwardholders` | - | REG_SZ: any (Enabled), the value deleted (Disabled) |
-| added | Forwarding: key list wait per target (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | - | REG_DWORD: 1 to 30 |
-| added | Forwarding: key list wait per target (seconds) | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `ForwardListWait` | - | REG_DWORD: 1 to 30 |
-| added | Forwarding: sign wait (seconds) | KiTTY++ > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | - | REG_DWORD: 5 to 300 |
-| added | Forwarding: sign wait (seconds) | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `ForwardSignWait` | - | REG_DWORD: 5 to 300 |
-| added | Host key migration from weak stored keys | KiTTY++ | `hostkeymigration` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Host key migration from weak stored keys | KiTTY++ - Default Settings (users can override) | `hostkeymigration` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Leave the Pageant window to another program | KiTTY++ > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
-| added | Leave the Pageant window to another program | KiTTY++ - Default Settings (users can override) > kageant (SSH agent) > Requests from client programs | `LeavePageantWindow` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
-| value added | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `*` | - | a subkey: Software\Policies\kapper.net\KiTTY++\TrustedAgents |
-| value removed | Trusted agents and pipe clients | KiTTY++ > kageant (SSH agent) > Requests from client programs | `entry*` | a subkey: Software\Policies\kapper.net\KiTTY++\TrustedAgents | - |
-| added | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ | `agentwmcopydata` | - | REG_SZ: yes (Enabled), no (Disabled) |
-| added | Use window messages when no agent pipe exists (Pageant before 0.75) | KiTTY++ - Default Settings (users can override) | `agentwmcopydata` | - | REG_SZ: yes (Enabled), no (Disabled) |
+No policy added, removed or changed. The template is the one of 0.85.1.24 (revision 1.2).
 <!-- gen-admx: end of the changes -->
 
 - [How policies apply](#how-policies-apply)

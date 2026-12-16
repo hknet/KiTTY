@@ -1,8 +1,8 @@
-# The event IDs of release 0.85.1.23 with their fields in order. Every field list of
+# The event IDs of release 0.85.1.24 with their fields in order. Every field list of
 # kitty/kitty_eventids.h must start with the list here: fields are only appended
 # (tools/check-kitty-events.py, rule 13). Written by check-kitty-events.py
 # --write-baseline from the release tag; release.ps1 -NextBaseline refreshes it.
-release 0.85.1.23
+release 0.85.1.24
 100 sign fp comment result reason req reqpath pid dest fwd seq sig ts prev
 101 confirm fp comment result reason req reqpath pid dest fwd seq sig ts prev
 102 session-bind result dest forwarding req reqpath pid seq sig ts prev
@@ -31,6 +31,9 @@ release 0.85.1.23
 161 foreign-window program ownerpid state seq sig ts prev
 162 agent-pipe pipe program state seq sig ts prev
 163 pipe-client pipe program pid result reason seq sig ts prev
+164 forward-target target program pid fp result reason seq sig ts prev
+165 forward-sign fp comment result reason req reqpath pid dest fwd target program seq sig ts prev
+166 forward-confirm fp comment result reason req reqpath pid dest fwd target program seq sig ts prev
 170 logrotate result seq sig ts prev
 171 logchain result run logkey file fragment value rotation keep expired seq sig ts prev
 172 repeated count first last of seq sig ts prev
@@ -75,3 +78,4 @@ release 0.85.1.23
 905 app-file-warning path reason
 906 helper-program result path reason
 907 session-log-not-written path
+908 backup-refused path reason

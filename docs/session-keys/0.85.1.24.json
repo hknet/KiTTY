@@ -443,7 +443,7 @@
   "values": null
  },
  "Cipher": {
-  "default": null,
+  "default": "aesgcm,aes,chacha20,WARN,aes-cbc,3des,des,blowfish,arcfour",
   "kind": "list",
   "values": null
  },
@@ -547,6 +547,11 @@
   "values": null
  },
  "ContextRootTint": {
+  "default": "1",
+  "kind": "bool",
+  "values": null
+ },
+ "CopyAllEnabled": {
   "default": "1",
   "kind": "bool",
   "values": null
@@ -760,7 +765,7 @@
   "values": null
  },
  "HostKey": {
-  "default": "ed25519,ecdsa,rsa,dsa,WARN",
+  "default": "ed448,mldsa44-ed25519,mldsa87-p384,mldsa44-ed25519-openssh,ecdsa,ecdsa-p521,ed25519,ecdsa-p256,rsa,rsa-sha256,WARN,rsa-sha1,dsa",
   "kind": "list",
   "values": null
  },
@@ -1043,6 +1048,11 @@
   "kind": "bool",
   "values": null
  },
+ "MAC": {
+  "default": null,
+  "kind": "list",
+  "values": null
+ },
  "Maximize": {
   "default": "0",
   "kind": "int",
@@ -1263,6 +1273,11 @@
  "PingIntervalSecs": {
   "default": "0",
   "kind": "int",
+  "values": null
+ },
+ "PortForwardFailNotice": {
+  "default": "1",
+  "kind": "bool",
   "values": null
  },
  "PortForwardings": {
