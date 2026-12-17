@@ -66,6 +66,9 @@ static int ksm_layout_key(const char *name)
     static const char *const skip[] = {
         KI_SAVEMODE, KI_CONFIGDIR, KI_BROWSEDIRECTORY, KI_KICLASSNAME, KI_SAV,
         KI_CONF, KI_READONLY, KI_PORTABLEPASSWORDPROTECTION,
+        /* the folder store's master password hash: its own state holds
+         * the value (Security\\MasterPwTarget) */
+        KI_MASTERPASSWORDMEMORY, KI_MASTERPASSWORDTIME,
         /* KiTTY (hknet/KiTTY#56): where this store keeps its sessions and
          * host keys - a copy keeps its own beside its kitty.ini */
         KI_SESSIONS, KI_SSHHOSTKEYS, NULL
@@ -560,6 +563,7 @@ static void ksm_param_pair(const char *key, const char *val, void *vctx)
     /* store-pairs: write param KiTTY *
      *   !KI_SAVEMODE !KI_CONFIGDIR !KI_BROWSEDIRECTORY !KI_KICLASSNAME !KI_SAV
      *   !KI_CONF !KI_READONLY !KI_PORTABLEPASSWORDPROTECTION !KI_SESSIONS
+     *   !KI_MASTERPASSWORDMEMORY !KI_MASTERPASSWORDTIME
      *   !KI_SSHHOSTKEYS !KI_FILEEXTENSION !KI_FILEEXTENSIONAPPLIED
      *   !KI_HOSTKEYEXTENSION !KI_HOSTKEYEXTENSIONAPPLIED !KI_SESSIONSUFFIX
      *   !KI_KEYSUFFIX !KI_PUTTYCONFMIGRATED !KI_RESTRICTACL
@@ -913,12 +917,20 @@ static int ksm_mint_master_state(const char *dir, const char *pass,
     char *sec = dupprintf("%s\\Security", dir);
     char *sb, *vb = NULL, *m1;
     int ok = 0;
+    unsigned tms = KMPW_NEW_MS;        /* the bundle's time per unlock */
     kitty_store_acl_mkdir(sec);
     if (bkdf) {
         kdf = *bkdf;
         memcpy(key, bkey, sizeof(key));
-    } else
-        kitty_mpw_new_kdf(pass, &kdf, key);
+    } else {
+        /* a new store: the master password setting */
+        unsigned mem;
+        kitty_mpw_new_store_cost(&mem, &tms);
+        if (!kitty_mpw_new_kdf(pass, mem, tms, &kdf, key)) {
+            sfree(sec);
+            return 0;
+        }
+    }
     sb = kmpw_kdf_to_b64(&kdf);
     m1 = kitty_mpw_protect(kitty_mpw_verify_token(), key);
     if (m1) {
@@ -929,6 +941,12 @@ static int ksm_mint_master_state(const char *dir, const char *pass,
     if (sb && vb)
         ok = ksm_write_text(sec, "MasterPwVerifier", vb) &&
              ksm_write_text(sec, "MasterPwSalt", sb);
+    if (ok) {
+        /* the value the copy was set to: a move compares to it */
+        char t[32];
+        snprintf(t, sizeof(t), "%u,%u", kdf.mem, tms);
+        ok = ksm_write_text(sec, "MasterPwTarget", t);
+    }
     if (sb) free(sb);
     if (vb) free(vb);
     smemclr(key, sizeof(key));

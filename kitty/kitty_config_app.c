@@ -29,6 +29,8 @@
 #include "kitty_text.h"    /* the words the panels show */
 #include "kitty_selfstart.h"   /* kitty.exe starting kitty.exe: the file identity check */
 #include "kitty_inikeys.h" /* KI_*: the kitty.ini key names */
+#include "kitty_mpw_value.h"   /* KMPW_SET_*: the master password setting */
+#include "kitty_secretstore.h" /* kitty_mpw_store_value, kitty_mpw_cost_applies */
 #include "kitty_algbaseline.h" /* kitty_hostkey_type_name: the Type column */
 #include "kitty_globalsettings.h"   /* a policy key's savemode */
 #include "kitty_inifile.h"          /* kitty_store_ro_by_policy */
@@ -2492,6 +2494,205 @@ static void khard_btn_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data,
     khard_refresh(dlg);
 }
 
+/* Application > Security > Master Password: the master password hash of a
+ * folder store ([KiTTY] masterpasswordmemory KiB, masterpasswordtime ms,
+ * kitty_secretstore.c). The drop-down list shows kitty.ini's value, else
+ * the store's own, else the default. A change writes both keys. The store
+ * moves at the next unlock. Greyed outside a folder store with
+ * PortablePasswordProtection=master and with readonly=yes. */
+static const struct { unsigned mem, ms; } mpwcost_presets[] = {
+    { 65536, 500 }, { 262144, 1000 }, { 1048576, 1000 }, { 1572864, 2000 },
+#if defined(_WIN64)
+    { 2097152, 2000 },
+#endif
+};
+#define MPWCOST_NPRESET ((int)lenof(mpwcost_presets))
+struct mpwcost_panel {
+    dlgcontrol *now, *list, *mem, *ms, *warn;
+    int custom;                     /* Custom picked: the fields are live */
+};
+
+static void mpwcost_fmt_mem(char *buf, size_t n, unsigned kib)
+{
+    if (kib >= 1048576 && kib % 1048576 == 0)
+        snprintf(buf, n, "%u GiB", kib / 1048576);
+    else if (kib >= 1048576 && (kib % 1048576) * 10ULL % 1048576 == 0)
+        snprintf(buf, n, "%u.%u GiB", kib / 1048576, (kib % 1048576) * 10 / 1048576);
+    else
+        snprintf(buf, n, "%u MiB", kib / 1024);
+}
+static void mpwcost_fmt_ms(char *buf, size_t n, unsigned ms)
+{
+    if (ms % 1000 == 0)
+        snprintf(buf, n, "%u s", ms / 1000);
+    else if (ms % 100 == 0)
+        snprintf(buf, n, "%u.%u s", ms / 1000, ms % 1000 / 100);
+    else
+        snprintf(buf, n, "%u ms", ms);
+}
+static char *mpwcost_preset_name(int i)
+{
+    char m[32], t[32];
+    mpwcost_fmt_mem(m, sizeof(m), mpwcost_presets[i].mem);
+    mpwcost_fmt_ms(t, sizeof(t), mpwcost_presets[i].ms);
+    if (mpwcost_presets[i].mem == KMPW_SET_MEM_DEFAULT &&
+        mpwcost_presets[i].ms == KMPW_SET_MS_DEFAULT) {
+        char *b = dupprintf("%s, %s", m, t);
+        char *r = dupprintf(KT_MPWCOST_DEFAULT_FMT, b);
+        sfree(b);
+        return r;
+    }
+    return dupprintf("%s, %s", m, t);
+}
+
+/* The value shown: kitty.ini's, else the store's, else the default. */
+static void mpwcost_current(unsigned *mem, unsigned *ms)
+{
+    char *a = kitty_inifile_read_dup(INIT_SECTION, KI_MASTERPASSWORDMEMORY);
+    char *b = kitty_inifile_read_dup(INIT_SECTION, KI_MASTERPASSWORDTIME);
+    unsigned sm, st;
+    if (a || b) {
+        *mem = a ? (unsigned)strtoul(a, NULL, 10) : KMPW_SET_MEM_DEFAULT;
+        *ms = b ? (unsigned)strtoul(b, NULL, 10) : KMPW_SET_MS_DEFAULT;
+    } else if (kitty_mpw_store_value(&sm, &st) == 1 && st) {
+        *mem = sm;
+        *ms = st;
+    } else {
+        *mem = KMPW_SET_MEM_DEFAULT;
+        *ms = KMPW_SET_MS_DEFAULT;
+    }
+    free(a);
+    free(b);
+}
+
+static void mpwcost_write(unsigned mem, unsigned ms)
+{
+    char a[24], b[24];
+    snprintf(a, sizeof(a), "%u", mem);
+    snprintf(b, sizeof(b), "%u", ms);
+    kitty_inifile_write(INIT_SECTION, KI_MASTERPASSWORDMEMORY, a);
+    kitty_inifile_write(INIT_SECTION, KI_MASTERPASSWORDTIME, b);
+}
+
+static void mpwcost_show(struct mpwcost_panel *p, dlgparam *dlg)
+{
+    unsigned mem, ms, sm, st;
+    int live = kitty_mpw_cost_applies() && !GetReadOnlyFlag();
+    int r = kitty_mpw_store_value(&sm, &st);
+    char m[32], t[32], *line;
+    mpwcost_current(&mem, &ms);
+    if (r == 1 && st) {
+        mpwcost_fmt_mem(m, sizeof(m), sm);
+        mpwcost_fmt_ms(t, sizeof(t), st);
+        line = dupprintf(KT_MPWCOST_NOW_FMT, m, t);
+    } else if (r == 1) {
+        mpwcost_fmt_mem(m, sizeof(m), sm);
+        line = dupprintf(KT_MPWCOST_NOW_OLD_FMT, m);
+    } else
+        line = dupstr(r < 0 ? KT_MPWCOST_NOW_BAD : KT_MPWCOST_NOW_NONE);
+    dlg_label_change(p->now, dlg, line);
+    sfree(line);
+    dlg_label_change(p->warn, dlg, mem > 1572864 ? KT_MPWCOST_WARN : " ");
+    kitty_dlg_enable(p->list, dlg, live);
+    kitty_dlg_enable(p->mem, dlg, live && p->custom);
+    kitty_dlg_enable(p->ms, dlg, live && p->custom);
+}
+
+static void mpwcost_list_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                 void *data, int event)
+{
+    struct mpwcost_panel *p = (struct mpwcost_panel *)ctrl->context.p;
+    unsigned mem, ms;
+    int i, sel = -1;
+    (void)data;
+    if (event == EVENT_REFRESH) {
+        mpwcost_current(&mem, &ms);
+        dlg_update_start(ctrl, dlg);
+        dlg_listbox_clear(ctrl, dlg);
+        for (i = 0; i < MPWCOST_NPRESET; i++) {
+            char *n = mpwcost_preset_name(i);
+            dlg_listbox_addwithid(ctrl, dlg, n, i);
+            sfree(n);
+            if (mpwcost_presets[i].mem == mem && mpwcost_presets[i].ms == ms)
+                sel = i;
+        }
+        dlg_listbox_addwithid(ctrl, dlg, KT_MPWCOST_CUSTOM, MPWCOST_NPRESET);
+        p->custom = (sel < 0);
+        dlg_listbox_select(ctrl, dlg, sel < 0 ? MPWCOST_NPRESET : sel);
+        dlg_update_done(ctrl, dlg);
+        mpwcost_show(p, dlg);
+    } else if (event == EVENT_SELCHANGE) {
+        i = dlg_listbox_index(ctrl, dlg);
+        if (i >= 0 && i < MPWCOST_NPRESET) {
+            p->custom = 0;
+            mpwcost_write(mpwcost_presets[i].mem, mpwcost_presets[i].ms);
+        } else if (i == MPWCOST_NPRESET) {
+            /* Custom: the fields start at the value in force */
+            p->custom = 1;
+            mpwcost_current(&mem, &ms);
+            mpwcost_write(mem, ms);
+        }
+        p->mem->handler(p->mem, dlg, data, EVENT_REFRESH);
+        p->ms->handler(p->ms, dlg, data, EVENT_REFRESH);
+        mpwcost_show(p, dlg);
+    }
+}
+
+/* Memory in MiB, time in ms: written while inside the Custom range. */
+static void mpwcost_field_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                  void *data, int event)
+{
+    struct mpwcost_panel *p = (struct mpwcost_panel *)ctrl->context.p;
+    int is_mem = (ctrl == p->mem);
+    unsigned mem, ms;
+    char buf[24];
+    (void)data;
+    mpwcost_current(&mem, &ms);
+    if (event == EVENT_REFRESH) {
+        snprintf(buf, sizeof(buf), "%u", is_mem ? mem / 1024 : ms);
+        dlg_editbox_set(ctrl, dlg, buf);
+    } else if (event == EVENT_VALCHANGE && p->custom) {
+        char *s = dlg_editbox_get(ctrl, dlg);
+        unsigned v = (unsigned)strtoul(s, NULL, 10);
+        sfree(s);
+        if (is_mem && v >= KMPW_SET_MEM_MIN / 1024 &&
+            v <= KMPW_SET_MEM_MAX / 1024)
+            mpwcost_write(v * 1024, ms);
+        else if (!is_mem && v >= KMPW_SET_MS_MIN && v <= KMPW_SET_MS_MAX)
+            mpwcost_write(mem, v);
+        mpwcost_show(p, dlg);
+    }
+}
+
+static void scb_panel_mpw_cost(struct controlbox *b)
+{
+    struct mpwcost_panel *p = (struct mpwcost_panel *)
+        ctrl_alloc(b, sizeof(struct mpwcost_panel));
+    const char *path = "Application/Security/Master Password";
+    char *range;
+    struct controlset *s;
+    memset(p, 0, sizeof(*p));
+    ctrl_settitle(b, path, KT_MPWCOST_TITLE);
+    s = ctrl_getset(b, path, "hash", KT_MPWCOST_GROUP);
+    ctrl_text(s, KT_MPWCOST_SCOPE, HELPCTX(kitty_passwords));
+    p->now = ctrl_text(s, " ", HELPCTX(kitty_passwords));
+    p->list = ctrl_droplist(s, KT_MPWCOST_LIST, NO_SHORTCUT, 45,
+                            HELPCTX(kitty_passwords), mpwcost_list_handler, P(p));
+    p->mem = ctrl_editbox(s, KT_MPWCOST_MEM, NO_SHORTCUT, 30,
+                          HELPCTX(kitty_passwords), mpwcost_field_handler,
+                          P(p), ED_STR);
+    p->ms = ctrl_editbox(s, KT_MPWCOST_MS, NO_SHORTCUT, 30,
+                         HELPCTX(kitty_passwords), mpwcost_field_handler,
+                         P(p), ED_STR);
+    range = dupprintf(KT_MPWCOST_RANGE_FMT, KMPW_SET_MEM_MIN / 1024,
+                      KMPW_SET_MEM_MAX / 1024);
+    ctrl_text(s, range, HELPCTX(kitty_passwords));
+    sfree(range);
+    p->warn = ctrl_text(s, " ", HELPCTX(kitty_passwords));
+    ctrl_text(s, KT_MPWCOST_CHANGE, HELPCTX(kitty_passwords));
+    ctrl_text(s, KT_MPWCOST_EXPORT, HELPCTX(kitty_passwords));
+}
+
 static void scb_panel_security(struct controlbox *b, bool midsession)
 {
     struct controlset *s;
@@ -2649,6 +2850,9 @@ static void scb_panel_security(struct controlbox *b, bool midsession)
                   kitty_kset_handler, P((void *)kset_find(KI_USERPASSSSHNOSAVE)));
     ctrl_text(s, KT_PASSWORDS_TYPED_DEFAULT, HELPCTX(kitty_passwords));
     ctrl_text(s, KT_PASSWORDS_TYPED_CONSEQUENCE, HELPCTX(kitty_passwords));
+
+    /* Security > Master Password: the folder store's master password hash */
+    scb_panel_mpw_cost(b);
 
     /* Security > Client Identity: what KiTTY reports to an SSH server as its
      * identity. The whole banner follows the field as it is typed - the field

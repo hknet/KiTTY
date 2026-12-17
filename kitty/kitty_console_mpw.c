@@ -107,9 +107,16 @@ static void kcm_store_failed(const char *reason)
     fprintf(stderr, KT_CLI_MPW_STORE_FAILED_FMT, reason ? reason : "");
 }
 
+/* no memory for Argon2, values out of range: the store reports it once */
+static void kcm_refused(const char *msg)
+{
+    fprintf(stderr, "%s\n", msg ? msg : "");
+}
+
 void kitty_console_mpw_init(void)
 {
     kitty_set_master_pw_prompt(kcm_prompt);
     kitty_set_master_pw_wrong(kcm_wrong);
     kitty_set_master_pw_store_failed(kcm_store_failed);
+    kitty_set_master_pw_refused(kcm_refused);
 }

@@ -84,6 +84,7 @@ struct kitty_ini_startup {
     char *hostkey_dir;               /* empty = the store's own SshHostKeys */
     char *hostkey_suffix;
     char *portable_password_protection;   /* empty = not set */
+    unsigned mpw_mem, mpw_ms;        /* masterpassword*: 0 = not set */
 };
 void kitty_inifile_startup(struct kitty_ini_startup *s);
 void kitty_inifile_startup_free(struct kitty_ini_startup *s);

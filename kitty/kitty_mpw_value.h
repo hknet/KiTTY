@@ -36,18 +36,46 @@
 #define KMPW_LEGACY_MEM     8192
 #define KMPW_LEGACY_PASSES  13
 
-/* A tag read from a file is untrusted. Argon2 ends the process when it
- * cannot allocate its memory, so the cost is bounded before it runs. */
+/* A tag read from a file is untrusted: its cost is bounded before Argon2
+ * runs. Read limit = the largest value the setting writes (64 GiB).
+ * 0.85.1.24 read up to 256 MiB. A value Argon2 has no memory for is
+ * refused, the process goes on (argon2_try). */
 #define KMPW_V3_MEM_MIN     8192        /* KiB */
-#define KMPW_V3_MEM_MAX     262144      /* KiB = 256 MiB */
+#define KMPW_V3_MEM_MAX     67108864    /* KiB = 64 GiB */
 #define KMPW_V3_PASSES_MIN  1
 #define KMPW_V3_PASSES_MAX  256
 
-/* The cost a new tag gets: 64 MiB, the passes measured to about 500 ms,
- * at least KMPW_NEW_PASSES_MIN (kitty_mpw.c kitty_mpw_new_kdf). */
+/* Export bundles: 64 MiB, the passes measured to about 500 ms, fixed.
+ * Also the cost of the move of a store from 0.85.1.23 and before. */
 #define KMPW_NEW_MEM        65536
 #define KMPW_NEW_MS         500
+/* The passes of a new tag: measured to the time per unlock, at least 3 up
+ * to 64 MiB (RFC 9106, second option), at least 1 above. */
 #define KMPW_NEW_PASSES_MIN 3
+#define KMPW_PASSES_MIN(mem) ((mem) <= KMPW_NEW_MEM ? KMPW_NEW_PASSES_MIN : 1)
+
+/* The master password setting ([KiTTY] masterpasswordmemory in KiB,
+ * masterpasswordtime in ms): the cost of a new folder store and of a
+ * store move. Default: 1 GiB, 1 s on 64-bit. 64 MiB, 0.5 s on 32-bit
+ * (2 GiB address space). */
+#define KMPW_SET_MEM_MIN    65536       /* KiB = 64 MiB */
+#if defined(_WIN64) || defined(__x86_64__) || defined(__aarch64__)
+#define KMPW_SET_MEM_MAX    KMPW_V3_MEM_MAX        /* 64 GiB */
+#define KMPW_SET_MEM_DEFAULT 1048576               /* 1 GiB */
+#define KMPW_SET_MS_DEFAULT 1000
+#else
+#define KMPW_SET_MEM_MAX    1572864                /* 1.5 GiB */
+#define KMPW_SET_MEM_DEFAULT KMPW_NEW_MEM          /* 64 MiB */
+#define KMPW_SET_MS_DEFAULT KMPW_NEW_MS
+#endif
+#define KMPW_SET_MS_MIN     100
+#define KMPW_SET_MS_MAX     10000
+
+/* Why the last derivation or new tag failed (kmpw_error). */
+enum { KMPW_ERR_NONE = 0, KMPW_ERR_RANGE = 1, KMPW_ERR_NOMEM = 2 };
+void kmpw_set_error(int err, unsigned mem);
+/* KMPW_ERR_*. *mem (may be NULL): the memory in KiB that failed. */
+int kmpw_error(unsigned *mem);
 
 typedef struct {
     int v3;                              /* 0: a 16-byte tag */

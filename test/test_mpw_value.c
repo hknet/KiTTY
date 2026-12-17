@@ -127,10 +127,18 @@ int main(void)
     tag[0] = KMPW_TAG_V3;
     setmp(tag, KMPW_V3_MEM_MAX, KMPW_V3_PASSES_MAX);
     check(kmpw_kdf_from_tag(tag, KMPW_TAG_V3_LEN, &k2) == 1,
-          "bounds: 256 MiB and 256 passes are taken");
+          "bounds: 64 GiB and 256 passes are taken");
     setmp(tag, KMPW_V3_MEM_MAX + 1, 3);
     check(kmpw_kdf_from_tag(tag, KMPW_TAG_V3_LEN, &k2) == 0,
-          "bounds: more than 256 MiB is refused");
+          "bounds: 64 GiB + 1 KiB is refused");
+    check(KMPW_V3_MEM_MAX == 67108864u,
+          "bounds: read limit 64 GiB, the largest value the setting writes");
+    check(KMPW_SET_MEM_MAX <= KMPW_V3_MEM_MAX && KMPW_SET_MEM_MIN >= KMPW_V3_MEM_MIN &&
+          KMPW_SET_MEM_DEFAULT >= KMPW_SET_MEM_MIN &&
+          KMPW_SET_MEM_DEFAULT <= KMPW_SET_MEM_MAX,
+          "setting: range and default inside the read limit");
+    check(KMPW_PASSES_MIN(KMPW_NEW_MEM) == 3 && KMPW_PASSES_MIN(KMPW_NEW_MEM + 1) == 1,
+          "passes: at least 3 up to 64 MiB, at least 1 above");
     setmp(tag, KMPW_V3_MEM_MIN - 1, 3);
     check(kmpw_kdf_from_tag(tag, KMPW_TAG_V3_LEN, &k2) == 0,
           "bounds: less than 8 MiB is refused");
@@ -142,7 +150,7 @@ int main(void)
           "bounds: more than 256 passes are refused");
     setmp(tag, 0xFFFFFFFFu, 3);
     check(kmpw_kdf_from_tag(tag, KMPW_TAG_V3_LEN, &k2) == 0,
-          "bounds: 4 GiB is refused");
+          "bounds: 4 TiB is refused");
     setmp(tag, KMPW_NEW_MEM, 3);
     tag[0] = 0x04;
     check(kmpw_kdf_from_tag(tag, KMPW_TAG_V3_LEN, &k2) == 0,
@@ -151,9 +159,9 @@ int main(void)
     check(kmpw_kdf_from_tag(tag, 24, &k2) == 0 &&
           kmpw_kdf_from_tag(tag, 26, &k2) == 0,
           "tag: 24 or 26 bytes are refused");
-    check(kmpw_value_parse("MPW2:AwAEAAEAAAADAAECAwQFBgcICQoLDA0ODw==.cGF5bG9hZA==",
+    check(kmpw_value_parse("MPW2:AwQAAAEAAAADAAECAwQFBgcICQoLDA0ODw==.cGF5bG9hZA==",
                            &v) == -1,
-          "parse: an MPW2 value with 256 MiB + 1 KiB is -1");
+          "parse: an MPW2 value with 64 GiB + 1 KiB is -1");
 
     printf("%s\n", fails ? "FAILED" : "all ok");
     return fails ? 1 : 0;

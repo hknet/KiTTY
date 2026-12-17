@@ -86,6 +86,7 @@ void kitty_console_store_init(void)
         kitty_set_hostkey_suffix(ini.hostkey_suffix);
         if (ini.portable_password_protection[0])
             kitty_set_portable_password_protection(ini.portable_password_protection);
+        kitty_set_master_pw_cost(ini.mpw_mem, ini.mpw_ms);
     }
 
     /* The registry hive kitty.exe uses (kitty_startup.c): PuTTY's with

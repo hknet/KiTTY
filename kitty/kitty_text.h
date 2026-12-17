@@ -1968,6 +1968,23 @@
 #define KT_KSET_CN_CHAINMAX                          "Longest allowed chain of jump hosts:"
 #define KT_KSET_CN_NOSAVE                            "Do not keep a typed login name and password in the session"
 #define KT_PASSWORDS_TITLE                           "Interactive Login"
+/* Application > Security > Master Password (kitty_config_app.c) */
+#define KT_MPWCOST_TITLE                             "Master Password"
+#define KT_MPWCOST_GROUP                             "Folder store master password"
+#define KT_MPWCOST_SCOPE                             "Only for a folder store with a master password (Storage & Backup)."
+#define KT_MPWCOST_NOW_FMT                           "Now: %s, %s per unlock."
+#define KT_MPWCOST_NOW_OLD_FMT                       "Now: %s (KiTTY++ 0.85.1.23 and older)."
+#define KT_MPWCOST_NOW_NONE                          "Now: no master password set up."
+#define KT_MPWCOST_NOW_BAD                           "Now: Argon2 values out of range, store locked."
+#define KT_MPWCOST_LIST                              "Master password hash (Argon2id):"
+#define KT_MPWCOST_CUSTOM                            "Custom"
+#define KT_MPWCOST_DEFAULT_FMT                       "%s (default)"
+#define KT_MPWCOST_MEM                               "Memory (MiB):"
+#define KT_MPWCOST_MS                                "Time per unlock (ms):"
+#define KT_MPWCOST_RANGE_FMT                         "Custom: %u to %u MiB, 100 to 10000 ms."
+#define KT_MPWCOST_WARN                              "Memory needed at every unlock, on every PC that opens this store."
+#define KT_MPWCOST_CHANGE                            "Change: stored passwords re-encrypted at the next unlock."
+#define KT_MPWCOST_EXPORT                            "Export bundles: 64 MiB, independent of this setting."
 #define KT_PASSWORDS_TYPED                           "A login you typed"
 #define KT_PASSWORDS_TYPED_DEFAULT                   "Unticked (the default): after a login, the name and password " \
         "you typed stay in the running session."
@@ -5602,6 +5619,18 @@
         "start."
 /* the red line of the unlock dialog after a wrong master password */
 #define KT_MPW_WRONG_TRY_FMT                         "Wrong master password (try %d of %d)."
+/* Argon2 refused before the master password was checked (kitty_secretstore.c
+ * mpw_report_refused): never a wrong try. Once per run. */
+#define KT_MPW_NOMEM_FMT                             "Master password: not enough memory for the passphrase hash: " \
+        "Argon2 memory %u KiB.\n\nStored passwords locked. Store not changed."
+#define KT_MPW_RANGE                                 "Master password: Argon2 values out of range.\n\n" \
+        "Stored passwords locked. Store not changed."
+#define KT_MPW_SETUP_NOMEM_FMT                       "Master password not set up: not enough memory for the " \
+        "passphrase hash: Argon2 memory %u KiB.\n\nPassword not saved. " \
+        "Setting: Application > Security > Master Password."
+#define KT_MPW_MOVE_NOMEM_FMT                        "Master password hash not changed: not enough memory for " \
+        "Argon2 memory %u KiB.\n\nStore kept at %u KiB. " \
+        "Setting: Application > Security > Master Password."
 /* a save under the master-password policy while it is locked (its unlock
  * cancelled or wrong): the stored password is kept, never DPAPI instead */
 #define KT_MPW_LOCKED_SAVE_CAP                       "KiTTY++ master password"

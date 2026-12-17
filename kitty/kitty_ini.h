@@ -971,6 +971,21 @@ char default_init_file_content[] =
 ;               can read the files gets the passwords.\n\
 ;PortablePasswordProtection=master\n\
 \n\
+; masterpasswordmemory, masterpasswordtime: the master password hash\n\
+;    (Argon2id) of a folder store (savemode=dir) with\n\
+;    PortablePasswordProtection=master. Memory in KiB, time per unlock in\n\
+;    milliseconds. Applies to a new store. An existing store moves to a\n\
+;    changed value at the next unlock: stored passwords re-encrypted.\n\
+;    Without the keys an existing store keeps its value.\n\
+;    Range: memory 65536 (64 MiB) to 67108864 (64 GiB) on 64-bit, to\n\
+;    1572864 (1.5 GiB) on 32-bit. Time 100 to 10000.\n\
+;    Default: 1048576 (1 GiB) and 1000 on 64-bit, 65536 (64 MiB) and 500\n\
+;    on 32-bit. Above 1.5 GiB: every PC that opens the store needs the\n\
+;    memory at every unlock. Export bundles: 64 MiB, independent of these\n\
+;    keys. UI: Application > Security > Master Password.\n\
+;masterpasswordmemory=1048576\n\
+;masterpasswordtime=1000\n\
+\n\
 ; scriptbridge: whether other programs may drive the script engine of a\n\
 ;    terminal. A program running as the same user sends WM_COPYDATA to a\n\
 ;    terminal window with a script to play, as Tools > \"Run script file\"\n\

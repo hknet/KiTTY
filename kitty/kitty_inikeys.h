@@ -85,6 +85,9 @@
 #define KI_PASTESIZE                        "pastesize"
 #define KI_PORTABLEBACKUPCOUNT              "portablebackupcount"
 #define KI_PORTABLEPASSWORDPROTECTION       "PortablePasswordProtection"
+/* the master password hash of a folder store: KiB, ms (kitty_secretstore.c) */
+#define KI_MASTERPASSWORDMEMORY             "masterpasswordmemory"
+#define KI_MASTERPASSWORDTIME               "masterpasswordtime"
 #define KI_PROXYCHAINMAX                    "proxychainmax"
 #define KI_PSCPDIR                          "pscpdir"
 #define KI_PSCPPATH                         "PSCPPath"

@@ -60,6 +60,7 @@ int kitty_mpw_derive_kdf(const char *passphrase, const kmpw_kdf *k,
     ptrlen empty = PTRLEN_LITERAL("");
 
     memset(derived, 0, KITTY_MPW_DERIVED_LEN);
+    kmpw_set_error(KMPW_ERR_RANGE, k ? k->mem : 0);
     if (!passphrase || !k)
         return 0;
     if (k->v3 && (k->mem < KMPW_V3_MEM_MIN || k->mem > KMPW_V3_MEM_MAX ||
@@ -73,61 +74,80 @@ int kitty_mpw_derive_kdf(const char *passphrase, const kmpw_kdf *k,
         sfree(bad);
         return 0;
     }
-    /* No memory for Argon2: the value is refused, the process goes on */
+    /* No memory for Argon2: the value is refused, the process goes on.
+     * The caller reports it, never as a wrong master password
+     * (kmpw_error). */
     sb = strbuf_new_nm();
     if (!argon2_try(Argon2id, k->mem, k->passes, MPW_ARGON_PARALLEL,
                     KITTY_MPW_DERIVED_LEN,
                     make_ptrlen(passphrase, strlen(passphrase)),
                     make_ptrlen(k->salt, KMPW_SALT_LEN), empty, empty, sb)) {
         strbuf_free(sb);
+        kmpw_set_error(KMPW_ERR_NOMEM, k->mem);
         return 0;
     }
     memcpy(derived, sb->u, KITTY_MPW_DERIVED_LEN);
     strbuf_free(sb);
+    kmpw_set_error(KMPW_ERR_NONE, 0);
     return 1;
 }
 
-/* The cost of a new tag. Tests lower it (KITTY_SELFTEST_HOOKS): a store
- * test derives dozens of keys. */
-static unsigned g_new_mem = KMPW_NEW_MEM, g_new_ms = KMPW_NEW_MS;
+/* Tests lower the cost of every new tag (KITTY_SELFTEST_HOOKS): a store
+ * test derives dozens of keys. 0: no override. */
+static unsigned g_test_mem = 0, g_test_ms = 0;
 #ifdef KITTY_SELFTEST_HOOKS
 void kitty_mpw_selftest_new_cost(unsigned mem, unsigned ms)
 {
-    g_new_mem = mem;
-    g_new_ms = ms;
+    g_test_mem = mem;
+    g_test_ms = ms;
 }
 #endif
 
-/* A new KDF (fresh salt, 64 MiB, the passes measured on this machine to
- * about 500 ms, at least KMPW_NEW_PASSES_MIN) and the key it derives from
- * passphrase. Runs once per store setup or export, never per value. */
-void kitty_mpw_new_kdf(const char *passphrase, kmpw_kdf *k,
-                       unsigned char derived[KITTY_MPW_DERIVED_LEN])
+/* A new KDF (fresh salt, mem KiB, the passes measured on this machine to
+ * about ms, at least KMPW_PASSES_MIN(mem)) and the key it derives from
+ * passphrase. Runs once per store setup, store move or export, never per
+ * value. 1 done. 0: no memory for Argon2 (kmpw_error KMPW_ERR_NOMEM), *k
+ * and derived cleared, the process goes on. */
+int kitty_mpw_new_kdf(const char *passphrase, unsigned mem, unsigned ms,
+                      kmpw_kdf *k, unsigned char derived[KITTY_MPW_DERIVED_LEN])
 {
     strbuf *sb = strbuf_new_nm();
     ptrlen empty = PTRLEN_LITERAL("");
     uint32_t passes = 0;
+    unsigned pmin;
+    int ok = 1;
 
+    if (g_test_mem) {
+        mem = g_test_mem;
+        ms = g_test_ms;
+    }
+    pmin = KMPW_PASSES_MIN(mem);
     memset(k, 0, sizeof(*k));
+    memset(derived, 0, KITTY_MPW_DERIVED_LEN);
     k->v3 = 1;
-    k->mem = g_new_mem;
+    k->mem = mem;
     kitty_mpw_random_salt(k->salt, KMPW_SALT_LEN);
-    argon2_choose_passes(Argon2id, k->mem, g_new_ms, &passes,
-                         MPW_ARGON_PARALLEL, KITTY_MPW_DERIVED_LEN,
-                         make_ptrlen(passphrase, strlen(passphrase)),
-                         make_ptrlen(k->salt, KMPW_SALT_LEN), empty, empty,
-                         sb);
-    if (passes >= KMPW_NEW_PASSES_MIN && passes <= KMPW_V3_PASSES_MAX) {
+    if (!argon2_choose_passes_try(Argon2id, k->mem, ms, &passes,
+                                  MPW_ARGON_PARALLEL, KITTY_MPW_DERIVED_LEN,
+                                  make_ptrlen(passphrase, strlen(passphrase)),
+                                  make_ptrlen(k->salt, KMPW_SALT_LEN),
+                                  empty, empty, sb)) {
+        kmpw_set_error(KMPW_ERR_NOMEM, mem);
+        ok = 0;
+    } else if (passes >= pmin && passes <= KMPW_V3_PASSES_MAX) {
         k->passes = passes;
         memcpy(derived, sb->u, KITTY_MPW_DERIVED_LEN);
+        kmpw_set_error(KMPW_ERR_NONE, 0);
     } else {
         /* a slow machine stops below the minimum, a very fast one above
          * what a reader accepts: derive again at the bound */
-        k->passes = passes < KMPW_NEW_PASSES_MIN ? KMPW_NEW_PASSES_MIN
-                                                 : KMPW_V3_PASSES_MAX;
-        kitty_mpw_derive_kdf(passphrase, k, derived);
+        k->passes = passes < pmin ? pmin : KMPW_V3_PASSES_MAX;
+        ok = kitty_mpw_derive_kdf(passphrase, k, derived);
     }
     strbuf_free(sb);
+    if (!ok)
+        smemclr(k, sizeof(*k));
+    return ok;
 }
 
 /* random_read() asserts random_active > 0. The GUI only references the global
@@ -234,7 +254,7 @@ extern void kitty_register_mpw_crypto(
     int  (*)(const char *, const kmpw_kdf *, unsigned char *),
     char *(*)(const char *, const unsigned char *),
     int  (*)(const char *, const unsigned char *, char **),
-    void (*)(const char *, kmpw_kdf *, unsigned char *));
+    int  (*)(const char *, unsigned, unsigned, kmpw_kdf *, unsigned char *));
 static void __attribute__((constructor)) kitty_mpw_autoreg(void)
 {
     kitty_register_mpw_crypto(kitty_mpw_derive_kdf, kitty_mpw_protect,

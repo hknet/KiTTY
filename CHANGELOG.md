@@ -16,6 +16,21 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   kageant's "New key...": a kittygen not signed by the KiTTY++ publisher
   is refused, a kittygen of another version needs a Yes (default No).
   `-restrict-acl`: passed on to kittygen.
+- **Master password hash: memory and time per unlock** (Application >
+  Security > Master Password, `[KiTTY] masterpasswordmemory` in KiB,
+  `masterpasswordtime` in ms). Folder store with a master password only.
+  - Presets: 64 MiB 0.5 s, 256 MiB 1 s, 1 GiB 1 s, 1.5 GiB 2 s, 2 GiB 2 s
+    (64-bit). Custom: 64 MiB to 64 GiB on 64-bit, to 1.5 GiB on 32-bit,
+    100 to 10000 ms.
+  - Default for a new store: 1 GiB, 1 s on 64-bit. 64 MiB, 0.5 s on
+    32-bit. Was: 64 MiB, 0.5 s.
+  - Existing store: keeps its value. Changed value: stored passwords
+    re-encrypted at the next unlock.
+  - Passes: measured to the time per unlock. At least 3 up to 64 MiB, at
+    least 1 above (RFC 9106).
+  - Above 1.5 GiB: every PC that opens the store needs the memory at
+    every unlock.
+  - Export bundles: 64 MiB, independent of the setting.
 
 ### Fixed
 
@@ -28,6 +43,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   key file.
   - Windows Hello recovery key: not enough memory for the Argon2 memory
     size: the recovery key is refused. Was: program ended.
+- **Master password: not enough memory for the passphrase hash** (folder
+  store). Unlock: message box "not enough memory for the passphrase hash",
+  stored passwords locked, no wrong-password count, store not changed.
+  Set-up or store move: nothing written, message box. Was: "FATAL ERROR:
+  Out of memory", program ended.
+- **Master password state not readable** (Argon2 values out of range,
+  folder store). Stored passwords locked, message box "Argon2 values out of
+  range". Was: set-up prompt for a new master password, the store's master
+  password replaced.
 - **Configuration window: folder navigation checkbox** (Application >
   Config Window > Session Panel). Label: "Foldernavigation in the
   Session-List (change takes effect at next start)". Click: takes effect at
@@ -58,6 +82,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **Application > Config Window > Session Panel: "Load last used
   Session"**. Was: "Open on the last used session". Setting:
   `[ConfigBox] loadlastsession`, unchanged.
+
+- **Folder store master password: read limit 64 GiB** of Argon2 memory.
+  Was: 256 MiB. A store above 256 MiB: not readable by KiTTY++ 0.85.1.24.
+  A save in 0.85.1.24 sets a new master password for the store.
 
 - **Random seed file: `KITTY.RND`** (kitty.exe, klink, kittygen, kageant).
   Locations: unchanged (`%LOCALAPPDATA%`, a folder store's root). Folder

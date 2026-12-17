@@ -396,6 +396,15 @@ By default KiTTY++ stores its configuration in the Windows registry. In **portab
 
 **Turning the master password off and why KiTTY++ may keep requiring it.** Switching protection off (`[KiTTY] PortablePasswordProtection=dpapi`) changes what is written **from now on**. It does not rewrite what is already saved. Each stored password carries its own marker of how it was protected. Passwords saved earlier therefore stay master-password-protected. KiTTY++ still requires the master password when one of those sessions opens. Each session converts itself the next time it is **saved**, so the prompts fade as sessions are used and saved again. A session that is rarely saved keeps requiring it.
 
+**Master password hash (Argon2id).** Application > Security > Master Password, `[KiTTY] masterpasswordmemory` (KiB) and `masterpasswordtime` (ms): the memory and the time per unlock of the hash that derives the key from the master password. More memory: higher cost per guess for an attacker with a copy of the store.
+- Presets: 64 MiB 0.5 s, 256 MiB 1 s, 1 GiB 1 s, 1.5 GiB 2 s, 2 GiB 2 s. Custom: 64 MiB to 64 GiB on 64-bit, to 1.5 GiB on 32-bit. Time 0.1 s to 10 s.
+- Default for a new store: 1 GiB, 1 s on 64-bit. 64 MiB, 0.5 s on 32-bit.
+- Existing store: keeps its value. Changed value: stored passwords re-encrypted at the next unlock.
+- Above 1.5 GiB: every PC that opens the store needs the memory at every unlock.
+- Not enough memory: message box, stored passwords locked, no wrong-password count, store not changed.
+- Export bundles: 64 MiB, independent of the setting.
+- Folder store above 256 MiB: not readable by KiTTY++ 0.85.1.24.
+
 To convert everything in one go, use **Export all…** followed by **Import all…** into the same store. Imported passwords are protected again by the store they arrive in, which is DPAPI after the switch. That covers named proxies as well as sessions. With `PortablePasswordProtection=dpapi`, KiTTY++ does not prompt for the master password at startup. A password still protected with it brings the prompt when its session is used. Delete the exported folder afterwards. While it exists it holds every one of those passwords, protected only by the password given to the export.
 
 **A forgotten master password cannot be recovered.** It is not stored anywhere. The protected values carry everything needed to check a password but nothing that can reveal one. No setting, button or reinstall can recover them. The only remedy is to clear those passwords and type them in again. KiTTY++ deliberately offers no "remove protection" button: such a button could only destroy the passwords it was protecting.

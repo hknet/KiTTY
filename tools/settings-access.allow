@@ -18,6 +18,7 @@ FLAG | kitty/kitty_config_app.c | khard_cb_handler | a panel, box or command: gr
 FLAG | kitty/kitty_config_app.c | khard_refresh | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_app.c | kitty_reset_default_answer | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_app.c | kitty_sp_comment_defaults_handler | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
+FLAG | kitty/kitty_config_app.c | mpwcost_show | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_app.c | kitty_sp_folder_store_writable | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_app.c | sc_can_write | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses
 FLAG | kitty/kitty_config_app.c | scb_panel_kitty_settings | a panel, box or command: greys a control or names the refusal (readonly, a policy, conf=no) before the writer refuses

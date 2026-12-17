@@ -933,6 +933,16 @@ void InitWinMain( void ) {
 			 * explicit legacy/plaintext compatibility escape hatch. */
 			if( readINI( KittyIniFile, INIT_SECTION, KI_PORTABLEPASSWORDPROTECTION, ppmode, sizeof(ppmode) ) )
 				kitty_set_portable_password_protection( ppmode ) ;
+			/* the master password hash: a new store, a store move */
+			{
+				char mm[24] = "", mt[24] = "" ;
+				unsigned mem = 0, ms = 0 ;
+				if( readINI( KittyIniFile, INIT_SECTION, KI_MASTERPASSWORDMEMORY, mm, sizeof(mm) ) )
+					mem = (unsigned)strtoul( mm, NULL, 10 ) ;
+				if( readINI( KittyIniFile, INIT_SECTION, KI_MASTERPASSWORDTIME, mt, sizeof(mt) ) )
+					ms = (unsigned)strtoul( mt, NULL, 10 ) ;
+				kitty_set_master_pw_cost( mem, ms ) ;
+			}
 		}
 		/* Test Default Settings */
 		/*

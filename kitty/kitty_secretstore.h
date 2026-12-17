@@ -137,7 +137,7 @@ void kitty_mpw_consume_cmdline_switch(char *cl);   /* -launcher / -manage: "-mpw
 HANDLE kitty_mpw_export_inherit_blob(const char *prefix, char *tok, size_t toklen);
 char *kitty_mpw_import_inherit_blob(char *p);
 int kitty_mpw_startup_unlock(void);
-void kitty_register_mpw_crypto( int (*derive)(const char *, const kmpw_kdf *, unsigned char *), char *(*protect)(const char *, const unsigned char *), int (*unprotect)(const char *, const unsigned char *, char **), void (*newkdf)(const char *, kmpw_kdf *, unsigned char *));
+void kitty_register_mpw_crypto( int (*derive)(const char *, const kmpw_kdf *, unsigned char *), char *(*protect)(const char *, const unsigned char *), int (*unprotect)(const char *, const unsigned char *, char **), int (*newkdf)(const char *, unsigned, unsigned, kmpw_kdf *, unsigned char *));
 int kitty_secret_is_marked(const char *stored);
 int kitty_secret_unwrap(const char *stored, char **out);
 char *kitty_secret_wrap_current_backend(const char *plaintext);
@@ -149,6 +149,19 @@ void kitty_set_master_passphrase(const char *pass);
 void kitty_set_master_pw_prompt(char *(*fn)(int creating));
 void kitty_set_master_pw_wrong(void (*fn)(int supplied));
 void kitty_set_master_pw_store_failed(void (*fn)(const char *reason));   /* salt/verifier not stored */
+/* A derivation refused before the master password was checked: no memory
+ * for Argon2, values out of range. Once per run, never a wrong try. */
+void kitty_set_master_pw_refused(void (*fn)(const char *msg));
+/* The master password setting ([KiTTY] masterpasswordmemory KiB,
+ * masterpasswordtime ms). 0, 0: no key in kitty.ini. */
+void kitty_set_master_pw_cost(unsigned mem, unsigned ms);
+/* The value a new folder store gets: the setting, else the default. */
+void kitty_mpw_new_store_cost(unsigned *mem, unsigned *ms);
+/* The folder store's value, without an unlock: 1 found, 0 none, -1 not
+ * readable. ms 0: a store of 0.85.1.23 and before. */
+int kitty_mpw_store_value(unsigned *mem, unsigned *ms);
+/* 1: a folder store with PortablePasswordProtection=master. */
+int kitty_mpw_cost_applies(void);
 void kitty_set_master_pw_locked_save(void (*fn)(const char *cap, const char *msg));    /* a save kept a stored secret */
 /* A user-started action (Save, /save, Export, Export All, Make a portable
  * copy): the master password is prompted for even after an earlier cancel. */

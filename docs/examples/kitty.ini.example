@@ -968,6 +968,21 @@
 ;               can read the files gets the passwords.
 ;PortablePasswordProtection=master
 
+; masterpasswordmemory, masterpasswordtime: the master password hash
+;    (Argon2id) of a folder store (savemode=dir) with
+;    PortablePasswordProtection=master. Memory in KiB, time per unlock in
+;    milliseconds. Applies to a new store. An existing store moves to a
+;    changed value at the next unlock: stored passwords re-encrypted.
+;    Without the keys an existing store keeps its value.
+;    Range: memory 65536 (64 MiB) to 67108864 (64 GiB) on 64-bit, to
+;    1572864 (1.5 GiB) on 32-bit. Time 100 to 10000.
+;    Default: 1048576 (1 GiB) and 1000 on 64-bit, 65536 (64 MiB) and 500
+;    on 32-bit. Above 1.5 GiB: every PC that opens the store needs the
+;    memory at every unlock. Export bundles: 64 MiB, independent of these
+;    keys. UI: Application > Security > Master Password.
+;masterpasswordmemory=1048576
+;masterpasswordtime=1000
+
 ; scriptbridge: whether other programs may drive the script engine of a
 ;    terminal. A program running as the same user sends WM_COPYDATA to a
 ;    terminal window with a script to play, as Tools > "Run script file"

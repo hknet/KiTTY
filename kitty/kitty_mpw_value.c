@@ -31,6 +31,22 @@ static void put_be32(unsigned char *p, unsigned v)
     p[3] = (unsigned char)v;
 }
 
+static int g_kmpw_err = KMPW_ERR_NONE;
+static unsigned g_kmpw_err_mem = 0;
+
+void kmpw_set_error(int err, unsigned mem)
+{
+    g_kmpw_err = err;
+    g_kmpw_err_mem = mem;
+}
+
+int kmpw_error(unsigned *mem)
+{
+    if (mem)
+        *mem = g_kmpw_err_mem;
+    return g_kmpw_err;
+}
+
 void kmpw_kdf_legacy(kmpw_kdf *k, const unsigned char salt[KMPW_SALT_LEN])
 {
     memset(k, 0, sizeof(*k));

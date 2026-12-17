@@ -587,6 +587,25 @@ static void gui_master_pw_store_failed(const char *reason)
     }
 }
 
+/* No memory for Argon2 or values out of range (the store reports it once
+ * per run, never as a wrong master password): as the set-up failure. */
+static void gui_master_pw_refused(const char *msg)
+{
+    HWND owner = mpw_live_owner();
+    if (!owner)
+        owner = GetActiveWindow();
+    switch (kitty_cli_do_and_exit() ? KITTY_REACH_SHELL : kitty_reach()) {
+      case KITTY_REACH_SESSION:
+      case KITTY_REACH_DESKTOP:
+        if (!kitty_info_modeless(owner, KT_MPW_LOCKED_SAVE_CAP, msg, NULL, NULL))
+            MessageBox(owner, msg, KT_MPW_LOCKED_SAVE_CAP, MB_OK | MB_ICONERROR);
+        break;
+      default:
+        KittyCliReport(KT_MPW_LOCKED_SAVE_CAP, msg, 1);
+        break;
+    }
+}
+
 /* A save kept a stored secret: the master password is locked or was never
  * set up, or DPAPI failed (ksec_report_locked_save, which words it and gives
  * the caption). In a terminal a notice
@@ -626,5 +645,6 @@ static void __attribute__((constructor)) kitty_mpw_gui_autoreg(void)
 {
     kitty_set_master_pw_prompt(gui_master_pw_prompt);
     kitty_set_master_pw_store_failed(gui_master_pw_store_failed);
+    kitty_set_master_pw_refused(gui_master_pw_refused);
     kitty_set_master_pw_locked_save(gui_master_pw_locked_save);
 }

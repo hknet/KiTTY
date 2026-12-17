@@ -43,7 +43,9 @@
 #include "../kitty/kitty_oldwin.h"    /* kitty_temp_path_dup: %TEMP% whole */
 #include "../kitty/kitty_crypt.h"     /* cryptpassword: classic KiTTY's stored form */
 #include "../kitty/kitty_common.h"    /* mungestr, unmungestr and their _dup forms */
-#include "../kitty/kitty_tools.h"     /* MakeDir */
+#include "../kitty/kitty_tools.h"
+#include "../kitty/kitty_text.h"      /* KT_MPW_*: the refusal messages */
+#include <stdint.h>                   /* SIZE_MAX: the 32-bit cases */     /* MakeDir */
 
 /* KiTTY storage API surface (fork style: declared extern by callers) */
 
@@ -3555,6 +3557,312 @@ static void test_mpw3_no_move_without_unlock(void)
     free(v1); free(v2);
 }
 
+/* ---------- the master password setting: a store moves between values ----
+ * [KiTTY] masterpasswordmemory / masterpasswordtime (kitty_set_master_pw_cost).
+ * A new KDF here is at the test cost (kitty_mpw_selftest_new_cost): the
+ * store records the value of the setting (MasterPwTarget), the
+ * trigger compares with it. */
+#define CSESS1 "zz-mpwcost-a"
+#define CSESS2 "zz-mpwcost-b"
+static int cost_refused_n, cost_wrong_n;
+static char *cost_refused_msg = NULL;     /* the last message */
+static void cost_refused(const char *m)
+{
+    cost_refused_n++;
+    sfree(cost_refused_msg);
+    cost_refused_msg = dupstr(m ? m : "");
+}
+static void cost_wrong(int supplied)
+{
+    (void)supplied;
+    cost_wrong_n++;
+}
+
+static char *cost_value(const kmpw_kdf *k, const unsigned char *key,
+                        const char *pt)
+{
+    char *m1 = kitty_mpw_protect(pt, key), *res;
+    if (!m1)
+        return NULL;
+    res = kmpw_value_compose2(m1, k);
+    sfree(m1);
+    return res;
+}
+
+/* a store as 0.85.1.24 writes it: MPW2 verifier, MasterPwSalt, no
+ * MasterPwTarget */
+static int cost_seed(const char *sec, kmpw_kdf *k, unsigned char *key)
+{
+    char *ver, *sb;
+    int ok;
+    if (!kitty_mpw_new_kdf(PPASS, KMPW_NEW_MEM, KMPW_NEW_MS, k, key))
+        return 0;
+    ver = cost_value(k, key, "KiTTY-MPW-verify");
+    sb = kmpw_kdf_to_b64(k);
+    ok = ver && sb && write_text(sec, "MasterPwVerifier", ver) &&
+         write_text(sec, "MasterPwSalt", sb);
+    free(ver);
+    free(sb);
+    return ok;
+}
+
+static int cost_store_kdf(const char *sec, kmpw_kdf *k)
+{
+    char *vb = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+    kmpw_value v;
+    int ok = vb && kmpw_value_parse(vb, &v) == 1 && v.kind == KMPW_V2;
+    if (ok) {
+        *k = v.kdf;
+        kmpw_value_free(&v);
+    }
+    free(vb);
+    return ok;
+}
+
+static int cost_target_is(const char *sec, const char *want)
+{
+    char *t = read_whole_file(st_path("%s\\MasterPwTarget", sec));
+    int ok;
+    if (t) t[strcspn(t, "\r\n")] = '\0';
+    ok = t && !strcmp(t, want);
+    free(t);
+    return ok;
+}
+
+static int cost_pw_kdf(const char *sess, const char *name, const kmpw_kdf *k)
+{
+    char *f = read_whole_file(st_path("%s\\%s", sess, name));
+    char *pv = f ? file_value(f, "Password") : NULL;
+    kmpw_value v;
+    int ok = pv && kmpw_value_parse(pv, &v) == 1 && v.kind == KMPW_V2;
+    if (ok) {
+        ok = kmpw_kdf_equal(&v.kdf, k);
+        kmpw_value_free(&v);
+    }
+    free(pv);
+    free(f);
+    return ok;
+}
+
+static void test_mpw_cost_move(void)
+{
+    char *tmp = st_temp();
+    char *root = st_path("%skitty-selftest-mpwcost-%lu", tmp,
+                         (unsigned long)GetCurrentProcessId());
+    char *sess = st_path("%s\\Sessions", root);
+    char *sec = st_path("%s\\Security", root);
+    unsigned char key[KITTY_MPW_DERIVED_LEN];
+    kmpw_kdf k0, k1, k2, k3;
+    char *v1, *v2, *f1, *g1, *vb0, *v1arch, *archsalt;
+
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    CreateDirectoryA(sec, NULL);
+    check(cost_seed(sec, &k0, key), "mpw cost: a store as 0.85.1.24 writes it");
+    v1 = cost_value(&k0, key, "pw-cost-a");
+    v2 = cost_value(&k0, key, "pw-cost-b");
+    smemclr(key, sizeof(key));
+    /* the archive of an earlier move from 0.85.1.23: it stays */
+    archsalt = "AAECAwQFBgcICQoLDA0ODw==";
+    check(v1 && v2 && write_session(sess, CSESS1, v1) &&
+          write_session(sess, CSESS2, v2) &&
+          write_text(sec, "MasterPwSaltV1", archsalt) &&
+          write_text(sec, "MasterPwVerifierV1", "MPW1:archived"),
+          "mpw cost: two sessions, an archive of an earlier move");
+    f1 = read_whole_file(st_path("%s\\%s", sess, CSESS1));
+    vb0 = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+    kitty_set_master_pw_refused(cost_refused);
+    kitty_set_master_pw_wrong(cost_wrong);
+    cost_refused_n = cost_wrong_n = 0;
+
+    /* no key in kitty.ini: the store keeps its value */
+    kitty_set_master_pw_cost(0, 0);
+    kitty_set_master_passphrase(PPASS);
+    check(kitty_mpw_startup_unlock() == 1, "mpw cost: no setting, the store unlocks");
+    g1 = read_whole_file(st_path("%s\\%s", sess, CSESS1));
+    {
+        char *vb1 = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+        check(f1 && g1 && !strcmp(f1, g1) && vb0 && vb1 && !strcmp(vb0, vb1),
+              "mpw cost: ...no move, every file as it was");
+        free(vb1);
+    }
+    free(g1);
+
+    /* the setting differs from the store's value (no MasterPwTarget: its
+     * memory, 500 ms) */
+    kitty_set_master_pw_cost(1048576, 1000);
+    kitty_set_master_passphrase(PPASS);
+    check(kitty_mpw_startup_unlock() == 1, "mpw cost: setting 1 GiB, 1 s, the store unlocks");
+    check(cost_store_kdf(sec, &k1) && !kmpw_kdf_equal(&k0, &k1),
+          "mpw cost: ...the store moves to a new KDF");
+    check(cost_target_is(sec, "1048576,1000"),
+          "mpw cost: ...MasterPwTarget holds the setting");
+    check(cost_pw_kdf(sess, CSESS1, &k1) && cost_pw_kdf(sess, CSESS2, &k1),
+          "mpw cost: ...both values moved to the new KDF");
+    v1arch = read_whole_file(st_path("%s\\MasterPwSaltV1", sec));
+    if (v1arch) v1arch[strcspn(v1arch, "\r\n")] = '\0';
+    check(v1arch && !strcmp(v1arch, archsalt),
+          "mpw cost: ...the archive of the earlier move is not overwritten");
+    free(v1arch);
+    check(GetFileAttributesA(st_path("%s\\MasterPwPending", sec)) ==
+          INVALID_FILE_ATTRIBUTES &&
+          GetFileAttributesA(st_path("%s\\MasterPwPendingTarget", sec)) ==
+          INVALID_FILE_ATTRIBUTES,
+          "mpw cost: ...MasterPwPending and MasterPwPendingTarget are gone");
+    {
+        char *p1 = read_pw(CSESS1), *p2 = read_pw(CSESS2);
+        check(p1 && !strcmp(p1, "pw-cost-a") && p2 && !strcmp(p2, "pw-cost-b"),
+              "mpw cost: ...the values read back");
+        if (p1) sfree(p1);
+        if (p2) sfree(p2);
+    }
+
+    /* the same setting again: no second move (the passes this PC measures
+     * do not count) */
+    f1 = (free(f1), read_whole_file(st_path("%s\\%s", sess, CSESS1)));
+    kitty_set_master_passphrase(PPASS);
+    check(kitty_mpw_startup_unlock() == 1 && cost_store_kdf(sec, &k2) &&
+          kmpw_kdf_equal(&k1, &k2),
+          "mpw cost: the same setting again, no second move");
+    g1 = read_whole_file(st_path("%s\\%s", sess, CSESS1));
+    check(f1 && g1 && !strcmp(f1, g1), "mpw cost: ...the session file as it was");
+    free(g1);
+
+    /* a value from a backup, under the first KDF: opens with the master
+     * password (the KDF is in the value) */
+    check(write_session(sess, CSESS2, v2), "mpw cost: a value from a backup is restored");
+    kitty_set_master_passphrase(PPASS);
+    {
+        char *p2 = read_pw(CSESS2);
+        check(p2 && !strcmp(p2, "pw-cost-b"), "mpw cost: ...it opens");
+        if (p2) sfree(p2);
+    }
+
+    /* a move that did not finish, then the setting changes: the unfinished
+     * move is finished first, at its own value */
+    {
+        HANDLE held = CreateFileA(st_path("%s\\%s", sess, CSESS1), GENERIC_READ,
+                                  0, NULL, OPEN_EXISTING, 0, NULL);
+        check(held != INVALID_HANDLE_VALUE, "mpw cost: another program holds one file");
+        kitty_set_master_pw_cost(262144, 1000);
+        kitty_set_master_passphrase(PPASS);
+        check(kitty_mpw_startup_unlock() == 1, "mpw cost: setting 256 MiB, the store unlocks");
+        check(cost_store_kdf(sec, &k2) && kmpw_kdf_equal(&k1, &k2) &&
+              GetFileAttributesA(st_path("%s\\MasterPwPending", sec)) !=
+              INVALID_FILE_ATTRIBUTES &&
+              cost_target_is(sec, "1048576,1000"),
+              "mpw cost: ...a held file: the store stays, MasterPwPending waits");
+        if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+        kitty_set_master_pw_cost(1572864, 2000);
+        kitty_set_master_passphrase(PPASS);
+        check(kitty_mpw_startup_unlock() == 1 && cost_store_kdf(sec, &k3) &&
+              !kmpw_kdf_equal(&k1, &k3) && cost_target_is(sec, "262144,1000"),
+              "mpw cost: setting changed to 1.5 GiB: the 256 MiB move is finished first");
+        check(cost_pw_kdf(sess, CSESS1, &k3),
+              "mpw cost: ...the held file is moved to that KDF");
+        kitty_set_master_passphrase(PPASS);
+        check(kitty_mpw_startup_unlock() == 1 && cost_store_kdf(sec, &k2) &&
+              !kmpw_kdf_equal(&k2, &k3) && cost_target_is(sec, "1572864,2000"),
+              "mpw cost: the next start moves to 1.5 GiB");
+    }
+
+    /* a verifier this build cannot read (64 GiB + 1 KiB): locked, a
+     * message, never a set-up prompt, no file changed */
+    {
+        unsigned char tag[KMPW_TAG_MAX];
+        char *tb, *bad, *before, *after;
+        kmpw_kdf kb = k2;
+        int n;
+        kb.mem = 0;                   /* placed below, past the bound check */
+        n = kmpw_kdf_to_tag(&kb, tag);
+        tag[1] = 0x04; tag[2] = 0; tag[3] = 0; tag[4] = 1;   /* 64 GiB + 1 KiB */
+        tb = ksec_b64_encode(tag, n);
+        bad = dupprintf("MPW2:%s.cGF5bG9hZA==", tb ? tb : "");
+        check(tb && write_text(sec, "MasterPwVerifier", bad),
+              "mpw cost: a verifier out of range is written");
+        before = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+        kitty_set_master_pw_cost(0, 0);
+        kitty_set_master_passphrase(PPASS);
+        cost_refused_n = cost_wrong_n = 0;
+        check(kitty_mpw_startup_unlock() != 1, "mpw cost: ...not unlocked");
+        check(cost_refused_n == 1 && cost_refused_msg && !strcmp(cost_refused_msg, KT_MPW_RANGE) &&
+              cost_wrong_n == 0,
+              "mpw cost: ...\"Argon2 values out of range\", no wrong-password count");
+        check(ksec_protect_portable("pw-new") == NULL,
+              "mpw cost: ...a save stores nothing (no set-up)");
+        after = read_whole_file(st_path("%s\\MasterPwVerifier", sec));
+        check(before && after && !strcmp(before, after),
+              "mpw cost: ...the verifier is not replaced");
+        free(before); free(after); free(tb); sfree(bad);
+    }
+
+#if SIZE_MAX <= 0xFFFFFFFFu
+    /* 32-bit: no memory for 2 GiB (2 GiB address space) */
+    {
+        char *ver, *before, *after;
+        unsigned char k2key[KITTY_MPW_DERIVED_LEN];
+        kmpw_kdf kn = k2;
+        kn.mem = 2097152;
+        memset(k2key, 0x11, sizeof(k2key));
+        ver = cost_value(&kn, k2key, "KiTTY-MPW-verify");
+        check(ver && write_text(sec, "MasterPwVerifier", ver),
+              "mpw cost 32-bit: a verifier at 2 GiB is written");
+        kitty_set_master_passphrase(PPASS);
+        cost_refused_n = cost_wrong_n = 0;
+        check(kitty_mpw_startup_unlock() != 1, "mpw cost 32-bit: ...not unlocked");
+        {
+            char *want = dupprintf(KT_MPW_NOMEM_FMT, 2097152u);
+            check(cost_refused_n == 1 && cost_refused_msg && !strcmp(cost_refused_msg, want) &&
+                  cost_wrong_n == 0,
+                  "mpw cost 32-bit: ...\"not enough memory\", no wrong-password count, "
+                  "process goes on");
+            sfree(want);
+        }
+        free(ver);
+
+        /* a move to 2 GiB: no memory for the new key, nothing written */
+        check(cost_seed(sec, &k0, key), "mpw cost 32-bit: a 64 MiB store again");
+        DeleteFileA(st_path("%s\\MasterPwTarget", sec));
+        v1 = (free(v1), cost_value(&k0, key, "pw-cost-a"));
+        smemclr(key, sizeof(key));
+        check(v1 && write_session(sess, CSESS1, v1), "mpw cost 32-bit: a session at 64 MiB");
+        before = read_whole_file(st_path("%s\\%s", sess, CSESS1));
+        kitty_mpw_selftest_new_cost(2097152, 1);
+        kitty_set_master_pw_cost(1572864, 1000);
+        kitty_set_master_passphrase(PPASS);
+        cost_refused_n = 0;
+        check(kitty_mpw_startup_unlock() == 1, "mpw cost 32-bit: the store unlocks");
+        kitty_mpw_selftest_new_cost(8192, 1);
+        after = read_whole_file(st_path("%s\\%s", sess, CSESS1));
+        check(cost_store_kdf(sec, &k1) && kmpw_kdf_equal(&k0, &k1) &&
+              before && after && !strcmp(before, after) &&
+              GetFileAttributesA(st_path("%s\\MasterPwPending", sec)) ==
+              INVALID_FILE_ATTRIBUTES,
+              "mpw cost 32-bit: ...move without memory: nothing written");
+        {
+            char *want = dupprintf(KT_MPW_MOVE_NOMEM_FMT, 2097152u, k0.mem);
+            check(cost_refused_n == 1 && cost_refused_msg && !strcmp(cost_refused_msg, want),
+                  "mpw cost 32-bit: ...\"Master password hash not changed\"");
+            sfree(want);
+        }
+        free(before); free(after);
+    }
+#endif
+
+    kitty_set_master_pw_cost(0, 0);
+    kitty_set_master_pw_refused(NULL);
+    kitty_set_master_pw_wrong(NULL);
+    sfree(cost_refused_msg);
+    cost_refused_msg = NULL;
+    kitty_set_master_passphrase(NULL);
+    kitty_set_storage_mode(0);
+    kitty_set_session_dir("");
+    free(f1); free(vb0); free(v1); free(v2);
+    ro_rmtree(root);
+}
+
 /* ---------- a store written by the released 0.85.1.23 ----------
  * Written by the published 0.85.1.23-beta kitty.exe (MSI):
  * -exportall of a plain-text session, then -importdir into a portable
@@ -3627,6 +3935,123 @@ static void test_mpw3_released_store(void)
     mig_cleanup(root, sess, sec);
 }
 
+/* ---------- --cost-paths DIR: the master password paths at the default
+ * value of this build (no test cost), for the runs at Windows' minimum
+ * memory. DIR: an empty folder, made into a folder store. One line per
+ * path: "path: <name> ok|FAIL ms=<n> <detail>". Exit 0 = every path ok. */
+static int cp_fail;
+static void cp_line(const char *name, int ok, DWORD t0, const char *detail)
+{
+    printf("path: %s %s ms=%lu %s\n", name, ok ? "ok" : "FAIL",
+           (unsigned long)(GetTickCount() - t0), detail ? detail : "");
+    fflush(stdout);
+    if (!ok) cp_fail++;
+}
+
+static int cost_paths(const char *root)
+{
+    char *sess = st_path("%s\\Sessions", root);
+    char *sec = st_path("%s\\Security", root);
+    unsigned dmem = 0, dms = 0, smem = 0, sms = 0;
+    unsigned char key[KITTY_MPW_DERIVED_LEN];
+    kmpw_kdf k0, k1;
+    char *v1 = NULL, *pw = NULL, *want;
+    DWORD t0;
+    int ok;
+
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    CreateDirectoryA(sec, NULL);
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+    kitty_set_master_pw_refused(cost_refused);
+    kitty_set_master_pw_wrong(cost_wrong);
+    kitty_set_master_pw_cost(0, 0);
+    kitty_mpw_new_store_cost(&dmem, &dms);
+    printf("default: %u KiB, %u ms\n", dmem, dms);
+    want = dupprintf("%u,%u", dmem, dms);
+
+    /* 1. new store: the first save sets the master password up */
+    kitty_set_master_passphrase(PPASS);
+    t0 = GetTickCount();
+    ok = fail_save(CSESS1, "pw-cost-paths");
+    ok = ok && cost_store_kdf(sec, &k0) && k0.mem == dmem &&
+         cost_target_is(sec, want);
+    cp_line("setup", ok, t0, cost_refused_msg);
+
+    /* 2. unlock: a new run, the master password supplied, a value read */
+    kitty_set_master_passphrase(NULL);
+    kitty_set_master_passphrase(PPASS);
+    t0 = GetTickCount();
+    pw = read_pw(CSESS1);
+    ok = pw && !strcmp(pw, "pw-cost-paths");
+    cp_line("unlock", ok, t0, cost_refused_msg);
+    if (pw) sfree(pw);
+
+    /* 3. a store at 64 MiB, 0.5 s (0.85.1.24), setting = the default:
+     * moved at the next start */
+    kitty_set_master_passphrase(NULL);
+    DeleteFileA(st_path("%s\\%s", sess, CSESS1));
+    DeleteFileA(st_path("%s\\MasterPwTarget", sec));
+    ok = cost_seed(sec, &k0, key);
+    v1 = ok ? cost_value(&k0, key, "pw-cost-move") : NULL;
+    smemclr(key, sizeof(key));
+    ok = v1 && write_session(sess, CSESS2, v1);
+    kitty_set_master_pw_cost(dmem, dms);
+    kitty_set_master_passphrase(PPASS);
+    t0 = GetTickCount();
+    ok = ok && kitty_mpw_startup_unlock() == 1 && cost_store_kdf(sec, &k1) &&
+         k1.mem == dmem && cost_pw_kdf(sess, CSESS2, &k1);
+    if (dmem == KMPW_NEW_MEM && dms == KMPW_NEW_MS) {
+        /* the default is the store's value (32-bit): no move */
+        cp_line("64 MiB store, default 64 MiB: no move",
+                ok && kmpw_kdf_equal(&k0, &k1), t0, cost_refused_msg);
+    } else {
+        cp_line("move 64 MiB -> default", ok && cost_target_is(sec, want),
+                t0, cost_refused_msg);
+    }
+    pw = read_pw(CSESS2);
+    cp_line("move: value reads back", pw && !strcmp(pw, "pw-cost-move"),
+            GetTickCount(), NULL);
+    if (pw) sfree(pw);
+
+    /* 4. the store value as the configuration window shows it */
+    t0 = GetTickCount();
+    ok = kitty_mpw_store_value(&smem, &sms) == 1 && smem == dmem && sms == dms;
+    cp_line("store value", ok, t0, NULL);
+
+    kitty_set_master_passphrase(NULL);
+    kitty_set_storage_mode(0);
+    printf("refused messages: %d, wrong-password count: %d\n",
+           cost_refused_n, cost_wrong_n);
+    free(v1);
+    sfree(want);
+    return cp_fail ? 1 : 0;
+}
+
+/* --cost-unlock DIR PASSPHRASE: a folder store (a portable copy) unlocked,
+ * every session's password read. Exit 0 = unlocked. */
+static int cost_unlock(const char *root, const char *pass)
+{
+    char *sess = st_path("%s\\Sessions", root);
+    unsigned mem = 0, ms = 0;
+    DWORD t0;
+    int r;
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+    kitty_set_master_pw_refused(cost_refused);
+    kitty_set_master_pw_wrong(cost_wrong);
+    r = kitty_mpw_store_value(&mem, &ms);
+    printf("store value: %d, %u KiB, %u ms\n", r, mem, ms);
+    kitty_set_master_passphrase(pass);
+    t0 = GetTickCount();
+    r = kitty_mpw_startup_unlock();
+    cp_line("unlock copy", r == 1, t0, cost_refused_msg);
+    kitty_set_master_passphrase(NULL);
+    kitty_set_storage_mode(0);
+    return cp_fail ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     char *rotmp, *rodir, *roini, *noini;
@@ -3664,6 +4089,10 @@ int main(int argc, char **argv)
         if (pt) free(pt);
         return ok ? 0 : 1;
     }
+    if (argc == 3 && !strcmp(argv[1], "--cost-paths"))
+        return cost_paths(argv[2]);
+    if (argc == 4 && !strcmp(argv[1], "--cost-unlock"))
+        return cost_unlock(argv[2], argv[3]);
     /* A new KDF at the test cost: 8 MiB, the minimum passes (a store test
      * derives dozens of keys; 64 MiB at 500 ms each would take minutes) */
     kitty_mpw_selftest_new_cost(8192, 1);
@@ -3692,6 +4121,8 @@ int main(int argc, char **argv)
     test_mpw3_migration();
     test_mpw3_no_move_without_unlock();
     test_mpw3_released_store();
+    printf("== the master password setting: a store moves between values ==\n");
+    test_mpw_cost_move();
     printf("== long settings values (cyd01/KiTTY#541) ==\n");
     test_long_values();
     test_proxies_dir();

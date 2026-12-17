@@ -985,6 +985,16 @@ void kitty_inifile_startup(struct kitty_ini_startup *s)
     s->portable_password_protection =
         inifile_keep(kitty_inifile_read_dup(KI_SECTION_KITTY,
                                             KI_PORTABLEPASSWORDPROTECTION));
+    {
+        char *m = kitty_inifile_read_dup(KI_SECTION_KITTY,
+                                         KI_MASTERPASSWORDMEMORY);
+        char *t = kitty_inifile_read_dup(KI_SECTION_KITTY,
+                                         KI_MASTERPASSWORDTIME);
+        s->mpw_mem = m ? (unsigned)strtoul(m, NULL, 10) : 0;
+        s->mpw_ms = t ? (unsigned)strtoul(t, NULL, 10) : 0;
+        free(m);
+        free(t);
+    }
 }
 
 void kitty_inifile_startup_free(struct kitty_ini_startup *s)

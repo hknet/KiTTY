@@ -132,12 +132,13 @@ const char *kitty_mpw_verify_token(void) { return KSEC_MPW_VERIFY; }
 static int  (*g_mpw_derive)(const char *, const kmpw_kdf *, unsigned char *) = NULL;
 static char *(*g_mpw_protect)(const char *, const unsigned char *) = NULL;
 static int  (*g_mpw_unprotect)(const char *, const unsigned char *, char **) = NULL;
-static void (*g_mpw_newkdf)(const char *, kmpw_kdf *, unsigned char *) = NULL;
+static int  (*g_mpw_newkdf)(const char *, unsigned, unsigned, kmpw_kdf *,
+                            unsigned char *) = NULL;
 void kitty_register_mpw_crypto(
     int  (*derive)(const char *, const kmpw_kdf *, unsigned char *),
     char *(*protect)(const char *, const unsigned char *),
     int  (*unprotect)(const char *, const unsigned char *, char **),
-    void (*newkdf)(const char *, kmpw_kdf *, unsigned char *))
+    int  (*newkdf)(const char *, unsigned, unsigned, kmpw_kdf *, unsigned char *))
 {
     g_mpw_derive = derive; g_mpw_protect = protect;
     g_mpw_unprotect = unprotect; g_mpw_newkdf = newkdf;
@@ -255,10 +256,13 @@ static char *mpw_supplied_dup(void)
  * not prompt forty times - and sets the latch for the automatic triggers. */
 static int   g_mpw_user_depth = 0;
 static int   g_mpw_user_declined = 0;
+static int   g_mpw_refused_reported = 0;   /* mpw_report_refused: once */
 void kitty_mpw_user_action_begin(void)
 {
-    if (g_mpw_user_depth++ == 0)
+    if (g_mpw_user_depth++ == 0) {
         g_mpw_user_declined = 0;
+        g_mpw_refused_reported = 0;  /* a refusal in it is reported again */
+    }
 }
 void kitty_mpw_user_action_end(void)
 {
@@ -473,6 +477,7 @@ void kitty_set_master_passphrase(const char *pass)
     g_mpw_declined = 0;                           /* fresh passphrase -> allow another try */
     g_mpw_user_declined = 0;
     g_mpw_setup_declined = 0;
+    g_mpw_refused_reported = 0;
 }
 void kitty_set_master_pw_prompt(char *(*fn)(int creating)) { g_mpw_prompt = fn; }
 /* Called when the master password given was WRONG - every try of the prompt, or
@@ -533,6 +538,120 @@ static int mpw_state_set(const char *name, const char *val)
  * stored before (KT_MPW_STORE_FAILED_FMT). */
 static void (*g_mpw_store_failed)(const char *reason) = NULL;
 void kitty_set_master_pw_store_failed(void (*fn)(const char *reason)) { g_mpw_store_failed = fn; }
+
+/* The master password setting: [KiTTY] masterpasswordmemory (KiB) and
+ * masterpasswordtime (ms), read at start (kitty_startup.c,
+ * kitty_console_store.c). The cost of a new folder store and the target of a
+ * store move. 0: no key in kitty.ini - a new store takes the default, an
+ * existing one is not moved. */
+static unsigned g_mpw_set_mem = 0, g_mpw_set_ms = 0;
+static unsigned mpw_clamp(unsigned v, unsigned lo, unsigned hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+void kitty_set_master_pw_cost(unsigned mem, unsigned ms)
+{
+    if (!mem && !ms) {
+        g_mpw_set_mem = g_mpw_set_ms = 0;
+        return;
+    }
+    g_mpw_set_mem = mpw_clamp(mem ? mem : KMPW_SET_MEM_DEFAULT,
+                              KMPW_SET_MEM_MIN, KMPW_SET_MEM_MAX);
+    g_mpw_set_ms = mpw_clamp(ms ? ms : KMPW_SET_MS_DEFAULT,
+                             KMPW_SET_MS_MIN, KMPW_SET_MS_MAX);
+}
+void kitty_mpw_new_store_cost(unsigned *mem, unsigned *ms)
+{
+    *mem = g_mpw_set_mem ? g_mpw_set_mem : KMPW_SET_MEM_DEFAULT;
+    *ms = g_mpw_set_mem ? g_mpw_set_ms : KMPW_SET_MS_DEFAULT;
+}
+
+/* The value the store was last set to (Security\MasterPwTarget,
+ * "<KiB>,<ms>"): a move runs when the setting differs from it, never on
+ * what this PC measures. A store without one (0.85.1.24): its memory and
+ * 500 ms. 1 read. */
+static char *mpw_state_get(const char *name);
+static int mpw_state_set(const char *name, const char *val);
+static int mpw_load_kdf(kmpw_kdf *k, const char *ver);
+static int mpw_target_parse(const char *t, unsigned *mem, unsigned *ms)
+{
+    unsigned a, b;
+    char c;
+    if (!t || sscanf(t, "%u,%u%c", &a, &b, &c) != 2)
+        return 0;
+    *mem = a;
+    *ms = b;
+    return 1;
+}
+static int mpw_target_get(const char *name, unsigned *mem, unsigned *ms)
+{
+    char *t = mpw_state_get(name);
+    int ok = mpw_target_parse(t, mem, ms);
+    if (t) free(t);
+    return ok;
+}
+static int mpw_target_set(const char *name, unsigned mem, unsigned ms)
+{
+    char b[32];
+    snprintf(b, sizeof(b), "%u,%u", mem, ms);
+    return mpw_state_set(name, b);
+}
+
+/* The folder store's master password hash for the configuration window,
+ * without an unlock. 1: *mem KiB, *ms ms (0: a store of 0.85.1.23 and
+ * before, 8 MiB at fixed passes). 0: no folder store or no master password
+ * set up. -1: the master password state is not readable. */
+int kitty_mpw_store_value(unsigned *mem, unsigned *ms)
+{
+    kmpw_kdf k;
+    char *ver;
+    int ok;
+    *mem = *ms = 0;
+    if (!store_is_file())
+        return 0;
+    ver = mpw_state_get("MasterPwVerifier");
+    if (!ver)
+        return 0;
+    ok = mpw_load_kdf(&k, ver);
+    free(ver);
+    if (!ok)
+        return -1;
+    if (!mpw_target_get("MasterPwTarget", mem, ms)) {
+        *mem = k.mem;
+        *ms = k.v3 ? KMPW_NEW_MS : 0;
+    }
+    return 1;
+}
+/* The setting applies: a folder store, PortablePasswordProtection=master. */
+int kitty_mpw_cost_applies(void)
+{
+    return store_is_file() && g_portable_pw_mode == KITTY_PORTABLE_PW_MASTER;
+}
+
+/* A derivation or a new key refused before the master password could be
+ * checked: no memory for Argon2, or the values out of range (kmpw_error).
+ * Never a wrong master password: no try counted. Reported once per run
+ * (again in a user-started action or after a new supplied passphrase) by
+ * the front end (a message box in the GUI, stderr in the console tools). */
+static void (*g_mpw_refused)(const char *msg) = NULL;
+void kitty_set_master_pw_refused(void (*fn)(const char *msg)) { g_mpw_refused = fn; }
+static void mpw_report_refused(int setup)
+{
+    unsigned mem = 0;
+    int err = kmpw_error(&mem);
+    char *msg;
+    if (g_mpw_refused_reported)
+        return;
+    g_mpw_refused_reported = 1;
+    if (err == KMPW_ERR_NOMEM)
+        msg = dupprintf(setup ? KT_MPW_SETUP_NOMEM_FMT : KT_MPW_NOMEM_FMT, mem);
+    else
+        msg = dupstr(KT_MPW_RANGE);
+    kitty_pwdebug("mpw refused: error %d, %u KiB, setup=%d", err, mem, setup);
+    if (g_mpw_refused)
+        g_mpw_refused(msg);
+    sfree(msg);
+}
 /* The store's KDF. A self-contained verifier (MPW2 form, written since
  * 0.85.1.24) holds it. An older store has the salt alone in MasterPwSalt.
  * 1 found. */
@@ -541,7 +660,11 @@ static int mpw_load_kdf(kmpw_kdf *k, const char *ver)
     kmpw_value v;
     char *b;
     int ok;
-    if (ver && kmpw_value_parse(ver, &v) == 1 && v.kind == KMPW_V2) {
+    if (ver && kmpw_value_kind(ver) == KMPW_V2) {
+        /* self-contained: its own KDF or none. Values out of range are
+         * never replaced by MasterPwSalt's (a wrong-password count). */
+        if (kmpw_value_parse(ver, &v) != 1)
+            return 0;
         *k = v.kdf;
         kmpw_value_free(&v);
         return 1;
@@ -578,7 +701,7 @@ static char *mpw_make_verifier(const kmpw_kdf *k, const unsigned char *key)
     return res;
 }
 
-static void mpw_migrate_store(const char *pass);
+static void mpw_migrate_store(const char *pass, unsigned mem, unsigned ms);
 
 /* Derive (and cache) the master key. creating=1 (a save) may generate the KDF +
  * verifier. creating=0 (a load) requires an existing store. Returns 1 if unlocked.
@@ -608,6 +731,18 @@ static int mpw_ensure_unlocked_x(int creating, char **passout)
     int have_kdf = mpw_load_kdf(&kdf, ver);
     int first_time = (!have_kdf || !ver);
     char *okpass = NULL;
+    int refused = 0;
+
+    /* A verifier whose KDF this build cannot read (values out of range, or
+     * written by a later build): locked, never a set-up prompt. A set-up
+     * here replaced the store's master password (0.85.1.24 on a store
+     * above 256 MiB did). */
+    if (ver && !have_kdf) {
+        kmpw_set_error(KMPW_ERR_RANGE, 0);
+        mpw_report_refused(0);
+        free(ver);
+        return 0;
+    }
 
     /* A load (creating==0) needs an existing store; nothing to unlock otherwise. */
     if (!creating && first_time) { if (ver) free(ver); return 0; }
@@ -660,8 +795,16 @@ static int mpw_ensure_unlocked_x(int creating, char **passout)
         }
 
         if (!first_time) {                       /* verify against the stored token */
-            ok = g_mpw_derive(pass, &kdf, key) && mpw_verifier_opens(ver, key);
-            if (!ok) { smemclr(key, sizeof(key)); wrong++; } /* wrong: re-prompt */
+            int derived = g_mpw_derive(pass, &kdf, key);
+            ok = derived && mpw_verifier_opens(ver, key);
+            if (!ok) smemclr(key, sizeof(key));
+            if (!derived) {                      /* no memory, out of range */
+                smemclr(pass, strlen(pass)); free(pass);
+                mpw_report_refused(0);
+                refused = 1;
+                break;
+            }
+            if (!ok) wrong++;                    /* wrong: re-prompt */
         } else {                                 /* first time: persist the verifier */
             /* The master password exists once its verifier is stored: the
              * verifier is self-contained and holds the KDF. A salt without
@@ -672,13 +815,24 @@ static int mpw_ensure_unlocked_x(int creating, char **passout)
              * one - and nothing reported it. */
             int stored;
             DWORD err = 0;
+            unsigned nmem = 0, nms = 0;
             if (have_kdf)
                 stored = g_mpw_derive(pass, &kdf, key);
             else {
-                g_mpw_newkdf(pass, &kdf, key);
-                stored = 1;
+                kitty_mpw_new_store_cost(&nmem, &nms);
+                stored = g_mpw_newkdf(pass, nmem, nms, &kdf, key);
             }
-            if (stored) {
+            if (!stored) {                       /* no memory for Argon2 */
+                smemclr(key, sizeof(key));
+                smemclr(pass, strlen(pass)); free(pass);
+                mpw_decline();
+                g_mpw_setup_declined = 1;
+                mpw_report_refused(1);
+                g_mpw_setup_failed_reported = 1; /* covers this save's report */
+                refused = 1;
+                break;
+            }
+            {
                 char *vb = mpw_make_verifier(&kdf, key);
                 stored = vb && mpw_state_set("MasterPwVerifier", vb);
                 if (!stored) err = vb ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
@@ -691,6 +845,9 @@ static int mpw_ensure_unlocked_x(int creating, char **passout)
                 if (!sb || !mpw_state_set("MasterPwSalt", sb))
                     kitty_pwdebug("mpw setup: MasterPwSalt not written");
                 if (sb) free(sb);
+                /* the value it was set up with: a move compares to it */
+                if (!mpw_target_set("MasterPwTarget", nmem, nms))
+                    kitty_pwdebug("mpw setup: MasterPwTarget not written");
             }
             if (!stored) {
                 kitty_pwdebug("mpw setup: verifier not stored (error %lu)", (unsigned long)err);
@@ -736,7 +893,7 @@ static int mpw_ensure_unlocked_x(int creating, char **passout)
         mpw_decline();
     smemclr(key, sizeof(key));
     mpw_slot_clear(&g_mpw_key);
-    if (wrong && g_mpw_wrong)
+    if (wrong && !refused && g_mpw_wrong)
         g_mpw_wrong(from_supplied);
     return 0;
 }
@@ -820,6 +977,13 @@ static int mpw_unprotect_with_kdf(const char *m1blob, const kmpw_kdf *kdf,
         unsigned char key[KSEC_MPW_KEYLEN];
         int derived = g_mpw_derive(pass, kdf, key);
         smemclr(pass, strlen(pass)); free(pass);
+        if (!derived) {
+            /* no memory, out of range: no wrong try, no further prompt */
+            smemclr(key, sizeof(key));
+            if (!from_supplied) mpw_decline();
+            mpw_report_refused(0);
+            return 0;
+        }
         if (derived && g_mpw_unprotect(m1blob, key, outp) == 1 && *outp) {
             mpw_slot_put(&g_mpw_fkey, key);
             g_mpw_fkdf = *kdf;
@@ -875,7 +1039,12 @@ char *ksec_wrap_with_passphrase(const char *plaintext, const char *passphrase)
         have = 1;
     }
     if (!have) {
-        g_mpw_newkdf(passphrase, &kdf, key);
+        /* bundles: 64 MiB, independent of the master password setting -
+         * a bundle is opened on other PCs */
+        if (!g_mpw_newkdf(passphrase, KMPW_NEW_MEM, KMPW_NEW_MS, &kdf, key)) {
+            smemclr(key, sizeof(key));
+            return NULL;
+        }
         if (g_bundle_pass && !strcmp(passphrase, g_bundle_pass)) {
             mpw_slot_put(&g_bundle_wkey, key);
             g_bundle_wkdf = kdf;
@@ -1135,9 +1304,31 @@ int kitty_mpw_startup_unlock(void) {
     if (!ver) return 0 ;
     free(ver) ;
     ok = mpw_ensure_unlocked_x(0, &pass) ;
-    /* a store at the cost of 0.85.1.23 and before moves now (MPW3) */
-    if (ok && pass && !g_mpw_kdf.v3)
-        mpw_migrate_store(pass) ;
+    if (ok && pass) {
+        unsigned tmem, tms ;
+        char *pend = mpw_state_get("MasterPwPending") ;
+        if (pend) {
+            /* a move that did not finish: finished first, at its own value
+             * (values moved before need its key) */
+            free(pend) ;
+            mpw_migrate_store(pass, 0, 0) ;
+        } else if (!g_mpw_kdf.v3) {
+            /* a store at the cost of 0.85.1.23 and before: to the setting,
+             * without one to 64 MiB, 0.5 s (as 0.85.1.24) */
+            if (g_mpw_set_mem)
+                mpw_migrate_store(pass, g_mpw_set_mem, g_mpw_set_ms) ;
+            else
+                mpw_migrate_store(pass, KMPW_NEW_MEM, KMPW_NEW_MS) ;
+        } else if (g_mpw_set_mem) {
+            /* the setting differs from the value the store was set to */
+            if (!mpw_target_get("MasterPwTarget", &tmem, &tms)) {
+                tmem = g_mpw_kdf.mem ;
+                tms = KMPW_NEW_MS ;
+            }
+            if (tmem != g_mpw_set_mem || tms != g_mpw_set_ms)
+                mpw_migrate_store(pass, g_mpw_set_mem, g_mpw_set_ms) ;
+        }
+    }
     if (pass) { smemclr(pass, strlen(pass)) ; free(pass) ; }
     return ok ;
 }
@@ -2004,7 +2195,9 @@ static void mpw_set_fkey(const kmpw_kdf *k, const unsigned char *key)
     g_mpw_f_valid = 1;
 }
 
-static void mpw_migrate_store(const char *pass)
+/* mem, ms: the new value. 0, 0: only a move that did not finish
+ * (MasterPwPending) is finished. */
+static void mpw_migrate_store(const char *pass, unsigned mem, unsigned ms)
 {
     struct mpw_mig m;
     kmpw_kdf oldkdf, newkdf, curkdf;
@@ -2012,10 +2205,11 @@ static void mpw_migrate_store(const char *pass)
     char *sec, *lockpath, *pendpath, *ver, *oldver, *pend, *vb, *sb, *prox;
     HANDLE lock;
     int have_new = 0;
+    unsigned tmem = mem, tms = ms;
 
     if (!pass || !pass[0] || !store_is_file() || kitty_store_readonly() ||
         g_portable_pw_mode != KITTY_PORTABLE_PW_MASTER ||
-        !g_mpw_salt_valid || g_mpw_kdf.v3 || !g_mpw_newkdf)
+        !g_mpw_salt_valid || !g_mpw_newkdf)
         return;
     sec = portable_subdir_path(KSEC_MPW_SUBDIR);
     if (!sec) return;
@@ -2033,7 +2227,8 @@ static void mpw_migrate_store(const char *pass)
 
     /* Another process may have moved the store meanwhile: take its KDF. */
     oldver = mpw_state_get("MasterPwVerifier");
-    if (oldver && mpw_load_kdf(&curkdf, oldver) && curkdf.v3) {
+    if (oldver && mpw_load_kdf(&curkdf, oldver) &&
+        !kmpw_kdf_equal(&curkdf, &g_mpw_kdf)) {
         if (g_mpw_derive(pass, &curkdf, newkey) &&
             mpw_verifier_opens(oldver, newkey)) {
             mpw_slot_put(&g_mpw_key, newkey);
@@ -2057,14 +2252,46 @@ static void mpw_migrate_store(const char *pass)
     /* the KDF of a move that did not finish, else a new one - stored before
      * the first value is written */
     pend = mpw_state_get("MasterPwPending");
-    if (pend && mpw_load_kdf(&newkdf, pend) && newkdf.v3 &&
-        g_mpw_derive(pass, &newkdf, newkey) && mpw_verifier_opens(pend, newkey))
-        have_new = 1;
+    if (pend && mpw_load_kdf(&newkdf, pend) && newkdf.v3) {
+        if (g_mpw_derive(pass, &newkdf, newkey) &&
+            mpw_verifier_opens(pend, newkey)) {
+            have_new = 1;
+            /* its value: recorded with it, else (0.85.1.24) its memory */
+            if (!mpw_target_get("MasterPwPendingTarget", &tmem, &tms)) {
+                tmem = newkdf.mem;
+                tms = KMPW_NEW_MS;
+            }
+        } else if (kmpw_error(NULL) != KMPW_ERR_NONE) {
+            /* no memory for the pending value: the store stays as it is,
+             * values moved before open on a PC with the memory */
+            free(pend);
+            mpw_report_refused(0);
+            goto done;
+        }
+    }
     if (pend) free(pend);
+    if (!have_new && !mem) {
+        kitty_pwdebug("mpw move: no unfinished move, no value - not now");
+        goto done;
+    }
     if (!have_new) {
-        g_mpw_newkdf(pass, &newkdf, newkey);
+        /* the only step that needs the new memory: nothing written yet */
+        if (!g_mpw_newkdf(pass, mem, ms, &newkdf, newkey)) {
+            unsigned nomem = 0;
+            char *msg;
+            kmpw_error(&nomem);
+            msg = dupprintf(KT_MPW_MOVE_NOMEM_FMT, nomem, oldkdf.mem);
+            kitty_pwdebug("mpw move: no memory for %u KiB, the store stays", nomem);
+            if (g_mpw_refused && !g_mpw_refused_reported) {
+                g_mpw_refused_reported = 1;
+                g_mpw_refused(msg);
+            }
+            sfree(msg);
+            goto done;
+        }
         vb = mpw_make_verifier(&newkdf, newkey);
-        have_new = vb && mpw_state_set("MasterPwPending", vb);
+        have_new = vb && mpw_state_set("MasterPwPending", vb) &&
+                   mpw_target_set("MasterPwPendingTarget", mem, ms);
         if (vb) free(vb);
         if (!have_new) {
             kitty_pwdebug("mpw move: MasterPwPending not written, not now");
@@ -2091,23 +2318,34 @@ static void mpw_migrate_store(const char *pass)
                       m.moved, m.failed);
         goto done;
     }
-    /* the old state archived first: the old salt never goes */
-    sb = kmpw_kdf_to_b64(&oldkdf);
-    if (!sb || !mpw_state_set("MasterPwSaltV1", sb) ||
-        !mpw_state_set("MasterPwVerifierV1", oldver)) {
-        if (sb) free(sb);
-        mpw_set_fkey(&newkdf, newkey);
-        kitty_pwdebug("mpw move: the old state not archived - it stays");
-        goto done;
+    /* A store of 0.85.1.23 and before: the old state archived first, the
+     * old salt never goes (MPW1 values in a backup need it). A later move
+     * keeps that archive: an MPW2 value carries its own KDF. */
+    if (!oldkdf.v3) {
+        sb = kmpw_kdf_to_b64(&oldkdf);
+        if (!sb || !mpw_state_set("MasterPwSaltV1", sb) ||
+            !mpw_state_set("MasterPwVerifierV1", oldver)) {
+            if (sb) free(sb);
+            mpw_set_fkey(&newkdf, newkey);
+            kitty_pwdebug("mpw move: the old state not archived - it stays");
+            goto done;
+        }
+        free(sb);
     }
-    free(sb);
     vb = mpw_make_verifier(&newkdf, newkey);
     if (vb && mpw_state_set("MasterPwVerifier", vb)) {
         sb = kmpw_kdf_to_b64(&newkdf);
         if (!sb || !mpw_state_set("MasterPwSalt", sb))
             kitty_pwdebug("mpw move: MasterPwSalt not written");
         if (sb) free(sb);
+        if (!mpw_target_set("MasterPwTarget", tmem, tms))
+            kitty_pwdebug("mpw move: MasterPwTarget not written");
         DeleteFileA(pendpath);
+        {
+            char *pt = dupprintf("%sTarget", pendpath);
+            DeleteFileA(pt);
+            sfree(pt);
+        }
         mpw_slot_put(&g_mpw_key, newkey);
         g_mpw_kdf = newkdf;
         mpw_set_fkey(&oldkdf, oldkey);     /* MPW1 values the walk missed */

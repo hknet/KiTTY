@@ -41,9 +41,10 @@ void  kitty_mpw_derive(const char *passphrase,
 #include "kitty_mpw_value.h"
 int   kitty_mpw_derive_kdf(const char *passphrase, const kmpw_kdf *k,
                            unsigned char derived[KITTY_MPW_DERIVED_LEN]);
-/* A new KDF (64 MiB, passes measured to about 500 ms) and its key. */
-void  kitty_mpw_new_kdf(const char *passphrase, kmpw_kdf *k,
-                        unsigned char derived[KITTY_MPW_DERIVED_LEN]);
+/* A new KDF (mem KiB, passes measured to about ms) and its key. 1 done,
+ * 0 no memory for Argon2 (kmpw_error). */
+int   kitty_mpw_new_kdf(const char *passphrase, unsigned mem, unsigned ms,
+                        kmpw_kdf *k, unsigned char derived[KITTY_MPW_DERIVED_LEN]);
 #ifdef KITTY_SELFTEST_HOOKS
 void  kitty_mpw_selftest_new_cost(unsigned mem, unsigned ms);
 #endif
