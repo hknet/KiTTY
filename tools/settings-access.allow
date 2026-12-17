@@ -101,7 +101,6 @@ FLAG | kitty/kitty_storage.c | ksf_prune_empty_dirs | the session store and its 
 FLAG | kitty/kitty_storage.c | ksf_save_x | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_storage.c | portable_read_text_file | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_storage.c | portable_write_text_file | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
-FLAG | kitty/kitty_store.c | createPath | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_store.c | kitty_store_ending_mark | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_store.c | kitty_store_hostkey_rename | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)
 FLAG | kitty/kitty_store.c | kitty_store_ini_takeover | the session store and its files: its writer refuses under readonly=yes itself (TODO one session-store module)

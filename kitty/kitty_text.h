@@ -5763,7 +5763,6 @@
 #define KT_STORE_ERR_PREFIX                          "Error: "
 #define KT_STORE_ERR_DIRECTORY                       "Directory: "
 #define KT_STORE_ERR_CODE                            "Error code: "
-#define KT_STORE_MKDIR_FAILED_BANG                   "Unable to create directory !"
 /* kitty_store.c: the folder store's Sessions\ folder and Windows' reason */
 #define KT_STORE_SESSDIR_FAILED_FMT                  "KiTTY++ could not create the sessions folder\n" \
         "    %s\n" \

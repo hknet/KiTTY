@@ -29,7 +29,6 @@ void mungestr(const char *in, char *out);
 void unmungestr( const char *in, char *out, int outlen ) ;
 DWORD errorShow(const char* pcErrText, const char* pcErrParam) ;
 char *itoa(int value, char *string, int radix);
-int createPath(char* dir) ;
 char *dupstr(const char *s);
 
 extern char *sesspath ;          /* each whole; NULL until loadPath() */

@@ -186,36 +186,6 @@ DWORD errorShow(const char* pcErrText, const char* pcErrParam) {
 };
 
 /*
- * JK: create directory if specified as dir1\dir2\dir3 and dir1|2 doesn't exists
- * handle if part of path already exists
-*/
-int createPath(char* dir) {
-    char *p;
-	if( GetReadOnlyFlag() ) { return 1 ; }
-	p = strrchr(dir, '\\');
-
-	if (p == NULL) {
-		/* what if it already exists */
-		if (!SetCurrentDirectory(dir)) {
-			CreateDirectory(dir, NULL);
-			return SetCurrentDirectory(dir);
-		}
-		return 1;
-	}
-	
-	*p = '\0';
-	if( !createPath(dir) ) { MessageBox(NULL,KT_STORE_MKDIR_FAILED_BANG,KT_CAP_ERROR,MB_OK|MB_ICONERROR) ; }
-	*p = '\\';
-	++p;
-	/* what if it already exists */
-	if (!SetCurrentDirectory(dir)) {
-		CreateDirectory(p, NULL);
-		return SetCurrentDirectory(p) ;
-	}
-	return 1;
-}
-
-/*
  * JK: join path pcMain.pcSuf solving extra cases, the result whole (sfree
  * it); pcMain as path from WinAPI ::GetCurrentDirectory()/GetModuleFileName(),
  * pcSuf as user input path from config. The expansion is whole too: one
