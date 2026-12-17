@@ -435,9 +435,9 @@ norm.
 \dt Memory for passphrase hash
 
 \dd The amount of memory needed to decrypt the key, in KiB. Default:
-65536 (64 MiB). Limit for 32-bit KiTTY++ programs: 1048576 (1 GiB).
-They cannot allocate more as one block. Above it, the 32-bit kittygen
-refuses to save. The 64-bit kittygen shows a Yes/No confirmation
+65536 (64 MiB). Limit for 32-bit KiTTY++ programs: 1572864 (1.5 GiB).
+A 32-bit program has about 2 GiB of address space. Above the limit, the
+32-bit kittygen refuses to save. The 64-bit kittygen shows a Yes/No confirmation
 first.
 
 \dt Time to use for passphrase hash
@@ -451,6 +451,22 @@ hash passes (encryption turns the time into hash passes).
 \dd Number of parallelisable threads that can be used to decrypt the
 key. The default, 1, runs the process single-threaded, also on
 computers with multiple cores.
+
+Measured time for one hash pass (Argon2id, parallelism 1), by memory
+size. kittygen sets the number of passes from \q{Time to use for
+passphrase hash}: a larger memory size leaves fewer passes in the same
+time. Every computer: Intel Core i7-10700T, 2.0 GHz. Virtual machines:
+Hyper-V on the same computer.
+
+\c Windows, program                64 MiB  256 MiB  1 GiB  1.5 GiB  2 GiB
+\c 11 64-bit, 24 GB, 64-bit         0.1 s    0.3 s  1.0 s        -  2.3 s
+\c 11 64-bit VM, 5 GB, 64-bit       0.2 s    0.3 s  1.3 s        -  2.6 s
+\c 10 64-bit VM, 6.5 GB, 64-bit     0.2 s    0.4 s  2.8 s        -  3.6 s
+\c 10 32-bit VM, 2.9 GB, 32-bit     0.3 s    0.9 s  3.6 s    7.9 s  limit
+\c XP 32-bit VM, 512 MB, 32-bit     0.2 s    0.6 s  119 s    212 s  limit
+
+Windows XP with 512 MB of memory: above 256 MiB, most of the memory is
+held in the page file.
 
 \S{puttygen-load} Reloading a private key
 
@@ -555,9 +571,10 @@ commas. The \e{key}s are:
 \dt \cw{memory}
 
 \dd The amount of memory needed to decrypt the key, in KiB. Default:
-65536 (64 MiB). Above 1048576 (1 GiB), the 32-bit kittygen-cli refuses
+65536 (64 MiB). Above 1572864 (1.5 GiB), the 32-bit kittygen-cli refuses
 to save. The 64-bit kittygen-cli saves with a warning: 32-bit KiTTY++
-programs can run out of memory when they open the key.
+programs can run out of memory when they open the key. Measured
+times: \k{puttygen-save-passphrase-hashing}.
 
 \dt \cw{time}
 

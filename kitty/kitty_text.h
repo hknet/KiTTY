@@ -4362,23 +4362,23 @@
         "the key was NOT saved."
 #define KT_KGEN_PPK_PARAMS_INVALID                   "PPK parameters invalid: "
 /* Argon2 memory (KiB) above what a 32-bit KiTTY++ program allocates as one
- * block. Measured: the 32-bit kittygen-cli saves with 1536 MiB
- * and stops with "Out of memory" at 1792 MiB. kitty.exe and kageant load
- * more DLLs, so the limit is set lower, at 1 GiB. */
-#define KITTY_PPK_ARGON2_MEM_32BIT_MAX               1048576u
+ * block. Measured: the 32-bit kittygen-cli saves with 1536 MiB on 32-bit
+ * and 64-bit Windows. It stops with "Out of memory" at 1792 MiB or 2048
+ * MiB. Limit: 1.5 GiB. */
+#define KITTY_PPK_ARGON2_MEM_32BIT_MAX               1572864u
 #define KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT            "Memory for passphrase hash: " \
-        "%u KiB, above 1048576 KiB (1 GiB), the limit for 32-bit KiTTY++ " \
+        "%u KiB, above 1572864 KiB (1.5 GiB), the limit for 32-bit KiTTY++ " \
         "programs. They can run out of memory when they open this key." \
         "\n\nSave anyway?"
 #define KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT         "Memory for passphrase hash: " \
-        "%u KiB, above 1048576 KiB (1 GiB), the limit of 32-bit KiTTY++ " \
+        "%u KiB, above 1572864 KiB (1.5 GiB), the limit of 32-bit KiTTY++ " \
         "programs. Lower it in Key > Parameters for saving key files."
 #define KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT         "warning: Argon2 memory %u " \
-        "KiB is above 1048576 KiB (1 GiB), the limit for 32-bit KiTTY++ " \
+        "KiB is above 1572864 KiB (1.5 GiB), the limit for 32-bit KiTTY++ " \
         "programs: they can run out of memory when they open this key\n"
 #define KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT      "Argon2 memory %u KiB is " \
-        "above 1048576 KiB (1 GiB), the limit of 32-bit KiTTY++ programs: " \
-        "use --ppk-param memory=1048576 or less\n"
+        "above 1572864 KiB (1.5 GiB), the limit of 32-bit KiTTY++ programs: " \
+        "use --ppk-param memory=1572864 or less\n"
 #define KT_KGEN_NOT_SAVED_FMT                        "Not saved: %s\n\n%s"
 #define KT_KGEN_SIDECAR_WRITE_FAILED_FMT             "Could not write the .hello sidecar " \
         "beside\n%s\n%s.\n\nThe key file was removed: without its " \

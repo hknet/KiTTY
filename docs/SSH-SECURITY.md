@@ -592,7 +592,7 @@ Connection > SSH > Auth > Credentials:
   64 MiB of memory (the memory size of RFC 9106's second recommended
   setting: the first, 2 GiB, cannot be allocated in a 32-bit process and
   costs 2 GiB at each key unlock. A higher value set by hand: at most
-  1048576 KiB (1 GiB) for 32-bit KiTTY++ programs. Above it, the 32-bit
+  1572864 KiB (1.5 GiB) for 32-bit KiTTY++ programs. Above it, the 32-bit
   kittygen and kittygen-cli refuse to save, the 64-bit ones warn) and
   about 500 ms per passphrase guess, before with 8 MiB and
   about 100 ms. Keys protected by Windows Hello keep 8 MiB and 100 ms:

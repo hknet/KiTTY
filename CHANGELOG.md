@@ -59,6 +59,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   `PUTTY.RND`, in registry mode the file of an installed PuTTY, overwritten
   by both programs and deleted by `kitty.exe -cleanup`.
 
+- **.ppk passphrase protection: limit for 32-bit KiTTY++ programs**
+  (kittygen, kittygen-cli). Limit: 1572864 KiB (1.5 GiB) of Argon2
+  memory. Above it: 32-bit programs refuse to save. 64-bit programs warn.
+  Manual: measured time per memory size on Windows XP to Windows 11. Was:
+  1048576 KiB (1 GiB).
+  - Argon2 memory: allocated in pieces of 16 MiB (every KiTTY++ program,
+    .ppk files and master password). Result unchanged. Was: one block.
+    The 32-bit kitty.exe and kittygen had no free block above 1.3 GiB.
+
 ## 0.85.1.24-beta — 2026-12-16
 
 ### New

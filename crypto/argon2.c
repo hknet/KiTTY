@@ -236,9 +236,28 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
     size_t q = 4 * SL;     /* width of the array: 4 segments times SL */
     size_t mprime = q * p; /* total size of the array, approximately m */
 
-    /* Allocate the memory. */
-    struct blk *B = snewn(mprime, struct blk);
-    memset(B, 0, mprime * sizeof(struct blk));
+    /*
+     * Allocate the memory.
+     *
+     * KiTTY: the array is held in pieces of 16 MiB (16384 blocks), not in
+     * one allocation. A 32-bit process has about 2 GiB of address space,
+     * split by its DLLs (largest free range in the 32-bit kitty.exe: 1347
+     * MiB). Block numbers, the order of the computation and the result are
+     * unchanged.
+     */
+#define ARGON2_PIECE_SHIFT 14
+#define ARGON2_PIECE_BLOCKS ((size_t)1 << ARGON2_PIECE_SHIFT)
+#define ARGON2_PIECE_LEN(k) (mprime - ((size_t)(k) << ARGON2_PIECE_SHIFT) < \
+        ARGON2_PIECE_BLOCKS ? mprime - ((size_t)(k) << ARGON2_PIECE_SHIFT) : \
+        ARGON2_PIECE_BLOCKS)
+#define BLK(n) (Bp[(size_t)(n) >> ARGON2_PIECE_SHIFT] \
+                  [(size_t)(n) & (ARGON2_PIECE_BLOCKS - 1)])
+    size_t npieces = (mprime + ARGON2_PIECE_BLOCKS - 1) >> ARGON2_PIECE_SHIFT;
+    struct blk **Bp = snewn(npieces, struct blk *);
+    for (size_t k = 0; k < npieces; k++) {
+        Bp[k] = snewn(ARGON2_PIECE_LEN(k), struct blk);
+        memset(Bp[k], 0, ARGON2_PIECE_LEN(k) * sizeof(struct blk));
+    }
 
     /*
      * Initial setup: fill the first two full columns of the array with data
@@ -251,14 +270,14 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
         put_data(h, h0, 64);
         put_uint32_le(h, 0);
         put_uint32_le(h, i);
-        hprime_final(h, 1024, B[i].data);
+        hprime_final(h, 1024, BLK(i).data);
     }
     for (size_t i = 0; i < p; i++) {
         ssh_hash *h = hprime_new(1024);
         put_data(h, h0, 64);
         put_uint32_le(h, 1);
         put_uint32_le(h, i);
-        hprime_final(h, 1024, B[i+p].data);
+        hprime_final(h, 1024, BLK(i+p).data);
     }
 
     /*
@@ -321,8 +340,8 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
                          * Data-dependent: grab the first 64 bits of the block
                          * to the left of this one.
                          */
-                        J1 = GET_32BIT_LSB_FIRST(B[i + p * jm1].data);
-                        J2 = GET_32BIT_LSB_FIRST(B[i + p * jm1].data + 4);
+                        J1 = GET_32BIT_LSB_FIRST(BLK(i + p * jm1).data);
+                        J2 = GET_32BIT_LSB_FIRST(BLK(i + p * jm1).data + 4);
                     } else {
                         /*
                          * Data-independent: generate pseudorandom data by
@@ -468,8 +487,8 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
                     /* Phew! Combine that block with the one immediately to
                      * our left, and XOR over the top of whatever is already
                      * in our current output block. */
-                    G_xor(B[i + p * j].data, B[i + p * jm1].data,
-                          B[index_l + p * index_z].data);
+                    G_xor(BLK(i + p * j).data, BLK(i + p * jm1).data,
+                          BLK(index_l + p * index_z).data);
                 }
             }
 
@@ -488,9 +507,9 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
      * deliver to the caller.
      */
 
-    struct blk C = B[p * (q-1)];
+    struct blk C = BLK(p * (q-1));
     for (size_t i = 1; i < p; i++)
-        memxor(C.data, C.data, B[i + p * (q-1)].data, 1024);
+        memxor(C.data, C.data, BLK(i + p * (q-1)).data, 1024);
 
     {
         ssh_hash *h = hprime_new(T);
@@ -505,8 +524,15 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
     smemclr(tmp2i.data, sizeof(tmp2i.data));
     smemclr(in2i.data, sizeof(in2i.data));
     smemclr(C.data, sizeof(C.data));
-    smemclr(B, mprime * sizeof(struct blk));
-    sfree(B);
+    for (size_t k = 0; k < npieces; k++) {
+        smemclr(Bp[k], ARGON2_PIECE_LEN(k) * sizeof(struct blk));
+        sfree(Bp[k]);
+    }
+    sfree(Bp);
+#undef BLK
+#undef ARGON2_PIECE_LEN
+#undef ARGON2_PIECE_BLOCKS
+#undef ARGON2_PIECE_SHIFT
 }
 
 /*
