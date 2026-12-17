@@ -2369,8 +2369,6 @@ static void test_folder_setters(void)
     kitty_set_session_dir("");
 }
 
-/* sshhostkeys= with a folder with missing parents: made in full at the
- * first host key, the key stored */
 /* .sav text values (kitty_regbackup.c loader): \\ and \" decoded once.
  * Was: every run of backslashes cut to one - a UNC path lost its leading
  * backslash, a quote kept its backslash. */
@@ -2394,6 +2392,31 @@ static void test_reg_sz_unescape(void)
     }
 }
 
+/* Session folder names (CleanFolderName): '/' to '\', no blanks around a
+ * '\'. A blank byte placed before the name: left untouched. Was: blanks
+ * before the first '\' read and shifted past the start of the name. */
+static void test_clean_folder_name(void)
+{
+    static const struct { const char *in, *want, *what; } c[] = {
+        { " \\x", "\\x", "one blank before the first backslash" },
+        { "  \\x", "\\x", "two blanks before the first backslash" },
+        { "a / b", "a\\b", "slash with blanks around it" },
+        { "a\\  b", "a\\b", "blanks after a backslash" },
+        { "plain", "plain", "a name without a backslash" },
+    };
+    for (size_t i = 0; i < sizeof(c) / sizeof(c[0]); i++) {
+        char *buf = dupprintf(" %s", c[i].in);   /* buf[0]: the guard byte */
+        CleanFolderName(buf + 1);
+        check(strcmp(buf + 1, c[i].want) == 0 && buf[0] == ' ', c[i].what);
+        if (strcmp(buf + 1, c[i].want) != 0 || buf[0] != ' ')
+            printf("      got '%s' (guard '%c'), want '%s'\n", buf + 1,
+                   buf[0], c[i].want);
+        sfree(buf);
+    }
+}
+
+/* sshhostkeys= with a folder with missing parents: made in full at the
+ * first host key, the key stored */
 static void test_hostkey_dir_missing(void)
 {
     char *tmp = st_temp();
@@ -4226,6 +4249,7 @@ int main(int argc, char **argv)
     test_folder_setters();
     test_hostkey_dir_missing();
     test_reg_sz_unescape();
+    test_clean_folder_name();
     test_full_reads();
     test_munge_bounds();
     test_makedir_long();

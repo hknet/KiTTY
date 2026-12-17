@@ -65,6 +65,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
     and after each backslash removed, another folder made.
   - Random seed file (KITTY.RND) of klink, kscp, ksftp in the folder store.
     Was: not written, no message.
+- **Session folder name with blanks before the first backslash** (for
+  example ` \x`: folder create and rename in the configuration box, Import
+  target folder, launcher menu, session list of the terminal window's
+  menu). Blanks removed inside the name only. Was: a read before the start
+  of the name, a write there if that byte was a blank.
 - **Store backup (.sav) loaded: text values exact** (first-start restore,
   `savemode=file` start, `/loadreg`). A UNC path keeps both leading
   backslashes. A double quote keeps no backslash. Was: `\\srv\share`

@@ -132,7 +132,7 @@ void CleanFolderName( char * folder ) {
 			while( folder[i+1]==' ' ) for( j=i+1 ; j<strlen(folder) ; j++ ) folder[j]=folder[j+1] ;
 	for( i=(strlen(folder)-1) ; i>0 ; i-- )
 		if( folder[i]=='\\' )
-			while( folder[i-1]==' ' ) {
+			while( i>0 && folder[i-1]==' ' ) {
 				for( j=i-1 ; j<strlen(folder) ; j++ ) folder[j]=folder[j+1] ;
 				i-- ;
 				}
