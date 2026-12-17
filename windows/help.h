@@ -89,6 +89,7 @@ typedef const char *HelpCtx;
 #define WINHELP_CTX_kitty_kset_connection    "kitty-cfg-kset-connection"
 #define WINHELP_CTX_kitty_kset_launcher      "kitty-cfg-kset-launcher"
 #define WINHELP_CTX_kitty_passwords          "kitty-cfg-passwords"
+#define WINHELP_CTX_kitty_master_password    "kitty-cfg-master-password"
 #define WINHELP_CTX_kitty_applications       "kitty-cfg-applications"
 #define WINHELP_CTX_kitty_trusted_agents     "kitty-cfg-trusted-agents"
 #define WINHELP_CTX_kitty_client_identity    "kitty-cfg-client-identity"

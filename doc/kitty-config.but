@@ -1361,7 +1361,11 @@ global \q{Download folder} of \k{kitty-cfg-external-tools} applies. The
 line beneath the field shows it (\q{Global: ...}), so the effective
 value is visible before it is overridden. \q{Locate...} opens the
 Explorer folder picker. Stored as \c{zDownloadDir}: it began as the
-ZModem folder. A session that had one keeps it.
+ZModem folder. A session that had one keeps it. A missing folder (drive
+letter or UNC path) is made with its parents at the first incoming
+file. Not made (no rights, drive missing): the next folder of the order
+session folder, global \q{Download folder},
+\c{%USERPROFILE%\\Downloads}, the folder KiTTY++ started in.
 
 \b \q{Upload folder} is the same for outgoing files: this session's
 folder, else the global \q{Default Upload Folder} of
@@ -3282,6 +3286,7 @@ change nothing.
 host keys. Empty means SshHostKeys beside the session folder when that
 folder is called Sessions, else inside it (\k{folderstore-where}).
 \c{kitty.ini}: \c{[KiTTY] sshhostkeys}. \q{Browse...} picks the folder.
+A relative path applies at once, against the store root.
 In the registry store the field shows the registry key, read-only.
 \q{Browse...} is then greyed.
 
@@ -3777,6 +3782,54 @@ name or password stored on the Login panel on purpose is not affected
 and is still used to log in. The switch is off by default. In
 \c{kitty.ini} it is \c{userpasssshnosave} under \c{[KiTTY]} (\c{yes} or
 \c{no}).
+
+\S{kitty-cfg-master-password} The Master Password panel
+
+Application > Security > Master Password: the cost of the hash
+(Argon2id) that derives the key from the master password of a folder
+store (\k{folderstore-passwords}). More memory: a higher cost per guess
+for an attacker with a copy of the store.
+
+\b \q{Now: ...}: the value of the store in use, for example \q{Now: 1
+GiB, 1 s per unlock.} A store set up by KiTTY++ 0.85.1.23 or older:
+\q{(KiTTY++ 0.85.1.23 and older)} after the memory. No master password:
+\q{Now: no master password set up.}
+
+\b \q{Master password hash (Argon2id):}: 64 MiB 0.5 s, 256 MiB 1 s,
+1 GiB 1 s, 1.5 GiB 2 s, 2 GiB 2 s, \q{Custom}. Default for a new store:
+1 GiB, 1 s on 64-bit. 32-bit: presets up to 1.5 GiB, default 64 MiB,
+0.5 s.
+
+\b \q{Custom}: \q{Memory (MiB):} 64 to 65536 on 64-bit, 64 to 1536 on
+32-bit. \q{Time per unlock (ms):} 100 to 10000.
+
+\b Passes: measured on this PC to the time per unlock. At least 3 up to
+64 MiB, at least 1 above (RFC 9106). One lane.
+
+\b Above 1.5 GiB: \q{Memory needed at every unlock, on every PC that
+opens this store.}
+
+\b Changed value: \q{stored passwords re-encrypted at the next unlock.}
+An existing store keeps its value until another value is set here. No
+automatic move to the default.
+
+\b Not enough memory at an unlock: message box, stored passwords
+locked, no wrong-password count, store not changed. Values outside the
+read limit (memory up to 64 GiB, passes up to 256): \q{Argon2 values out
+of range}, the same result.
+
+\b Export bundles (Application > Migration, \c{-exportall}): 64 MiB,
+independent of this setting.
+
+\b A store above 256 MiB: not readable by KiTTY++ 0.85.1.24. A save in
+0.85.1.24 sets a new master password for the store.
+
+The line \q{Only for a folder store with a master password (Storage &
+Backup).} is always shown. Fields greyed: registry store, folder store
+with \q{Passwords protected with} other than the master password,
+\c{readonly=yes}. Stored in
+\c{kitty.ini} under \c{[KiTTY]}: \c{masterpasswordmemory} (KiB),
+\c{masterpasswordtime} (ms).
 
 \S{kitty-cfg-client-identity} The Client identity panel
 

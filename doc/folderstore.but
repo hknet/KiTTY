@@ -30,14 +30,15 @@ folder of the program.
 \c{%USERPROFILE%} expanded. \c{X:\\...} is absolute. Every other value,
 one starting with \c{\\} included, is below the folder of the program:
 a UNC path does not work. Not set: \c{Sessions} in the configuration
-directory. kitty.exe creates a missing session folder.
+directory. kitty.exe creates a missing session folder with its parents.
 
 \b \e{Store root}: the parent of the session folder when its last
 component is \c{Sessions} (any case), otherwise the session folder
 itself.
 
 \b \e{Host-key folder}: \c{sshhostkeys}, resolved like \c{sessions}.
-Not set: \c{SshHostKeys} in the store root.
+Not set: \c{SshHostKeys} in the store root. A missing folder is made
+with its parents at the first stored host key.
 
 \H{folderstore-layout} The layout
 
@@ -223,8 +224,10 @@ escaped as \c{MPW2%3A}, \c{DPAPI1%3A}. Both spellings are read.
 \b \c{MPW2:<tag>.<payload>}: master password, self-contained (base64
 Argon2id tag, a dot, AES-256-CBC with HMAC). Opens on any PC with the
 master password alone. Since 0.85.1.24 the tag holds the cost and the
-salt (25 bytes): 64 MiB of memory, the passes measured to about 500 ms
-when the master password was set up. Before, the tag was the salt alone
+salt (25 bytes): memory and passes. Cost of new values: Application >
+Security > Master Password (\k{kitty-cfg-master-password}), default
+1 GiB, 1 s per unlock on 64-bit. 0.85.1.24: 64 MiB, 0.5 s. Before,
+the tag was the salt alone
 (16 bytes) at 8 MiB and 13 passes. KiTTY++ 0.85.1.23 and older read a
 value with a 25-byte tag as locked and keep it.
 
@@ -280,6 +283,10 @@ backup, a copied file) opens with the archived salt. The console tools
 and older report a wrong master password for a moved store and change
 nothing in it. \c{.ktx} exports made before keep the old cost: export
 again to raise it.
+
+\b A store whose recorded cost differs from the value set on
+Application > Security > Master Password moves the same way at the next
+unlock. A store keeps its cost until another value is set there.
 
 \b With \c{MasterPwVerifier} present and the policy \c{master}, the
 configuration window and the launcher prompt for the master password at

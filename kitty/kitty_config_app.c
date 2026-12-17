@@ -2674,23 +2674,23 @@ static void scb_panel_mpw_cost(struct controlbox *b)
     memset(p, 0, sizeof(*p));
     ctrl_settitle(b, path, KT_MPWCOST_TITLE);
     s = ctrl_getset(b, path, "hash", KT_MPWCOST_GROUP);
-    ctrl_text(s, KT_MPWCOST_SCOPE, HELPCTX(kitty_passwords));
-    p->now = ctrl_text(s, " ", HELPCTX(kitty_passwords));
+    ctrl_text(s, KT_MPWCOST_SCOPE, HELPCTX(kitty_master_password));
+    p->now = ctrl_text(s, " ", HELPCTX(kitty_master_password));
     p->list = ctrl_droplist(s, KT_MPWCOST_LIST, NO_SHORTCUT, 45,
-                            HELPCTX(kitty_passwords), mpwcost_list_handler, P(p));
+                            HELPCTX(kitty_master_password), mpwcost_list_handler, P(p));
     p->mem = ctrl_editbox(s, KT_MPWCOST_MEM, NO_SHORTCUT, 30,
-                          HELPCTX(kitty_passwords), mpwcost_field_handler,
+                          HELPCTX(kitty_master_password), mpwcost_field_handler,
                           P(p), ED_STR);
     p->ms = ctrl_editbox(s, KT_MPWCOST_MS, NO_SHORTCUT, 30,
-                         HELPCTX(kitty_passwords), mpwcost_field_handler,
+                         HELPCTX(kitty_master_password), mpwcost_field_handler,
                          P(p), ED_STR);
     range = dupprintf(KT_MPWCOST_RANGE_FMT, KMPW_SET_MEM_MIN / 1024,
                       KMPW_SET_MEM_MAX / 1024);
-    ctrl_text(s, range, HELPCTX(kitty_passwords));
+    ctrl_text(s, range, HELPCTX(kitty_master_password));
     sfree(range);
-    p->warn = ctrl_text(s, " ", HELPCTX(kitty_passwords));
-    ctrl_text(s, KT_MPWCOST_CHANGE, HELPCTX(kitty_passwords));
-    ctrl_text(s, KT_MPWCOST_EXPORT, HELPCTX(kitty_passwords));
+    p->warn = ctrl_text(s, " ", HELPCTX(kitty_master_password));
+    ctrl_text(s, KT_MPWCOST_CHANGE, HELPCTX(kitty_master_password));
+    ctrl_text(s, KT_MPWCOST_EXPORT, HELPCTX(kitty_master_password));
 }
 
 static void scb_panel_security(struct controlbox *b, bool midsession)
