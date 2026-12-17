@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>   /* SIZE_MAX */
 #include "putty.h"
 #include "ssh.h"
 #include "kitty/kitty_hello.h"
@@ -383,6 +384,15 @@ int main(int argc, char **argv)
         check(kitty_hello_container_open_recovery(bad, pass, out) == -1,
               "recorded passes above 16 are refused");
         sfree(bad);
+#if SIZE_MAX <= 0xFFFFFFFFu
+        /* 32-bit: 2 GiB (the upper limit) never fits in the address space
+         * (2 GiB, no large-address flag). The open is refused, the process
+         * goes on. Was: "Out of memory", process ended. */
+        bad = dupprintf("HELLOK1:R2097152,1,1,%s,%s", b64salt->s, b64blob->s);
+        check(kitty_hello_container_open_recovery(bad, pass, out) == -1,
+              "32-bit: no memory for 2 GiB is refused, process goes on");
+        sfree(bad);
+#endif
         check(kitty_hello_recovery_cost_ok(65536, 3, 4),
               "the cost this build writes is within the limits");
         check(kitty_hello_recovery_cost_ok(2097152, 16, 16),
