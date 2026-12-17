@@ -1615,8 +1615,16 @@ static void sessionsaver_data_free(void *ssdv)
 #define KITTY_ROW_PARENT       (-2)      /* the ".." row */
 #define KITTY_ROW_FOLDER_BASE  (-1000)   /* FolderList[i]  ->  BASE - i */
 
+/* The value at the window's build (scb_panel_session): the folder combo and
+ * "New folder" exist or not from that point on, so the list and the buttons
+ * follow the same value until the window closes. A click on the checkbox
+ * takes effect at the next window. -1: no window built yet. */
+static int kitty_folder_rows_window = -1;
+
 static bool kitty_folder_rows_on(void)
 {
+    if (kitty_folder_rows_window >= 0)
+        return kitty_folder_rows_window != 0;
     return GetFolderNavigationFlag();
 }
 
@@ -5840,6 +5848,7 @@ void scb_panel_session(struct controlbox *b, bool midsession)
     memset(ssd, 0, sizeof(*ssd));
     ssd->savedsession = dupstr("");
     ssd->newfolder = dupstr("");
+    kitty_folder_rows_window = GetFolderNavigationFlag() ? 1 : 0;
     {
         char *lastfolder = kitty_get_last_folder_dup();   /* in full */
         if (lastfolder)

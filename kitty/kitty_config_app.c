@@ -6090,6 +6090,8 @@ static void scb_panel_session_parameter(struct controlbox *b, bool midsession)
                   HELPCTX(kitty_folders), kitty_cfgwin_defaultrow_handler, P(NULL));
     ctrl_pushbutton(s, KT_SESSION_PARAMETER_RESET_DEFAULT, NO_SHORTCUT,
                     HELPCTX(kitty_folders), kitty_reset_default_handler, P(NULL));
+    /* the Session panel keeps the value of its build (kitty_config_session.c,
+     * kitty_folder_rows_window): a click takes effect at the next start */
     ctrl_checkbox(s, KT_SESSION_PARAMETER_SHOW_FOLDERS_AS_ROWS_NOT,
                   NO_SHORTCUT, HELPCTX(kitty_folders),
                   kitty_cfgwin_flag_handler, P(KI_CONFIGBOX_FOLDERNAVIGATION));

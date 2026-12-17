@@ -19,6 +19,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Configuration window: folder navigation checkbox** (Application >
+  Config Window > Session Panel). Label: "Foldernavigation in the
+  Session-List (change takes effect at next start)". Click: takes effect at
+  the next start. The open window keeps its folder view. Was: label
+  "Foldernavigation in the List". The open window mixed both views: folder
+  rows beside the folder drop-down, or no folder access at all.
+
 - **Certificate details: odd values shown quoted** (kitty.exe "More info"
   of a host certificate, kageant certificate details). A principal, key ID
   or critical option value with a `,`, a `"` or a control character: shown

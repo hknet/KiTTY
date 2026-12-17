@@ -31,6 +31,7 @@
 #include "kitty_config.h"
 #include "kitty_buildlabel.h"
 #include "kitty_proxy.h"       /* proxies[]: the dump with and without definitions */
+#include "kitty_params.h"      /* [ConfigBox] foldernavigation: the dump in both folder modes */
 
 struct kitty_accel {
     const char *path, *box, *label;
@@ -448,23 +449,34 @@ bool kitty_config_accels_dump(void)
         return false;
     fprintf(fp, "#table\t%d\n", KITTY_NACCELS);
     {
-        /* Each box twice: without and with named proxy definitions, the
-         * store of this machine aside. Some controls exist only with
-         * definitions (Connection/Proxy's loader, the Session panel's
-         * proxy override). The check sees both sets on every machine. */
+        /* Each box without and with named proxy definitions, the store of
+         * this machine aside: some controls exist only with definitions
+         * (Connection/Proxy's loader, the Session panel's proxy override).
+         * The same for [ConfigBox] foldernavigation: off builds the folder
+         * combo, on builds folder rows. The check sees every set on every
+         * machine. */
         char *kept = proxies[2].name;
+        int keptnav = GetFolderNavigationFlag();
         static char fake[] = "accel-dump";
+        static const char *const names[4][6] = {
+            { "main", "mid-ssh", "mid-telnet", "mid-rlogin", "mid-raw", "mid-serial" },
+            { "main+px", "mid-ssh+px", "mid-telnet+px", "mid-rlogin+px", "mid-raw+px", "mid-serial+px" },
+            { "main+fn", "mid-ssh+fn", "mid-telnet+fn", "mid-rlogin+fn", "mid-raw+fn", "mid-serial+fn" },
+            { "main+px+fn", "mid-ssh+px+fn", "mid-telnet+px+fn", "mid-rlogin+px+fn", "mid-raw+px+fn", "mid-serial+px+fn" },
+        };
         int pass;
-        for (pass = 0; pass < 2; pass++) {
-            proxies[2].name = pass ? (kept ? kept : fake) : NULL;
-            kitty_accel_dump_box(fp, pass ? "main+px" : "main", false, 0);
-            kitty_accel_dump_box(fp, pass ? "mid-ssh+px" : "mid-ssh", true, PROT_SSH);
-            kitty_accel_dump_box(fp, pass ? "mid-telnet+px" : "mid-telnet", true, PROT_TELNET);
-            kitty_accel_dump_box(fp, pass ? "mid-rlogin+px" : "mid-rlogin", true, PROT_RLOGIN);
-            kitty_accel_dump_box(fp, pass ? "mid-raw+px" : "mid-raw", true, PROT_RAW);
-            kitty_accel_dump_box(fp, pass ? "mid-serial+px" : "mid-serial", true, PROT_SERIAL);
+        for (pass = 0; pass < 4; pass++) {
+            proxies[2].name = (pass & 1) ? (kept ? kept : fake) : NULL;
+            SetFolderNavigationFlag((pass & 2) ? 1 : 0);
+            kitty_accel_dump_box(fp, names[pass][0], false, 0);
+            kitty_accel_dump_box(fp, names[pass][1], true, PROT_SSH);
+            kitty_accel_dump_box(fp, names[pass][2], true, PROT_TELNET);
+            kitty_accel_dump_box(fp, names[pass][3], true, PROT_RLOGIN);
+            kitty_accel_dump_box(fp, names[pass][4], true, PROT_RAW);
+            kitty_accel_dump_box(fp, names[pass][5], true, PROT_SERIAL);
         }
         proxies[2].name = kept;
+        SetFolderNavigationFlag(keptnav);
     }
     fclose(fp);
     return true;

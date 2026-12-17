@@ -1993,9 +1993,9 @@ replaced, including a host name or a stored password. To keep them,
 load \q{Default Settings} first and save it under a new session name.
 Saved sessions do not change.
 
-\b \q{Foldernavigation in the List} lists the folders in the session
+\b \q{Foldernavigation in the Session-List (change takes effect at next start)} lists the folders in the session
 list itself instead of in a drop-down above it. This helps with more
-than a handful of folders.
+than a handful of folders. A change takes effect at the next start.
 
 \b \q{Search the list as you type} filters the list from the keyboard.
 

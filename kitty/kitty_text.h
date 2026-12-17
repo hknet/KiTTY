@@ -2074,7 +2074,7 @@
 #define KT_SESSION_PARAMETER_RESET_DEFAULT_DONE      "\"Default Settings\" reset to the KiTTY++ defaults."
 /* %s = the store's error */
 #define KT_SESSION_PARAMETER_RESET_DEFAULT_FAILED    "\"Default Settings\" could not be written: %s"
-#define KT_SESSION_PARAMETER_SHOW_FOLDERS_AS_ROWS_NOT "Foldernavigation in the List"
+#define KT_SESSION_PARAMETER_SHOW_FOLDERS_AS_ROWS_NOT "Foldernavigation in the Session-List (change takes effect at next start)"
 #define KT_SESSION_PARAMETER_SEARCH_THE_LIST_AS_YOU  "Search the list as you type"
 #define KT_SESSION_PARAMETER_CONFIRM_DELETE          "Require confirmation before deleting a session"
 #define KT_SESSION_PARAMETER_OPENING                 "Load Last Session / Quick-Connect-Mode"
