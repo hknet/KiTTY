@@ -364,6 +364,29 @@ int main(void)
         }
     }
 
+    /* kitty_make_folder: a folder with missing parents, made in full */
+    {
+        char *top = strf("%s\\mk", dir), *mid = strf("%s\\mk\\a", dir);
+        char *deep = strf("%s\\mk\\a\\b\\", dir), *leaf = strf("%s\\mk\\a\\b", dir);
+        char *isfile = strf("%s\\mkfile", dir);
+        DWORD a, e;
+        check(kitty_make_folder(deep), "make folder: two missing levels, a trailing backslash");
+        a = GetFileAttributesA(leaf);
+        check(a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY),
+              "  the folder is there");
+        check(kitty_make_folder(leaf), "make folder: a folder that is there");
+        check(kitty_write_file_whole(isfile, "x", 1), "make folder: a file in the folder's place");
+        e = 0;
+        if (!kitty_make_folder(isfile)) e = GetLastError();
+        check(e == ERROR_ALREADY_EXISTS, "  refused, Windows' reason ERROR_ALREADY_EXISTS");
+        check(!kitty_make_folder(""), "make folder: an empty path is refused");
+        DeleteFileA(isfile);
+        RemoveDirectoryA(leaf);
+        RemoveDirectoryA(mid);
+        RemoveDirectoryA(top);
+        free(top); free(mid); free(deep); free(leaf); free(isfile);
+    }
+
     /* clean up */
     free(f); f = strf("%s\\new.txt", dir); DeleteFileA(f);
     free(f); f = strf("%s\\config", dir); DeleteFileA(f);

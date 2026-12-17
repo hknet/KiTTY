@@ -135,3 +135,57 @@ int kitty_write_file_whole(const char *path, const void *data, size_t len)
     }
     return ok;
 }
+
+static int kaf_dir_exists(const char *path)
+{
+    DWORD a = GetFileAttributesA(path);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+int kitty_make_folder(const char *dir)
+{
+    size_t n;
+    char *p, *c;
+    BOOL made;
+    DWORD err;
+    if (!dir || !*dir) {
+        SetLastError(ERROR_PATH_NOT_FOUND);
+        return 0;
+    }
+    p = malloc(strlen(dir) + 1);
+    if (!p) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+    strcpy(p, dir);
+    n = strlen(p);
+    while (n > 3 && (p[n - 1] == '\\' || p[n - 1] == '/'))
+        p[--n] = '\0';
+    if (kaf_dir_exists(p)) {
+        free(p);
+        return 1;
+    }
+    /* the parents: past a drive root or a \\server\share prefix */
+    c = p;
+    if (c[0] == '\\' && c[1] == '\\') {
+        c = strchr(c + 2, '\\');
+        if (c) c = strchr(c + 1, '\\');
+    } else if (c[0] && c[1] == ':') {
+        c += 2;
+    }
+    while (c && (c = strpbrk(c + 1, "\\/")) != NULL) {
+        char keep = *c;
+        *c = '\0';
+        if (!kaf_dir_exists(p))
+            CreateDirectoryA(p, NULL);
+        *c = keep;
+    }
+    made = CreateDirectoryA(p, NULL);
+    err = GetLastError();
+    if (!made && kaf_dir_exists(p))
+        made = TRUE;   /* made meanwhile by another process */
+    free(p);
+    if (!made)
+        SetLastError(err);
+    return made ? 1 : 0;
+}

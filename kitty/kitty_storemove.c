@@ -996,6 +996,21 @@ int kitty_portable_copy_core(const char *dir, const char *pw, int dpapi,
         }
     }
 
+    /* the copy's folder: created with its parents (-portablecopy takes a
+     * path that may not exist yet). Not there: nothing written. */
+    if (!kitty_make_folder_tree(dir, 1)) {
+        char *why = dupprintf(KT_STOREMOVE_COPY_NO_FOLDER_FMT,
+                              win_strerror(GetLastError()));
+        char *shown = ksm_shown_dir(dir);
+        put_fmt(msg, KT_STOREMOVE_COPY_BLOCKED, shown, why);
+        sfree(shown);
+        sfree(why);
+        sfree(sessdir);
+        sfree(ini);
+        *msgp = strbuf_to_str(msg);
+        return ++r->fail;
+    }
+
     /* sessions + named proxies, re-protected for the copy */
     kitty_store_acl_mkdir(sessdir);
     if (dpapi) kitty_set_bundle_dpapi_only(1);

@@ -1,4 +1,5 @@
 #include "putty.h"
+#include "../kitty/kitty_atomicfile.h"   /* kitty_make_folder */
 #include "storage.h"
 #include "../kitty/kitty_msgbox.h"   /* themed MessageBox routing */
 #include "../kitty/kitty_oldwin_reg.h"   /* XP: post-XP APIs via oldwin */
@@ -935,6 +936,18 @@ void gui_term_process_cmdline(Conf *conf, char *cmdline)
          * store as a side effect. Say what to pass instead of doing that. */
         if (!kitty_cli_bundlepw && !kitty_cli_bundle_thispc) {
             KittyCliReport(KT_CAP_SESSION_EXPORT, KT_CLI_EXPORT_NEEDS_PROTECTION, 1);
+            cleanup_exit(1);
+        }
+        /* the folder with its parents (a path that may not exist yet);
+         * not there: nothing written */
+        if (!kitty_make_folder(kitty_cli_exportdir)) {
+            char *why = dupprintf(KT_STOREMOVE_COPY_NO_FOLDER_FMT,
+                                  win_strerror(GetLastError()));
+            msg = dupprintf(KT_STOREMOVE_COPY_BLOCKED, kitty_cli_exportdir, why);
+            kitty_cli_bundlepw_burn();
+            KittyCliReport(KT_CAP_SESSION_EXPORT, msg, 1);
+            sfree(why);
+            sfree(msg);
             cleanup_exit(1);
         }
         if (kitty_cli_bundle_thispc) kitty_set_bundle_dpapi_only(1);

@@ -2368,6 +2368,47 @@ static void test_folder_setters(void)
     kitty_set_session_dir("");
 }
 
+/* sshhostkeys= with a folder with missing parents: made in full at the
+ * first host key, the key stored */
+static void test_hostkey_dir_missing(void)
+{
+    char *tmp = st_temp();
+    char *root = st_path("%skitty-selftest-hkdir-%lu", tmp,
+                         (unsigned long)GetCurrentProcessId());
+    char *sess = st_path("%s\\Sessions", root);
+    char *hk = st_path("%s\\keys\\a\\b", root);
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    int n = 0;
+
+    CreateDirectoryA(root, NULL);
+    CreateDirectoryA(sess, NULL);
+    kitty_set_session_dir(sess);
+    kitty_set_storage_mode(1);
+    kitty_set_hostkey_dir(hk);
+    store_host_key(NULL, "hkdir.example", 22, "ssh-ed25519", "0xhkdir");
+    h = FindFirstFileA(st_path("%s\\*", hk), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                n++;
+                DeleteFileA(st_path("%s\\%s", hk, fd.cFileName));
+            }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    printf("      host-key folder: %d file(s) (the key and its stamps)\n", n);
+    check(n >= 1, "host-key folder with missing parents: made, the key stored");
+    kitty_set_hostkey_dir("");
+    kitty_set_storage_mode(0);
+    kitty_set_session_dir("");
+    RemoveDirectoryA(hk);
+    RemoveDirectoryA(st_path("%s\\keys\\a", root));
+    RemoveDirectoryA(st_path("%s\\keys", root));
+    RemoveDirectoryA(sess);
+    RemoveDirectoryA(root);
+}
+
 /* The helpers of kitty_oldwin.c read a value past MAX_PATH in full, or
  * answer NULL: never a cut one. */
 static void test_full_reads(void)
@@ -4160,6 +4201,7 @@ int main(int argc, char **argv)
     printf("== values longer than the old fixed buffers ==\n");
     test_host_ca_long_root();
     test_folder_setters();
+    test_hostkey_dir_missing();
     test_full_reads();
     test_munge_bounds();
     test_makedir_long();

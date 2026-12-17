@@ -286,7 +286,16 @@ char *kageant_audit_default_path_dup(int create)
 void kageant_audit_setup(void)
 {
     char *path = kageant_audit_pathsetting_dup();
-    if (!path)
+    if (path) {
+        /* agentlogpath= may name a folder not made yet: made with its
+         * parents, else every record of the file sink is lost */
+        char *d = dupstr(path), *sl = strrchr(d, '\\');
+        if (sl && sl != d) {
+            *sl = '\0';
+            kitty_make_folder(d);
+        }
+        sfree(d);
+    } else
         path = kageant_audit_default_path_dup(1);
     /* The on/off switch governs both sinks; a missing path only silences
      * the file (kitty_audit_enabled). */

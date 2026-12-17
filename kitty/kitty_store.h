@@ -41,6 +41,9 @@ extern char keysuffix[16] ;
 extern char *jumplistpath ;
 
 int loadPath(void) ;
+/* A folder setting of kitty.ini as loadPath() reads it: a relative value
+ * against the store root (joinPath). NULL for an empty value. sfree it. */
+char *kitty_store_resolve_dir( const char *v ) ;
 /* savemode=dir: take putty.conf's path keys over into kitty.ini once, then
  * apply kitty.ini's (hknet/KiTTY#56). After loadPath(), before the store starts. */
 int kitty_store_ini_takeover(void) ;   /* 1 = putty.conf moved on this start */

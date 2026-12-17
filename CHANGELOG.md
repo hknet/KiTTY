@@ -48,6 +48,19 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   stored passwords locked, no wrong-password count, store not changed.
   Set-up or store move: nothing written, message box. Was: "FATAL ERROR:
   Out of memory", program ended.
+- **Folder that does not exist: made with its parents** (kitty.exe,
+  kageant). Was: nothing written, or "items could not be written".
+  - `-portablecopy <dir>`, `-exportall <dir>`. A file in the folder's
+    place: "Nothing was written to <dir>", "Folder not created: <reason>",
+    exit code 1.
+  - `[KiTTY] sshhostkeys=`: host keys not stored. Was: every host key
+    question again at the next connection.
+  - `[KiTTY] sav=`: store backups, `-backupnow`, `/savesessions`.
+  - `[Agent] agentlogpath=`: kageant audit log. Was: every record of the
+    file lost, no message.
+- **Application > KiTTY++ Settings > Storage & Backup: "Host Keys Folder",
+  relative path** (folder store). In force at once against the store root.
+  Was: against the current folder until the next start.
 - **Master password state not readable** (Argon2 values out of range,
   folder store). Stored passwords locked, message box "Argon2 values out of
   range". Was: set-up prompt for a new master password, the store's master

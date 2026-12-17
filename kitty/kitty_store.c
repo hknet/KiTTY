@@ -277,6 +277,11 @@ static char* joinPath(const char* pcMain, const char* pcSuf) {
 	return pcDest;
 }
 
+char *kitty_store_resolve_dir( const char *v ) {
+	if( v == NULL || v[0] == '\0' ) return NULL ;
+	return joinPath( kstore_basepath ? kstore_basepath : "", v ) ;
+}
+
 extern char *GetKittyIniFile(void);
 
 /*

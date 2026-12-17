@@ -49,6 +49,10 @@ int kitty_store_acl_notice_due(int marker_set, int shown);
 /* CreateDirectoryA(dir, NULL) with the rights as decided above; the same
  * result and GetLastError(). */
 BOOL kitty_store_acl_mkdir(const char *dir);
+/* kitty_make_folder (kitty_atomicfile.h) with store_rights: the folder
+ * itself through kitty_store_acl_mkdir (the store's rights), its parents
+ * plain. store_rights 0: kitty_make_folder. */
+int kitty_make_folder_tree(const char *dir, int store_rights);
 /* A store-root file about to be written: when it is not there and the
  * rights apply, it is created empty with them, so the write that follows
  * keeps them (an in-place write and kitty_write_file_whole both keep the

@@ -2490,7 +2490,8 @@ int portable_write_text_file(const char *subdir, const char *name,
         return KITTY_RO_REFUSED;
     }
     if (!dir || !path) goto out;
-    if (!kitty_store_acl_mkdir(dir) && GetLastError() != ERROR_ALREADY_EXISTS) {
+    /* with its parents: sshhostkeys= may name a folder not made yet */
+    if (!kitty_make_folder_tree(dir, 1)) {
         err = GetLastError(); goto out;
     }
     text = dupprintf("%s\n", value ? value : "");

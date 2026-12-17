@@ -5685,6 +5685,7 @@
 #define KT_STOREMOVE_COPY_POLICY_MODE                "\n\nOn this computer the copy uses savemode=%s: " \
         "set by your administrator."
 #define KT_STOREMOVE_COPY_BLOCKED                    "Nothing was written to\n%s\n\n%s"
+#define KT_STOREMOVE_COPY_NO_FOLDER_FMT              "Folder not created: %s"
 #define KT_STOREMOVE_NO_TEMP                         "No temporary folder could be created. Nothing " \
         "was taken."
 #define KT_STOREMOVE_TAKEN                           "Taken from\n%s\n\n" \

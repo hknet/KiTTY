@@ -5845,7 +5845,13 @@ static void kitty_sp_hostkeys_handler(dlgcontrol *ctrl, dlgparam *dlg,
         char *v = dlg_editbox_get(ctrl, dlg);
         str_rtrim(v, " \t");
         writeINI(GetKittyIniFile(), INIT_SECTION, KI_SSHHOSTKEYS, v);
-        kitty_set_hostkey_dir(v);
+        {
+            /* in force at once as the next start reads it: a relative
+             * value against the store root, not the current folder */
+            char *dir = kitty_store_resolve_dir(v);
+            kitty_set_hostkey_dir(dir ? dir : "");
+            sfree(dir);
+        }
         sfree(v);
     }
 }

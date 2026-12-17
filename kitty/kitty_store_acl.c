@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "kitty_store_acl.h"
+#include "kitty_atomicfile.h"   /* kitty_make_folder: the parents */
 #include "kitty_winevent.h"
 #include "kitty_winerr.h"
 #include "kitty_text.h"
@@ -306,6 +307,46 @@ BOOL kitty_store_acl_mkdir(const char *dir)
     free(full);
     SetLastError(err);
     return ok;
+}
+
+int kitty_make_folder_tree(const char *dir, int store_rights)
+{
+    char *p, *sl;
+    size_t n;
+    DWORD a, err;
+    BOOL made;
+    if (!store_rights || !dir || !*dir)
+        return kitty_make_folder(dir);
+    p = malloc(strlen(dir) + 1);
+    if (!p) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+    strcpy(p, dir);
+    n = strlen(p);
+    while (n > 3 && (p[n - 1] == '\\' || p[n - 1] == '/'))
+        p[--n] = '\0';
+    a = GetFileAttributesA(p);
+    if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) {
+        free(p);
+        return 1;
+    }
+    /* the parents plain, the folder itself with the store's rights */
+    sl = strrchr(p, '\\');
+    if (sl && sl > p && sl[-1] != ':' && sl[-1] != '\\') {
+        *sl = '\0';
+        kitty_make_folder(p);
+        *sl = '\\';
+    }
+    made = kitty_store_acl_mkdir(p);
+    err = GetLastError();
+    a = GetFileAttributesA(p);
+    if (!made && a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY))
+        made = TRUE;   /* made meanwhile by another process */
+    free(p);
+    if (!made)
+        SetLastError(err);
+    return made ? 1 : 0;
 }
 
 int kitty_store_acl_new_file(const char *path)

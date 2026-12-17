@@ -67,6 +67,7 @@
 #include "kitty_exportbundle.h"
 #include "mini/mini.h"
 #include "kitty_commands.h"
+#include "kitty_atomicfile.h"   /* kitty_make_folder */
 #include "kitty_theme.h"   /* kitty_theme_apply_hooked: /help dark from its first frame */
 #include "kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
 #include "kitty_sessionpath.h"   /* kitty_session_resolve: does a name exist */
@@ -587,7 +588,7 @@ static int cmd_savesessions( HWND hwnd, char * arg ) {
 	}
 	dir = kitty_sav_dir_dup() ;
 	if( dir == NULL ) dir = dupstr( "" ) ;
-	CreateDirectoryA( dir, NULL ) ;
+	if( *dir ) kitty_make_folder( dir ) ;   /* with its parents */
 	file = dupprintf( "%s\\kitty.ses", dir ) ;
 	sfree( dir ) ;
 	if( SaveRegistryKeyEx( HKEY_CURRENT_USER, buffer, file ) )

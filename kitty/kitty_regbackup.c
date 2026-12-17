@@ -64,6 +64,7 @@
 #include "kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
 #include "kitty_buildlabel.h"
 #include "kitty_store_acl.h"   /* the Backups folder: owner-only rights */
+#include "kitty_atomicfile.h"   /* kitty_make_folder: the folder of sav= */
 
 /* Run Windows' own registry tool, hidden, and report whether it succeeded.
  * `hive` is NULL for verbs that take only a file (import). */
@@ -589,6 +590,11 @@ static char *sav_reserved_path( const char *savfile ) {
 		HANDLE h ;
 		sfree( p ) ;
 		p = sav_timestamped_path( savfile ) ;
+		if( i == 0 ) {   /* sav= may name a folder not made yet */
+			char *d = dupstr( p ), *sl = strrchr( d, '\\' ) ;
+			if( sl != NULL && sl != d ) { *sl = '\0' ; kitty_make_folder( d ) ; }
+			sfree( d ) ;
+		}
 		h = CreateFileA( p, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL ) ;
 		if( h != INVALID_HANDLE_VALUE ) { CloseHandle( h ) ; return p ; }
 		if( GetLastError() != ERROR_FILE_EXISTS ) return p ;
