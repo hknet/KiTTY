@@ -3283,9 +3283,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                                     not_written = true;
                                     mem_declined = true;
                                 } else {
-                                    ret = ppk_save_f(
+                                    const char *why = NULL;
+                                    ret = ppk_save_f_err(
                                         fn, &state->ssh2key, filepass,
-                                        &save_params);
+                                        &save_params, &why);
+                                    if (!ret && why)
+                                        err = dupstr(why);
                                 }
                             }
                             state->ssh2key.key = standin;

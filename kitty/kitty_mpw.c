@@ -73,20 +73,15 @@ int kitty_mpw_derive_kdf(const char *passphrase, const kmpw_kdf *k,
         sfree(bad);
         return 0;
     }
-    /* Argon2 ends the process when its memory cannot be allocated (a
-     * 32-bit process with little free address space): try it first, a
-     * failure refuses the value instead */
-    {
-        void *probe = malloc((size_t)k->mem * 1024);
-        if (!probe)
-            return 0;
-        free(probe);
-    }
+    /* No memory for Argon2: the value is refused, the process goes on */
     sb = strbuf_new_nm();
-    argon2(Argon2id, k->mem, k->passes, MPW_ARGON_PARALLEL,
-           KITTY_MPW_DERIVED_LEN,
-           make_ptrlen(passphrase, strlen(passphrase)),
-           make_ptrlen(k->salt, KMPW_SALT_LEN), empty, empty, sb);
+    if (!argon2_try(Argon2id, k->mem, k->passes, MPW_ARGON_PARALLEL,
+                    KITTY_MPW_DERIVED_LEN,
+                    make_ptrlen(passphrase, strlen(passphrase)),
+                    make_ptrlen(k->salt, KMPW_SALT_LEN), empty, empty, sb)) {
+        strbuf_free(sb);
+        return 0;
+    }
     memcpy(derived, sb->u, KITTY_MPW_DERIVED_LEN);
     strbuf_free(sb);
     return 1;

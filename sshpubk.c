@@ -676,7 +676,17 @@ struct ppk_cipher {
 static const struct ppk_cipher ppk_cipher_none = { "none", 1, 0, 0 };
 static const struct ppk_cipher ppk_cipher_aes256_cbc = { "aes256-cbc", 16, 32, 16 };
 
-static void ssh2_ppk_derive_keys(
+/* KiTTY: the reason when the Argon2 memory cannot be allocated */
+static const char *ppk_argon2_nomem(uint32_t mem)
+{
+    static char msg[96];
+    snprintf(msg, sizeof(msg), "not enough memory for the passphrase "
+             "hash: Argon2 memory %"PRIu32" KiB", mem);
+    return msg;
+}
+
+/* KiTTY: false when the Argon2 memory cannot be allocated */
+static bool ssh2_ppk_derive_keys(
     unsigned fmt_version, const struct ppk_cipher *ciphertype,
     ptrlen passphrase, strbuf *storage, ptrlen *cipherkey, ptrlen *cipheriv,
     ptrlen *mackey, ptrlen passphrase_salt, ppk_save_parameters *params)
@@ -698,18 +708,22 @@ static void ssh2_ppk_derive_keys(
         if (params->argon2_passes_auto) {
             uint32_t passes;
 
-            argon2_choose_passes(
-                params->argon2_flavour, params->argon2_mem,
-                params->argon2_milliseconds, &passes,
-                params->argon2_parallelism, taglen,
-                passphrase, passphrase_salt, empty, empty, storage);
+            if (!argon2_choose_passes_try(
+                    params->argon2_flavour, params->argon2_mem,
+                    params->argon2_milliseconds, &passes,
+                    params->argon2_parallelism, taglen,
+                    passphrase, passphrase_salt, empty, empty, storage))
+                return false;
 
             params->argon2_passes_auto = false;
             params->argon2_passes = passes;
         } else {
-            argon2(params->argon2_flavour, params->argon2_mem,
-                   params->argon2_passes, params->argon2_parallelism, taglen,
-                   passphrase, passphrase_salt, empty, empty, storage);
+            if (!argon2_try(params->argon2_flavour, params->argon2_mem,
+                            params->argon2_passes,
+                            params->argon2_parallelism, taglen,
+                            passphrase, passphrase_salt, empty, empty,
+                            storage))
+                return false;
         }
 
         break;
@@ -748,6 +762,7 @@ static void ssh2_ppk_derive_keys(
     *cipherkey = get_data(src, ciphertype->keylen);
     *cipheriv = get_data(src, ciphertype->ivlen);
     *mackey = get_data(src, mac_keylen);
+    return true;
 }
 
 static int userkey_parse_line_counter(const char *text)
@@ -996,9 +1011,13 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
         goto error;
 
     cipher_mac_keys_blob = strbuf_new();
-    ssh2_ppk_derive_keys(fmt_version, ciphertype, passphrase_pl,
-                         cipher_mac_keys_blob, &cipherkey, &cipheriv, &mackey,
-                         ptrlen_from_strbuf(passphrase_salt), &params);
+    if (!ssh2_ppk_derive_keys(fmt_version, ciphertype, passphrase_pl,
+                              cipher_mac_keys_blob, &cipherkey, &cipheriv,
+                              &mackey, ptrlen_from_strbuf(passphrase_salt),
+                              &params)) {
+        error = ppk_argon2_nomem(params.argon2_mem);
+        goto error;
+    }
 
     /*
      * Decrypt the private blob.
@@ -1667,10 +1686,20 @@ strbuf *ppk_save_sb(ssh2_userkey *key, const char *passphrase,
     }
 
     cipher_mac_keys_blob = strbuf_new();
-    ssh2_ppk_derive_keys(params.fmt_version, ciphertype,
-                         ptrlen_from_asciz(passphrase ? passphrase : ""),
-                         cipher_mac_keys_blob, &cipherkey, &cipheriv, &mackey,
-                         ptrlen_from_strbuf(passphrase_salt), &params);
+    if (!ssh2_ppk_derive_keys(params.fmt_version, ciphertype,
+                              ptrlen_from_asciz(passphrase ? passphrase : ""),
+                              cipher_mac_keys_blob, &cipherkey, &cipheriv,
+                              &mackey, ptrlen_from_strbuf(passphrase_salt),
+                              &params)) {
+        /* KiTTY: no memory for Argon2 - nothing saved (NULL) */
+        strbuf_free(cipher_mac_keys_blob);
+        strbuf_free(passphrase_salt);
+        strbuf_free(pub_blob);
+        strbuf_free(priv_blob);
+        smemclr(priv_blob_encrypted, priv_encrypted_len);
+        sfree(priv_blob_encrypted);
+        return NULL;
+    }
 
     const ssh2_macalg *macalg = (params.fmt_version == 2 ?
                                  &ssh_hmac_sha1 : &ssh_hmac_sha256);
@@ -1734,19 +1763,41 @@ strbuf *ppk_save_sb(ssh2_userkey *key, const char *passphrase,
     return out;
 }
 
-bool ppk_save_f(const Filename *filename, ssh2_userkey *key,
-                const char *passphrase, const ppk_save_parameters *params)
+/*
+ * KiTTY: the key is built before the file is opened. No memory for the
+ * passphrase hash: false, no file written, *error (if given) holds the
+ * reason. Other failures leave *error NULL.
+ */
+bool ppk_save_f_err(const Filename *filename, ssh2_userkey *key,
+                    const char *passphrase, const ppk_save_parameters *params,
+                    const char **error)
 {
-    FILE *fp = f_open(filename, "wb", true);
-    if (!fp)
-        return false;
-
+    if (error)
+        *error = NULL;
     strbuf *buf = ppk_save_sb(key, passphrase, params);
+    if (!buf) {
+        if (error)
+            *error = ppk_argon2_nomem(params->argon2_mem);
+        return false;
+    }
+
+    FILE *fp = f_open(filename, "wb", true);
+    if (!fp) {
+        strbuf_free(buf);
+        return false;
+    }
+
     bool toret = fwrite(buf->s, 1, buf->len, fp) == buf->len;
     if (fclose(fp))
         toret = false;
     strbuf_free(buf);
     return toret;
+}
+
+bool ppk_save_f(const Filename *filename, ssh2_userkey *key,
+                const char *passphrase, const ppk_save_parameters *params)
+{
+    return ppk_save_f_err(filename, key, passphrase, params, NULL);
 }
 
 char *ppk_params_bad(const ppk_save_parameters *params, bool encrypted,

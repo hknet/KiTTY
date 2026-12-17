@@ -19,6 +19,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **.ppk passphrase protection: Argon2 memory not available** (every
+  KiTTY++ program that loads or saves a .ppk file). Not enough memory for
+  the Argon2 memory size: load or save stops, memory freed. Message: "not
+  enough memory for the passphrase hash: Argon2 memory <n> KiB". Save: no
+  file written. kittygen: shown in the "Not saved" message box. Was:
+  "FATAL ERROR: Out of memory", program ended. kittygen-cli left an empty
+  key file.
+  - Windows Hello recovery key: not enough memory for the Argon2 memory
+    size: the recovery key is refused. Was: program ended.
 - **Configuration window: folder navigation checkbox** (Application >
   Config Window > Session Panel). Label: "Foldernavigation in the
   Session-List (change takes effect at next start)". Click: takes effect at

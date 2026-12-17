@@ -192,9 +192,12 @@ static bool hello_recovery_kek(const char *passphrase,
     if (!kitty_hello_recovery_cost_ok(mem, passes, parallel))
         return false;
     sb = strbuf_new_nm();
-    argon2(Argon2id, mem, passes, parallel, HELLO_KEK_LEN,
-           ptrlen_from_asciz(passphrase),
-           make_ptrlen(salt, HELLO_SALT_LEN), empty, empty, sb);
+    if (!argon2_try(Argon2id, mem, passes, parallel, HELLO_KEK_LEN,
+                    ptrlen_from_asciz(passphrase),
+                    make_ptrlen(salt, HELLO_SALT_LEN), empty, empty, sb)) {
+        strbuf_free(sb);
+        return false;
+    }
     memcpy(kek, sb->u, HELLO_KEK_LEN);
     strbuf_free(sb);
     return true;

@@ -1294,6 +1294,14 @@ void argon2_choose_passes(
     Argon2Flavour, uint32_t mem, uint32_t milliseconds, uint32_t *passes,
     uint32_t parallel, uint32_t taglen, ptrlen P, ptrlen S, ptrlen K, ptrlen X,
     strbuf *out);
+/* KiTTY: false (out unchanged) when the memory cannot be allocated */
+bool argon2_try(Argon2Flavour, uint32_t mem, uint32_t passes,
+                uint32_t parallel, uint32_t taglen,
+                ptrlen P, ptrlen S, ptrlen K, ptrlen X, strbuf *out);
+bool argon2_choose_passes_try(
+    Argon2Flavour, uint32_t mem, uint32_t milliseconds, uint32_t *passes,
+    uint32_t parallel, uint32_t taglen, ptrlen P, ptrlen S, ptrlen K, ptrlen X,
+    strbuf *out);
 /* The H' hash defined in Argon2, exposed just for testcrypt */
 strbuf *argon2_long_hash(unsigned length, ptrlen data);
 
@@ -1799,6 +1807,10 @@ strbuf *ppk_save_sb(ssh2_userkey *key, const char *passphrase,
                     const ppk_save_parameters *params);
 bool ppk_save_f(const Filename *filename, ssh2_userkey *key,
                 const char *passphrase, const ppk_save_parameters *params);
+/* KiTTY: *error = the reason when the passphrase hash had no memory */
+bool ppk_save_f_err(const Filename *filename, ssh2_userkey *key,
+                    const char *passphrase, const ppk_save_parameters *params,
+                    const char **error);
 strbuf *rsa1_save_sb(RSAKey *key, const char *passphrase);
 bool rsa1_save_f(const Filename *filename, RSAKey *key,
                  const char *passphrase);

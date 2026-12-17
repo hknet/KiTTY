@@ -185,7 +185,7 @@ static void G_xor(uint8_t *out, const uint8_t *X, const uint8_t *Y)
  * The main Argon2 function.
  */
 
-static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
+static bool argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
                             uint32_t y, ptrlen P, ptrlen S, ptrlen K, ptrlen X,
                             uint8_t *out)
 {
@@ -243,7 +243,8 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
      * one allocation. A 32-bit process has about 2 GiB of address space,
      * split by its DLLs (largest free range in the 32-bit kitty.exe: 1347
      * MiB). Block numbers, the order of the computation and the result are
-     * unchanged.
+     * unchanged. A piece that cannot be allocated: the pieces so far are
+     * freed, false is returned (plain malloc, no fatal error).
      */
 #define ARGON2_PIECE_SHIFT 14
 #define ARGON2_PIECE_BLOCKS ((size_t)1 << ARGON2_PIECE_SHIFT)
@@ -253,9 +254,20 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
 #define BLK(n) (Bp[(size_t)(n) >> ARGON2_PIECE_SHIFT] \
                   [(size_t)(n) & (ARGON2_PIECE_BLOCKS - 1)])
     size_t npieces = (mprime + ARGON2_PIECE_BLOCKS - 1) >> ARGON2_PIECE_SHIFT;
-    struct blk **Bp = snewn(npieces, struct blk *);
+    struct blk **Bp = malloc(npieces * sizeof(struct blk *));
+    if (!Bp) {
+        smemclr(h0, sizeof(h0));
+        return false;
+    }
     for (size_t k = 0; k < npieces; k++) {
-        Bp[k] = snewn(ARGON2_PIECE_LEN(k), struct blk);
+        Bp[k] = malloc(ARGON2_PIECE_LEN(k) * sizeof(struct blk));
+        if (!Bp[k]) {
+            while (k-- > 0)
+                free(Bp[k]);           /* zero-filled so far, nothing to clear */
+            free(Bp);
+            smemclr(h0, sizeof(h0));
+            return false;
+        }
         memset(Bp[k], 0, ARGON2_PIECE_LEN(k) * sizeof(struct blk));
     }
 
@@ -526,9 +538,10 @@ static void argon2_internal(uint32_t p, uint32_t T, uint32_t m, uint32_t t,
     smemclr(C.data, sizeof(C.data));
     for (size_t k = 0; k < npieces; k++) {
         smemclr(Bp[k], ARGON2_PIECE_LEN(k) * sizeof(struct blk));
-        sfree(Bp[k]);
+        free(Bp[k]);
     }
-    sfree(Bp);
+    free(Bp);
+    return true;
 #undef BLK
 #undef ARGON2_PIECE_LEN
 #undef ARGON2_PIECE_BLOCKS
@@ -571,14 +584,31 @@ char *argon2_params_bad(uint32_t mem, uint32_t passes,
 /*
  * Wrapper function that appends to a strbuf (which sshpubk.c will want).
  */
+bool argon2_try(Argon2Flavour flavour, uint32_t mem, uint32_t passes,
+                uint32_t parallel, uint32_t taglen,
+                ptrlen P, ptrlen S, ptrlen K, ptrlen X, strbuf *out)
+{
+    assert(!argon2_params_bad(mem, passes, parallel, taglen,
+                              P.len, S.len, K.len, X.len));
+    size_t oldlen = out->len;
+    if (!argon2_internal(parallel, taglen, mem, passes, flavour,
+                         P, S, K, X, strbuf_append(out, taglen))) {
+        strbuf_shrink_to(out, oldlen);
+        return false;
+    }
+    return true;
+}
+
+/*
+ * KiTTY: argon2_try returns false when the memory cannot be allocated.
+ * argon2 ends the process instead, as before.
+ */
 void argon2(Argon2Flavour flavour, uint32_t mem, uint32_t passes,
             uint32_t parallel, uint32_t taglen,
             ptrlen P, ptrlen S, ptrlen K, ptrlen X, strbuf *out)
 {
-    assert(!argon2_params_bad(mem, passes, parallel, taglen,
-                              P.len, S.len, K.len, X.len));
-    argon2_internal(parallel, taglen, mem, passes, flavour,
-                    P, S, K, X, strbuf_append(out, taglen));
+    if (!argon2_try(flavour, mem, passes, parallel, taglen, P, S, K, X, out))
+        out_of_memory();
 }
 
 /*
@@ -586,7 +616,7 @@ void argon2(Argon2Flavour flavour, uint32_t mem, uint32_t passes,
  * order to hit an approximate total amount of CPU time. Writes the result
  * into 'passes'.
  */
-void argon2_choose_passes(
+bool argon2_choose_passes_try(
     Argon2Flavour flavour, uint32_t mem,
     uint32_t milliseconds, uint32_t *passes,
     uint32_t parallel, uint32_t taglen,
@@ -609,7 +639,8 @@ void argon2_choose_passes(
 
     while (true) {
         unsigned long start_time = GETTICKCOUNT();
-        argon2(flavour, mem, b, parallel, taglen, P, S, K, X, out);
+        if (!argon2_try(flavour, mem, b, parallel, taglen, P, S, K, X, out))
+            return false;
         unsigned long ticks = GETTICKCOUNT() - start_time;
 
         /* But just in case computers get _too_ fast, we have to cap
@@ -618,7 +649,7 @@ void argon2_choose_passes(
 
         if (ticks >= desired_time || a > (uint32_t)~b) {
             *passes = b;
-            return;
+            return true;
         } else {
             strbuf_clear(out);
 
@@ -627,4 +658,16 @@ void argon2_choose_passes(
             a = b - a;
         }
     }
+}
+
+void argon2_choose_passes(
+    Argon2Flavour flavour, uint32_t mem,
+    uint32_t milliseconds, uint32_t *passes,
+    uint32_t parallel, uint32_t taglen,
+    ptrlen P, ptrlen S, ptrlen K, ptrlen X,
+    strbuf *out)
+{
+    if (!argon2_choose_passes_try(flavour, mem, milliseconds, passes,
+                                  parallel, taglen, P, S, K, X, out))
+        out_of_memory();
 }

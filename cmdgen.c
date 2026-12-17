@@ -1741,11 +1741,16 @@ int main(int argc, char **argv)
                     fprintf_prog(stderr, "could not wrap the key secret\n");
                     RETURN(1);
                 }
-                ret = ppk_save_f(outfilename, ssh2key, printed, &params);
-                if (!ret) {
-                    fprintf_prog(stderr, "unable to save SSH-2 private "
-                                 "key\n");
-                    RETURN(1);
+                {
+                    const char *why = NULL;
+                    ret = ppk_save_f_err(outfilename, ssh2key, printed,
+                                         &params, &why);
+                    if (!ret) {
+                        fprintf_prog(stderr, "unable to save SSH-2 private "
+                                     "key%s%s\n", why ? ": " : "",
+                                     why ? why : "");
+                        RETURN(1);
+                    }
                 }
                 if (!kageant_hello_write_sidecar(
                         filename_to_str(outfilename), container)) {
@@ -1760,12 +1765,16 @@ int main(int argc, char **argv)
             } else
 #endif
             {
-                ret = ppk_save_f(outfilename, ssh2key, new_passphrase,
-                                 &params);
-                if (!ret) {
-                    fprintf_prog(stderr, "unable to save SSH-2 private "
-                                 "key\n");
-                    RETURN(1);
+                {
+                    const char *why = NULL;
+                    ret = ppk_save_f_err(outfilename, ssh2key,
+                                         new_passphrase, &params, &why);
+                    if (!ret) {
+                        fprintf_prog(stderr, "unable to save SSH-2 private "
+                                     "key%s%s\n", why ? ": " : "",
+                                     why ? why : "");
+                        RETURN(1);
+                    }
                 }
             }
         }
