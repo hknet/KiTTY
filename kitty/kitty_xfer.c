@@ -26,6 +26,7 @@
 #include <objbase.h>         /* COM: Attachment Services for a link's download */
 
 #include "kitty.h"
+#include "kitty_atomicfile.h"   /* kitty_make_folder */
 #include "kitty_params.h"
 #include "kitty_store_acl.h"   /* kitty_store_acl_attrs: owner-only password files */
 #include "kitty_common.h"    /* MASKPASS */
@@ -1552,7 +1553,7 @@ void kitty_xfer_sweep_downloads( void ) {
 	 * Tools), else Downloads - which is exactly the startup sweep the design
 	 * requires. The folder a download is aimed at is swept again when a
 	 * wildcard download starts into it. */
-	dir = kitty_xfer_download_dir_dup( conf ) ;
+	dir = kitty_xfer_download_dir_found_dup( conf ) ;
 	kitty_xfer_sweep_dir( dir ) ;
 	{ const char *dl = getenv( "USERPROFILE" ) ;
 	  if( dl && dl[0] ) {
@@ -3748,8 +3749,10 @@ void GetOneFileStaged( HWND hwnd, char * directory, const char * filename, const
  * ONE answer for kscp Get file, ZModem receives and file transfers over the
  * session: the session's local download folder (Connection > File-Transfer-Settings), else
  * the global Download folder (Transfers & Tools), else the user's Downloads
- * folder, else the folder KiTTY started in. A configured folder that does not
- * exist is skipped, not created. In full (sfree it), never NULL. */
+ * folder, else the folder KiTTY started in. A configured download folder
+ * that does not exist: made with its parents (an absolute path only).
+ * Not made (no rights, drive missing): the next folder in this order.
+ * In full (sfree it), never NULL. */
 
 /* `stored` %VAR%-expanded (cyd01/KiTTY#472) - the stored value stays
  * literal; only this copy, tested and returned, is expanded - when that is an
@@ -3759,6 +3762,23 @@ static char *kx_existing_dir_dup( const char *stored ) {
     if( stored == NULL || !stored[0] ) return NULL ;
     expanded = kitty_expand_env_dup( stored ) ;
     if( expanded != NULL && existdirectory( expanded ) ) out = dupstr( expanded ) ;
+    free( expanded ) ;
+    return out ;
+}
+
+/* kx_existing_dir_dup, but a missing folder at an absolute path (drive
+ * letter or \\server\share) is made with its parents first. */
+static char *kx_made_dir_dup( const char *stored ) {
+    char *expanded, *out ;
+    if( ( out = kx_existing_dir_dup( stored ) ) != NULL ) return out ;
+    if( stored == NULL || !stored[0] ) return NULL ;
+    expanded = kitty_expand_env_dup( stored ) ;
+    if( expanded != NULL &&
+        ( ( isalpha( (unsigned char)expanded[0] ) && expanded[1] == ':' &&
+            ( expanded[2] == '\\' || expanded[2] == '/' ) ) ||
+          ( expanded[0] == '\\' && expanded[1] == '\\' ) ) &&
+        kitty_make_folder( expanded ) && existdirectory( expanded ) )
+        out = dupstr( expanded ) ;
     free( expanded ) ;
     return out ;
 }
@@ -3776,11 +3796,12 @@ static char *kx_profile_dir_dup( const char *sub ) {
 
 /* The two folder answers below: the session's field, the [KiTTY] key,
  * <USERPROFILE>\<sub>, else the folder KiTTY started in. */
-static char *kx_xfer_dir_dup( Conf * cf, int field, const char * key, const char * sub ) {
+static char *kx_xfer_dir_dup( Conf * cf, int field, const char * key, const char * sub, int make ) {
     char *out = NULL, *v ;
-    if( cf != NULL && ( out = kx_existing_dir_dup( conf_get_str( cf, field ) ) ) != NULL ) return out ;
+    char *(*find)( const char * ) = make ? kx_made_dir_dup : kx_existing_dir_dup ;
+    if( cf != NULL && ( out = find( conf_get_str( cf, field ) ) ) != NULL ) return out ;
     v = ReadParameterDup( INIT_SECTION, key ) ;
-    out = kx_existing_dir_dup( v ) ;
+    out = find( v ) ;
     sfree( v ) ;
     if( out != NULL ) return out ;
     if( ( out = kx_profile_dir_dup( sub ) ) != NULL ) return out ;
@@ -3788,7 +3809,13 @@ static char *kx_xfer_dir_dup( Conf * cf, int field, const char * key, const char
 }
 
 char * kitty_xfer_download_dir_dup( Conf * cf ) {
-    return kx_xfer_dir_dup( cf, CONF_zdownloaddir, KI_DOWNLOADDIR, "Downloads" ) ;
+    return kx_xfer_dir_dup( cf, CONF_zdownloaddir, KI_DOWNLOADDIR, "Downloads", 1 ) ;
+}
+
+/* The same answer, a missing folder not made: the startup sweep, the
+ * working folder of a ZModem upload. */
+char * kitty_xfer_download_dir_found_dup( Conf * cf ) {
+    return kx_xfer_dir_dup( cf, CONF_zdownloaddir, KI_DOWNLOADDIR, "Downloads", 0 ) ;
 }
 
 /* The mirror of kitty_xfer_download_dir for files LEAVING this PC: the
@@ -3799,7 +3826,7 @@ char * kitty_xfer_download_dir_dup( Conf * cf ) {
  * transfer) is looked up. Never the remote target of an upload. In full
  * (sfree it), never NULL. */
 char * kitty_xfer_upload_dir_dup( Conf * cf ) {
-    return kx_xfer_dir_dup( cf, CONF_zuploaddir, KI_UPLOADDIR, "Documents" ) ;
+    return kx_xfer_dir_dup( cf, CONF_zuploaddir, KI_UPLOADDIR, "Documents", 0 ) ;
 }
 
 /* [KiTTY] transfernotification (default yes): the tray balloon after a

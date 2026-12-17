@@ -345,9 +345,9 @@ int loadPath(void) {
 	if(get_param("INIFILE")==SAVEMODE_DIR && !GetReadOnlyFlag())
 	if( !existdirectory(sesspath) ) {
 		DWORD mkerr = ERROR_SUCCESS ;
-		int made = kitty_store_acl_mkdir(sesspath) ;
-		if( !made ) mkerr = GetLastError() ;   /* the reason of the first try: MakeDir's frees may not keep it */
-		if( !made && !MakeDir(sesspath) ) {
+		int made = kitty_make_folder_tree(sesspath, 1) ;   /* the exact path, with its parents */
+		if( !made ) mkerr = GetLastError() ;
+		if( !made ) {
 			char *msg = dupprintf( KT_STORE_SESSDIR_FAILED_FMT, sesspath,
 			                       kitty_win_reason( mkerr ? mkerr : ERROR_PATH_NOT_FOUND ) ) ;
 			MessageBox( NULL, msg, KT_CAP_KITTYPP, MB_OK|MB_ICONERROR ) ;
@@ -638,7 +638,7 @@ int kitty_store_ini_takeover(void) {
 		kstore_set( &initialsesspath, dupstr( sesspath ) ) ;
 	}
 	if( !GetReadOnlyFlag() && sesspath && sesspath[0] && !existdirectory( sesspath ) ) {
-		if( kitty_store_acl_mkdir( sesspath ) || MakeDir( sesspath ) )
+		if( kitty_make_folder_tree( sesspath, 1 ) )
 			kstore_set( &kstore_sess_made, dupstr( sesspath ) ) ;
 	}
 	/* both endings into kitty.ini once: a new store (the session folder in

@@ -45,7 +45,8 @@
 #include "../kitty/kitty_common.h"    /* mungestr, unmungestr and their _dup forms */
 #include "../kitty/kitty_tools.h"
 #include "../kitty/kitty_text.h"      /* KT_MPW_*: the refusal messages */
-#include <stdint.h>                   /* SIZE_MAX: the 32-bit cases */     /* MakeDir */
+#include <stdint.h>                   /* SIZE_MAX: the 32-bit cases */
+#include "../../kitty/kitty_atomicfile.h"   /* kitty_make_folder */
 
 /* KiTTY storage API surface (fork style: declared extern by callers) */
 
@@ -2560,9 +2561,8 @@ static int dir_is_empty(const char *dir)
     return empty;
 }
 
-/* MakeDir with a path past its old arrays of 16383 bytes is refused (0)
- * and makes no folder: the 17000-character one wrote past them. A short
- * path is made. */
+/* kitty_make_folder (the store folders): a path too long for Windows is
+ * refused (0) and makes no folder. A short path is made. */
 static void test_makedir_long(void)
 {
     char *tmp = st_temp();
@@ -2574,16 +2574,16 @@ static void test_makedir_long(void)
     CreateDirectoryA(base, NULL);
     p17000 = st_path("%s\\%s", base, st_fill('x', 17000 - strlen(base) - 1));
     p16381 = st_path("%s\\%s", base, st_fill('y', 16381 - strlen(base) - 1));
-    check(strlen(p17000) == 17000 && MakeDir(p17000) == 0,
-          "MakeDir: a 17000-character path is refused (no crash)");
-    check(strlen(p16381) == 16381 && MakeDir(p16381) == 0,
-          "MakeDir: a 16381-character path is refused");
-    check(dir_is_empty(base), "MakeDir: ...and no folder is made for either");
+    check(strlen(p17000) == 17000 && kitty_make_folder(p17000) == 0,
+          "kitty_make_folder: a 17000-character path is refused (no crash)");
+    check(strlen(p16381) == 16381 && kitty_make_folder(p16381) == 0,
+          "kitty_make_folder: a 16381-character path is refused");
+    check(dir_is_empty(base), "kitty_make_folder: ...and no folder is made for either");
     ctl = st_path("%s\\a\\b", base);
-    check(MakeDir(ctl) == 1, "MakeDir: a short path is made");
+    check(kitty_make_folder(ctl) == 1, "kitty_make_folder: a short path is made");
     a = GetFileAttributesA(ctl);
     check(a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY),
-          "MakeDir: ...and is a folder");
+          "kitty_make_folder: ...and is a folder");
     ro_rmtree(base);
 }
 

@@ -351,6 +351,7 @@ void GetFile( HWND hwnd ) ;
 /* The session's download folder, resolved (Connection > File-Transfer-Settings, else the
  * global one, else Downloads), in full (sfree it, never NULL). kitty_xfer.c */
 char * kitty_xfer_download_dir_dup( Conf * cf ) ;
+char * kitty_xfer_download_dir_found_dup( Conf * cf ) ;   /* a missing folder not made */
 /* The session's upload folder, resolved (Connection > File-Transfer-Settings, else the
  * global Default Upload Folder, else Documents): where Send File opens and
  * where a plain name the far end requests is looked up. In full (sfree it,

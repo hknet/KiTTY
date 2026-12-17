@@ -58,6 +58,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   - `[KiTTY] sav=`: store backups, `-backupnow`, `/savesessions`.
   - `[Agent] agentlogpath=`: kageant audit log. Was: every record of the
     file lost, no message.
+  - Download folder (Connection > File-Transfer-Settings, Transfers &
+    Tools): Get File, ZModem receive, kitten transfer. Not made (no rights,
+    drive missing): the next folder in order. Was: the next folder at once.
+  - Session folder, `Proxies` folder: the exact path. Was: spaces before
+    and after each backslash removed, another folder made.
 - **Application > KiTTY++ Settings > Storage & Backup: "Host Keys Folder",
   relative path** (folder store). In force at once against the store root.
   Was: against the current folder until the next start.

@@ -873,7 +873,7 @@ int kitty_zmodem_send(HWND owner, UINT again, Conf *conf, Backend *backend, LogC
      * RECEIVE direction and has nothing to do with where an uploaded file
      * lives.
      */
-    dir = kitty_xfer_download_dir_dup(conf);
+    dir = kitty_xfer_download_dir_found_dup(conf);
     zm = zm_spawn(cmd, params->s, senddir[0] ? senddir : dir, backend, logctx, term);
     sfree(dir);
     strbuf_free(params);

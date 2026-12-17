@@ -417,8 +417,7 @@ int SaveProxyInfo( Conf *conf, const char *name ) {
 			char *fn = mungestr_dup( name ) ;
 			fullpath = dupprintf( "%s\\%s", dir, fn ) ;
 			sfree( fn ) ;
-			kitty_store_acl_mkdir( dir ) ;   /* the folder above missing: MakeDir makes both */
-			if( !MakeDir( dir ) ) {
+			if( !kitty_make_folder_tree( dir, 1 ) ) {   /* with its parents */
 				saverr = GetLastError() ;
 				saved = 0 ;
 			}
@@ -530,7 +529,7 @@ int kitty_export_proxies_to_dir( const char *dir, int *failOut ) {
 	InitProxyList() ;
 	if( !proxies[2].name ) return 0 ;   /* no named proxies -> don't create an empty Proxies\ folder */
 	pdir = dupprintf( "%s\\Proxies", dir ) ;
-	MakeDir( pdir ) ;
+	kitty_make_folder_tree( pdir, 1 ) ;
 	for( int i = 2 ; i < MAX_PROXY && proxies[i].name ; i++ ) {
 		Conf *conf = conf_new() ; do_defaults( NULL, conf ) ;
 		/* decrypts pw into CONF_proxy_password */
