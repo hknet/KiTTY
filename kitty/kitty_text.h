@@ -2213,6 +2213,7 @@
 #define KT_CAP_RESTORE_REG_SESSIONS                  "KiTTY++ - restore your registry sessions?"
 #define KT_CAP_REG_SESSIONS_SET_ASIDE                "KiTTY++ - your registry sessions were set aside"
 #define KT_TWIN_TYPE_FILE_TITLE                      "Type text file"
+#define KT_TWIN_TYPE_FILE_NOT_READ_FMT               "%s: not read (too large or not readable)"
 #define KT_CAP_SAVE_FILE                             "Save file..."
 #define KT_CAP_SEND_FILE                             "Send file..."
 #define KT_CAP_URL_REGEX                             "URL regex"

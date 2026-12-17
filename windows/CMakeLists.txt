@@ -556,8 +556,7 @@ add_executable(test_storage_roundtrip
   ${CMAKE_SOURCE_DIR}/kitty/kitty_settings_load.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_crypt.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_common.c
-  # str_rtrim for the .ktx reader, and MakeDir under a path longer than
-  # its old fixed arrays
+  # str_rtrim for the .ktx reader, kitty_reg_sz_unescape (.sav values)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_tools.c
   no-jump-list.c
   ${CMAKE_SOURCE_DIR}/sshrand.c)

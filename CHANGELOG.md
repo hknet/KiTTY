@@ -63,6 +63,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
     drive missing): the next folder in order. Was: the next folder at once.
   - Session folder, `Proxies` folder: the exact path. Was: spaces before
     and after each backslash removed, another folder made.
+  - Random seed file (KITTY.RND) of klink, kscp, ksftp in the folder store.
+    Was: not written, no message.
+- **Store backup (.sav) loaded: text values exact** (first-start restore,
+  `savemode=file` start, `/loadreg`). A UNC path keeps both leading
+  backslashes. A double quote keeps no backslash. Was: `\\srv\share`
+  loaded as `\srv\share`.
+- **"Type text file": a file of 2 GiB or more, an unreadable file**
+  refused: "<file>: not read (too large or not readable)". Was: kitty.exe
+  crash (2 GiB or more), nothing typed with no message (unreadable).
 - **Application > KiTTY++ Settings > Storage & Backup: "Host Keys Folder",
   relative path** (folder store). In force at once against the store root.
   Was: against the current folder until the next start.

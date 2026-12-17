@@ -2371,6 +2371,29 @@ static void test_folder_setters(void)
 
 /* sshhostkeys= with a folder with missing parents: made in full at the
  * first host key, the key stored */
+/* .sav text values (kitty_regbackup.c loader): \\ and \" decoded once.
+ * Was: every run of backslashes cut to one - a UNC path lost its leading
+ * backslash, a quote kept its backslash. */
+static void test_reg_sz_unescape(void)
+{
+    static const struct { const char *in, *want, *what; } c[] = {
+        { "C:\\\\keys\\\\a.ppk", "C:\\keys\\a.ppk", "a drive path" },
+        { "\\\\\\\\srv\\\\share\\\\a.ppk", "\\\\srv\\share\\a.ppk", "a UNC path keeps both leading backslashes" },
+        { "run \\\"x\\\"", "run \"x\"", "an escaped double quote" },
+        { "a\\\\\\\\\\\\b", "a\\\\\\b", "three backslashes in a row" },
+        { "tab\\t", "tab\\t", "another character after a backslash: kept" },
+        { "", "", "an empty value" },
+    };
+    for (size_t i = 0; i < sizeof(c) / sizeof(c[0]); i++) {
+        char *v = dupstr(c[i].in);
+        kitty_reg_sz_unescape(v);
+        check(strcmp(v, c[i].want) == 0, c[i].what);
+        if (strcmp(v, c[i].want) != 0)
+            printf("      got '%s', want '%s'\n", v, c[i].want);
+        sfree(v);
+    }
+}
+
 static void test_hostkey_dir_missing(void)
 {
     char *tmp = st_temp();
@@ -4202,6 +4225,7 @@ int main(int argc, char **argv)
     test_host_ca_long_root();
     test_folder_setters();
     test_hostkey_dir_missing();
+    test_reg_sz_unescape();
     test_full_reads();
     test_munge_bounds();
     test_makedir_long();

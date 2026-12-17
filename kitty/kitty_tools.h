@@ -46,7 +46,7 @@ int existdirectory( const char * filename ) ;
 long filesize( const char * filename ) ;
 
 // Remove doubled backslashes
-void DelDoubleBackSlash( char * st ) ;
+void kitty_reg_sz_unescape( char * st ) ;
 	
 // Add a string to a list of strings (*plist grows; NULL is an empty list)
 int StringList_Add( char ***plist, const char *str ) ;

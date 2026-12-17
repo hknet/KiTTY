@@ -1,11 +1,10 @@
 /*
  * kitty_tools.c - the small general-purpose helpers the KiTTY additions
  * reuse everywhere: string editing (right-trim, insert, delete, find a
- * substring), tests and sizes for files and directories, removal of doubled
- * backslashes, a NULL-terminated string list (add, delete, move an entry up),
- * setting an environment variable, and creating a directory path one level
- * at a time. Nothing here knows about sessions, windows or the registry; the
- * declarations are in kitty_tools.h.
+ * substring), tests and sizes for files and directories, the decoding of a
+ * .reg text value, a NULL-terminated string list (add, delete, move an entry
+ * up), setting an environment variable. Nothing here knows about sessions,
+ * windows or the registry. The declarations are in kitty_tools.h.
  */
 #include "kitty_tools.h"
 
@@ -110,15 +109,16 @@ long filesize( const char * filename ) {
 	return length ;
 }
 
-// Remove doubled backslashes
-void DelDoubleBackSlash( char * st ) {
-	int i=0,j ;
-	while( st[i] != '\0' ) {
-		if( (st[i] == '\\' )&&(st[i+1]=='\\' ) ) {
-			for( j=i+1 ; j<strlen( st ) ; j++ ) st[j]=st[j+1] ;
-		}
-		else i++ ;
+/* A REG_SZ value of a .reg / .sav file, in place: \\ -> \, \" -> ".
+ * Any other character after a backslash is kept with the backslash.
+ * \\\\srv\\share (a UNC path) -> \\srv\share. */
+void kitty_reg_sz_unescape( char * st ) {
+	char *in = st, *out = st ;
+	while( *in != '\0' ) {
+		if( in[0] == '\\' && ( in[1] == '\\' || in[1] == '"' ) ) in++ ;
+		*out++ = *in++ ;
 	}
+	*out = '\0' ;
 }
 
 // Add a string to a list of strings. The list (NULL-terminated, malloc'd;

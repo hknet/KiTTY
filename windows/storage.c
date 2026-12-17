@@ -2290,7 +2290,9 @@ static HANDLE access_random_seed_named(int action, const char *name,
             /* KiTTY: the seed file is the folder store's - under readonly=yes
              * read only (write_random_seed, cleanup_all stop first) */
             if (!ro)
-                CreateDirectoryA(root, NULL);
+                kitty_make_folder_tree(root, 1);   /* with its parents: a console
+                                                    * tool may run before kitty.exe
+                                                    * made the store */
             sfree(root);
             /* KiTTY: PUTTY.RND of an older version: renamed to KITTY.RND on
              * the first read. readonly=yes: read under its old name. */

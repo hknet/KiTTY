@@ -1173,7 +1173,7 @@ static int sav_load_file( HWND hdlg, const char *savpath, FILE *fp ) {
 			if( Value[0] == '\"' ) { // REG_SZ
 			  	Value++;
 			  	{ size_t _vl=strlen(Value); if(_vl>0) Value[_vl-1] = '\0' ; }
-				DelDoubleBackSlash( Value ) ;
+				kitty_reg_sz_unescape( Value ) ;
 			  	rc = hKey ? RegSetValueEx( hKey, TEXT( ValueName ), 0, REG_SZ, (LPBYTE)Value, strlen(Value)+1 ) : ERROR_INVALID_HANDLE ;
 				if( rc != ERROR_SUCCESS && ok ) { ok = 0 ; err = (DWORD)rc ; }
 			  	}

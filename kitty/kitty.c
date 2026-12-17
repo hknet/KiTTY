@@ -943,6 +943,14 @@ void kitty_type_text_file( HWND hwnd, const char * filename ) {
 		if( existfile( filename ) ) {
 
 		len = filesize( filename ) ;
+		/* -1: 2 GiB or more (a 32-bit long), past any buffer made below */
+		if( len < 0 || ( fp = fopen( filename, "r" ) ) == NULL ) {
+			char *m = dupprintf( KT_TWIN_TYPE_FILE_NOT_READ_FMT, filename ) ;
+			MessageBox( hwnd, m, KT_TWIN_TYPE_FILE_TITLE, MB_OK|MB_ICONERROR ) ;
+			sfree( m ) ;
+			return ;
+		}
+		fclose( fp ) ;
 		if( (AutoCommand!=NULL)&&(strlen(AutoCommand)>0) ) {
 			oldcmd=(char*)malloc(strlen(AutoCommand)+3) ;
 			sprintf( oldcmd, "\\n%s", AutoCommand );
