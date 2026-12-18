@@ -59,6 +59,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **kageant: notice "forwarding target refused"**: text "... Click:
   Settings > Forwarding, Trust... on its row." Was: "Click here to trust
   it.", the click opened the Forwarding page only, no trust added.
+- **kageant: notice "pipe client refused"**: text "... Click: Settings >
+  Clients, Trust... on its row." Was: "Click here to trust it.", the click
+  opened the Clients page only, no trust added.
+- **kageant: notice "forwarding target refused"**: at each request to the
+  refused target, at most once per target every 60 s. Was: once per target
+  and program per kageant run. Record 164: unchanged, once per run.
 - **kitty.exe, klink, kscp, ksftp: decryption of a costly PPK 3 key file**
   (Argon2 memory or passes high) at the login. kitty.exe: decryption in the
   background, the terminal window answers, closing it ends kitty.exe at

@@ -819,13 +819,15 @@ static void kfwd_record(kfwd_work *w, int t)
       default:
         return;
     }
-    if (once && !kfwd_note_once(w->targets[t], r->program, r->state))
-        return;
-    snprintf(pidbuf, sizeof(pidbuf), "%lu", r->pid);
-    kitty_audit("forward-target", "target", w->targets[t],
-                "program", r->program ? r->program : "",
-                "pid", r->pid ? pidbuf : NULL, "fp", fp,
-                "result", result, "reason", reason, (const char *)NULL);
+    /* the record once per target, program and state per run. The notice
+     * of a refused target at each request (its 60 s limit: pageant.c) */
+    if (!once || kfwd_note_once(w->targets[t], r->program, r->state)) {
+        snprintf(pidbuf, sizeof(pidbuf), "%lu", r->pid);
+        kitty_audit("forward-target", "target", w->targets[t],
+                    "program", r->program ? r->program : "",
+                    "pid", r->pid ? pidbuf : NULL, "fp", fp,
+                    "result", result, "reason", reason, (const char *)NULL);
+    }
     if (r->state == KFWD_ST_REFUSED && r->program && kageant_fwd_refused_hook)
         kageant_fwd_refused_hook(w->targets[t], r->program);
 }

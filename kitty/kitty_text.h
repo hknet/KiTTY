@@ -3963,7 +3963,7 @@
 #define KT_KAC_Q_ALL                                 "Serve every program on kageant's pipes, for all users of this PC?"
 /* the notice of a refused pipe client: once per program per run */
 #define KT_KA_PIPECLIENT_TITLE                       "kageant: pipe client refused"
-#define KT_KA_PIPECLIENT_FMT                         "%s was refused: kageant serves KiTTY++ programs and trusted programs only (Settings > Clients). Click here to trust it."
+#define KT_KA_PIPECLIENT_FMT                         "%s was refused: kageant serves KiTTY++ programs and trusted programs only. Click: Settings > Clients, Trust... on its row."
 /* the notice on Windows XP with "trusted" set: once per run */
 #define KT_KA_PIPECLIENT_XP_TITLE                    "kageant: pipe clients"
 #define KT_KA_PIPECLIENT_XP                          "\"KiTTY++ programs and trusted programs only\" is set, but Windows XP does not report the program of a pipe client. kageant serves every program."

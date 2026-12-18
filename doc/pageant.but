@@ -1115,8 +1115,9 @@ greyed there, forwarding is off.
 The agent log records a refused target, a target pipe that does not
 exist (once per target per run), a target not answering in time and a
 request served to a program not trusted (\c{forward-target}, event ID
-164). A refused target also shows a notice once per run. A
-click on the notice opens the Forwarding page. A signature with a
+164). A refused target also shows a notice at each request to it,
+at most once per target every 60 seconds. A click on the notice opens
+the Forwarding page. A signature with a
 forwarded key is recorded as \c{forward-sign} (event ID 165), its
 confirmation as \c{forward-confirm} (166): the fields of \c{sign} and
 \c{confirm}, then the target and the program holding the key. The

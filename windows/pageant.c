@@ -11573,16 +11573,42 @@ static void kac_refuse(unsigned long pid, const void *listener,
     }
 }
 
-/* KiTTY: a forwarding target held by a program not trusted (record 164
- * written by kitty_agentfwd.c, once per target and program per run): the
- * notice, its click opens the Forwarding page */
+/* KiTTY: a forwarding target held by a program not trusted: the notice at
+ * each request to it, at most once per target every 60 s (record 164:
+ * once per target and program per run, kitty_agentfwd.c). Its click opens
+ * the Forwarding page. */
+#define KAF_NOTICE_GAP_MS 60000
 static void kageant_fwd_refused_notice(const char *target,
                                        const char *program)
 {
+    static struct { char *target; DWORD tick; } last[16];
+    static int nlast;
     const char *base = strrchr(program, '\\');
     char *text;
+    DWORD now = GetTickCount();
+    int i, slot = -1;
     if (!kageant_notify_get() || !traywindow)
         return;
+    for (i = 0; i < nlast; i++)
+        if (!strcmp(last[i].target, target)) {
+            if (now - last[i].tick < KAF_NOTICE_GAP_MS)
+                return;
+            slot = i;
+            break;
+        }
+    if (slot < 0) {
+        if (nlast < (int)lenof(last)) {
+            slot = nlast++;
+        } else {                /* full: the oldest entry reused */
+            slot = 0;
+            for (i = 1; i < nlast; i++)
+                if (now - last[i].tick > now - last[slot].tick)
+                    slot = i;
+            sfree(last[slot].target);
+        }
+        last[slot].target = dupstr(target);
+    }
+    last[slot].tick = now;
     text = dupprintf(KT_KA_FWDTARGET_FMT, base ? base + 1 : program,
                      strcmp(target, KAGEANT_FWD_WINDOW) ? target
                                                         : KT_KAF_WINDOW_ROW);
