@@ -152,6 +152,27 @@ struct pxpanel_data {
 
 static struct pxpanel_data *g_pxp = NULL;
 
+/* The configuration window is freed (windows/dialog.c pds_free), the
+ * panel data with it (ctrl_alloc). Without this hook the next configuration
+ * window kept the leave check of the freed panel: Change Settings (no
+ * Application tab) showed the message box "This named proxy has changes
+ * ..." from freed memory at a panel switch. */
+extern void (*kitty_cfg_box_closing_hook)(void);   /* windows/dialog.c */
+static void (*pxp_prev_closing_hook)(void);
+
+static void pxp_box_closing(void)
+{
+    if (g_pxp) {
+        sfree(g_pxp->name);
+        if (g_pxp->conf)
+            conf_free(g_pxp->conf);
+        g_pxp = NULL;
+    }
+    kitty_cfg_set_leave_guard(NULL);
+    if (pxp_prev_closing_hook)
+        pxp_prev_closing_hook();
+}
+
 /* The value tables above, chosen by which Conf field the control edits. */
 static const int *pxp_vals_for(int key, const char *const **names, int *n)
 {
@@ -635,6 +656,10 @@ void kitty_proxy_build_panel(struct controlbox *b)
 
     {
         kitty_cfg_set_leave_guard(pxp_may_leave);
+    }
+    if (kitty_cfg_box_closing_hook != pxp_box_closing) {
+        pxp_prev_closing_hook = kitty_cfg_box_closing_hook;
+        kitty_cfg_box_closing_hook = pxp_box_closing;
     }
 
     ctrl_settitle(b, "Application/Named Proxies",

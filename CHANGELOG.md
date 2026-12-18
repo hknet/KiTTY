@@ -65,6 +65,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **kageant: notice "forwarding target refused"**: at each request to the
   refused target, at most once per target every 60 s. Was: once per target
   and program per kageant run. Record 164: unchanged, once per run.
+- **Change Settings after a configuration window with the Application
+  tab**: no message box "This named proxy has changes that have not been
+  saved." at a panel switch. Was: the message box from the freed named
+  proxy panel of the closed configuration window.
 - **kitty.exe, klink, kscp, ksftp: decryption of a costly PPK 3 key file**
   (Argon2 memory or passes high) at the login. kitty.exe: decryption in the
   background, the terminal window answers, closing it ends kitty.exe at

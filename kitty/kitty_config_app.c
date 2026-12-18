@@ -1350,6 +1350,10 @@ static void kitty_hk_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int ev
  * verification keeps its worker thread - it frees the run itself when the
  * last klink returns - but the timer that polled it stops here. The store
  * is no longer watched, the panel state is forgotten. */
+/* the closing hook before this panel's: chained, or the panels built
+ * earlier (Broadcast, the named proxy editor) lost theirs */
+static void (*hk_prev_closing_hook)(void);
+
 static void hk_box_closing(void)
 {
     struct hk_data *hk = kitty_hk_active;
@@ -1372,6 +1376,8 @@ static void hk_box_closing(void)
     }
     hk_timer_hk = NULL;
     kitty_hk_active = NULL;
+    if (hk_prev_closing_hook)
+        hk_prev_closing_hook();
 }
 
 static void scb_panel_hostkeys(struct controlbox *b)
@@ -1388,7 +1394,10 @@ static void scb_panel_hostkeys(struct controlbox *b)
     hk_timer_hk = NULL;
     memset(hk, 0, sizeof(*hk));
     kitty_hk_active = hk;
-    kitty_cfg_box_closing_hook = hk_box_closing;
+    if (kitty_cfg_box_closing_hook != hk_box_closing) {
+        hk_prev_closing_hook = kitty_cfg_box_closing_hook;
+        kitty_cfg_box_closing_hook = hk_box_closing;
+    }
     /* opened from the notice of a key the host key update stored
      * (-hkfilter / -hkselect): the filter set to the host, that key selected */
     if (kitty_cfgbox_hk_filter_text) {
