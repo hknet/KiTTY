@@ -376,6 +376,12 @@ extern bool (*kageant_decrypt_async_hook)(
     void (*done)(void *ctx, ssh2_userkey *key, const char *error),
     void *ctx);
 extern void (*kageant_decrypt_done_hook)(PageantClientDialogId *dlgid);
+/* KiTTY: the load of a key file added, the caller waits (kageant: in a
+ * worker, agent requests served meanwhile). The end hook: no further
+ * attempt follows (a wrong passphrase kept the notice open) */
+extern ssh2_userkey *(*kageant_ppk_load_wait_hook)(
+    const Filename *filename, const char *passphrase, const char **error);
+extern void (*kageant_ppk_load_end_hook)(void);
 void pageant_delete_all(void);
 void pageant_reencrypt_all(void);
 

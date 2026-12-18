@@ -13016,6 +13016,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * Add any keys provided on the command line.
      */
     kageant_cmdline_loading = true;
+    if (already_running)
+        kageant_decrypt_install_load();   /* KiTTY: the decryption notice */
     for (size_t i = 0; i < nclkeys; i++) {
         CommandLineKey *clkey = &clkeys[i];
         kageant_cli_add_failed = false;

@@ -36,6 +36,7 @@ void kageant_trace_notice(const char *title, const char *text);
 /* the on-demand decryption in a worker (kitty_kageant_decrypt.c) */
 void kageant_decrypt_install(HWND tray);
 bool kageant_decrypt_busy(void);       /* a decryption in the worker */
+void kageant_decrypt_install_load(void);   /* a key file added only */
 int kageant_notify_set(int on);
 int kageant_confirm_get(void);         /* default off */
 int kageant_confirm_set(int on);

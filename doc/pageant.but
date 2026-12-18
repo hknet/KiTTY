@@ -1652,6 +1652,13 @@ served meanwhile. Requests for this key wait until the decryption ends.
 A decryption longer than 250 ms shows the notice \q{kageant: decrypting
 key} until it ends. A wrong passphrase: the prompt again.
 
+The same for a costly key file added decrypted (\q{Add Key}, the
+\q{Decrypt} button of the key list, the startup keys, a key file on the
+command line): decryption in the background, other programs served
+meanwhile. Notice after 250 ms: \q{<file name>: decryption of the PPK 3
+key file running. The key is added at the end.} A key file on the
+command line of a second kageant: the notice from that second kageant.
+
 A key decrypted for its first use stays decrypted for further uses.
 The main window lists it with \q{(\i{re-encryptable})} after it. The
 \q{\i{Re-encrypt}} button in the kageant main window returns it to the

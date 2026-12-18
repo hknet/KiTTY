@@ -1946,6 +1946,12 @@ bool (*kageant_decrypt_async_hook)(
     void (*done)(void *ctx, ssh2_userkey *key, const char *error),
     void *ctx) = NULL;
 void (*kageant_decrypt_done_hook)(PageantClientDialogId *dlgid) = NULL;
+/* KiTTY: the load of a key file added (Add Key, Key List > Decrypt, the
+ * startup keys, the command line). NULL: ppk_load_f */
+ssh2_userkey *(*kageant_ppk_load_wait_hook)(
+    const Filename *filename, const char *passphrase,
+    const char **error) = NULL;
+void (*kageant_ppk_load_end_hook)(void) = NULL;
 
 static void ondemand_result(PageantPrivateKey *priv, bool tried,
                             ssh2_userkey *skey, const char *error);
@@ -5456,6 +5462,10 @@ int pageant_add_keyfile(Filename *filename, const char *passphrase,
                  */
                 *retstr = comment;
                 sfree(rkey);
+                /* KiTTY: the notice of a wrong cached passphrase ends here,
+                 * before the passphrase prompt */
+                if (kageant_ppk_load_end_hook)
+                    kageant_ppk_load_end_hook();
                 return PAGEANT_ACTION_NEED_PP;
             }
         } else
@@ -5485,7 +5495,11 @@ int pageant_add_keyfile(Filename *filename, const char *passphrase,
             else
                 ret = 0;
         } else {
-            skey = ppk_load_f(filename, this_passphrase, &error);
+            /* KiTTY: kageant decrypts in a worker, agent requests served
+             * meanwhile (kitty/kitty_kageant_decrypt.c) */
+            skey = kageant_ppk_load_wait_hook ?
+                kageant_ppk_load_wait_hook(filename, this_passphrase, &error) :
+                ppk_load_f(filename, this_passphrase, &error);
             if (skey == SSH2_WRONG_PASSPHRASE)
                 ret = -1;
             else if (!skey)

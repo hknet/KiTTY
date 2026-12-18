@@ -82,6 +82,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   until the end. Decryption longer than 250 ms: the notice "kageant:
   decrypting key" until the end. Was: kageant answered no program until
   the decryption ended.
+- **kageant: decryption of a key file added** (Add Key, Key List >
+  Decrypt, the startup keys, a key file on the command line): in the
+  background, PPK 3 with a passphrase. Other programs: served meanwhile.
+  Decryption longer than 250 ms: the notice "<file name>: decryption of
+  the PPK 3 key file running. The key is added at the end." until the
+  end. Was: kageant answered no program until the decryption ended.
 - **kageant: Forwarding > Add pipe refused `openssh-ssh-agent`** (the
   Windows OpenSSH agent, the window's own example) and `pageant.*` names
   with "Not a pipe name". Forwarding target: any name of letters, digits,
