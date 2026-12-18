@@ -76,6 +76,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   the terminal window, on standard error for klink, kscp and ksftp. Also:
   the Windows Hello unlock of such a key file. Was: kitty.exe "(Not
   Responding)" until the decryption ended, no line.
+- **kageant: decryption of an encrypted key at its first use** (Add Key
+  (encrypted), `--encrypted`): in the background after the passphrase
+  prompt. Other programs: served meanwhile. Requests for this key: wait
+  until the end. Decryption longer than 250 ms: the notice "kageant:
+  decrypting key" until the end. Was: kageant answered no program until
+  the decryption ended.
 - **kageant: Forwarding > Add pipe refused `openssh-ssh-agent`** (the
   Windows OpenSSH agent, the window's own example) and `pageant.*` names
   with "Not a pipe name". Forwarding target: any name of letters, digits,

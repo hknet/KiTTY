@@ -368,6 +368,14 @@ bool pageant_reencrypt_ssh2_key_by_blob(ptrlen blob);
  * re-encryption is "right after each use"); set by kageant. */
 bool pageant_key_reserved_by_blob(ptrlen blob);
 extern bool (*kageant_unlock_reserve_hook)(ptrlen pubblob);
+/* KiTTY: the decryption after an on-demand prompt in a worker. true: started,
+ * done() arrives later on this thread. And the end of it, after a repeated
+ * prompt if any (kageant: Windows Hello once per prompt). */
+extern bool (*kageant_decrypt_async_hook)(
+    ptrlen keyfile, ptrlen passphrase, const char *comment,
+    void (*done)(void *ctx, ssh2_userkey *key, const char *error),
+    void *ctx);
+extern void (*kageant_decrypt_done_hook)(PageantClientDialogId *dlgid);
 void pageant_delete_all(void);
 void pageant_reencrypt_all(void);
 

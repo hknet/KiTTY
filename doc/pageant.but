@@ -1646,6 +1646,12 @@ To start kageant with encrypted keys loaded, use the
 
 \c C:\KiTTY\kageant.exe --encrypted d:\main.ppk
 
+A costly key file (PPK 3, Argon2 memory or passes high) takes seconds
+to decrypt. kageant decrypts it in the background: other programs are
+served meanwhile. Requests for this key wait until the decryption ends.
+A decryption longer than 250 ms shows the notice \q{kageant: decrypting
+key} until it ends. A wrong passphrase: the prompt again.
+
 A key decrypted for its first use stays decrypted for further uses.
 The main window lists it with \q{(\i{re-encryptable})} after it. The
 \q{\i{Re-encrypt}} button in the kageant main window returns it to the

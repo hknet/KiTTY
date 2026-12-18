@@ -1939,12 +1939,72 @@ static void unblock_pending_gui_requests(void)
     }
 }
 
+/* KiTTY: the decryption after the prompt in a worker (kageant), the end
+ * in ondemand_decrypted. NULL or false: decrypted here. */
+bool (*kageant_decrypt_async_hook)(
+    ptrlen keyfile, ptrlen passphrase, const char *comment,
+    void (*done)(void *ctx, ssh2_userkey *key, const char *error),
+    void *ctx) = NULL;
+void (*kageant_decrypt_done_hook)(PageantClientDialogId *dlgid) = NULL;
+
+static void ondemand_result(PageantPrivateKey *priv, bool tried,
+                            ssh2_userkey *skey, const char *error);
+
+static void ondemand_key_free(ssh2_userkey *skey)
+{
+    if (skey && skey != SSH2_WRONG_PASSPHRASE) {
+        ssh_key_free(skey->key);
+        sfree(skey->comment);
+        sfree(skey);
+    }
+}
+
+/* KiTTY: the worker's end. Until here both flags stayed set: requests for
+ * this key waited (request_passphrase opens no second prompt), a removed
+ * key waited as moribund, no other key's prompt opened. */
+static void ondemand_decrypted(void *ctx, ssh2_userkey *skey,
+                               const char *error)
+{
+    PageantPrivateKey *priv = (PageantPrivateKey *)ctx;
+
+    assert(gui_request_in_progress);
+    gui_request_in_progress = false;
+    priv->decryption_prompt_active = false;
+
+    if (priv->moribund) {
+        ondemand_key_free(skey);
+        if (kageant_decrypt_done_hook)
+            kageant_decrypt_done_hook(&priv->dlgid);
+        pk_priv_free(priv);
+        unblock_pending_gui_requests();
+        return;
+    }
+    /* the key added in the clear meanwhile: the worker's copy unused */
+    if (priv->skey || priv->protected_skey) {
+        ondemand_key_free(skey);
+        ondemand_result(priv, false, NULL, NULL);
+    } else {
+        ondemand_result(priv, true, skey, error);
+    }
+    /* after a repeated prompt (wrong passphrase): priv still held */
+    if (kageant_decrypt_done_hook)
+        kageant_decrypt_done_hook(&priv->dlgid);
+}
+
 void pageant_passphrase_request_success(PageantClientDialogId *dlgid,
                                         ptrlen passphrase)
 {
     PageantPrivateKey *priv = container_of(dlgid, PageantPrivateKey, dlgid);
 
     assert(gui_request_in_progress);
+
+    if (!priv->moribund && !priv->skey && !priv->protected_skey &&
+        kageant_decrypt_async_hook &&
+        kageant_decrypt_async_hook(ptrlen_from_strbuf(priv->encrypted_key_file),
+                                   passphrase, priv->encrypted_key_comment,
+                                   ondemand_decrypted, priv))
+        return;
+
     gui_request_in_progress = false;
     priv->decryption_prompt_active = false;
 
@@ -1965,7 +2025,18 @@ void pageant_passphrase_request_success(PageantClientDialogId *dlgid,
         strbuf *ppsb = strbuf_dup_nm(passphrase);
         ssh2_userkey *skey = ppk_load_s(src, ppsb->s, &error);
         strbuf_free(ppsb);
+        ondemand_result(priv, true, skey, error);
+        return;
+    }
+    ondemand_result(priv, false, NULL, NULL);
+}
 
+/* KiTTY: the result of one decryption (tried) or none (the key present) */
+static void ondemand_result(PageantPrivateKey *priv, bool tried,
+                            ssh2_userkey *skey, const char *error)
+{
+    (void)error;
+    if (tried) {
         if (!skey) {
             kitty_decrypt_record(priv, "failed");   /* KiTTY: event 152 */
             fail_requests_for_key(priv, "unable to decrypt key");

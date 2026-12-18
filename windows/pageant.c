@@ -709,6 +709,40 @@ static int kageant_hello_add_offer(const char *src, char **newpath_out);
  * re-asks synchronously on a wrong passphrase, and a second Hello round
  * for the same key would loop prompts at the user. */
 static PageantClientDialogId *hello_tried_dlgid = NULL;
+
+/* The Windows Hello unlock of a key file. Test builds only:
+ * KITTY_TEST_HELLO_UNLOCK="<ms>:ok:<passphrase>" or "<ms>:deny" stands in
+ * for Windows Hello (which no test lane has): a wait of <ms>, then that
+ * answer. Unset: the real thing. */
+static int kageant_hello_unlock_door(const char *path, char **pass,
+                                     char **owners)
+{
+#ifdef KITTY_TEST_BUILD_LABEL
+    char buf[512], *p, *q;
+    DWORD n = GetEnvironmentVariableA("KITTY_TEST_HELLO_UNLOCK", buf,
+                                      sizeof(buf));
+    if (n > 0 && n < sizeof(buf) && (p = strchr(buf, ':')) != NULL) {
+        *p++ = '\0';
+        Sleep((DWORD)atoi(buf));
+        q = strchr(p, ':');
+        if (q)
+            *q++ = '\0';
+        if (!strcmp(p, "ok") && q) {
+            *pass = dupstr(q);
+            return KAGEANT_HELLO_OK;
+        }
+        return KAGEANT_HELLO_DENIED;
+    }
+#endif
+    return kageant_hello_unlock(path, hello_owner_window(), pass, owners);
+}
+/* KiTTY: the end of an on-demand decryption in its worker, after a
+ * repeated prompt if any */
+static void kageant_decrypt_done(PageantClientDialogId *dlgid)
+{
+    if (hello_tried_dlgid == dlgid)
+        hello_tried_dlgid = NULL;
+}
 /* The file and comment of the prompt posted to the tray window. */
 static char *hello_pending_path = NULL;
 static char *hello_pending_comment = NULL;
@@ -10269,8 +10303,7 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         int r;
         hello_pending_path = NULL;
         hello_pending_comment = NULL;
-        r = path ? kageant_hello_unlock(path, hello_owner_window(),
-                                        &pass, &owners)
+        r = path ? kageant_hello_unlock_door(path, &pass, &owners)
                  : KAGEANT_HELLO_ERROR;
         kitty_audit("hello-unlock", "path", path ? path : "", "result",
                     r == KAGEANT_HELLO_OK ?
@@ -10309,10 +10342,12 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
                 sfree(c2);
             }
         }
-        /* A later request for the same key gets its Hello round again;
-         * the synchronous wrong-passphrase re-ask has already happened
-         * inside the success call above. */
-        hello_tried_dlgid = NULL;
+        /* A later request for the same key gets its Hello round again.
+         * The decryption in a worker: the mark stays until its end
+         * (kageant_decrypt_done), a wrong passphrase opens the typed
+         * prompt. */
+        if (!kageant_decrypt_busy())
+            hello_tried_dlgid = NULL;
         sfree(path);
         sfree(comment);
         sfree(owners);
@@ -12793,6 +12828,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
          * brings finished jobs back (Windows XP: none, forwarding off) */
         kageant_fwd_init();
         kageant_fwd_refused_hook = kageant_fwd_refused_notice;
+        kageant_decrypt_install(traywindow);
+        kageant_decrypt_done_hook = kageant_decrypt_done;
         if (!kageant_rules_load()) {
             char *t = dupprintf(KT_KARULES_DAMAGED_NOTICE_FMT,
                                 kageant_rules_damage_text());

@@ -288,6 +288,7 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_rules.c   # KiTTY: the destination rule file (DPAPI) and its editor's data
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_settings.c   # KiTTY: the agent settings facade
   ${CMAKE_SOURCE_DIR}/kitty/kitty_agentfwd.c   # KiTTY: forwarding to other agents (the core's jobs, pageant.h)
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_decrypt.c   # KiTTY: the on-demand decryption in a worker
   ${CMAKE_SOURCE_DIR}/kitty/kitty_oldwin.c   # KiTTY: APIs newer than the oldest Windows we load on
   ${CMAKE_SOURCE_DIR}/kitty/kitty_selfstart.c   # KiTTY: the elevated copy is this file (settings, run as administrator)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winkeys.c   # KiTTY: Windows' own keys (kitty_winkeys.h)

@@ -3993,6 +3993,8 @@
 /* the confirmation and the key-use notice of a forwarded key: the program
  * and the target holding it */
 #define KT_KA_HELD_BY_FMT                            "Held by: %s (%s)"
+#define KT_KA_DECRYPT_TITLE                          "kageant: decrypting key"
+#define KT_KA_DECRYPT_KEY_FMT                        "\"%s\": decryption running. Requests for this key wait until it ends."
 #define KT_KA_FWDTARGET_TITLE                        "kageant: forwarding target refused"
 #define KT_KA_FWDTARGET_FMT                          "%s holds %s but is not a trusted agent: kageant forwards nothing to it. Click: Settings > Forwarding, Trust... on its row."
 #define KT_KASET_RETRY_NEVER                         KT_SESSION_NEVER  /* "Never" */

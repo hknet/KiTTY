@@ -680,6 +680,7 @@ windows/pageant.c | kageant_sessions_key() | key | 300 | registry key path, not 
 windows/pageant.c | find_kittygen() | b | 2048 | own exe folder + kittygen.exe; n >= sizeof-32 refused
 kitty/kitty_sessmenu.c | ksm_registry_rows() | buf | MAX_PATH + 1 | session KEY names from RegEnumKeyA (max 255)
 windows/pageant.c | find_kitty_exe() | b | 2048 | own exe folder + kitty.exe; n >= sizeof-32 refused
+windows/pageant.c | kageant_hello_unlock_door() | buf | 512 | test-build environment switch, size passed
 windows/pageant.c | kageant_refresh_tray_tip() | merged | 256 | tray tip text, snprintf to sizeof (the tip shows at most 128 characters)
 windows/pageant.c | kageant_refresh_tray_tip() | merged | 256 | tray tip text, snprintf to sizeof (the tip shows at most 128 characters)
 windows/pageant.c | kageant_refresh_tray_tip() | merged | 256 | tray tip text, snprintf to sizeof (the tip shows at most 128 characters)
