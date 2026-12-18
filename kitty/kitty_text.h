@@ -3994,7 +3994,7 @@
  * and the target holding it */
 #define KT_KA_HELD_BY_FMT                            "Held by: %s (%s)"
 #define KT_KA_FWDTARGET_TITLE                        "kageant: forwarding target refused"
-#define KT_KA_FWDTARGET_FMT                          "%s holds %s but is not a trusted agent: kageant forwards nothing to it (Settings > Forwarding). Click here to trust it."
+#define KT_KA_FWDTARGET_FMT                          "%s holds %s but is not a trusted agent: kageant forwards nothing to it. Click: Settings > Forwarding, Trust... on its row."
 #define KT_KASET_RETRY_NEVER                         KT_SESSION_NEVER  /* "Never" */
 #define KT_KASET_RETRY_DRIVE                         "From the stored path"
 #define KT_KASET_RETRY_ANYDRIVE                      "From any drive letter"
