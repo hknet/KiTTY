@@ -4487,6 +4487,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         break;
       }
       case WM_CLOSE:
+        /* KiTTY: a close while a window of kittygen is open over this one
+         * (disabled by it): a close delayed past a key file job, then the
+         * passphrase prompt again (wrong passphrase). Dropped: the prompt
+         * still runs on this window's state */
+        if (!IsWindowEnabled(hwnd))
+            return 0;
         state = (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
         /* KiTTY: an unsaved key - Esc in the public key field, the title
          * bar, Alt+F4 and File > Exit all end here */
