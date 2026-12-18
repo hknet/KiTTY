@@ -269,6 +269,19 @@ static void kitty_auxpos_anchor_rect(HWND anchor, RECT *out)
     GetWindowRect(GetDesktopWindow(), out);
 }
 
+void kitty_auxpos_centre(HWND dlg, HWND anchor)
+{
+    RECT rd, ra;
+    int dw, dh;
+    if (!anchor || !IsWindow(anchor) || !IsWindowVisible(anchor) || IsIconic(anchor))
+        anchor = GetDesktopWindow();
+    if (!GetWindowRect(dlg, &rd) || !GetWindowRect(anchor, &ra))
+        return;
+    dw = rd.right - rd.left; dh = rd.bottom - rd.top;
+    kitty_auxpos_place_rect(dlg, ra.left + ((ra.right - ra.left) - dw) / 2,
+                            ra.top + ((ra.bottom - ra.top) - dh) / 2, 0, 0);
+}
+
 void kitty_auxpos_apply(HWND dlg, const char *key, HWND anchor, int near_tray)
 {
     RECT rd, ra; MONITORINFO mi; HMONITOR mon; int dw, dh, x, y;

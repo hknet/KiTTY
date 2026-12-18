@@ -49,6 +49,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kittygen: load and save of a costly .ppk file** (Argon2 memory or
+  passes high). Window: "Please wait while the key file is loaded..." or
+  "...saved..." with a moving bar, input blocked until done, no "(Not
+  Responding)". Was: window frozen, no indication.
+- **kittygen: passphrase window and message boxes** centred over the
+  kittygen window. Passphrase window: modal to kittygen, no second Load
+  meanwhile. Was: centred on the screen, kittygen open to more clicks.
+
 - **.ppk passphrase protection: Argon2 memory not available** (every
   KiTTY++ program that loads or saves a .ppk file). Not enough memory for
   the Argon2 memory size: load or save stops, memory freed. Message: "not

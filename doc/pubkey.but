@@ -524,6 +524,10 @@ Windows Hello protection
 \b a loaded PPK file with values in \q{PPK Parameters} other than the
 file's
 
+Load or save of a PPK file with high Argon2 values takes seconds or
+longer. Meanwhile: \q{Please wait while the key file is loaded...} or
+\q{...saved...} with a moving bar, the window blocked for input.
+
 \S{puttygen-conversions} Dealing with private keys in other formats
 
 SSH-2 private keys have no standard format. \I{OpenSSH private

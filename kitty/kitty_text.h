@@ -4350,6 +4350,9 @@
 #define KT_KGEN_SK_P384                              "NIST p384"
 #define KT_KGEN_SK_UV                                "PIN required (verify-required)"
 #define KT_KGEN_SK_WAITING                           "Waiting for the security key..."
+/* kittygen: a key file load or save running (Argon2) */
+#define KT_KGEN_BUSY_LOAD                            "Please wait while the key file is loaded..."
+#define KT_KGEN_BUSY_SAVE                            "Please wait while the key file is saved..."
 #define KT_KGEN_SK_FAILED                            "Security key: %s"
 /* kittygen: composite ML-DSA keys (the entries = the Host keys panel labels) */
 #define KT_KGEN_MLDSA_RADIO                          "&ML-DSA"

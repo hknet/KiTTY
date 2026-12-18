@@ -43,6 +43,9 @@
  *             the notification-area corner of the anchor's monitor instead of
  *             centring over a window. Remembered positions still take priority. */
 void kitty_auxpos_apply(HWND dlg, const char *key, HWND anchor, int near_tray);
+/* Centre over anchor (NULL, hidden or minimised: the screen), kept on the
+ * work area. No memory: for message boxes and short-lived dialogs. */
+void kitty_auxpos_centre(HWND dlg, HWND anchor);
 int kitty_auxpos_restore(HWND dlg, const char *key, int sized, int minw, int minh);
 void kitty_auxpos_save(HWND dlg, const char *key);
 /* ...as save, the width less `less_w` window pixels: a window that grows by

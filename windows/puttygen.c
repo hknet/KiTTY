@@ -36,6 +36,8 @@
 #include "kitty_buildlabel.h"   /* the test build's label, if this is one */
 #include "../kitty/kitty_winerr.h"   /* kitty_win_reason: Windows' reason, for the reports */
 #include "../kitty/kitty_winevent.h" /* KiTTY: keys in the Windows Event Log */
+#include "../kitty/kitty_auxpos.h"   /* KiTTY: kitty_auxpos_centre */
+#include "../kitty/kitty_msgbox.h"   /* KiTTY: message boxes centred over their owner */
 
 #ifdef MSVC4
 #define ICON_BIG        1
@@ -241,20 +243,8 @@ static INT_PTR CALLBACK PassphraseProc(HWND hwnd, UINT msg,
         SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
 
-        /*
-         * Centre the window.
-         */
-        {                              /* centre the window */
-            RECT rs, rd;
-            HWND hw;
-
-            hw = GetDesktopWindow();
-            if (GetWindowRect(hw, &rs) && GetWindowRect(hwnd, &rd))
-                MoveWindow(hwnd,
-                           (rs.right + rs.left + rd.left - rd.right) / 2,
-                           (rs.bottom + rs.top + rd.top - rd.bottom) / 2,
-                           rd.right - rd.left, rd.bottom - rd.top, true);
-        }
+        /* KiTTY: centred over the kittygen window. Was: the screen. */
+        kitty_auxpos_centre(hwnd, GetWindow(hwnd, GW_OWNER));
 
         p = (struct PassphraseProcStruct *) lParam;
         passphrase = p->passphrase;
@@ -323,18 +313,8 @@ static INT_PTR CALLBACK LicenceProc(HWND hwnd, UINT msg,
 {
     switch (msg) {
       case WM_INITDIALOG: {
-        /*
-         * Centre the window.
-         */
-        RECT rs, rd;
-        HWND hw;
-
-        hw = GetDesktopWindow();
-        if (GetWindowRect(hw, &rs) && GetWindowRect(hwnd, &rd))
-            MoveWindow(hwnd,
-                       (rs.right + rs.left + rd.left - rd.right) / 2,
-                       (rs.bottom + rs.top + rd.top - rd.bottom) / 2,
-                       rd.right - rd.left, rd.bottom - rd.top, true);
+        /* KiTTY: centred over its owner. Was: the screen. */
+        kitty_auxpos_centre(hwnd, GetWindow(hwnd, GW_OWNER));
 
         SetDlgItemText(hwnd, 1000, LICENCE_TEXT("\r\n\r\n"));
         return 1;
@@ -2103,6 +2083,182 @@ static void update_ui_after_load(HWND hwnd, struct MainDlgState *state,
 static void kg_hello_sync(HWND hwnd);   /* defined below */
 static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state);
 
+/*
+ * KiTTY: a key file load or save (Argon2, seconds to minutes) in a worker
+ * thread. The window keeps painting and answering ("Not Responding" was the
+ * result in the window thread): input blocked (window disabled, commands,
+ * close and drops ignored), after KG_BUSY_SHOW_MS the Key box shows `text`
+ * and a moving progress bar (Argon2 reports no progress). No thread: the
+ * job runs here, as before.
+ */
+#define KG_BUSY_SHOW_MS 250
+static bool kg_busy;
+
+struct kg_busy_job {
+    void (*fn)(void *ctx);
+    void *ctx;
+};
+
+static DWORD WINAPI kg_busy_thread(void *p)
+{
+    struct kg_busy_job *j = (struct kg_busy_job *)p;
+    j->fn(j->ctx);
+    return 0;
+}
+
+static void kg_busy_show(HWND hwnd, const char *text, bool *vis, bool on)
+{
+    static const int *const lists[] = {
+        nokey_ids, gotkey_ids_unconditional, gotkey_ids_conditional,
+    };
+    HWND pb = GetDlgItem(hwnd, IDC_PROGRESS);
+    size_t k = 0;
+    for (size_t l = 0; l < lenof(lists); l++)
+        for (const int *id = lists[l]; *id; id++, k++) {
+            HWND c = GetDlgItem(hwnd, *id);
+            if (on) {
+                vis[k] = c && IsWindowVisible(c);
+                if (vis[k])
+                    ShowWindow(c, SW_HIDE);
+            } else if (vis[k]) {
+                ShowWindow(c, SW_SHOW);
+            }
+        }
+    if (on) {
+        SetDlgItemText(hwnd, IDC_GENERATING, text);
+        SetWindowLongPtr(pb, GWL_STYLE,
+                         GetWindowLongPtr(pb, GWL_STYLE) | PBS_MARQUEE);
+        SendMessage(pb, PBM_SETMARQUEE, TRUE, 30);
+        hidemany(hwnd, generating_ids, false);
+    } else {
+        hidemany(hwnd, generating_ids, true);
+        SendMessage(pb, PBM_SETMARQUEE, FALSE, 0);
+        SetWindowLongPtr(pb, GWL_STYLE,
+                         GetWindowLongPtr(pb, GWL_STYLE) & ~PBS_MARQUEE);
+    }
+}
+
+static void kg_busy_run(HWND hwnd, const char *text,
+                        void (*fn)(void *ctx), void *ctx)
+{
+    struct kg_busy_job job = { fn, ctx };
+    bool vis[lenof(nokey_ids) + lenof(gotkey_ids_unconditional) +
+             lenof(gotkey_ids_conditional)];
+    bool shown = false, quit = false;
+    WPARAM quit_code = 0;
+    HWND focus = GetFocus();
+    DWORD start = GetTickCount();
+    HANDLE th;
+
+    if (kg_busy) {                     /* never nested */
+        fn(ctx);
+        return;
+    }
+    th = CreateThread(NULL, 0, kg_busy_thread, &job, 0, NULL);
+    if (!th) {
+        fn(ctx);
+        return;
+    }
+    kg_busy = true;
+    EnableWindow(hwnd, FALSE);
+    for (;;) {
+        DWORD left = INFINITE;
+        if (!shown) {
+            DWORD gone = GetTickCount() - start;
+            left = gone >= KG_BUSY_SHOW_MS ? 0 : KG_BUSY_SHOW_MS - gone;
+        }
+        DWORD w = MsgWaitForMultipleObjects(1, &th, FALSE, left,
+                                            QS_ALLINPUT);
+        if (w == WAIT_OBJECT_0)
+            break;
+        if (w == WAIT_TIMEOUT) {
+            kg_busy_show(hwnd, text, vis, true);
+            shown = true;
+            continue;
+        }
+        MSG m;
+        while (PeekMessage(&m, NULL, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_QUIT) {
+                quit = true;
+                quit_code = m.wParam;
+                continue;
+            }
+            if (!IsDialogMessage(hwnd, &m)) {
+                TranslateMessage(&m);
+                DispatchMessage(&m);
+            }
+        }
+    }
+    CloseHandle(th);
+    if (shown)
+        kg_busy_show(hwnd, text, vis, false);
+    EnableWindow(hwnd, TRUE);
+    kg_busy = false;
+    if (focus && IsWindow(focus))
+        SetFocus(focus);
+    if (quit)
+        PostQuitMessage((int)quit_code);
+}
+
+/* The load step of load_key_file, as a busy job. */
+struct kg_load_job {
+    int type, realtype;
+    Filename *filename;
+    char *passphrase;
+    RSAKey *newkey1;
+    ssh2_userkey *newkey2;
+    const char *errmsg;
+    int ret;
+};
+
+static void kg_load_job_fn(void *p)
+{
+    struct kg_load_job *j = (struct kg_load_job *)p;
+    if (j->type == SSH_KEYTYPE_SSH1) {
+        if (j->realtype == j->type)
+            j->ret = rsa1_load_f(j->filename, j->newkey1, j->passphrase,
+                                 &j->errmsg);
+        else
+            j->ret = import_ssh1(j->filename, j->realtype, j->newkey1,
+                                 j->passphrase, &j->errmsg);
+    } else {
+        if (j->realtype == j->type)
+            j->newkey2 = ppk_load_f(j->filename, j->passphrase, &j->errmsg);
+        else
+            j->newkey2 = import_ssh2(j->filename, j->realtype, j->passphrase,
+                                     &j->errmsg);
+        if (j->newkey2 == SSH2_WRONG_PASSPHRASE)
+            j->ret = -1;
+        else if (!j->newkey2)
+            j->ret = 0;
+        else
+            j->ret = 1;
+    }
+}
+
+/* The PPK write and the foreign-format export of the Save private key
+ * command, as a busy job. */
+struct kg_save_job {
+    bool export_fmt;
+    int type;
+    Filename *fn;
+    ssh2_userkey *key;
+    char *xpass;                       /* export: the passphrase or NULL */
+    const char *pass;                  /* PPK: the passphrase or NULL */
+    const ppk_save_parameters *params;
+    const char *why;
+    bool ret;
+};
+
+static void kg_save_job_fn(void *p)
+{
+    struct kg_save_job *j = (struct kg_save_job *)p;
+    if (j->export_fmt)
+        j->ret = export_ssh2(j->fn, j->type, j->key, j->xpass);
+    else
+        j->ret = ppk_save_f_err(j->fn, j->key, j->pass, j->params, &j->why);
+}
+
 void load_key_file(HWND hwnd, struct MainDlgState *state,
                    Filename *filename, bool was_import_cmd)
 {
@@ -2170,9 +2326,11 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
             pps.hello = (realtype == SSH_KEYTYPE_SSH2 &&
                          kageant_hello_has_sidecar(
                              filename_to_str(filename)));
+            /* KiTTY: owned by the kittygen window - modal to it (no second
+             * Load meanwhile), centred over it. Was: no owner. */
             dlgret = DialogBoxParam(hinst,
                                     MAKEINTRESOURCE(210),
-                                    NULL, PassphraseProc,
+                                    hwnd, PassphraseProc,
                                     (LPARAM) &pps);
             if (!dlgret) {
                 ret = -2;
@@ -2191,23 +2349,16 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
         } else
             passphrase = dupstr("");
       have_passphrase:;
-        if (type == SSH_KEYTYPE_SSH1) {
-            if (realtype == type)
-                ret = rsa1_load_f(filename, &newkey1, passphrase, &errmsg);
-            else
-                ret = import_ssh1(filename, realtype, &newkey1,
-                                  passphrase, &errmsg);
-        } else {
-            if (realtype == type)
-                newkey2 = ppk_load_f(filename, passphrase, &errmsg);
-            else
-                newkey2 = import_ssh2(filename, realtype, passphrase, &errmsg);
-            if (newkey2 == SSH2_WRONG_PASSPHRASE)
-                ret = -1;
-            else if (!newkey2)
-                ret = 0;
-            else
-                ret = 1;
+        {
+            /* KiTTY: Argon2 in a worker, the window answers meanwhile */
+            struct kg_load_job lj = {
+                type, realtype, filename, passphrase, &newkey1, NULL,
+                NULL, 0,
+            };
+            kg_busy_run(hwnd, KT_KGEN_BUSY_LOAD, kg_load_job_fn, &lj);
+            newkey2 = lj.newkey2;
+            errmsg = lj.errmsg;
+            ret = lj.ret;
         }
     } while (ret == -1);
     if (comment)
@@ -2751,6 +2902,19 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
     static const char entropy_msg[] =
         "Please generate some randomness by moving the mouse over the blank area.";
     struct MainDlgState *state;
+
+    /* KiTTY: a load or save in its worker (kg_busy_run): no command, no
+     * close, no drop until it ends */
+    if (kg_busy && (msg == WM_COMMAND || msg == WM_CLOSE ||
+                    msg == WM_DROPFILES || msg == WM_COPYDATA
+#ifdef KITTY_TEST_BUILD_LABEL
+                    || msg == WM_KG_QA_DROP
+#endif
+            )) {
+        if (msg == WM_DROPFILES)
+            DragFinish((HDROP)wParam);
+        return 0;
+    }
 
     switch (msg) {
       case WM_INITDIALOG:
@@ -3694,11 +3858,16 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                         } else {
                             ssh_key *standin = state->ssh2key.key;
                             state->ssh2key.key = livekey;
-                            if (type != realtype)
-                                ret = export_ssh2(
-                                    fn, type, &state->ssh2key,
-                                    *passphrase ? passphrase : NULL);
-                            else {
+                            if (type != realtype) {
+                                struct kg_save_job sj = {
+                                    true, type, fn, &state->ssh2key,
+                                    *passphrase ? passphrase : NULL, NULL,
+                                    NULL, NULL, false,
+                                };
+                                kg_busy_run(hwnd, KT_KGEN_BUSY_SAVE,
+                                            kg_save_job_fn, &sj);
+                                ret = sj.ret;
+                            } else {
                                 const char *filepass = hello ? hello_printed :
                                     (*passphrase ? passphrase : NULL);
                                 err = ppk_params_bad(&save_params,
@@ -3718,12 +3887,16 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                                     not_written = true;
                                     mem_declined = true;
                                 } else {
-                                    const char *why = NULL;
-                                    ret = ppk_save_f_err(
-                                        fn, &state->ssh2key, filepass,
-                                        &save_params, &why);
-                                    if (!ret && why)
-                                        err = dupstr(why);
+                                    struct kg_save_job sj = {
+                                        false, type, fn, &state->ssh2key,
+                                        NULL, filepass, &save_params, NULL,
+                                        false,
+                                    };
+                                    kg_busy_run(hwnd, KT_KGEN_BUSY_SAVE,
+                                                kg_save_job_fn, &sj);
+                                    ret = sj.ret;
+                                    if (!ret && sj.why)
+                                        err = dupstr(sj.why);
                                 }
                             }
                             state->ssh2key.key = standin;
