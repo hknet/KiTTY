@@ -7113,6 +7113,27 @@ static void kageant_open_trusted_agents(HWND hwnd)
     sfree(args);
 }
 
+/* A forwarding target of that path in the Forwarding page's list */
+static bool kaf_has_target(const char *path)
+{
+    int i;
+    for (i = 0; i < kaf_n; i++)
+        if (kaf_rows[i].target && !stricmp(kaf_rows[i].target, path))
+            return true;
+    return false;
+}
+
+/* A pipe of that path exists now. WaitNamedPipe: no connection made, the
+ * holder sees nothing. */
+static bool kaf_pipe_exists(const char *path)
+{
+    DWORD err;
+    if (WaitNamedPipeA(path, 1))
+        return true;
+    err = GetLastError();
+    return err != ERROR_FILE_NOT_FOUND && err != ERROR_BAD_PATHNAME;
+}
+
 static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam)
 {
@@ -7121,6 +7142,12 @@ static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
       case WM_INITDIALOG:
         kageant_set_window_icon(hwnd);
         SendDlgItemMessage(hwnd, IDC_FWDPIPE_NAME, EM_SETLIMITTEXT, 200, 0);
+        /* KiTTY: the Windows OpenSSH agent's pipe (Bitwarden, KeePassXC,
+         * KeeAgent serve it too), unless a target already */
+        if (!kaf_has_target("\\\\.\\pipe\\openssh-ssh-agent")) {
+            SetDlgItemTextA(hwnd, IDC_FWDPIPE_NAME, "openssh-ssh-agent");
+            SendDlgItemMessage(hwnd, IDC_FWDPIPE_NAME, EM_SETSEL, 0, -1);
+        }
         kitty_theme_preview(hwnd, kitty_theme_pref_get());
         SetFocus(GetDlgItem(hwnd, IDC_FWDPIPE_NAME));
         return 0;
@@ -7143,6 +7170,22 @@ static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
             }
             snprintf(kaf_pipe_path, sizeof(kaf_pipe_path),
                      "\\\\.\\pipe\\%s", name);
+            /* KiTTY: a pipe nobody holds now (a typing error, the agent
+             * not started): added only on Yes */
+            if (!kaf_pipe_exists(kaf_pipe_path)) {
+                char *q = dupprintf(KT_KAF_PIPE_ABSENT, kaf_pipe_path);
+                int a = kitty_message_box(hwnd, q, KT_CAP_KA_FORWARDING,
+                                          MB_ICONWARNING | MB_YESNO |
+                                          MB_DEFBUTTON2);
+                sfree(q);
+                if (a != IDYES) {
+                    kaf_pipe_path[0] = '\0';
+                    SetFocus(GetDlgItem(hwnd, IDC_FWDPIPE_NAME));
+                    SendDlgItemMessage(hwnd, IDC_FWDPIPE_NAME, EM_SETSEL,
+                                       0, -1);
+                    return 0;
+                }
+            }
             EndDialog(hwnd, 1);
             return 0;
           }

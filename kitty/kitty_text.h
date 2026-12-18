@@ -3985,6 +3985,7 @@
         "kageant then also forwards to programs that are neither KiTTY++ programs nor trusted agents. Each such request writes a warning to the agent log."
 #define KT_KAF_Q_TRUSTED                             "Forward only to KiTTY++ programs and trusted agents, for all users of this PC?"
 #define KT_KAF_PIPE_INVALID                          "Not a pipe name: letters, digits, '.', '_' and '-', up to 200."
+#define KT_KAF_PIPE_ABSENT                           "No such pipe now: %s. Add anyway?"
 #define KT_KAF_DUPLICATE                             "This target is in the list already."
 #define KT_KAF_FULL_FMT                              "The list holds %d targets at most."
 /* the notice of a refused forwarding target: once per target and program

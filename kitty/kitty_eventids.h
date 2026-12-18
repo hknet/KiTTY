@@ -196,8 +196,8 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 163, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "pipe-client",
       "pipe program pid result reason seq sig ts prev",
       "Warning" },
-    /* a forwarding target refused, not answering in time, or served while
-     * not trusted (kitty/kitty_agentfwd.c) */
+    /* a forwarding target refused, absent, not answering in time, or served
+     * while not trusted (kitty/kitty_agentfwd.c) */
     { 164, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "forward-target",
       "target program pid fp result reason seq sig ts prev",
       "Warning" },
@@ -624,7 +624,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "list (the key list wait passed), sign (the sign wait passed, for "
       "a signature or a removal), busy (result refused, no target: "
       "every forwarding worker in use and the queue full, the request "
-      "answered without the targets, one record per run of refusals)" },
+      "answered without the targets, one record per run of refusals), "
+      "no-such-pipe (result absent: the target pipe does not exist)" },
     { "refused",
       "113: startup keys refused" },
     { "remote",
@@ -669,7 +670,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "on Windows XP); 164: refused (once per target and program per "
       "run), served (each request to a program not trusted), timeout "
       "(reason list: once per target and program per run, reason sign: "
-      "each time); 170: failed; 171: start, resumed "
+      "each time), absent (once per target per run); 170: failed; "
+      "171: start, resumed "
       "(after a crash fragment), rotate, head (every 15 minutes with "
       "new records), stop, config (before a change of agentlog, "
       "agentlogpath or agentlogsink); 201, 301: closed, "

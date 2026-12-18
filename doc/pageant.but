@@ -418,8 +418,8 @@ expired or not yet valid, 142 a revoked \c{known_hosts} key left out,
 150 re-encrypt all, 151
 re-encrypt one key, 152 decrypt a key, 160 agent start/stop, 161 another program holds
 the Pageant window, 162 a further agent pipe, 163 a pipe client
-refused (\k{pageant-clients}), 164 a forwarding target refused or
-not answering in time, 165 sign with a forwarded key, 166 confirm a
+refused (\k{pageant-clients}), 164 a forwarding target refused,
+absent or not answering in time, 165 sign with a forwarded key, 166 confirm a
 forwarded key (\k{pageant-forwarding}), 170 log
 rotation, 171 log chain anchor, 172 a record repeated
 (\k{pageant-logchain}). Refusals,
@@ -1058,9 +1058,11 @@ rules.
 
 The Forwarding page of the settings lists the targets. \q{Add pipe...}
 adds a pipe \c{\\\\.\\pipe\\}\e{name} (KeeAgent's OpenSSH pipe:
-\c{openssh-ssh-agent}). Name: letters, digits, \c{.}, \c{_} and
-\c{-}, up to 200. A pipe held by kageant itself or by another kageant
-receives nothing. \q{Add window} adds the Pageant window of
+\c{openssh-ssh-agent}). The name field holds \c{openssh-ssh-agent}
+while no target is that pipe. Name: letters, digits, \c{.}, \c{_} and
+\c{-}, up to 200. A pipe that does not exist now: a message box
+\q{No such pipe now: ... Add anyway?}, the default answer No. A pipe
+held by kageant itself or by another kageant receives nothing. \q{Add window} adds the Pageant window of
 another program. A window target is used only while \q{Leave the
 Pageant window to another program} is on (\k{pageant-leavewindow}).
 \q{Up} and \q{Down} set the order. The list holds 8 targets at most. \q{Held by} and \q{Signer} show the
@@ -1110,9 +1112,10 @@ target list replaces the user's list and greys the list's buttons.
 Windows XP does not report the program holding a pipe: the page is
 greyed there, forwarding is off.
 
-The agent log records a refused target, a target not answering in time
-and a request served to a program not trusted (\c{forward-target},
-event ID 164). A refused target also shows a notice once per run. A
+The agent log records a refused target, a target pipe that does not
+exist (once per target per run), a target not answering in time and a
+request served to a program not trusted (\c{forward-target}, event ID
+164). A refused target also shows a notice once per run. A
 click on the notice opens the Forwarding page. A signature with a
 forwarded key is recorded as \c{forward-sign} (event ID 165), its
 confirmation as \c{forward-confirm} (166): the fields of \c{sign} and

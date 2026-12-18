@@ -13,6 +13,8 @@
  *     act as the user), then GetNamedPipeServerProcessId on that same
  *     handle gives the program the request goes to;
  *   - the loop guard: kageant itself or any kageant.exe receives nothing;
+ *   - a target pipe that does not exist: one record per target per run
+ *     (result absent), the request goes on without it;
  *   - "trusted agents only" (the default, KS_FORWARDHOLDERS): the program
  *     must be ours or match a trusted agents entry with the role "agent"
  *     (kitty_trustedagents.h); "any holder" serves any program and writes
@@ -70,7 +72,7 @@
 
 enum {
     KFWD_ST_NONE,        /* not reached (the job ended before it) */
-    KFWD_ST_ABSENT,      /* no such pipe now: nothing recorded */
+    KFWD_ST_ABSENT,      /* no such pipe now (a window: none held) */
     KFWD_ST_OK,          /* answered */
     KFWD_ST_UNTRUSTED,   /* answered: "any holder" served an untrusted one */
     KFWD_ST_REFUSED,     /* neither ours nor trusted */
@@ -795,6 +797,14 @@ static void kfwd_record(kfwd_work *w, int t)
             return;             /* the Key List: kageant is the requester */
         result = "served"; reason = "not-trusted";
         once = false;
+        break;
+      case KFWD_ST_ABSENT:
+        /* a pipe only: a window target without a holder is the normal
+         * state while kageant holds the Pageant window */
+        if (w->job->kind == KAGEANT_FWD_VIEW ||
+            !strcmp(w->targets[t], KAGEANT_FWD_WINDOW))
+            return;
+        result = "absent"; reason = "no-such-pipe";
         break;
       case KFWD_ST_TIMEOUT:
         result = "timeout";
