@@ -56,6 +56,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kitty: Event Log rows on a screen with other scaling** (two screens,
+  for example 150 % and 100 %). Event Log moved to the other screen: row
+  height measured again for the rescaled font. Was: old row height kept,
+  rows overlapping or with gaps.
 - **kittygen, kittygen-cli: a failed save kept the old key file** (disk
   full, network share lost, file held open by another program). New file
   written beside the old one, then put in its place: the old file's

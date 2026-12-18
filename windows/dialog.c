@@ -708,6 +708,9 @@ static void logbox_list_top(HWND lst, int top)
     RedrawWindow(lst, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
 }
 
+#ifndef WM_DPICHANGED_AFTERPARENT
+#define WM_DPICHANGED_AFTERPARENT 0x02E3
+#endif
 static LRESULT CALLBACK logbox_list_proc(HWND lst, UINT msg,
                                          WPARAM wParam, LPARAM lParam)
 {
@@ -738,6 +741,24 @@ static LRESULT CALLBACK logbox_list_proc(HWND lst, UINT msg,
                                  notches * step);
         }
         return 0;
+    } else if (msg == WM_DPICHANGED_AFTERPARENT) {
+        /* KiTTY: the window moved to a screen of another DPI: the dialog's
+         * font rescaled by Windows, the row height measured again
+         * (WM_MEASUREITEM runs once, at creation) */
+        LRESULT r = CallWindowProc(logbox_list_oldproc, lst, msg, wParam,
+                                   lParam);
+        HWND dlg = GetParent(lst);
+        HDC dc = GetDC(dlg);
+        HFONT of = (HFONT)SelectObject(
+            dc, (HFONT)SendMessage(dlg, WM_GETFONT, 0, 0));
+        TEXTMETRIC tmx;
+        GetTextMetrics(dc, &tmx);
+        SelectObject(dc, of);
+        ReleaseDC(dlg, dc);
+        SendMessage(lst, LB_SETITEMHEIGHT, 0, tmx.tmHeight);
+        update_logbox_horizontal_extent(dlg);
+        InvalidateRect(lst, NULL, TRUE);
+        return r;
     }
     return CallWindowProc(logbox_list_oldproc, lst, msg, wParam, lParam);
 }
