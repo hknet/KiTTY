@@ -3,7 +3,8 @@
  * window thread (a key file decryption in kageant, a key file load or save
  * in kittygen), as beside a message box: move, repaint, minimize. Their
  * controls are greyed. A click or a key beeps. A close (the Close button,
- * Alt+F4, a posted WM_CLOSE) hides the window until the end. Notices stay
+ * Alt+F4, a posted WM_CLOSE) hides the window until the end, the close then
+ * pending (kitty_busy_input_take_close, _post_closes). Notices stay
  * usable. Message loop: the caller's. kitty_busy_input_held: called for
  * each message.
  */
@@ -76,14 +77,30 @@ void kitty_busy_input_end(void)
             EnableWindow(kbi_greyed.h[i], TRUE);
     kbi_greyed.n = 0;
     kbi_frozen.n = 0;
-    /* a close during the wait: done from the main loop. The window shown
-     * again first: a close refused there (a Cancel in the program's own
-     * question) leaves it on screen, not hidden */
+    /* a close during the wait: the window shown again (a prompt after the
+     * job, a refused close). The close: pending until the program's
+     * top-level loop. A WM_CLOSE posted here ran in the next modal loop (the
+     * passphrase prompt again) under the handler still running */
     for (size_t i = 0; i < kbi_closes.n; i++)
-        if (IsWindow(kbi_closes.h[i])) {
+        if (IsWindow(kbi_closes.h[i]))
             ShowWindow(kbi_closes.h[i], SW_SHOW);
-            PostMessage(kbi_closes.h[i], WM_CLOSE, 0, 0);
+}
+
+bool kitty_busy_input_take_close(HWND h)
+{
+    for (size_t i = 0; i < kbi_closes.n; i++)
+        if (kbi_closes.h[i] == h) {
+            kbi_closes.h[i] = kbi_closes.h[--kbi_closes.n];
+            return true;
         }
+    return false;
+}
+
+void kitty_busy_input_post_closes(void)
+{
+    for (size_t i = 0; i < kbi_closes.n; i++)
+        if (IsWindow(kbi_closes.h[i]))
+            PostMessage(kbi_closes.h[i], WM_CLOSE, 0, 0);
     kbi_closes.n = 0;
 }
 

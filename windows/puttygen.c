@@ -2095,6 +2095,9 @@ static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state);
  */
 #define KG_BUSY_SHOW_MS 250
 static bool kg_busy;
+/* a Close click during the last key file job: kittygen closed after a
+ * successful load or save, dropped after a failure */
+static bool kg_close_wanted;
 
 struct kg_busy_job {
     void (*fn)(void *ctx);
@@ -2156,6 +2159,7 @@ static void kg_busy_run(HWND hwnd, const char *text,
         fn(ctx);
         return;
     }
+    kg_close_wanted = false;
     th = CreateThread(NULL, 0, kg_busy_thread, &job, 0, NULL);
     if (!th) {
         fn(ctx);
@@ -2195,6 +2199,7 @@ static void kg_busy_run(HWND hwnd, const char *text,
     if (shown)
         kg_busy_show(hwnd, text, vis, false);
     kitty_busy_input_end();
+    kg_close_wanted = kitty_busy_input_take_close(hwnd);
     kg_busy = false;
     if (focus && IsWindow(focus))
         SetFocus(focus);
@@ -2417,6 +2422,11 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
         }
     }
     burnstr(passphrase);
+    /* KiTTY: a Close click during the load: kittygen closed now, the load
+     * done. Failed or cancelled: dropped */
+    if (kg_close_wanted && ret == 1)
+        PostMessage(hwnd, WM_CLOSE, 0, 0);
+    kg_close_wanted = false;
 }
 
 /* KiTTY: the warning for a certificate without names (OpenSSH 10.3 matches
@@ -4051,6 +4061,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                             sfree(msg);
                         }
                     }
+                    /* KiTTY: a Close click during the save: kittygen
+                     * closed now, every message box of the save done.
+                     * Failed: dropped */
+                    if (kg_close_wanted && !kwev_why)
+                        PostMessage(hwnd, WM_CLOSE, 0, 0);
+                    kg_close_wanted = false;
                     sfree(err);
                     burnstr(hello_printed);
                     burnstr(hello_container);

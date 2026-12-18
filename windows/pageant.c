@@ -25,6 +25,7 @@
 #include "licence.h"
 #include "pageant-rc.h"
 #include "../kitty/kitty_pageant.h"  /* KiTTY: the kageant additions (split out of this file) */
+#include "../kitty/kitty_busy_input.h"   /* KiTTY: closes delayed past a decryption */
 #include "../kitty/kitty_winevent.h"  /* KiTTY: event 902 at the start */
 #include "../kitty/kitty_kageant_openssh.h"   /* KiTTY: the Windows OpenSSH client integration */
 #include "../kitty/kitty_authenticode.h"  /* KiTTY: shared verify for New key */
@@ -13316,6 +13317,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
 
         run_toplevel_callbacks();
+        /* KiTTY: a window closed during a key file decryption: closed here,
+         * every handler and prompt of that job ended */
+        kitty_busy_input_post_closes();
     }
   finished:
 

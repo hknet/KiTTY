@@ -528,8 +528,8 @@ Load or save of a PPK file with high Argon2 values takes seconds or
 longer. Meanwhile: \q{Please wait while the key file is loaded...} or
 \q{...saved...} with a moving bar. The window: moved, minimised,
 painted. The Close button or Alt+F4: the window hidden, kittygen
-closed at the end. A wrong passphrase: the close dropped, the
-passphrase prompt again. Buttons, menus, keys and dropped files:
+closed at the end. A wrong passphrase or a failed save: the close
+dropped, kittygen shown again. Buttons, menus, keys and dropped files:
 refused with a beep until the end.
 
 \S{puttygen-conversions} Dealing with private keys in other formats
