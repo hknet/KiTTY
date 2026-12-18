@@ -1064,9 +1064,11 @@ int kageant_extrapipe_set(const char *name)
     return kageant_setting_str_set(KI_AGENT_EXTRAPIPE, "ExtraPipe",
                                    name ? name : "");
 }
-/* A name kageant accepts: 1-200 of A-Z a-z 0-9 . _ -, not the OpenSSH
- * pipe's (its own checkbox) and not PuTTY's pageant.* names. */
-int kageant_extrapipe_valid(const char *name)
+/* A pipe name after \\.\pipe\: 1-200 of A-Z a-z 0-9 . _ -. The
+ * forwarding targets (Add pipe): any such name. openssh-ssh-agent and
+ * pageant.* included: a pipe kageant serves itself receives nothing (the
+ * loop guard in kitty_agentfwd.c). */
+int kageant_pipename_valid(const char *name)
 {
     size_t i, n = name ? strlen(name) : 0;
     if (n == 0 || n > 200)
@@ -1077,7 +1079,15 @@ int kageant_extrapipe_valid(const char *name)
               (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
             return 0;
     }
-    return stricmp(name, "openssh-ssh-agent") != 0 && strnicmp(name, "pageant.", 8) != 0;
+    return 1;
+}
+/* The extra pipe kageant serves: a pipe name, not the OpenSSH pipe's (its
+ * own checkbox) and not PuTTY's pageant.* names. */
+int kageant_extrapipe_valid(const char *name)
+{
+    return kageant_pipename_valid(name) &&
+           stricmp(name, "openssh-ssh-agent") != 0 &&
+           strnicmp(name, "pageant.", 8) != 0;
 }
 /* [Agent] setsshauthsock: SSH_AUTH_SOCK of the Windows user (HKCU\Environment)
  * points at the extra pipe while kageant serves it. Default off. */

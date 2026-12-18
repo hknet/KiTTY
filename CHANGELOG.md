@@ -49,6 +49,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kageant: Forwarding > Add pipe refused `openssh-ssh-agent`** (the
+  Windows OpenSSH agent, the window's own example) and `pageant.*` names
+  with "Not a pipe name". Forwarding target: any name of letters, digits,
+  `.`, `_` and `-`, up to 200. A pipe held by kageant itself or by another
+  kageant receives nothing. Agent > Additional named pipe: unchanged.
+  Refs hknet/KiTTY#103
 - **kittygen: load and save of a costly .ppk file** (Argon2 memory or
   passes high). Window: "Please wait while the key file is loaded..." or
   "...saved..." with a moving bar, input blocked until done, no "(Not

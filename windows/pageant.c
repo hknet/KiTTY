@@ -7133,7 +7133,9 @@ static INT_PTR CALLBACK FwdPipeProc(HWND hwnd, UINT msg, WPARAM wParam,
           case IDOK: {
             char name[208];
             GetDlgItemTextA(hwnd, IDC_FWDPIPE_NAME, name, sizeof(name));
-            if (!kageant_extrapipe_valid(name)) {
+            /* KiTTY: the name rule only. Was: the extra pipe's rule,
+             * openssh-ssh-agent and pageant.* refused */
+            if (!kageant_pipename_valid(name)) {
                 kitty_message_box(hwnd, KT_KAF_PIPE_INVALID,
                                   KT_CAP_KA_FORWARDING, MB_ICONERROR | MB_OK);
                 SetFocus(GetDlgItem(hwnd, IDC_FWDPIPE_NAME));

@@ -361,6 +361,7 @@ int  kageant_opensshpipe_set(int on);
 char *kageant_extrapipe_dup(void);   /* [Agent] extrapipe, NULL/"" = none */
 int  kageant_extrapipe_set(const char *name);
 int  kageant_extrapipe_valid(const char *name);
+int  kageant_pipename_valid(const char *name);   /* forwarding targets */
 int  kageant_setsshauthsock_get(void);   /* [Agent] setsshauthsock */
 int  kageant_setsshauthsock_set(int on);
 char *kageant_sshauthsock_value_dup(void);   /* [Agent] sshauthsockvalue */

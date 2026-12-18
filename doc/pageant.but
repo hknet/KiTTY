@@ -1058,7 +1058,9 @@ rules.
 
 The Forwarding page of the settings lists the targets. \q{Add pipe...}
 adds a pipe \c{\\\\.\\pipe\\}\e{name} (KeeAgent's OpenSSH pipe:
-\c{openssh-ssh-agent}). \q{Add window} adds the Pageant window of
+\c{openssh-ssh-agent}). Name: letters, digits, \c{.}, \c{_} and
+\c{-}, up to 200. A pipe held by kageant itself or by another kageant
+receives nothing. \q{Add window} adds the Pageant window of
 another program. A window target is used only while \q{Leave the
 Pageant window to another program} is on (\k{pageant-leavewindow}).
 \q{Up} and \q{Down} set the order. The list holds 8 targets at most. \q{Held by} and \q{Signer} show the
