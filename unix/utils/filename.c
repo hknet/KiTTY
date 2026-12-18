@@ -4,6 +4,8 @@
 
 #include <fcntl.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 
 #include "putty.h"
 
@@ -69,4 +71,56 @@ FILE *f_open(const Filename *filename, char const *mode, bool is_private)
             return NULL;
         return fdopen(fd, mode);
     }
+}
+
+/* KiTTY: safe write, see windows/utils/filename.c */
+struct FileReplace {
+    char *target, *tmp;
+};
+
+FILE *f_open_replace(const Filename *filename, const char *mode,
+                     bool is_private, FileReplace **frp)
+{
+    *frp = NULL;
+    char *tmp = dupprintf("%s.tmp-XXXXXX", filename->path);
+    int fd = mkstemp(tmp);
+    if (fd < 0) {
+        sfree(tmp);
+        return NULL;
+    }
+    if (!is_private) {
+        mode_t um = umask(0);
+        umask(um);
+        fchmod(fd, 0666 & ~um);
+    }
+    FILE *fp = fdopen(fd, mode);
+    if (!fp) {
+        close(fd);
+        unlink(tmp);
+        sfree(tmp);
+        return NULL;
+    }
+    FileReplace *fr = snew(FileReplace);
+    fr->target = dupstr(filename->path);
+    fr->tmp = tmp;
+    *frp = fr;
+    return fp;
+}
+
+bool f_replace_close(FileReplace *fr, FILE *fp, bool ok)
+{
+    if (fflush(fp) != 0 || ferror(fp))
+        ok = false;
+    if (ok && fsync(fileno(fp)) != 0)
+        ok = false;
+    if (fclose(fp) != 0)
+        ok = false;
+    if (ok && rename(fr->tmp, fr->target) != 0)
+        ok = false;
+    if (!ok)
+        unlink(fr->tmp);
+    sfree(fr->tmp);
+    sfree(fr->target);
+    sfree(fr);
+    return ok;
 }

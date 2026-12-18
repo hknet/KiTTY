@@ -363,6 +363,16 @@ the file kageant loads (see \k{pageant-mainwin-addkey}).
 (Some details of the PPK format can be changed: see
 \k{puttygen-save-params}. The defaults suit most purposes.)
 
+Saving over an existing file: the new file written beside it as
+\c{<file>.tmp-<number>}, then put in its place. The old file's
+permissions, attributes and creation time are kept. A symbolic link:
+the file it points to replaced, the link kept. A failed save (disk
+full, network share lost, file held open by another program):
+\q{Not saved: <file>} with the reason, the old file unchanged, the
+file beside it deleted. The same for the public key, the exports in
+the \q{Conversions} menu and every file kittygen-cli writes with
+\c{-o}.
+
 \S{puttygen-savepub} Saving the public key to a disk file
 
 RFC 4716 specifies a \I{SSH-2 public key format}standard format for

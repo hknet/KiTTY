@@ -56,6 +56,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kittygen, kittygen-cli: a failed save kept the old key file** (disk
+  full, network share lost, file held open by another program). New file
+  written beside the old one, then put in its place: the old file's
+  permissions, attributes and creation time kept. Failure: "Not saved:
+  <file>" with the reason, old file unchanged. Covers private key, public
+  key, exports, every kittygen-cli `-o` file. Was: the old file truncated
+  or half written. Also: the reason in "Not saved" was the reason of the
+  window thread, not of the save.
 - **kageant: notice "forwarding target refused"**: text "... Click:
   Settings > Forwarding, Trust... on its row." Was: "Click here to trust
   it.", the click opened the Forwarding page only, no trust added.

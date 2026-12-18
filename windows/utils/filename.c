@@ -3,8 +3,11 @@
  */
 
 #include <wchar.h>
+#include <io.h>
+#include <fcntl.h>
 
 #include "putty.h"
+#include "kitty_buildlabel.h"
 
 /*
  * KiTTY: %VAR% expansion (cyd01/KiTTY#472).
@@ -230,4 +233,143 @@ FILE *f_open(const Filename *fn, const char *mode, bool isprivate)
     sfree(wpath);
     sfree(wmode);
     return fp;
+}
+
+/* KiTTY: safe write of a file (key files). The new content goes to
+ * "<target>.tmp-<pid>-<n>" in the target's folder. f_replace_close: data
+ * flushed to the disk, then ReplaceFileW (the old file's permissions,
+ * attributes and creation time kept) or MoveFileExW (no old file). A
+ * symbolic link: its final target written, the link kept. */
+struct FileReplace {
+    wchar_t *target, *tmp;
+};
+
+/* the final path of an existing reparse point (a symbolic link): NULL for
+ * any other path or on Windows without GetFinalPathNameByHandleW (XP) */
+static wchar_t *f_replace_final_path(const wchar_t *path)
+{
+    typedef DWORD (WINAPI *gfp_fn)(HANDLE, LPWSTR, DWORD, DWORD);
+    static gfp_fn gfp;
+    static bool looked;
+    if (!looked) {
+        HMODULE k = GetModuleHandleW(L"kernel32.dll");
+        looked = true;
+        if (k)
+            gfp = (gfp_fn)(void (*)(void))GetProcAddress(
+                k, "GetFinalPathNameByHandleW");
+    }
+    DWORD attr = GetFileAttributesW(path);
+    if (!gfp || attr == INVALID_FILE_ATTRIBUTES ||
+        !(attr & FILE_ATTRIBUTE_REPARSE_POINT))
+        return NULL;
+    HANDLE h = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE |
+                           FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+        return NULL;
+    wchar_t *out = NULL;
+    DWORD n = gfp(h, NULL, 0, 0);
+    if (n) {
+        out = snewn(n + 1, wchar_t);
+        DWORD got = gfp(h, out, n + 1, 0);
+        if (!got || got > n) {
+            sfree(out);
+            out = NULL;
+        }
+    }
+    CloseHandle(h);
+    return out;
+}
+
+FILE *f_open_replace(const Filename *fn, const char *mode, bool isprivate,
+                     FileReplace **frp)
+{
+    static unsigned counter;
+    (void)isprivate;   /* as f_open: the folder's permissions */
+    *frp = NULL;
+    wchar_t *target = expand_env_wstr(fn->wpath);
+    wchar_t *final = f_replace_final_path(target);
+    if (final) {
+        sfree(target);
+        target = final;
+    }
+    size_t tlen = wcslen(target);
+    wchar_t *tmp = snewn(tlen + 40, wchar_t);
+    HANDLE h = INVALID_HANDLE_VALUE;
+    for (int tries = 0; tries < 16 && h == INVALID_HANDLE_VALUE; tries++) {
+        _snwprintf(tmp, tlen + 40, L"%ls.tmp-%lu-%u", target,
+                   (unsigned long)GetCurrentProcessId(), ++counter);
+        tmp[tlen + 39] = L'\0';
+        h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                        FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_EXISTS)
+            break;
+    }
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        sfree(tmp);
+        sfree(target);
+        SetLastError(err);
+        return NULL;
+    }
+    int fd = _open_osfhandle((intptr_t)h, _O_WRONLY |
+                             (strchr(mode, 'b') ? _O_BINARY : _O_TEXT));
+    if (fd < 0) {
+        CloseHandle(h);
+        DeleteFileW(tmp);
+        sfree(tmp);
+        sfree(target);
+        return NULL;
+    }
+    FILE *fp = _fdopen(fd, mode);
+    if (!fp) {
+        _close(fd);
+        DeleteFileW(tmp);
+        sfree(tmp);
+        sfree(target);
+        return NULL;
+    }
+    FileReplace *fr = snew(FileReplace);
+    fr->target = target;
+    fr->tmp = tmp;
+    *frp = fr;
+    return fp;
+}
+
+bool f_replace_close(FileReplace *fr, FILE *fp, bool ok)
+{
+    DWORD err = 0;
+    if (fflush(fp) != 0 || ferror(fp))
+        ok = false;
+    if (ok && !FlushFileBuffers((HANDLE)_get_osfhandle(_fileno(fp)))) {
+        err = GetLastError();
+        ok = false;
+    }
+    if (fclose(fp) != 0)
+        ok = false;
+#ifdef KITTY_TEST_BUILD_LABEL
+    /* test door: a write failure after the full write (the file beside
+     * the target deleted, the target unchanged) */
+    if (ok && getenv("KITTY_TEST_SAVE_FAIL")) {
+        err = ERROR_DISK_FULL;
+        ok = false;
+    }
+#endif
+    if (ok) {
+        if (GetFileAttributesW(fr->target) != INVALID_FILE_ATTRIBUTES)
+            ok = ReplaceFileW(fr->target, fr->tmp, NULL,
+                              REPLACEFILE_IGNORE_MERGE_ERRORS, NULL, NULL);
+        else
+            ok = MoveFileExW(fr->tmp, fr->target, MOVEFILE_WRITE_THROUGH);
+        if (!ok)
+            err = GetLastError();
+    }
+    if (!ok)
+        DeleteFileW(fr->tmp);
+    sfree(fr->tmp);
+    sfree(fr->target);
+    sfree(fr);
+    if (!ok && err)
+        SetLastError(err);
+    return ok;
 }

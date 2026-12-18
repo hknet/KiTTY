@@ -2255,6 +2255,7 @@ struct kg_save_job {
     const ppk_save_parameters *params;
     const char *why;
     bool ret;
+    DWORD werr;                        /* the worker's Windows error */
 };
 
 static void kg_save_job_fn(void *p)
@@ -2264,6 +2265,7 @@ static void kg_save_job_fn(void *p)
         j->ret = export_ssh2(j->fn, j->type, j->key, j->xpass);
     else
         j->ret = ppk_save_f_err(j->fn, j->key, j->pass, j->params, &j->why);
+    j->werr = j->ret ? 0 : GetLastError();
 }
 
 void load_key_file(HWND hwnd, struct MainDlgState *state,
@@ -3874,11 +3876,15 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                                 struct kg_save_job sj = {
                                     true, type, fn, &state->ssh2key,
                                     *passphrase ? passphrase : NULL, NULL,
-                                    NULL, NULL, false,
+                                    NULL, NULL, false, 0,
                                 };
                                 kg_busy_run(hwnd, KT_KGEN_BUSY_SAVE,
                                             kg_save_job_fn, &sj);
                                 ret = sj.ret;
+                                /* the reason in the message box: the
+                                 * worker's, not this thread's */
+                                if (!ret)
+                                    SetLastError(sj.werr);
                             } else {
                                 const char *filepass = hello ? hello_printed :
                                     (*passphrase ? passphrase : NULL);
@@ -3902,11 +3908,13 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                                     struct kg_save_job sj = {
                                         false, type, fn, &state->ssh2key,
                                         NULL, filepass, &save_params, NULL,
-                                        false,
+                                        false, 0,
                                     };
                                     kg_busy_run(hwnd, KT_KGEN_BUSY_SAVE,
                                                 kg_save_job_fn, &sj);
                                     ret = sj.ret;
+                                    if (!ret)
+                                        SetLastError(sj.werr);
                                     if (!ret && sj.why)
                                         err = dupstr(sj.why);
                                 }
@@ -4103,7 +4111,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                             break;
                         }
                     }
-                    fp = f_open(fn, "w", false);
+                    /* KiTTY: safe write, the old file kept on failure */
+                    FileReplace *fr;
+                    fp = f_open_replace(fn, "w", false, &fr);
                     if (!fp) {
                         kwev_why = kitty_win_reason(GetLastError());
                         MessageBox(hwnd, "Unable to open key file",
@@ -4120,8 +4130,8 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                         } else {
                             ssh1_write_pubkey(fp, &state->key);
                         }
-                        if (fclose(fp) < 0) {
-                            kwev_why = "write failed";
+                        if (!f_replace_close(fr, fp, true)) {
+                            kwev_why = kitty_win_reason(GetLastError());
                             MessageBox(hwnd, "Unable to save key file",
                                        KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
                         }

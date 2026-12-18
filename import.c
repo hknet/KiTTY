@@ -812,6 +812,7 @@ static bool openssh_pem_write(
     unsigned char iv[8];
     bool ret = false;
     FILE *fp;
+    FileReplace *fr;
     BinarySource src[1];
 
     /* OpenSSH's private key files never contain a certificate, so
@@ -1058,7 +1059,8 @@ static bool openssh_pem_write(
      * And save it. We'll use Unix line endings just in case it's
      * subsequently transferred in binary mode.
      */
-    fp = f_open(filename, "wb", true);      /* ensure Unix line endings */
+    /* KiTTY: safe write, the old file kept on failure */
+    fp = f_open_replace(filename, "wb", true, &fr);  /* Unix line endings */
     if (!fp)
         goto error;
     fputs(header, fp);
@@ -1070,8 +1072,7 @@ static bool openssh_pem_write(
     }
     base64_encode_fp(fp, ptrlen_from_strbuf(outblob), 64);
     fputs(footer, fp);
-    fclose(fp);
-    ret = true;
+    ret = f_replace_close(fr, fp, true);
 
   error:
     if (outblob)
@@ -1577,6 +1578,7 @@ static bool openssh_new_write(
     unsigned char bcrypt_salt[16];
     const int bcrypt_rounds = 16;
     FILE *fp;
+    FileReplace *fr;
 
     /* OpenSSH's private key files never contain a certificate, so
      * revert to the underlying base key if necessary */
@@ -1675,14 +1677,14 @@ static bool openssh_new_write(
      * And save it. We'll use Unix line endings just in case it's
      * subsequently transferred in binary mode.
      */
-    fp = f_open(filename, "wb", true);      /* ensure Unix line endings */
+    /* KiTTY: safe write, the old file kept on failure */
+    fp = f_open_replace(filename, "wb", true, &fr);  /* Unix line endings */
     if (!fp)
         goto error;
     fputs("-----BEGIN OPENSSH PRIVATE KEY-----\n", fp);
     base64_encode_fp(fp, ptrlen_from_strbuf(cblob), 64);
     fputs("-----END OPENSSH PRIVATE KEY-----\n", fp);
-    fclose(fp);
-    ret = true;
+    ret = f_replace_close(fr, fp, true);
 
   error:
     if (cblob)
@@ -2232,6 +2234,7 @@ static bool sshcom_write(
     int cipherlen;
     bool ret = false;
     FILE *fp;
+    FileReplace *fr;
 
     /*
      * Fetch the key blobs.
@@ -2361,7 +2364,8 @@ static bool sshcom_write(
      * And save it. We'll use Unix line endings just in case it's
      * subsequently transferred in binary mode.
      */
-    fp = f_open(filename, "wb", true);      /* ensure Unix line endings */
+    /* KiTTY: safe write, the old file kept on failure */
+    fp = f_open_replace(filename, "wb", true, &fr);  /* Unix line endings */
     if (!fp)
         goto error;
     fputs("---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----\n", fp);
@@ -2384,8 +2388,7 @@ static bool sshcom_write(
     }
     base64_encode_fp(fp, ptrlen_from_strbuf(outblob), 70);
     fputs("---- END SSH2 ENCRYPTED PRIVATE KEY ----\n", fp);
-    fclose(fp);
-    ret = true;
+    ret = f_replace_close(fr, fp, true);
 
   error:
     if (outblob)

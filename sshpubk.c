@@ -453,14 +453,14 @@ strbuf *rsa1_save_sb(RSAKey *key, const char *passphrase)
  */
 bool rsa1_save_f(const Filename *filename, RSAKey *key, const char *passphrase)
 {
-    FILE *fp = f_open(filename, "wb", true);
+    FileReplace *fr;   /* KiTTY: safe write, the old file kept on failure */
+    FILE *fp = f_open_replace(filename, "wb", true, &fr);
     if (!fp)
         return false;
 
     strbuf *buf = rsa1_save_sb(key, passphrase);
     bool toret = fwrite(buf->s, 1, buf->len, fp) == buf->len;
-    if (fclose(fp))
-        toret = false;
+    toret = f_replace_close(fr, fp, toret);
     strbuf_free(buf);
     return toret;
 }
@@ -1781,15 +1781,15 @@ bool ppk_save_f_err(const Filename *filename, ssh2_userkey *key,
         return false;
     }
 
-    FILE *fp = f_open(filename, "wb", true);
+    FileReplace *fr;   /* KiTTY: safe write, the old file kept on failure */
+    FILE *fp = f_open_replace(filename, "wb", true, &fr);
     if (!fp) {
         strbuf_free(buf);
         return false;
     }
 
     bool toret = fwrite(buf->s, 1, buf->len, fp) == buf->len;
-    if (fclose(fp))
-        toret = false;
+    toret = f_replace_close(fr, fp, toret);
     strbuf_free(buf);
     return toret;
 }

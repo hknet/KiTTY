@@ -60,6 +60,14 @@ struct Filename {
 };
 FILE *f_open(const struct Filename *, char const *, bool);
 
+/* KiTTY: a file written beside its target, put in the target's place by
+ * f_replace_close at the end. Any failure: the target unchanged, the file
+ * beside it deleted */
+typedef struct FileReplace FileReplace;
+FILE *f_open_replace(const struct Filename *fn, const char *mode, bool isprivate,
+                     FileReplace **fr);
+bool f_replace_close(FileReplace *fr, FILE *fp, bool ok);
+
 #ifndef SUPERSEDE_FONTSPEC_FOR_TESTING
 struct FontSpec {
     char *name;    /* may be "" to indicate no selected font at all */

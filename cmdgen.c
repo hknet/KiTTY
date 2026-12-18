@@ -385,6 +385,7 @@ int main(int argc, char **argv)
     const struct cmdgen_sk_type *sk_type = NULL;   /* KiTTY: keytype SK */
 #endif
     char *outfile = NULL, *outfiletmp = NULL;
+    FileReplace *out_fr = NULL;   /* KiTTY: the -o file, safe write */
     enum { PRIVATE, PUBLIC, PUBLICO, FP, OPENSSH_AUTO,
            OPENSSH_NEW, SSHCOM, TEXT, CERTINFO } outtype = PRIVATE;
     int bits = -1;
@@ -1789,7 +1790,7 @@ int main(int argc, char **argv)
         FILE *fp;
 
         if (outfile) {
-            fp = f_open(outfilename, "w", false);
+            fp = f_open_replace(outfilename, "w", false, &out_fr);
             if (!fp) {
                 fprintf(stderr, "unable to open output file\n");
                 RETURN(1);   /* KiTTY: not exit() - go via out:, which wipes
@@ -1815,8 +1816,10 @@ int main(int argc, char **argv)
                                SSH_KEYTYPE_SSH2_PUBLIC_OPENSSH));
         }
 
-        if (outfile)
-            fclose(fp);
+        if (outfile && !f_replace_close(out_fr, fp, true)) {
+            fprintf(stderr, "unable to write output file\n");
+            RETURN(1);   /* KiTTY: safe write, the old file kept */
+        }
 
         break;
       }
@@ -1839,7 +1842,7 @@ int main(int argc, char **argv)
         }
 
         if (outfile) {
-            fp = f_open(outfilename, "w", false);
+            fp = f_open_replace(outfilename, "w", false, &out_fr);
             if (!fp) {
                 fprintf(stderr, "unable to open output file\n");
                 RETURN(1);   /* KiTTY: not exit() - go via out:, which wipes
@@ -1849,8 +1852,10 @@ int main(int argc, char **argv)
             fp = stdout;
         }
         fprintf(fp, "%s\n", fingerprint);
-        if (outfile)
-            fclose(fp);
+        if (outfile && !f_replace_close(out_fr, fp, true)) {
+            fprintf(stderr, "unable to write output file\n");
+            RETURN(1);   /* KiTTY: safe write, the old file kept */
+        }
 
         sfree(fingerprint);
         break;
@@ -1920,7 +1925,7 @@ int main(int argc, char **argv)
 
         FILE *fp;
         if (outfile) {
-            fp = f_open(outfilename, "w", false);
+            fp = f_open_replace(outfilename, "w", false, &out_fr);
             if (!fp) {
                 fprintf(stderr, "unable to open output file\n");
                 RETURN(1);   /* KiTTY: not exit() - go via out:, which wipes
@@ -1983,8 +1988,10 @@ int main(int argc, char **argv)
             }
         }
 
-        if (outfile)
-            fclose(fp);
+        if (outfile && !f_replace_close(out_fr, fp, true)) {
+            fprintf(stderr, "unable to write output file\n");
+            RETURN(1);   /* KiTTY: safe write, the old file kept */
+        }
         key_components_free(kc);
         break;
       }
@@ -2029,7 +2036,7 @@ int main(int argc, char **argv)
 
             FILE *fp;
             if (outfile) {
-                fp = f_open(outfilename, "w", false);
+                fp = f_open_replace(outfilename, "w", false, &out_fr);
                 if (!fp) {
                     fprintf(stderr, "unable to open output file\n");
                     RETURN(1);   /* see above */
@@ -2055,8 +2062,10 @@ int main(int argc, char **argv)
                 }
             }
 
-            if (outfile)
-                fclose(fp);
+            if (outfile && !f_replace_close(out_fr, fp, true)) {
+                fprintf(stderr, "unable to write output file\n");
+                RETURN(1);   /* KiTTY: safe write, the old file kept */
+            }
 
             seat_dialog_text_free(text);
         }

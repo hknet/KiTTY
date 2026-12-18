@@ -69,6 +69,14 @@ Filename *filename_from_wstr(const wchar_t *str);
 const wchar_t *filename_to_wstr(const Filename *fn);
 FILE *f_open(const Filename *filename, const char *mode, bool isprivate);
 
+/* KiTTY: a file written beside its target, put in the target's place by
+ * f_replace_close at the end. Any failure: the target unchanged, the file
+ * beside it deleted */
+typedef struct FileReplace FileReplace;
+FILE *f_open_replace(const Filename *fn, const char *mode, bool isprivate,
+                     FileReplace **fr);
+bool f_replace_close(FileReplace *fr, FILE *fp, bool ok);
+
 /*
  * KiTTY: expand %VAR% Windows environment variables in a Filename, at the
  * point its path turns into a real Win32 path used to open, stat or launch
