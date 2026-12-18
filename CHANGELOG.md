@@ -88,6 +88,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   Decryption longer than 250 ms: the notice "<file name>: decryption of
   the PPK 3 key file running. The key is added at the end." until the
   end. Was: kageant answered no program until the decryption ended.
+- **kageant and kittygen: windows usable during a key file job**
+  (kageant: decryption of a key file. kittygen: load or save of a PPK
+  file). Window: moved, minimised, painted. Close button, Alt+F4:
+  window hidden, closed at the end of the job. Buttons, menus, keys,
+  dropped files, the kageant tray icon: refused with a beep. Was: the
+  kageant Key List window not answering, the kittygen window disabled.
 - **kageant: Forwarding > Add pipe refused `openssh-ssh-agent`** (the
   Windows OpenSSH agent, the window's own example) and `pageant.*` names
   with "Not a pipe name". Forwarding target: any name of letters, digits,

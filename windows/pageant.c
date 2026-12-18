@@ -10257,6 +10257,13 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         break;
 
       case WM_SYSTRAY:
+        /* KiTTY: no tray menu during the decryption of a key file added
+         * (kitty/kitty_kageant_decrypt.c) */
+        if (kageant_decrypt_loading()) {
+            if (lParam == WM_LBUTTONUP || lParam == WM_RBUTTONUP)
+                MessageBeep(MB_OK);
+            break;
+        }
         if (lParam == WM_RBUTTONUP) {
             POINT cursorpos;
             GetCursorPos(&cursorpos);
@@ -10462,7 +10469,9 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         /* KiTTY: no double click arrived - deliver the left-click menu */
         if (wParam == TID_TRAYCLICK) {
             KillTimer(hwnd, TID_TRAYCLICK);
-            PostMessage(hwnd, WM_SYSTRAY2, trayclickpos.x, trayclickpos.y);
+            if (!kageant_decrypt_loading())   /* KiTTY: as WM_SYSTRAY */
+                PostMessage(hwnd, WM_SYSTRAY2, trayclickpos.x,
+                            trayclickpos.y);
         }
         /*
          * KiTTY: backstop for the passphrase cache.
@@ -10517,7 +10526,7 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT message,
         }
         break;
       case WM_SYSTRAY2:
-        if (!menuinprogress) {
+        if (!menuinprogress && !kageant_decrypt_loading()) {
             menuinprogress = true;
             update_sessions();
             /* KiTTY: the menu is built once at startup, but the ini-backed

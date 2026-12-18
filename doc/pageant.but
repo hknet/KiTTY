@@ -1659,6 +1659,11 @@ meanwhile. Notice after 250 ms: \q{<file name>: decryption of the PPK 3
 key file running. The key is added at the end.} A key file on the
 command line of a second kageant: the notice from that second kageant.
 
+During the decryption the kageant windows stay usable: moved,
+minimised, painted. The Close button or Alt+F4: the window hidden,
+closed at the end. Buttons, menus, keys and the tray icon: refused
+with a beep until the end.
+
 A key decrypted for its first use stays decrypted for further uses.
 The main window lists it with \q{(\i{re-encryptable})} after it. The
 \q{\i{Re-encrypt}} button in the kageant main window returns it to the

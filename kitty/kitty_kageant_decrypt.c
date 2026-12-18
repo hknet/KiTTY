@@ -7,8 +7,9 @@
  *
  * A key file added (Add Key, Key List > Decrypt, the startup keys, the
  * command line): the same worker, the caller waits in kkd_load_wait. Agent
- * requests are served meanwhile, paint messages dispatched. Input stays
- * queued until the end: no second add starts meanwhile.
+ * requests are served meanwhile. The windows of kageant work as beside a
+ * message box: move, repaint, minimize. Their controls are greyed. A click
+ * or a key beeps. A close waits until the end.
  */
 
 #include <winsock2.h>
@@ -22,6 +23,7 @@
 #include "kitty_pageant.h"
 #include "kitty_notice.h"
 #include "kitty_text.h"
+#include "kitty_busy_input.h"
 
 #define KKD_NOTICE_DELAY_MS 250
 #define KKD_NOTICE_SECONDS  120   /* closed at the end of the decryption */
@@ -179,6 +181,13 @@ static void kkd_file_notice_show(const Filename *fn)
     sfree(text);
 }
 
+static bool kkd_loading;
+
+bool kageant_decrypt_loading(void)
+{
+    return kkd_loading;
+}
+
 /* The worker only for a PPK 3 key file with a passphrase (Argon2), as in
  * kitty.exe: ppk_load_f reports the file format on this thread, a PPK 1
  * file warns in a message box. */
@@ -223,6 +232,8 @@ static ssh2_userkey *kkd_load_wait(const Filename *fn, const char *passphrase,
     CloseHandle((HANDLE)th);
 
     busy = true;
+    kkd_loading = true;
+    kitty_busy_input_begin();
     start = GetTickCount();
     while (1) {
         HandleWaitList *hwl = get_handle_wait_list();
@@ -233,7 +244,7 @@ static ssh2_userkey *kkd_load_wait(const Filename *fn, const char *passphrase,
         hs[n++] = j->finished;
         for (i = 0; i < hwl->nhandles && n < MAXIMUM_WAIT_OBJECTS - 1; i++)
             hs[n++] = hwl->handles[i];
-        r = MsgWaitForMultipleObjects(n, hs, FALSE, 50, QS_PAINT);
+        r = MsgWaitForMultipleObjects(n, hs, FALSE, 50, QS_ALLINPUT);
         if (r == WAIT_OBJECT_0) {
             handle_wait_list_free(hwl);
             break;
@@ -242,12 +253,15 @@ static ssh2_userkey *kkd_load_wait(const Filename *fn, const char *passphrase,
             handle_wait_activate(hwl, (int)(r - WAIT_OBJECT_0 - 1));
         handle_wait_list_free(hwl);
         run_toplevel_callbacks();
-        while (PeekMessage(&m, NULL, 0, 0, PM_REMOVE | PM_QS_PAINT)) {
+        while (PeekMessage(&m, NULL, 0, 0, PM_REMOVE)) {
             if (m.message == WM_QUIT) {
                 quit = true;
                 quitcode = m.wParam;
                 break;
             }
+            if (kitty_busy_input_held(&m))
+                continue;
+            TranslateMessage(&m);
             DispatchMessage(&m);
         }
         if (quit)
@@ -257,6 +271,8 @@ static ssh2_userkey *kkd_load_wait(const Filename *fn, const char *passphrase,
             kkd_file_notice_show(fn);
     }
     busy = false;
+    kkd_loading = false;
+    kitty_busy_input_end();
     if (quit) {
         /* kageant exits: the worker keeps its job, the process ends */
         PostQuitMessage((int)quitcode);

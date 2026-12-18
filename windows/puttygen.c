@@ -38,6 +38,7 @@
 #include "../kitty/kitty_winevent.h" /* KiTTY: keys in the Windows Event Log */
 #include "../kitty/kitty_auxpos.h"   /* KiTTY: kitty_auxpos_centre */
 #include "../kitty/kitty_msgbox.h"   /* KiTTY: message boxes centred over their owner */
+#include "../kitty/kitty_busy_input.h"   /* KiTTY: the window during a key file load or save */
 
 #ifdef MSVC4
 #define ICON_BIG        1
@@ -2086,8 +2087,9 @@ static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state);
 /*
  * KiTTY: a key file load or save (Argon2, seconds to minutes) in a worker
  * thread. The window keeps painting and answering ("Not Responding" was the
- * result in the window thread): input blocked (window disabled, commands,
- * close and drops ignored), after KG_BUSY_SHOW_MS the Key box shows `text`
+ * result in the window thread): move and minimize work, controls greyed, a
+ * click, a key or the menu beeps, a close hides the window until the end
+ * (kitty/kitty_busy_input.c). After KG_BUSY_SHOW_MS the Key box shows `text`
  * and a moving progress bar (Argon2 reports no progress). No thread: the
  * job runs here, as before.
  */
@@ -2160,7 +2162,7 @@ static void kg_busy_run(HWND hwnd, const char *text,
         return;
     }
     kg_busy = true;
-    EnableWindow(hwnd, FALSE);
+    kitty_busy_input_begin();
     for (;;) {
         DWORD left = INFINITE;
         if (!shown) {
@@ -2183,16 +2185,16 @@ static void kg_busy_run(HWND hwnd, const char *text,
                 quit_code = m.wParam;
                 continue;
             }
-            if (!IsDialogMessage(hwnd, &m)) {
-                TranslateMessage(&m);
-                DispatchMessage(&m);
-            }
+            if (kitty_busy_input_held(&m))
+                continue;
+            TranslateMessage(&m);
+            DispatchMessage(&m);
         }
     }
     CloseHandle(th);
     if (shown)
         kg_busy_show(hwnd, text, vis, false);
-    EnableWindow(hwnd, TRUE);
+    kitty_busy_input_end();
     kg_busy = false;
     if (focus && IsWindow(focus))
         SetFocus(focus);

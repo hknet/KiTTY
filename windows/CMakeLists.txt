@@ -289,6 +289,7 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_settings.c   # KiTTY: the agent settings facade
   ${CMAKE_SOURCE_DIR}/kitty/kitty_agentfwd.c   # KiTTY: forwarding to other agents (the core's jobs, pageant.h)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_decrypt.c   # KiTTY: the on-demand decryption in a worker
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_busy_input.c   # KiTTY: the windows during a long job (move yes, input no)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_oldwin.c   # KiTTY: APIs newer than the oldest Windows we load on
   ${CMAKE_SOURCE_DIR}/kitty/kitty_selfstart.c   # KiTTY: the elevated copy is this file (settings, run as administrator)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winkeys.c   # KiTTY: Windows' own keys (kitty_winkeys.h)
@@ -426,6 +427,7 @@ installed_program(putty)
 
 add_executable(puttygen
   puttygen.c
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_busy_input.c   # KiTTY: the window during a key file load or save
   ${CMAKE_SOURCE_DIR}/kitty/kitty_selfcheck.c   # KiTTY: the integrity stamp check (KITTY_SELFCHECK)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_selfcheck_stamp.c   # KiTTY: the .ktstamp block the release fills
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello.c   # KiTTY: Hello-protected keys
