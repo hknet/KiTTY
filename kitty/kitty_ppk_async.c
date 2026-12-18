@@ -21,6 +21,7 @@ extern int (*kitty_ppk_load_async_hook)(
     void (*done)(void *ctx, ssh2_userkey *key, const char *error),
     void *ctx, void **token);
 extern void (*kitty_ppk_load_cancel_hook)(void *token);
+extern int (*kitty_decrypt_spinner_hook)(Seat *seat);
 
 struct kpa_job {
     Filename *keyfile;
@@ -131,8 +132,22 @@ static void kpa_cancel(void *token)
         ((struct kpa_job *)token)->cancelled = true;
 }
 
+/* The spinner beside "Decrypting the key...": on a console only, the line
+ * drawn again after a carriage return (2). Standard error to a file or
+ * pipe: no spinner (0). kitty.exe replaces this hook (windows/window.c). */
+static int kpa_spinner(Seat *seat)
+{
+    DWORD mode;
+    HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
+    (void)seat;
+    if (h == NULL || h == INVALID_HANDLE_VALUE || !GetConsoleMode(h, &mode))
+        return 0;
+    return 2;
+}
+
 static void __attribute__((constructor)) kpa_install(void)
 {
     kitty_ppk_load_async_hook = kpa_load_async;
     kitty_ppk_load_cancel_hook = kpa_cancel;
+    kitty_decrypt_spinner_hook = kpa_spinner;
 }

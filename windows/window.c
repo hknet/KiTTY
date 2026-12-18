@@ -1705,6 +1705,15 @@ static bool kitty_ppk_format_hook(const Filename *kf, unsigned ver, bool enc)
     return true;
 }
 
+/* The spinner beside "Decrypting the key..." (ssh/userauth2-client.c):
+ * in the terminal each frame drawn over the last with a backspace (1). */
+extern int (*kitty_decrypt_spinner_hook)(Seat *seat);
+static int kitty_win_decrypt_spinner(Seat *seat)
+{
+    (void)seat;
+    return 1;
+}
+
 /* Before each connection: the hook armed for this window, and the
  * session's own key file looked at. */
 static void kitty_report_keyfile_format(WinGuiSeat *wgs)
@@ -1715,6 +1724,7 @@ static void kitty_report_keyfile_format(WinGuiSeat *wgs)
 
     kf_wgs = wgs;
     ppk_format_hook = kitty_ppk_format_hook;
+    kitty_decrypt_spinner_hook = kitty_win_decrypt_spinner;
     if (kf && !filename_is_null(kf) && ppk_format_f(kf, &ver, &enc))
         kitty_ppk_format_hook(kf, ver, enc);
 }

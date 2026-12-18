@@ -37,6 +37,15 @@ int (*kitty_ppk_load_async_hook)(
     void (*done)(void *ctx, ssh2_userkey *key, const char *error),
     void *ctx, void **token) = NULL;
 void (*kitty_ppk_load_cancel_hook)(void *token) = NULL;
+/* The spinner beside "Decrypting the key..." while the decryption runs.
+ * 0 = no spinner, the line alone (standard error to a file or pipe, every
+ * other frontend). 1 = each frame drawn over the last with a backspace
+ * (the terminal window: a carriage return there also feeds a line with
+ * "Implicit LF in every CR"). 2 = the line drawn again after a carriage
+ * return (a console: klink's filter of control characters drops a
+ * backspace). Braille frames on a UTF-8 seat, |/-\ otherwise.
+ * kitty/kitty_ppk_async.c: the console tools. windows/window.c: kitty.exe. */
+int (*kitty_decrypt_spinner_hook)(Seat *seat) = NULL;
 
 /* KiTTY: a login the user TYPES at the SSH prompts. A frontend installs
  * this to copy an interactively entered user name and password into the
@@ -202,6 +211,9 @@ struct ssh2_userauth_state {
     bool kitty_load_done;
     bool kitty_load_had_pass;
     unsigned long kitty_load_timer;
+    int kitty_spin_mode;           /* kitty_decrypt_spinner_hook's answer */
+    unsigned kitty_spin_frame;
+    bool kitty_spin_open;          /* the line waits for its line end */
 
     PacketProtocolLayer ppl;
 };
@@ -217,11 +229,64 @@ static void ssh2_userauth_hello_done(void *vctx, char *pass)
     ssh_ppl_process_queue(&s->ppl);
 }
 
+#define KITTY_DECRYPT_LINE "Decrypting the key..."
+#define KITTY_SPIN_BS 1
+#define KITTY_SPIN_CR 2
+
+/* KiTTY: the spinner's frames: Braille on a UTF-8 seat, ASCII otherwise */
+static const char *const kitty_spin_braille[] = {
+    "\xE2\xA0\x8B", "\xE2\xA0\x99", "\xE2\xA0\xB9", "\xE2\xA0\xB8",
+    "\xE2\xA0\xBC", "\xE2\xA0\xB4", "\xE2\xA0\xA6", "\xE2\xA0\xA7",
+    "\xE2\xA0\x87", "\xE2\xA0\x8F",
+};
+static const char *const kitty_spin_ascii[] = { "|", "/", "-", "\\" };
+
+static const char *ssh2_userauth_spin_frame(struct ssh2_userauth_state *s)
+{
+    if (seat_is_utf8(s->ppl.seat))
+        return kitty_spin_braille[s->kitty_spin_frame %
+                                  lenof(kitty_spin_braille)];
+    return kitty_spin_ascii[s->kitty_spin_frame % lenof(kitty_spin_ascii)];
+}
+
+/* KiTTY: the decryption ended: the frame erased, the line ended. The
+ * scrollback keeps "Decrypting the key..." as the line without spinner. */
+static void ssh2_userauth_spin_close(struct ssh2_userauth_state *s)
+{
+    PacketProtocolLayer *ppl = &s->ppl;
+    if (!s->kitty_spin_open)
+        return;
+    s->kitty_spin_open = false;
+    if (s->kitty_spin_mode == KITTY_SPIN_BS)
+        ppl_printf("\b \r\n");
+    else
+        ppl_printf("\r" KITTY_DECRYPT_LINE "  \r\n");
+}
+
+/* KiTTY: the next frame every 80 ms while the decryption runs */
+static void ssh2_userauth_load_spin(void *vctx, unsigned long now)
+{
+    struct ssh2_userauth_state *s = (struct ssh2_userauth_state *)vctx;
+    PacketProtocolLayer *ppl = &s->ppl;
+    if (!s->kitty_load_token || !s->kitty_spin_open ||
+        now != s->kitty_load_timer)
+        return;
+    s->kitty_spin_frame++;
+    if (s->kitty_spin_mode == KITTY_SPIN_BS)
+        ppl_printf("\b%s", ssh2_userauth_spin_frame(s));
+    else
+        ppl_printf("\r" KITTY_DECRYPT_LINE " %s",
+                   ssh2_userauth_spin_frame(s));
+    s->kitty_load_timer = schedule_timer(TICKSPERSEC * 2 / 25,
+                                         ssh2_userauth_load_spin, s);
+}
+
 /* KiTTY: the key decryption's answer (kitty_ppk_load_async_hook) */
 static void ssh2_userauth_load_done(void *vctx, ssh2_userkey *key,
                                     const char *error)
 {
     struct ssh2_userauth_state *s = (struct ssh2_userauth_state *)vctx;
+    ssh2_userauth_spin_close(s);
     s->kitty_load_token = NULL;
     s->kitty_load_key = key;
     s->kitty_load_error = error;
@@ -229,14 +294,26 @@ static void ssh2_userauth_load_done(void *vctx, ssh2_userkey *key,
     ssh_ppl_process_queue(&s->ppl);
 }
 
-/* KiTTY: the decryption still runs after 250 ms: a line for the user */
+/* KiTTY: the decryption still runs after 250 ms: a line for the user,
+ * with the spinner where the frontend draws one */
 static void ssh2_userauth_load_slow(void *vctx, unsigned long now)
 {
     struct ssh2_userauth_state *s = (struct ssh2_userauth_state *)vctx;
     PacketProtocolLayer *ppl = &s->ppl;
     if (!s->kitty_load_token || now != s->kitty_load_timer)
         return;
-    ppl_printf("Decrypting the key...\r\n");
+    s->kitty_spin_mode = kitty_decrypt_spinner_hook ?
+        kitty_decrypt_spinner_hook(ppl->seat) : 0;
+    if (s->kitty_spin_mode != KITTY_SPIN_BS &&
+        s->kitty_spin_mode != KITTY_SPIN_CR) {
+        ppl_printf(KITTY_DECRYPT_LINE "\r\n");
+        return;
+    }
+    s->kitty_spin_frame = 0;
+    s->kitty_spin_open = true;
+    ppl_printf(KITTY_DECRYPT_LINE " %s", ssh2_userauth_spin_frame(s));
+    s->kitty_load_timer = schedule_timer(TICKSPERSEC * 2 / 25,
+                                         ssh2_userauth_load_spin, s);
 }
 
 /* KiTTY: start the key decryption in the worker. true: started, the

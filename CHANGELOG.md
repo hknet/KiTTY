@@ -11,6 +11,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **kitty.exe, klink, kscp, ksftp: spinner beside "Decrypting the key..."**
+  while a PPK 3 key file decrypts. Terminal window: Braille frames every
+  80 ms, ASCII `|/-\` without UTF-8. Console: ASCII `|/-\`. Standard
+  error to a file or pipe: no spinner, the line as before. After the
+  decryption: "Decrypting the key..." without a frame.
 - **kageant: Forwarding > Add pipe**: name field pre-filled with
   `openssh-ssh-agent` while no target is that pipe. A pipe that does not
   exist now: message box "No such pipe now: ... Add anyway?", default No.
