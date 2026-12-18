@@ -408,9 +408,15 @@ key files...} in the \q{Key} menu.
 
 The default settings suit most cases.
 
+No key in the window: the group is greyed.
+
 No passphrase: the key file is not encrypted. \q{Key derivation},
 \q{Memory (KiB)}, \q{Time} and \q{Parallelism} are greyed. \q{PPK file
-version} stays active.
+version} stays active: PPK 2 checks the file with HMAC-SHA-1, PPK 3 with
+HMAC-SHA-256.
+
+\q{Protect with Windows Hello} ticked: the file passphrase is the printed
+secret. The four values apply, also with empty passphrase fields.
 
 Below the values, the line \q{Loaded file:} shows the format of the
 loaded key file: PPK version, key derivation, memory, passes and

@@ -1160,8 +1160,11 @@ static void kg_ppk_group(struct ctlpos *cp)
     }
 }
 
-/* Version 2 has no Argon2: its four fields greyed. No passphrase: no
- * encryption, no Argon2 either (Encryption: none). */
+/* No key (Save private key greyed): the group greyed in full.
+ * Version 2 has no Argon2: its four fields greyed. No passphrase and no
+ * Windows Hello protection: no encryption, no Argon2 either (Encryption:
+ * none). Windows Hello protection: the file passphrase is the printed
+ * secret, Argon2 applies. */
 static void kg_ppk_enable(HWND hwnd)
 {
     static const int ids[] = {
@@ -1169,9 +1172,15 @@ static void kg_ppk_enable(HWND hwnd)
         IDC_GTIMESTATIC, IDC_GTIME, IDC_GTIMEUNIT,
         IDC_GPARSTATIC, IDC_GPAR,
     };
-    bool on = save_params.fmt_version != 2 &&
-        (GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE1EDIT)) > 0 ||
+    bool key = IsWindowEnabled(GetDlgItem(hwnd, IDC_SAVE));
+    bool hello = IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT)) &&
+        IsDlgButtonChecked(hwnd, IDC_HELLOPROTECT) == BST_CHECKED;
+    bool on = key && save_params.fmt_version != 2 &&
+        (hello ||
+         GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE1EDIT)) > 0 ||
          GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE2EDIT)) > 0);
+    EnableWindow(GetDlgItem(hwnd, IDC_GPPKVERSTATIC), key);
+    EnableWindow(GetDlgItem(hwnd, IDC_GPPKVER), key);
     for (size_t i = 0; i < lenof(ids); i++)
         EnableWindow(GetDlgItem(hwnd, ids[i]), on);
 }
@@ -1607,6 +1616,7 @@ static void kg_hello_sync(HWND hwnd)
     EnableWindow(GetDlgItem(hwnd, IDC_KGSIDEBOUND), on);
     if (!on)
         CheckDlgButton(hwnd, IDC_KGSIDEBOUND, BST_UNCHECKED);
+    kg_ppk_enable(hwnd);   /* Hello: Argon2 applies */
 }
 
 /* KiTTY: the public-key box's Copy button. The box holds one line (the
@@ -1877,6 +1887,7 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         }
         break;
     }
+    kg_ppk_enable(hwnd);   /* KiTTY: PPK Parameters follow Save private key */
 }
 
 /*
