@@ -786,3 +786,4 @@ kitty/kitty_onetime.c | MigrateScpAutoPwd() | name | MAX_KEY_LENGTH+1 | registry
 kitty/kitty_onetime.c | MigratePuttyIni() | err | 256 | FormatMessage text, size passed
 crypto/mldsa.c | expand_mask() | buf | 32 * 20 | FIPS 204 algorithm 34: 32 * (1 + bitlen(gamma1 - 1)) bytes, at most 640 for gamma1 = 2^19
 test/test_mldsa.c | test_roundtrip() | big | 256 | one byte over the 255-byte context limit of FIPS 204 algorithm 2
+windows/puttygen.c | kg_read_ppk_header() | line | 256 | PPK header lines are under 100 bytes (Base64 lines 64, salt 32 hex digits); a longer line is split by fgets and its rest ignored

@@ -315,182 +315,6 @@ static void try_get_dlg_item_uint32(HWND hwnd, int id, uint32_t *out)
 
 static ppk_save_parameters save_params;
 
-struct PPKParams {
-    ppk_save_parameters params;
-    uint32_t time_passes, time_ms;
-};
-
-/*
- * Dialog-box function for the passphrase box.
- */
-static INT_PTR CALLBACK PPKParamsProc(HWND hwnd, UINT msg,
-                                      WPARAM wParam, LPARAM lParam)
-{
-    struct PPKParams *pp;
-    char *buf;
-
-    if (msg == WM_INITDIALOG) {
-        pp = (struct PPKParams *)lParam;
-        SetWindowLongPtr(hwnd, GWLP_USERDATA, (LONG_PTR)pp);
-    } else {
-        pp = (struct PPKParams *)GetWindowLongPtr(hwnd, GWLP_USERDATA);
-    }
-
-    switch (msg) {
-      case WM_INITDIALOG:
-        SetForegroundWindow(hwnd);
-        SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-
-        if (has_help())
-            SetWindowLongPtr(hwnd, GWL_EXSTYLE,
-                             GetWindowLongPtr(hwnd, GWL_EXSTYLE) |
-                             WS_EX_CONTEXTHELP);
-
-        /*
-         * Centre the window.
-         */
-        {                              /* centre the window */
-            RECT rs, rd;
-            HWND hw;
-
-            hw = GetDesktopWindow();
-            if (GetWindowRect(hw, &rs) && GetWindowRect(hwnd, &rd))
-                MoveWindow(hwnd,
-                           (rs.right + rs.left + rd.left - rd.right) / 2,
-                           (rs.bottom + rs.top + rd.top - rd.bottom) / 2,
-                           rd.right - rd.left, rd.bottom - rd.top, true);
-        }
-
-        CheckRadioButton(hwnd, IDC_PPKVER_2, IDC_PPKVER_3,
-                         IDC_PPKVER_2 + (pp->params.fmt_version - 2));
-
-        CheckRadioButton(
-            hwnd, IDC_KDF_ARGON2ID, IDC_KDF_ARGON2D,
-            (pp->params.argon2_flavour == Argon2id ?    IDC_KDF_ARGON2ID :
-             pp->params.argon2_flavour == Argon2i  ?    IDC_KDF_ARGON2I  :
-          /* pp->params.argon2_flavour == Argon2d  ? */ IDC_KDF_ARGON2D));
-
-        buf = dupprintf("%"PRIu32, pp->params.argon2_mem);
-        SetDlgItemText(hwnd, IDC_ARGON2_MEM, buf);
-        sfree(buf);
-
-        if (pp->params.argon2_passes_auto) {
-            CheckRadioButton(hwnd, IDC_PPK_AUTO_YES, IDC_PPK_AUTO_NO,
-                             IDC_PPK_AUTO_YES);
-            buf = dupprintf("%"PRIu32, pp->time_ms);
-            SetDlgItemText(hwnd, IDC_ARGON2_TIME, buf);
-            sfree(buf);
-        } else {
-            CheckRadioButton(hwnd, IDC_PPK_AUTO_YES, IDC_PPK_AUTO_NO,
-                             IDC_PPK_AUTO_NO);
-            buf = dupprintf("%"PRIu32, pp->time_passes);
-            SetDlgItemText(hwnd, IDC_ARGON2_TIME, buf);
-            sfree(buf);
-        }
-
-        buf = dupprintf("%"PRIu32, pp->params.argon2_parallelism);
-        SetDlgItemText(hwnd, IDC_ARGON2_PARALLEL, buf);
-        sfree(buf);
-
-        return 0;
-      case WM_COMMAND:
-        switch (LOWORD(wParam)) {
-          case IDOK: {
-            /* Check these parameters for validity before we adopt
-             * them. At this stage we don't have the real passphrase
-             * length, so make one up. */
-            char *err = ppk_params_bad(&pp->params, true, 64);
-            if (err) {
-                MessageBox(hwnd, err, KT_CAP_KGEN_SAVE_PARAMS_INVALID,
-                           MB_OK | MB_ICONERROR);
-            } else {
-                EndDialog(hwnd, 1);
-            }
-            return 0;
-          }
-          case IDCANCEL:
-            EndDialog(hwnd, 0);
-            return 0;
-          case IDC_PPKVER_2:
-            pp->params.fmt_version = 2;
-            return 0;
-          case IDC_PPKVER_3:
-            pp->params.fmt_version = 3;
-            return 0;
-          case IDC_KDF_ARGON2ID:
-            pp->params.argon2_flavour = Argon2id;
-            return 0;
-          case IDC_KDF_ARGON2I:
-            pp->params.argon2_flavour = Argon2i;
-            return 0;
-          case IDC_KDF_ARGON2D:
-            pp->params.argon2_flavour = Argon2d;
-            return 0;
-          case IDC_ARGON2_MEM:
-            try_get_dlg_item_uint32(hwnd, IDC_ARGON2_MEM,
-                                    &pp->params.argon2_mem);
-            return 0;
-          case IDC_PPK_AUTO_YES:
-            pp->params.argon2_passes_auto = true;
-            buf = dupprintf("%"PRIu32, pp->time_ms);
-            SetDlgItemText(hwnd, IDC_ARGON2_TIME, buf);
-            sfree(buf);
-            return 0;
-          case IDC_PPK_AUTO_NO:
-            pp->params.argon2_passes_auto = false;
-            buf = dupprintf("%"PRIu32, pp->time_passes);
-            SetDlgItemText(hwnd, IDC_ARGON2_TIME, buf);
-            sfree(buf);
-            return 0;
-          case IDC_ARGON2_TIME:
-            try_get_dlg_item_uint32(hwnd, IDC_ARGON2_TIME,
-                                    pp->params.argon2_passes_auto ?
-                                    &pp->time_ms : &pp->time_passes);
-            return 0;
-          case IDC_ARGON2_PARALLEL:
-            try_get_dlg_item_uint32(hwnd, IDC_ARGON2_PARALLEL,
-                                    &pp->params.argon2_parallelism);
-            return 0;
-        }
-        return 0;
-      case WM_HELP: {
-        int id = ((LPHELPINFO)lParam)->iCtrlId;
-        const char *topic = NULL;
-        switch (id) {
-          case IDC_PPKVER_STATIC:
-          case IDC_PPKVER_2:
-          case IDC_PPKVER_3:
-            topic = WINHELP_CTX_puttygen_ppkver; break;
-          case IDC_KDF_STATIC:
-          case IDC_KDF_ARGON2ID:
-          case IDC_KDF_ARGON2I:
-          case IDC_KDF_ARGON2D:
-          case IDC_ARGON2_MEM_STATIC:
-          case IDC_ARGON2_MEM:
-          case IDC_ARGON2_MEM_STATIC2:
-          case IDC_ARGON2_TIME_STATIC:
-          case IDC_ARGON2_TIME:
-          case IDC_PPK_AUTO_YES:
-          case IDC_PPK_AUTO_NO:
-          case IDC_ARGON2_PARALLEL_STATIC:
-          case IDC_ARGON2_PARALLEL:
-            topic = WINHELP_CTX_puttygen_kdfparam; break;
-        }
-        if (topic) {
-            launch_help(hwnd, topic);
-        } else {
-            MessageBeep(0);
-        }
-        break;
-      }
-      case WM_CLOSE:
-        EndDialog(hwnd, 0);
-        return 0;
-    }
-    return 0;
-}
-
 /*
  * Dialog-box function for the Licence box.
  */
@@ -791,6 +615,10 @@ struct MainDlgState {
      * once), and its protection was edited since (the passphrase fields or
      * the Windows Hello box). Nothing derived from a passphrase is kept. */
     bool kitty_pp_from_file, kitty_pp_edited;
+    /* KiTTY: the key on screen differs from every file written or read:
+     * generated, or edited after a load or save (comment, passphrase,
+     * certificate, Windows Hello protection). */
+    bool kg_dirty;
     int entropy_got, entropy_required;
     strbuf *entropy;
     ULONG entropy_prev_msgtime;
@@ -1070,7 +898,7 @@ enum {
     IDC_PRIMEGEN_PROB, IDC_PRIMEGEN_MAURER_SIMPLE, IDC_PRIMEGEN_MAURER_COMPLEX,
     IDC_RSA_STRONG,
     IDC_FPTYPE_SHA256, IDC_FPTYPE_MD5,
-    IDC_PPK_PARAMS,
+    IDC_PPK_PARAMS,    /* unused since the PPK Parameters group. Kept: ids are numbers */
     IDC_BITSSTATIC, IDC_BITS,
     IDC_ECCURVESTATIC, IDC_ECCURVE,
     IDC_EDCURVESTATIC, IDC_EDCURVE,
@@ -1094,7 +922,522 @@ enum {
     IDC_SKTYPESTATIC, IDC_SKTYPE, IDC_SKUV,
     IDC_KEYSSH2MLDSA,  /* KiTTY: composite ML-DSA keys (appended) */
     IDC_MLDSASTATIC, IDC_MLDSA,
+    /* KiTTY: the PPK Parameters group (appended) */
+    IDC_BOX_PPK,
+    IDC_GPPKVERSTATIC, IDC_GPPKVER, IDC_GKDFSTATIC, IDC_GKDF,
+    IDC_GMEMSTATIC, IDC_GMEM, IDC_GTIMESTATIC, IDC_GTIME,
+    IDC_GTIMEUNIT, IDC_GPARSTATIC, IDC_GPAR,
+    IDC_GPPKFILE,
 };
+
+/*
+ * KiTTY: the PPK Parameters group of the main window - the values the next
+ * "Save private key" writes (save_params), set in place. Was: the dialog
+ * Key > "Parameters for saving key files...". The time field holds the
+ * milliseconds or the passes, whichever is chosen. The other value is
+ * kept for a switch back.
+ */
+static uint32_t kg_time_ms = 100, kg_time_passes = 13;
+
+/* The values at start (defaults plus command line): File > New and a
+ * generated key return to them. */
+static ppk_save_parameters kg_base_params;
+
+/* The PPK header of the loaded file. valid: a PPK 3 file with a
+ * passphrase - the only case with Argon2 values to compare. */
+static struct {
+    bool valid;
+    unsigned ver;                       /* PPK version, 0: no PPK file */
+    ppk_save_parameters p;
+    /* written by this window: the fields at save time, compared in place
+     * of the file (a file stores passes, the fields may hold ms) */
+    bool saved;
+    ppk_save_parameters at_save;
+    char *text;                         /* "Loaded file: ..." line */
+} kg_file;
+
+/*
+ * The header lines of a .ppk file, read as text: no passphrase, no key.
+ * Fills version, encrypted state and the Argon2 values. False: no PPK
+ * file or an unreadable header.
+ */
+static bool kg_read_ppk_header(const char *path, unsigned *version,
+                               bool *encrypted, ppk_save_parameters *p)
+{
+    FILE *fp = fopen(path, "rb");
+    char line[256];
+    bool ok = false;
+    if (!fp)
+        return false;
+    memset(p, 0, sizeof(*p));
+    *encrypted = false;
+    for (int n = 0; n < 200 && fgets(line, sizeof(line), fp); n++) {
+        char *v = strchr(line, ':');
+        if (!v)
+            continue;
+        *v++ = '\0';
+        while (*v == ' ')
+            v++;
+        v[strcspn(v, "\r\n")] = '\0';
+        if (n == 0) {
+            if (strncmp(line, "PuTTY-User-Key-File-", 20))
+                break;
+            *version = (unsigned)atoi(line + 20);
+            ok = true;
+        } else if (!strcmp(line, "Encryption")) {
+            *encrypted = strcmp(v, "none") != 0;
+        } else if (!strcmp(line, "Key-Derivation")) {
+            p->argon2_flavour = !strcmp(v, "Argon2i") ? Argon2i :
+                                !strcmp(v, "Argon2d") ? Argon2d : Argon2id;
+        } else if (!strcmp(line, "Argon2-Memory")) {
+            p->argon2_mem = strtoul(v, NULL, 10);
+        } else if (!strcmp(line, "Argon2-Passes")) {
+            p->argon2_passes = strtoul(v, NULL, 10);
+        } else if (!strcmp(line, "Argon2-Parallelism")) {
+            p->argon2_parallelism = strtoul(v, NULL, 10);
+        } else if (!strcmp(line, "Private-Lines")) {
+            break;
+        }
+    }
+    fclose(fp);
+    p->fmt_version = ok ? *version : 0;
+    return ok;
+}
+
+/* A field below the loaded file's value. Time in "ms": not compared, a
+ * file stores passes only. */
+static bool kg_ppk_weaker(void)
+{
+    if (!kg_file.valid)
+        return false;
+    if (save_params.fmt_version < 3)
+        return true;
+    if (kg_file.p.argon2_flavour == Argon2id &&
+        save_params.argon2_flavour != Argon2id)
+        return true;
+    if (save_params.argon2_mem < kg_file.p.argon2_mem)
+        return true;
+    if (!save_params.argon2_passes_auto &&
+        save_params.argon2_passes < kg_file.p.argon2_passes)
+        return true;
+    return false;
+}
+
+/* The line below the fields: the loaded file, its weaker mark. */
+static void kg_ppk_file_line(HWND hwnd)
+{
+    char *t;
+    if (!kg_file.text) {
+        SetDlgItemText(hwnd, IDC_GPPKFILE, "");
+        return;
+    }
+    t = dupprintf("%s%s", kg_file.text,
+                  kg_ppk_weaker() ? KT_KGEN_PPK_WEAKER : "");
+    SetDlgItemText(hwnd, IDC_GPPKFILE, t);
+    sfree(t);
+}
+
+/*
+ * KiTTY: a window taller than the work area of its monitor (800x600 and
+ * similar): the public key box gives up the overflow, every control below
+ * it moves up, every frame around it shrinks. The box keeps two lines and
+ * its scroll bar. Was: the bottom rows off the screen.
+ */
+struct kg_fit {
+    HWND dlg;
+    int box_bottom, over;
+};
+
+static BOOL CALLBACK kg_fit_child(HWND c, LPARAM lp)
+{
+    const struct kg_fit *f = (const struct kg_fit *)lp;
+    RECT r;
+    if (GetParent(c) != f->dlg)
+        return TRUE;
+    GetWindowRect(c, &r);
+    MapWindowPoints(NULL, f->dlg, (POINT *)&r, 2);
+    if (r.top >= f->box_bottom)
+        SetWindowPos(c, NULL, r.left, r.top - f->over, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    else if (r.bottom >= f->box_bottom)
+        SetWindowPos(c, NULL, 0, 0, r.right - r.left,
+                     r.bottom - r.top - f->over,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    return TRUE;
+}
+
+static void kg_fit_to_screen(HWND hwnd)
+{
+    MONITORINFO mi = { sizeof(mi) };
+    RECT wr, kr;
+    HWND kd = GetDlgItem(hwnd, IDC_KEYDISPLAY);
+    int over, room;
+    struct kg_fit f;
+    if (!kd || !GetMonitorInfo(MonitorFromWindow(hwnd,
+                                   MONITOR_DEFAULTTONEAREST), &mi))
+        return;
+    GetWindowRect(hwnd, &wr);
+    over = (wr.bottom - wr.top) - (mi.rcWork.bottom - mi.rcWork.top);
+    if (over <= 0)
+        return;
+    GetWindowRect(kd, &kr);
+    {
+        TEXTMETRIC tm;
+        HDC dc = GetDC(kd);
+        HFONT old = SelectObject(dc, (HFONT)SendMessage(kd, WM_GETFONT,
+                                                         0, 0));
+        GetTextMetrics(dc, &tm);
+        SelectObject(dc, old);
+        ReleaseDC(kd, dc);
+        room = (kr.bottom - kr.top) - 2 * tm.tmHeight - 6;
+    }
+    if (over > room)
+        over = room;
+    if (over <= 0)
+        return;
+    MapWindowPoints(NULL, hwnd, (POINT *)&kr, 2);
+    f.dlg = hwnd;
+    f.box_bottom = kr.bottom;
+    f.over = over;
+    EnumChildWindows(hwnd, kg_fit_child, (LPARAM)&f);
+    SetWindowPos(hwnd, NULL, 0, 0, wr.right - wr.left,
+                 wr.bottom - wr.top - over,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+/* The time row: label, unit list (ms / passes), value field. The value
+ * field lines up with the other value fields of the group (40 percent). */
+static void kg_time_row(struct ctlpos *cp)
+{
+    const int h = 14;                   /* COMBOHEIGHT of controls.c */
+    const int g = 2;                    /* GAPBETWEEN */
+    int w = cp->width + g;
+    int cpos = g + 32 * w / 100, epos = g + 60 * w / 100;
+    RECT r;
+
+    r.left = g;
+    r.top = cp->ypos;
+    r.right = cpos - 2 * g;
+    r.bottom = h;
+    doctl(cp, r, "STATIC", WS_CHILD | WS_VISIBLE | SS_CENTERIMAGE, 0,
+          KT_KGEN_PPK_TIME, IDC_GTIMESTATIC);
+
+    r.left = cpos;
+    r.right = epos - cpos - g;
+    r.bottom = h * 4;
+    doctl(cp, r, "COMBOBOX",
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL |
+          CBS_DROPDOWNLIST | CBS_HASSTRINGS, WS_EX_CLIENTEDGE, "",
+          IDC_GTIMEUNIT);
+
+    r.left = epos;
+    r.top = cp->ypos + (h - 10) / 2;    /* 10: EDITHEIGHT */
+    r.right = cp->width + g - epos;
+    r.bottom = 10;
+    doctl(cp, r, "EDIT", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+          WS_EX_CLIENTEDGE, "", IDC_GTIME);
+
+    cp->ypos += h + g;
+}
+
+static void kg_ppk_group(struct ctlpos *cp)
+{
+    beginbox(cp, KT_KGEN_PPK_BOX, IDC_BOX_PPK);
+    staticddl(cp, KT_KGEN_PPK_VER, IDC_GPPKVERSTATIC, IDC_GPPKVER, 50);
+    staticddl(cp, KT_KGEN_PPK_KDF, IDC_GKDFSTATIC, IDC_GKDF, 50);
+    staticedit(cp, KT_KGEN_PPK_MEM, IDC_GMEMSTATIC, IDC_GMEM, 40);
+    kg_time_row(cp);
+    staticedit(cp, KT_KGEN_PPK_PAR, IDC_GPARSTATIC, IDC_GPAR, 40);
+    {
+        /* wrapping static, 4 lines: statictext() does not wrap */
+        RECT r;
+        r.left = 2;
+        r.top = cp->ypos + 2;
+        r.right = cp->width;
+        r.bottom = 9 * 4;               /* STATICHEIGHT * 4 */
+        doctl(cp, r, "STATIC", WS_CHILD | WS_VISIBLE, 0, "", IDC_GPPKFILE);
+        cp->ypos += r.bottom + 4;
+    }
+}
+
+/* Version 2 has no Argon2: its four fields greyed. No passphrase: no
+ * encryption, no Argon2 either (Encryption: none). */
+static void kg_ppk_enable(HWND hwnd)
+{
+    static const int ids[] = {
+        IDC_GKDFSTATIC, IDC_GKDF, IDC_GMEMSTATIC, IDC_GMEM,
+        IDC_GTIMESTATIC, IDC_GTIME, IDC_GTIMEUNIT,
+        IDC_GPARSTATIC, IDC_GPAR,
+    };
+    bool on = save_params.fmt_version != 2 &&
+        (GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE1EDIT)) > 0 ||
+         GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE2EDIT)) > 0);
+    for (size_t i = 0; i < lenof(ids); i++)
+        EnableWindow(GetDlgItem(hwnd, ids[i]), on);
+}
+
+/* save_params into the group's fields. */
+static void kg_ppk_show(HWND hwnd)
+{
+    char buf[32];
+    if (save_params.argon2_passes_auto)
+        kg_time_ms = save_params.argon2_milliseconds;
+    else
+        kg_time_passes = save_params.argon2_passes;
+    SendDlgItemMessage(hwnd, IDC_GPPKVER, CB_SETCURSEL,
+                       save_params.fmt_version == 2 ? 0 : 1, 0);
+    SendDlgItemMessage(hwnd, IDC_GKDF, CB_SETCURSEL,
+                       save_params.argon2_flavour == Argon2i ? 1 :
+                       save_params.argon2_flavour == Argon2d ? 2 : 0, 0);
+    sprintf(buf, "%"PRIu32, save_params.argon2_mem);
+    SetDlgItemText(hwnd, IDC_GMEM, buf);
+    sprintf(buf, "%"PRIu32, save_params.argon2_passes_auto ?
+            kg_time_ms : kg_time_passes);
+    SetDlgItemText(hwnd, IDC_GTIME, buf);
+    SendDlgItemMessage(hwnd, IDC_GTIMEUNIT, CB_SETCURSEL,
+                       save_params.argon2_passes_auto ? 0 : 1, 0);
+    sprintf(buf, "%"PRIu32, save_params.argon2_parallelism);
+    SetDlgItemText(hwnd, IDC_GPAR, buf);
+    kg_ppk_enable(hwnd);
+    kg_ppk_file_line(hwnd);
+}
+
+/* File > New, a generated key: the start values, no loaded file. */
+static void kg_ppk_reset(HWND hwnd)
+{
+    save_params = kg_base_params;
+    kg_file.valid = false;
+    sfree(kg_file.text);
+    kg_file.text = NULL;
+    kg_file.ver = 0;
+    kg_file.saved = false;
+    kg_ppk_show(hwnd);
+}
+
+/*
+ * A key loaded: the line below the fields. A PPK 3 file with a
+ * passphrase raises every field below its value (never lowers one):
+ * the next save is at least as strong as the file.
+ */
+static void kg_ppk_loaded(HWND hwnd, int realtype, const char *path,
+                          bool raise)
+{
+    unsigned ver = 0;
+    bool enc = false;
+    ppk_save_parameters fp;
+
+    kg_file.valid = false;
+    kg_file.ver = 0;
+    kg_file.saved = !raise;
+    kg_file.at_save = save_params;
+    sfree(kg_file.text);
+    kg_file.text = NULL;
+    if (realtype == SSH_KEYTYPE_SSH1) {
+        kg_file.text = dupstr(KT_KGEN_PPK_FILE_SSH1);
+    } else if (realtype == SSH_KEYTYPE_OPENSSH_PEM ||
+               realtype == SSH_KEYTYPE_OPENSSH_NEW) {
+        kg_file.text = dupstr(KT_KGEN_PPK_FILE_OPENSSH);
+    } else if (realtype == SSH_KEYTYPE_SSHCOM) {
+        kg_file.text = dupstr(KT_KGEN_PPK_FILE_SSHCOM);
+    } else if (realtype == SSH_KEYTYPE_SSH2 &&
+               kg_read_ppk_header(path, &ver, &enc, &fp)) {
+        kg_file.ver = ver;
+        if (!enc) {
+            kg_file.text = dupprintf(KT_KGEN_PPK_FILE_NOPASS_FMT, ver);
+        } else if (ver < 3) {
+            kg_file.text = dupstr(KT_KGEN_PPK_FILE_V2);
+        } else {
+            kg_file.valid = true;
+            kg_file.p = fp;
+            kg_file.text = dupprintf(KT_KGEN_PPK_FILE_FMT, ver,
+                fp.argon2_flavour == Argon2i ? "Argon2i" :
+                fp.argon2_flavour == Argon2d ? "Argon2d" : "Argon2id",
+                fp.argon2_mem, fp.argon2_passes, fp.argon2_parallelism);
+        }
+        if (enc && ver >= 3 && raise) {
+            save_params.fmt_version = 3;
+            if (fp.argon2_flavour == Argon2id)
+                save_params.argon2_flavour = Argon2id;
+            if (save_params.argon2_mem < fp.argon2_mem)
+                save_params.argon2_mem = fp.argon2_mem;
+            if (save_params.argon2_passes_auto ||
+                save_params.argon2_passes < fp.argon2_passes) {
+                if (save_params.argon2_passes_auto ||
+                    kg_time_passes < fp.argon2_passes)
+                    kg_time_passes = fp.argon2_passes;
+                save_params.argon2_passes_auto = false;
+                save_params.argon2_passes = kg_time_passes;
+            }
+            save_params.argon2_parallelism = fp.argon2_parallelism;
+        }
+    }
+    kg_ppk_show(hwnd);
+}
+
+/* The group differs from the PPK file in the window: a save changes the
+ * file's protection. ms: not comparable with the file's passes. */
+static bool kg_ppk_differs(void)
+{
+    if (!kg_file.ver)
+        return false;
+    if (kg_file.saved) {
+        const ppk_save_parameters *a = &kg_file.at_save;
+        return a->fmt_version != save_params.fmt_version ||
+            a->argon2_flavour != save_params.argon2_flavour ||
+            a->argon2_mem != save_params.argon2_mem ||
+            a->argon2_passes_auto != save_params.argon2_passes_auto ||
+            (a->argon2_passes_auto ?
+             a->argon2_milliseconds != save_params.argon2_milliseconds :
+             a->argon2_passes != save_params.argon2_passes) ||
+            a->argon2_parallelism != save_params.argon2_parallelism;
+    }
+    if (kg_file.ver != (unsigned)save_params.fmt_version)
+        return true;
+    if (!kg_file.valid)
+        return false;
+    return save_params.argon2_flavour != kg_file.p.argon2_flavour ||
+        save_params.argon2_mem != kg_file.p.argon2_mem ||
+        save_params.argon2_passes_auto ||
+        save_params.argon2_passes != kg_file.p.argon2_passes ||
+        save_params.argon2_parallelism != kg_file.p.argon2_parallelism;
+}
+
+/*
+ * Before an action that replaces the key in the window (load, drop,
+ * generate, File > New, close). An unsaved key: message box 1 offers the
+ * Save private key dialog, message box 2 confirms the loss. True: the
+ * action goes ahead.
+ */
+static bool kg_confirm_discard(HWND hwnd, struct MainDlgState *state,
+                               const char *before, const char *action)
+{
+    char *m;
+    int r;
+    if (!state || !state->key_exists ||
+        !(state->kg_dirty || kg_ppk_differs()))
+        return true;
+    m = dupprintf(KT_KGEN_UNSAVED_FMT, before);
+    r = MessageBox(hwnd, m, KT_CAP_KITTYGEN, MB_YESNO | MB_ICONQUESTION);
+    sfree(m);
+    if (r == IDYES) {
+        SendMessage(hwnd, WM_COMMAND, MAKEWPARAM(IDC_SAVE, BN_CLICKED), 0);
+        return !(state->kg_dirty || kg_ppk_differs());
+    }
+    m = dupprintf(KT_KGEN_DISCARD_FMT, action);
+    r = MessageBox(hwnd, m, KT_CAP_KITTYGEN_WARNING,
+                   MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2);
+    sfree(m);
+    return r == IDOK;
+}
+
+/* Load: the file name in the questions, not its folder. */
+static bool kg_confirm_load(HWND hwnd, struct MainDlgState *state,
+                            const char *path);
+
+void load_key_file(HWND hwnd, struct MainDlgState *state,
+                   Filename *filename, bool was_import_cmd);
+
+/* A drop of n files. path: the one file, NULL for n != 1. */
+static void kg_drop_files(HWND hwnd, UINT n, const char *path)
+{
+    struct MainDlgState *state =
+        (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
+    if (n > 1) {
+        MessageBox(hwnd, KT_KGEN_DROP_ONE, KT_CAP_KITTYGEN,
+                   MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if (n != 1 || !path || !state || state->generation_thread_exists)
+        return;
+    SetForegroundWindow(hwnd);
+    if (kg_confirm_load(hwnd, state, path)) {
+        Filename *fn = filename_from_str(path);
+        load_key_file(hwnd, state, fn, false);
+        filename_free(fn);
+    }
+}
+
+#ifdef KITTY_TEST_BUILD_LABEL
+/* test door: a drop from the QA harness (WM_COPYDATA, "KGDP") */
+#define KG_QA_DROP 0x4B474450u
+#define WM_KG_QA_DROP (WM_APP + 0x4B0)
+static char *kg_qa_drop;
+#endif
+
+static bool kg_confirm_load(HWND hwnd, struct MainDlgState *state,
+                            const char *path)
+{
+    const char *base = path, *c;
+    char *before, *action;
+    bool ok;
+    for (c = path; *c; c++)
+        if (*c == '\\' || *c == '/' || *c == ':')
+            base = c + 1;
+    before = dupprintf(KT_KGEN_BEFORE_LOAD_FMT, base);
+    action = dupprintf(KT_KGEN_ACTION_LOAD_FMT, base);
+    ok = kg_confirm_discard(hwnd, state, before, action);
+    sfree(before);
+    sfree(action);
+    return ok;
+}
+
+/* One field of the group changed: into save_params. Invalid values are
+ * kept as typed and refused at save time (ppk_params_bad). */
+static void kg_ppk_command(HWND hwnd, int id, int code)
+{
+    char buf[32];
+    switch (id) {
+      case IDC_GPPKVER:
+        if (code == CBN_SELCHANGE) {
+            save_params.fmt_version = 2 + (int)SendDlgItemMessage(
+                hwnd, IDC_GPPKVER, CB_GETCURSEL, 0, 0);
+            kg_ppk_enable(hwnd);
+        }
+        break;
+      case IDC_GKDF:
+        if (code == CBN_SELCHANGE) {
+            LRESULT k = SendDlgItemMessage(hwnd, IDC_GKDF, CB_GETCURSEL,
+                                           0, 0);
+            save_params.argon2_flavour = k == 1 ? Argon2i :
+                                         k == 2 ? Argon2d : Argon2id;
+        }
+        break;
+      case IDC_GMEM:
+        if (code == EN_CHANGE)
+            try_get_dlg_item_uint32(hwnd, IDC_GMEM, &save_params.argon2_mem);
+        break;
+      case IDC_GTIME:
+        if (code == EN_CHANGE) {
+            if (save_params.argon2_passes_auto) {
+                try_get_dlg_item_uint32(hwnd, IDC_GTIME, &kg_time_ms);
+                save_params.argon2_milliseconds = kg_time_ms;
+            } else {
+                try_get_dlg_item_uint32(hwnd, IDC_GTIME, &kg_time_passes);
+                save_params.argon2_passes = kg_time_passes;
+            }
+        }
+        break;
+      case IDC_GTIMEUNIT:
+        if (code == CBN_SELCHANGE) {
+            save_params.argon2_passes_auto = SendDlgItemMessage(
+                hwnd, IDC_GTIMEUNIT, CB_GETCURSEL, 0, 0) == 0;
+            if (save_params.argon2_passes_auto)
+                save_params.argon2_milliseconds = kg_time_ms;
+            else
+                save_params.argon2_passes = kg_time_passes;
+            sprintf(buf, "%"PRIu32, save_params.argon2_passes_auto ?
+                    kg_time_ms : kg_time_passes);
+            SetDlgItemText(hwnd, IDC_GTIME, buf);
+        }
+        break;
+      case IDC_GPAR:
+        if (code == EN_CHANGE)
+            try_get_dlg_item_uint32(hwnd, IDC_GPAR,
+                                    &save_params.argon2_parallelism);
+        break;
+    }
+    kg_ppk_file_line(hwnd);
+}
 
 /*
  * KiTTY: the sidecar door editor. A protected key's .hello lists its
@@ -1872,6 +2215,7 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
 
         sfree(state->loaded_path);
         state->loaded_path = dupstr(filename_to_str(filename));
+        kg_ppk_loaded(hwnd, realtype, state->loaded_path, true);
         kg_sk_hello_gate(hwnd, state);   /* off for a security key */
         /* KiTTY: reflect the loaded file's Hello protection in the checkbox,
          * so ticking/unticking + Save is the arm/disarm gesture. Only where
@@ -1888,6 +2232,7 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
          * (filling the fields above counted as an edit) */
         state->kitty_pp_from_file = true;
         state->kitty_pp_edited = false;
+        state->kg_dirty = false;       /* the window holds the file's key */
 
         /*
          * If the user has imported a foreign key
@@ -2368,6 +2713,8 @@ static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
     state->kitty_pp_from_file = false;   /* a new key has no file yet */
     state->kitty_pp_edited = false;
     kg_sk_hello_gate(hwnd, state);
+    kg_ppk_reset(hwnd);
+    state->kg_dirty = true;
 
     /* event 400, the key generated */
     if (kitty_wev_enabled()) {
@@ -2490,9 +2837,6 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             AppendMenu(menu1, MF_ENABLED, IDC_RSA_STRONG,
                        "Use \"strong\" primes as RSA key factors");
             AppendMenu(menu1, MF_SEPARATOR, 0, 0);
-            AppendMenu(menu1, MF_ENABLED, IDC_PPK_PARAMS,
-                       "Parameters for saving key files...");
-            AppendMenu(menu1, MF_SEPARATOR, 0, 0);
             AppendMenu(menu1, MF_ENABLED, IDC_FPTYPE_SHA256,
                        "Show fingerprint as SHA256");
             AppendMenu(menu1, MF_ENABLED, IDC_FPTYPE_MD5,
@@ -2597,6 +2941,34 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT), false);
             kg_hello_sync(hwnd);
             endbox(&cp);
+            /* KiTTY: two columns below the Key box (his sketch 17.12.2026):
+             * the PPK Parameters group on the left over the full height of
+             * Actions + Parameters on the right. Its frame is closed after
+             * the right column, at the same bottom line. */
+            struct ctlpos cpl = cp;
+            int fullx = cp.xoff, fullw = cp.width;
+            {
+                int lw = (cp.width + 2) * 38 / 100;   /* 2: GAPBETWEEN */
+                cpl.width = lw;
+                cp.xoff = fullx + lw + 2;
+                cp.width = fullw - lw - 2;
+            }
+            kg_ppk_group(&cpl);
+            {
+                static const char *const vers[] = { "2", "3" };
+                static const char *const kdfs[] = {
+                    "Argon2id", "Argon2i", "Argon2d" };
+                SendDlgItemMessage(hwnd, IDC_GTIMEUNIT, CB_ADDSTRING, 0,
+                                   (LPARAM)KT_KGEN_PPK_MS);
+                SendDlgItemMessage(hwnd, IDC_GTIMEUNIT, CB_ADDSTRING, 0,
+                                   (LPARAM)KT_KGEN_PPK_PASSES);
+                for (size_t i = 0; i < lenof(vers); i++)
+                    SendDlgItemMessage(hwnd, IDC_GPPKVER, CB_ADDSTRING, 0,
+                                       (LPARAM)vers[i]);
+                for (size_t i = 0; i < lenof(kdfs); i++)
+                    SendDlgItemMessage(hwnd, IDC_GKDF, CB_ADDSTRING, 0,
+                                       (LPARAM)kdfs[i]);
+            }
             beginbox(&cp, "Actions", IDC_BOX_ACTIONS);
             staticbtn(&cp, "Generate a public/private key pair",
                       IDC_GENSTATIC, "&Generate", IDC_GENERATE);
@@ -2607,16 +2979,19 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                        "&Save private key", IDC_SAVE);
             endbox(&cp);
             beginbox(&cp, "Parameters", IDC_BOX_PARAMS);
-            /* KiTTY: two rows of 4 + 3. Seven across leaves about 55
-             * dialog units per column, too narrow for "SSH-1 (RSA)". */
-            radioline(&cp, "Type of key to generate:", IDC_TYPESTATIC, 4,
+            /* KiTTY: three rows of 3 + 3 + 1 in the right column (about
+             * 75 dialog units per button). Was: two rows of 4 + 3 over
+             * the full width, SSH-1 before FIDO. */
+            radioline(&cp, "Type of key to generate:", IDC_TYPESTATIC, 3,
                       "&RSA", IDC_KEYSSH2RSA,
                       KT_KGEN_DSA_RADIO, IDC_KEYSSH2DSA,
                       "&ECDSA", IDC_KEYSSH2ECDSA,
                       "EdD&SA", IDC_KEYSSH2EDDSA,
                       KT_KGEN_MLDSA_RADIO, IDC_KEYSSH2MLDSA,
-                      KT_KGEN_SSH1_RADIO, IDC_KEYSSH1,
                       KT_KGEN_SK_RADIO, IDC_KEYSSH2SK,
+                      /* last: the only one alone on its row, so the
+                       * full width - its text is the longest */
+                      KT_KGEN_SSH1_RADIO, IDC_KEYSSH1,
                       NULL);
             cp2 = cp;
             staticedit(&cp2, "Number of &bits in a generated key:",
@@ -2697,6 +3072,13 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
             cp.ypos = ymax;
             endbox(&cp);
+            if (cpl.ypos < ymax)
+                cpl.ypos = ymax;
+            endbox(&cpl);
+            if (cp.ypos < cpl.ypos)
+                cp.ypos = cpl.ypos;
+            cp.xoff = fullx;
+            cp.width = fullw;
             /* KiTTY: the shared row aligner (kitty_theme.c). A combo sizes
              * itself from the font, not from its dialog units: each label
              * (and the FIDO row's checkbox) is centred on its field's real
@@ -2712,6 +3094,11 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     { IDC_EDCURVE,         { IDC_EDCURVESTATIC, 0 } },
                     { IDC_SKTYPE,          { IDC_SKTYPESTATIC, IDC_SKUV, 0 } },
                     { IDC_MLDSA,           { IDC_MLDSASTATIC, 0 } },
+                    { IDC_GPPKVER,         { IDC_GPPKVERSTATIC, 0 } },
+                    { IDC_GKDF,            { IDC_GKDFSTATIC, 0 } },
+                    { IDC_GMEM,            { IDC_GMEMSTATIC, 0 } },
+                    { IDC_GTIME,           { IDC_GTIMESTATIC, 0 } },
+                    { IDC_GPAR,            { IDC_GPARSTATIC, 0 } },
                 };
                 kitty_theme_align_rows(hwnd, kg_rows, lenof(kg_rows));
             }
@@ -2731,6 +3118,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                          (wr.bottom - wr.top) - cr.bottom + want.bottom,
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
+        kg_fit_to_screen(hwnd);
+        kg_base_params = save_params;
+        kg_ppk_show(hwnd);
+        DragAcceptFiles(hwnd, TRUE);   /* a key file dropped on the window */
         }
         struct InitialParams *params = (struct InitialParams *)lParam;
         ui_set_key_type(hwnd, state, params->keybutton);
@@ -2772,6 +3163,52 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         }
 
         return 1;
+      case WM_DROPFILES: {
+        /* KiTTY: a key file dropped on the window - as Load private key */
+        HDROP drop = (HDROP)wParam;
+        UINT n = DragQueryFileA(drop, 0xFFFFFFFF, NULL, 0);
+        char *path = NULL;
+        if (n == 1) {
+            UINT len = DragQueryFileA(drop, 0, NULL, 0);
+            path = snewn(len + 1, char);
+            DragQueryFileA(drop, 0, path, len + 1);
+        }
+        DragFinish(drop);
+        kg_drop_files(hwnd, n, path);
+        sfree(path);
+        return 0;
+      }
+#ifdef KITTY_TEST_BUILD_LABEL
+      case WM_COPYDATA: {
+        /* KiTTY test door (test builds only): a drop from the QA harness.
+         * A drop handle is memory of the dropping process, so no other
+         * process can post WM_DROPFILES. The list (paths, each ended by
+         * NUL) is copied, the work runs from a posted message: the sender
+         * never waits on the message boxes. */
+        const COPYDATASTRUCT *cd = (const COPYDATASTRUCT *)lParam;
+        if (!cd || cd->dwData != KG_QA_DROP || !cd->lpData || !cd->cbData)
+            break;
+        sfree(kg_qa_drop);
+        kg_qa_drop = snewn(cd->cbData + 2, char);
+        memcpy(kg_qa_drop, cd->lpData, cd->cbData);
+        kg_qa_drop[cd->cbData] = kg_qa_drop[cd->cbData + 1] = '\0';
+        PostMessage(hwnd, WM_KG_QA_DROP, 0, 0);
+        SetWindowLongPtr(hwnd, DWLP_MSGRESULT, TRUE);
+        return TRUE;
+      }
+      case WM_KG_QA_DROP: {
+        UINT n = 0;
+        char *q = kg_qa_drop;
+        kg_qa_drop = NULL;
+        if (!q)
+            return 0;
+        for (const char *c = q; *c; c += strlen(c) + 1)
+            n++;
+        kg_drop_files(hwnd, n, n == 1 ? q : NULL);
+        sfree(q);
+        return 0;
+      }
+#endif
       case WM_TIMER:
         if ((UINT_PTR)wParam == DEMO_SCREENSHOT_TIMER_ID) {
             KillTimer(hwnd, DEMO_SCREENSHOT_TIMER_ID);
@@ -2843,28 +3280,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             ui_set_rsa_strong(hwnd, state, !state->rsa_strong);
             break;
           }
-          case IDC_PPK_PARAMS: {
-            struct PPKParams pp[1];
-            pp->params = save_params;
-            if (pp->params.argon2_passes_auto) {
-                pp->time_ms = pp->params.argon2_milliseconds;
-                pp->time_passes = 13;
-            } else {
-                pp->time_ms = 500;
-                pp->time_passes = pp->params.argon2_passes;
-            }
-            int dlgret = DialogBoxParam(hinst, MAKEINTRESOURCE(215),
-                                        NULL, PPKParamsProc, (LPARAM)pp);
-            if (dlgret) {
-                if (pp->params.argon2_passes_auto) {
-                    pp->params.argon2_milliseconds = pp->time_ms;
-                } else {
-                    pp->params.argon2_passes = pp->time_passes;
-                }
-                save_params = pp->params;
-            }
+          case IDC_GPPKVER: case IDC_GKDF: case IDC_GMEM: case IDC_GTIME:
+          case IDC_GTIMEUNIT: case IDC_GPAR:
+            kg_ppk_command(hwnd, LOWORD(wParam), HIWORD(wParam));
             break;
-          }
           case IDC_QUIT:
             PostMessage(hwnd, WM_CLOSE, 0, 0);
             break;
@@ -2903,6 +3322,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     GetWindowLongPtr(hwnd, GWLP_USERDATA);
                 if (state->key_exists) {
                     HWND editctl = GetDlgItem(hwnd, IDC_COMMENTEDIT);
+                    state->kg_dirty = true;
                     int len = GetWindowTextLength(editctl);
                     if (*state->commentptr)
                         sfree(*state->commentptr);
@@ -2932,6 +3352,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 break;
             state =
                 (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
+            if (!state->generation_thread_exists &&
+                !kg_confirm_discard(hwnd, state, KT_KGEN_BEFORE_GENERATE,
+                                    KT_KGEN_ACTION_GENERATE))
+                break;
             if (!state->generation_thread_exists &&
                 IsDlgButtonChecked(hwnd, IDC_KEYSSH2SK)) {
                 kg_sk_generate(hwnd, state);   /* KiTTY: on the device */
@@ -3403,6 +3827,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     if (!kwev_why) {
                         state->kitty_pp_from_file = true;
                         state->kitty_pp_edited = false;
+                        state->kg_dirty = false;
+                        /* the window holds this file's key: the line
+                         * below the fields shows the file written */
+                        if (type == realtype && state->ssh2)
+                            kg_ppk_loaded(hwnd, SSH_KEYTYPE_SSH2,
+                                          filename_to_str(fn), false);
                     }
                     /* A disarmed save does NOT disarm the OTHER copies of
                      * this key: the file it was loaded from, and a
@@ -3521,6 +3951,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
             if (state->generation_thread_exists)
                 break;                 /* not while generating */
+            if (!kg_confirm_discard(hwnd, state, KT_KGEN_BEFORE_NEW,
+                                    KT_KGEN_ACTION_NEW))
+                break;
             burn_key_state(state);
             sfree(state->loaded_path);
             state->loaded_path = NULL;
@@ -3536,6 +3969,8 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             CheckDlgButton(hwnd, IDC_KGSIDEBOUND, BST_UNCHECKED);
             kg_sk_hello_gate(hwnd, state);   /* syncs, back on if offered */
             ui_set_state(hwnd, state, 0);
+            kg_ppk_reset(hwnd);
+            state->kg_dirty = false;
             break;
           case IDC_HELLOPROTECT:
             if (HIWORD(wParam) == BN_CLICKED) {
@@ -3543,8 +3978,11 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 /* KiTTY: event 403 - the protection edited */
                 state = (struct MainDlgState *)
                     GetWindowLongPtr(hwnd, GWLP_USERDATA);
-                if (state)
+                if (state) {
                     state->kitty_pp_edited = true;
+                    if (state->key_exists)
+                        state->kg_dirty = true;
+                }
             }
             break;
           case IDC_PASSPHRASE1EDIT:
@@ -3553,8 +3991,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             if (HIWORD(wParam) == EN_CHANGE) {
                 state = (struct MainDlgState *)
                     GetWindowLongPtr(hwnd, GWLP_USERDATA);
-                if (state)
+                if (state) {
                     state->kitty_pp_edited = true;
+                    if (state->key_exists)
+                        state->kg_dirty = true;
+                }
+                kg_ppk_enable(hwnd);   /* Argon2 fields: passphrase only */
             }
             break;
           case IDC_HELLODOORS: {
@@ -3587,7 +4029,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     (LOWORD(wParam) == IDC_LOAD ?
                      FILTER_KEY_FILES : FILTER_ALL_FILES));
                 if (fn) {
-                    load_key_file(hwnd, state, fn, LOWORD(wParam) != IDC_LOAD);
+                    if (kg_confirm_load(hwnd, state, filename_to_str(fn)))
+                        load_key_file(hwnd, state, fn,
+                                      LOWORD(wParam) != IDC_LOAD);
                     filename_free(fn);
                 }
             }
@@ -3602,6 +4046,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     hwnd, "Load certificate:", NULL, false, NULL, false,
                     FILTER_ALL_FILES);
                 if (fn) {
+                    state->kg_dirty = true;
                     add_certificate(hwnd, state, fn);
                     filename_free(fn);
                 }
@@ -3613,6 +4058,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             state =
                 (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
             if (state->key_exists && !state->generation_thread_exists) {
+                state->kg_dirty = true;
                 remove_certificate(hwnd, state);
             }
             break;
@@ -3637,6 +4083,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         return 0;
       case WM_DONEKEY:
         state = (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
+        kg_ppk_reset(hwnd);            /* a new key: the start values */
+        if (state)
+            state->kg_dirty = true;    /* generated: in no file yet */
         /* KiTTY: the key moves from the thread's params into the state's
          * union (a structure copy: the bignums change owner, nothing is
          * duplicated). The params then hold only pointers already owned
@@ -3828,6 +4277,16 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
           case IDC_BITSSTATIC:
           case IDC_BITS:
             topic = WINHELP_CTX_puttygen_bits; break;
+          case IDC_GPPKVERSTATIC:
+          case IDC_GPPKVER:
+            topic = WINHELP_CTX_puttygen_ppkver; break;
+          case IDC_BOX_PPK:
+          case IDC_GKDFSTATIC: case IDC_GKDF:
+          case IDC_GMEMSTATIC: case IDC_GMEM:
+          case IDC_GTIMESTATIC: case IDC_GTIME:
+          case IDC_GTIMEUNIT:
+          case IDC_GPARSTATIC: case IDC_GPAR: case IDC_GPPKFILE:
+            topic = WINHELP_CTX_puttygen_kdfparam; break;
           case IDC_IMPORT:
           case IDC_EXPORT_OPENSSH_AUTO:
           case IDC_EXPORT_OPENSSH_NEW:
@@ -3843,6 +4302,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
       }
       case WM_CLOSE:
         state = (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
+        /* KiTTY: an unsaved key - Esc in the public key field, the title
+         * bar, Alt+F4 and File > Exit all end here */
+        if (state && !state->generation_thread_exists &&
+            !kg_confirm_discard(hwnd, state, KT_KGEN_BEFORE_CLOSE,
+                                KT_KGEN_ACTION_CLOSE))
+            return 0;
         /* KiTTY: don't hand the key back to the allocator intact. burn_key_state
          * releases the bignums (mp_free zeroes them); the smemclr then clears
          * the struct itself, including the key union. Closing the window part

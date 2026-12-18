@@ -11,6 +11,21 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **kittygen: PPK Parameters in the main window** (left of Actions and
+  Parameters). PPK file version, key derivation, memory (KiB), time
+  (ms or passes), parallelism. Was: Key > "Parameters for saving key
+  files...".
+  - No passphrase: the four Argon2 fields greyed.
+  - "Loaded file:" line: format and values of the loaded key file.
+  - Load of a PPK 3 file with a passphrase: values below the file's
+    raised to it, never lowered. A value lowered by hand: "(weaker on
+    save)".
+- **kittygen: key file by drag and drop** onto the window. One file at a
+  time.
+- **kittygen: unsaved key check.** Load, drop, Generate, File > New and
+  close (also Esc): "The current key is not saved. Save it before ...?"
+  Yes: the Save private key dialog first. No: "The current key data is
+  lost. ...?" with OK/Cancel.
 - **Auth > Credentials: "Create new Key..."** (kitty.exe configuration
   window, below the private key file). Starts kittygen. Checks: as
   kageant's "New key...": a kittygen not signed by the KiTTY++ publisher

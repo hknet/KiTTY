@@ -4301,7 +4301,6 @@
 #define KT_CAP_KGEN_TITLE                            "KiTTY++ Key Generator"
 #define KT_CAP_KGEN_NOTICE                           "KiTTYgen Notice"
 #define KT_CAP_KGEN_CMDLINE_ERROR                    "KiTTYgen command line error"
-#define KT_CAP_KGEN_SAVE_PARAMS_INVALID              "Save parameters invalid"
 #define KT_CAP_KGEN_REMOVE_DOOR                      "KiTTYgen - remove a door"
 #define KT_KGEN_NOTICE_UNPROTECTED                   "KiTTYgen: keys will not be memory-protected"
 
@@ -4309,6 +4308,33 @@
 #define KT_KGEN_MENU_NEW                             "&New (clear)"
 #define KT_KGEN_MENU_HELLO_DOORS                     "Windows Hello &doors..."
 #define KT_KGEN_ADD_CONFIRMATION                     "Add confirmation"
+#define KT_KGEN_PPK_BOX                              "PPK Parameters"
+#define KT_KGEN_PPK_VER                              "PPK file version:"
+#define KT_KGEN_PPK_KDF                              "Key derivation:"
+#define KT_KGEN_PPK_MEM                              "Memory (KiB):"
+#define KT_KGEN_PPK_TIME                             "Time:"
+#define KT_KGEN_PPK_MS                               "ms"
+#define KT_KGEN_PPK_PASSES                           "passes"
+#define KT_KGEN_PPK_PAR                              "Parallelism:"
+#define KT_KGEN_PPK_FILE_FMT                         "Loaded file: PPK %u, %s, %"PRIu32" KiB, " \
+                                                     "%"PRIu32" passes, parallelism %"PRIu32
+#define KT_KGEN_PPK_FILE_NOPASS_FMT                  "Loaded file: PPK %u, no passphrase"
+#define KT_KGEN_PPK_FILE_V2                          "Loaded file: PPK 2 (SHA-1 key derivation)"
+#define KT_KGEN_PPK_FILE_OPENSSH                     "Loaded file: OpenSSH format"
+#define KT_KGEN_PPK_FILE_SSHCOM                      "Loaded file: ssh.com format"
+#define KT_KGEN_PPK_FILE_SSH1                        "Loaded file: SSH-1 format"
+#define KT_KGEN_PPK_WEAKER                           " (weaker on save)"
+#define KT_KGEN_UNSAVED_FMT                          "The current key is not saved. Save it before %s?"
+#define KT_KGEN_DISCARD_FMT                          "The current key data is lost. %s?"
+#define KT_KGEN_BEFORE_LOAD_FMT                      "loading %s"
+#define KT_KGEN_ACTION_LOAD_FMT                      "Load %s"
+#define KT_KGEN_BEFORE_GENERATE                      "generating a new key"
+#define KT_KGEN_ACTION_GENERATE                      "Generate a new key"
+#define KT_KGEN_BEFORE_NEW                           "clearing the window"
+#define KT_KGEN_ACTION_NEW                           "Clear the window"
+#define KT_KGEN_BEFORE_CLOSE                         "closing kittygen"
+#define KT_KGEN_ACTION_CLOSE                         "Close kittygen"
+#define KT_KGEN_DROP_ONE                             "One key file at a time."
 #define KT_KGEN_COPY_PUBKEY                          "Copy"
 #define KT_KGEN_CONFIRMATION_TIP                     "Tip: include the word \"confirmation\" in the " \
         "comment so kageant asks before each use."
@@ -4390,7 +4416,7 @@
         "\n\nSave anyway?"
 #define KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT         "Memory for passphrase hash: " \
         "%u KiB, above 1572864 KiB (1.5 GiB), the limit of 32-bit KiTTY++ " \
-        "programs. Lower it in Key > Parameters for saving key files."
+        "programs. Lower it in PPK Parameters."
 #define KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT         "warning: Argon2 memory %u " \
         "KiB is above 1572864 KiB (1.5 GiB), the limit for 32-bit KiTTY++ " \
         "programs: they can run out of memory when they open this key\n"
@@ -6194,12 +6220,6 @@
 #define KT_RC_KGPASS_CAPTION                         "KiTTYgen: Enter Passphrase"
 #define KT_RC_KGPASS_PROMPT                          "Enter passphrase for key"
 #define KT_RC_KGABOUT_CAPTION                        "About KiTTYgen"
-#define KT_RC_KGPPKPARAMS_CAPTION                    "KiTTYgen: Private Key File Parameters"
-#define KT_RC_KGPPKPARAMS_PPKVER                     "PPK file version:"
-#define KT_RC_KGPPKPARAMS_KDF                        "Key derivation function:"
-#define KT_RC_KGPPKPARAMS_MEM                        "Memory for passphrase hash:"
-#define KT_RC_KGPPKPARAMS_TIME                       "Time to use for passphrase hash:"
-#define KT_RC_KGPPKPARAMS_PARALLEL                   "Parallelism for passphrase hash:"
 #define KT_RC_KGCERTINFO_CAPTION                     "KiTTYgen: certificate information"
 
 /* puttygen.rc: IDD_KGHELLODOORS */

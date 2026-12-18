@@ -399,13 +399,29 @@ clipboard and paste it into a KiTTY++ session connected to the server.
 \k{pubkey-gettingready} describes how to configure public-key
 authentication with the generated key.
 
-\S{puttygen-save-params} Parameters for saving key files
+\S{puttygen-save-params} PPK Parameters
 
-\q{Parameters for saving key files...} in the \q{Key} menu adjusts
-some aspects of PPK-format private key files on disk. None of these
-options affect compatibility with SSH servers.
+The group \q{PPK Parameters} in the main window holds the values of the
+next \q{Save private key} in the PPK format. None of these values affect
+compatibility with SSH servers. Was: the dialog \q{Parameters for saving
+key files...} in the \q{Key} menu.
 
 The default settings suit most cases.
+
+No passphrase: the key file is not encrypted. \q{Key derivation},
+\q{Memory (KiB)}, \q{Time} and \q{Parallelism} are greyed. \q{PPK file
+version} stays active.
+
+Below the values, the line \q{Loaded file:} shows the format of the
+loaded key file: PPK version, key derivation, memory, passes and
+parallelism, or \q{no passphrase}, \q{PPK 2}, \q{OpenSSH format},
+\q{ssh.com format}, \q{SSH-1 format}. A generated key: no line.
+
+Load of a PPK 3 file with a passphrase: every value below the file's
+value is raised to it, none is lowered. The next save is at least as
+strong as the file. A value lowered by hand below the file's value: the
+line ends with \q{(weaker on save)}. \q{File} > \q{New (clear)} and a
+generated key: the values at program start.
 
 \S2{puttygen-save-ppk-version} PPK file version
 
@@ -427,12 +443,12 @@ resistance of the encrypted key to password-guessing attacks.
 
 These options only affect PPK version 3.
 
-\dt Key derivation function
+\dt Key derivation
 
 \dd The variant of the \i{Argon2} key derivation function. Change it when the exposure to \i{side-channel attacks} differs from the
 norm.
 
-\dt Memory for passphrase hash
+\dt Memory (KiB)
 
 \dd The amount of memory needed to decrypt the key, in KiB. Default:
 65536 (64 MiB). Limit for 32-bit KiTTY++ programs: 1572864 (1.5 GiB).
@@ -440,21 +456,21 @@ A 32-bit program has about 2 GiB of address space. Above the limit, the
 32-bit kittygen refuses to save. The 64-bit kittygen shows a Yes/No confirmation
 first.
 
-\dt Time to use for passphrase hash
+\dt Time
 
-\dd The time one attempt to decrypt the key takes: either an
-approximate time in milliseconds (on this computer) or a number of
-hash passes (encryption turns the time into hash passes).
+\dd The time one attempt to decrypt the key takes: \q{ms}, an
+approximate time in milliseconds (on this computer), or \q{passes}, a
+number of hash passes (encryption turns the time into hash passes). A
+file stores passes only.
 
-\dt Parallelism for passphrase hash
+\dt Parallelism
 
 \dd Number of parallelisable threads that can be used to decrypt the
 key. The default, 1, runs the process single-threaded, also on
 computers with multiple cores.
 
 Measured time for one hash pass (Argon2id, parallelism 1), by memory
-size. kittygen sets the number of passes from \q{Time to use for
-passphrase hash}: a larger memory size leaves fewer passes in the same
+size. kittygen sets the number of passes from \q{Time} in \q{ms}: a larger memory size leaves fewer passes in the same
 time. Every computer: Intel Core i7-10700T, 2.0 GHz. Virtual machines:
 Hyper-V on the same computer.
 
@@ -481,6 +497,26 @@ dialog box to select the key file. kittygen prompts for the passphrase
 The Load command also loads a foreign key format. A message box then
 warns that the loaded key is not a KiTTY++ native key. See
 \k{puttygen-conversions} on importing foreign key formats.
+
+A key file dropped on the kittygen window loads as with \q{Load}. Several
+files at once: refused (\q{One key file at a time.}).
+
+An unsaved key in the window: Load, a drop, \q{Generate}, \q{File} >
+\q{New (clear)} and closing kittygen (also Esc in the public key field)
+show the message box \q{The current key is not saved. Save it before
+...?}. Yes: the \q{Save private key} dialog, then the action (save
+cancelled: no action). No: the message box \q{The current key data is
+lost. ...?}, OK runs the action.
+
+Unsaved:
+
+\b a generated key not saved
+
+\b a loaded key with a changed comment, passphrase, certificate or
+Windows Hello protection
+
+\b a loaded PPK file with values in \q{PPK Parameters} other than the
+file's
 
 \S{puttygen-conversions} Dealing with private keys in other formats
 
