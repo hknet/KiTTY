@@ -56,6 +56,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kitty.exe, klink, kscp, ksftp: decryption of a costly PPK 3 key file**
+  (Argon2 memory or passes high) at the login. kitty.exe: decryption in the
+  background, the terminal window answers, closing it ends kitty.exe at
+  once. Decryption longer than 250 ms: the line "Decrypting the key..." in
+  the terminal window, on standard error for klink, kscp and ksftp. Also:
+  the Windows Hello unlock of such a key file. Was: kitty.exe "(Not
+  Responding)" until the decryption ended, no line.
 - **kageant: Forwarding > Add pipe refused `openssh-ssh-agent`** (the
   Windows OpenSSH agent, the window's own example) and `pageant.*` names
   with "Not a pipe name". Forwarding target: any name of letters, digits,

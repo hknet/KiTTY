@@ -3599,6 +3599,11 @@ button: a key generator not signed by the KiTTY++ publisher is refused,
 one of another version starts only after a confirmation. Save the new
 key, then enter its file name here.
 
+Decryption of a PPK 3 key file with a passphrase (Argon2): in the
+background. The terminal window answers meanwhile. Decryption longer
+than 250 ms: the line \q{Decrypting the key...} in the terminal window.
+klink, kscp and ksftp: the same line on standard error.
+
 With KiTTY++'s authentication agent, \i{kageant}, no key needs to be
 configured here. See \k{pageant}.
 

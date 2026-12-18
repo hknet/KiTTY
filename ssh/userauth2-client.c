@@ -28,6 +28,15 @@ int (*kitty_hello_keyfile_unlock_async_hook)(
     const char *path, void (*done)(void *ctx, char *pass), void *ctx,
     void **token) = NULL;
 void (*kitty_hello_keyfile_unlock_cancel_hook)(void *token) = NULL;
+/* The costly decryption of a key file (Argon2) without stopping the
+ * session: started here, answered later through done(ctx, key, error),
+ * which this layer waits for. 0 = not started, load in place. cancel: this
+ * layer is freed first, done must not come. kitty/kitty_ppk_async.c. */
+int (*kitty_ppk_load_async_hook)(
+    const Filename *keyfile, const char *passphrase,
+    void (*done)(void *ctx, ssh2_userkey *key, const char *error),
+    void *ctx, void **token) = NULL;
+void (*kitty_ppk_load_cancel_hook)(void *token) = NULL;
 
 /* KiTTY: a login the user TYPES at the SSH prompts. A frontend installs
  * this to copy an interactively entered user name and password into the
@@ -187,6 +196,12 @@ struct ssh2_userauth_state {
     void *kitty_hello_token;       /* the Hello unlock while it runs */
     char *kitty_hello_pass;        /* ...and its answer, once it came */
     bool kitty_hello_done;
+    void *kitty_load_token;        /* the key decryption while it runs */
+    ssh2_userkey *kitty_load_key;  /* ...and its result, once it came */
+    const char *kitty_load_error;
+    bool kitty_load_done;
+    bool kitty_load_had_pass;
+    unsigned long kitty_load_timer;
 
     PacketProtocolLayer ppl;
 };
@@ -200,6 +215,45 @@ static void ssh2_userauth_hello_done(void *vctx, char *pass)
     s->kitty_hello_pass = pass;
     s->kitty_hello_done = true;
     ssh_ppl_process_queue(&s->ppl);
+}
+
+/* KiTTY: the key decryption's answer (kitty_ppk_load_async_hook) */
+static void ssh2_userauth_load_done(void *vctx, ssh2_userkey *key,
+                                    const char *error)
+{
+    struct ssh2_userauth_state *s = (struct ssh2_userauth_state *)vctx;
+    s->kitty_load_token = NULL;
+    s->kitty_load_key = key;
+    s->kitty_load_error = error;
+    s->kitty_load_done = true;
+    ssh_ppl_process_queue(&s->ppl);
+}
+
+/* KiTTY: the decryption still runs after 250 ms: a line for the user */
+static void ssh2_userauth_load_slow(void *vctx, unsigned long now)
+{
+    struct ssh2_userauth_state *s = (struct ssh2_userauth_state *)vctx;
+    PacketProtocolLayer *ppl = &s->ppl;
+    if (!s->kitty_load_token || now != s->kitty_load_timer)
+        return;
+    ppl_printf("Decrypting the key...\r\n");
+}
+
+/* KiTTY: start the key decryption in the worker. true: started, the
+ * caller waits for kitty_load_done. */
+static bool ssh2_userauth_load_start(struct ssh2_userauth_state *s,
+                                     const char *passphrase)
+{
+    s->kitty_load_done = false;
+    s->kitty_load_token = NULL;
+    if (!kitty_ppk_load_async_hook ||
+        !kitty_ppk_load_async_hook(s->keyfile, passphrase,
+                                   ssh2_userauth_load_done, s,
+                                   &s->kitty_load_token))
+        return false;
+    s->kitty_load_timer = schedule_timer(TICKSPERSEC / 4,
+                                         ssh2_userauth_load_slow, s);
+    return true;
 }
 
 /* KiTTY: forget the candidate secret, overwriting it first. */
@@ -373,6 +427,15 @@ static void ssh2_userauth_free(PacketProtocolLayer *ppl)
         kitty_hello_keyfile_unlock_cancel_hook(s->kitty_hello_token);
     if (s->kitty_hello_pass)
         burnstr(s->kitty_hello_pass);
+    /* KiTTY: the same for a key decryption still running */
+    if (s->kitty_load_token && kitty_ppk_load_cancel_hook)
+        kitty_ppk_load_cancel_hook(s->kitty_load_token);
+    if (s->kitty_load_key && s->kitty_load_key != SSH2_WRONG_PASSPHRASE) {
+        ssh_key_free(s->kitty_load_key->key);
+        sfree(s->kitty_load_key->comment);
+        sfree(s->kitty_load_key);
+    }
+    expire_timer_context(s);
 
     if (s->successor_layer)
         ssh_ppl_free(s->successor_layer);
@@ -1564,7 +1627,15 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                         if (!hp)
                             hp = kitty_hello_keyfile_unlock_hook(
                                 filename_to_str(s->keyfile));
-                        if (hp) {
+                        if (hp && ssh2_userauth_load_start(s, hp)) {
+                            smemclr(hp, strlen(hp));
+                            sfree(hp);
+                            crMaybeWaitUntilV(s->kitty_load_done);
+                            key = s->kitty_load_key;
+                            s->kitty_load_key = NULL;
+                            if (key == SSH2_WRONG_PASSPHRASE)
+                                key = NULL;   /* stale sidecar: prompt */
+                        } else if (hp) {
                             const char *herror;
                             key = ppk_load_f(s->keyfile, hp, &herror);
                             smemclr(hp, strlen(hp));
@@ -1637,14 +1708,28 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                     /*
                      * Try decrypting the key.
                      */
-                    key = ppk_load_f(s->keyfile, passphrase, &error);
-                    if (passphrase) {
-                        /* burn the evidence */
-                        smemclr(passphrase, strlen(passphrase));
-                        sfree(passphrase);
+                    s->kitty_load_had_pass = (passphrase != NULL);
+                    if (s->privatekey_encrypted &&
+                        ssh2_userauth_load_start(s, passphrase)) {
+                        /* KiTTY: Argon2 in the worker, the session runs */
+                        if (passphrase) {
+                            smemclr(passphrase, strlen(passphrase));
+                            sfree(passphrase);
+                        }
+                        crMaybeWaitUntilV(s->kitty_load_done);
+                        key = s->kitty_load_key;
+                        s->kitty_load_key = NULL;
+                        error = s->kitty_load_error;
+                    } else {
+                        key = ppk_load_f(s->keyfile, passphrase, &error);
+                        if (passphrase) {
+                            /* burn the evidence */
+                            smemclr(passphrase, strlen(passphrase));
+                            sfree(passphrase);
+                        }
                     }
                     if (key == SSH2_WRONG_PASSPHRASE || key == NULL) {
-                        if (passphrase &&
+                        if (s->kitty_load_had_pass &&
                             (key == SSH2_WRONG_PASSPHRASE)) {
                             ppl_printf("Wrong passphrase\r\n");
                             key = NULL;

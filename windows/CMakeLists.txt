@@ -337,6 +337,7 @@ kitty_selfcheck_target(pageant)
 
 add_sources_from_current_dir(plink no-jump-list.c nohelp.c plink.rc
   ../kitty/kitty_crashlog.c
+  ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ../kitty/kitty_termenv_console.c # KiTTY: the refused-variables NOTE, yellow on a console
   ../kitty/kitty_selfcheck.c       # KiTTY: the integrity stamp check (KITTY_SELFCHECK)
   ../kitty/kitty_selfcheck_stamp.c # KiTTY: the .ktstamp block the release fills
@@ -359,6 +360,7 @@ kitty_selfcheck_target(plink)
 
 add_sources_from_current_dir(pscp no-jump-list.c nohelp.c pscp.rc
   ../kitty/kitty_crashlog.c
+  ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ../kitty/kitty_hostkeys.c        # KiTTY: the store for the host key update
   ../kitty/kitty_hostkey_blob.c    # KiTTY: a stored key's text -> its blob (kitty_hostkeys.c)
   ../kitty/kitty_termenv_console.c # KiTTY: the refused-variables NOTE, yellow on a console
@@ -380,6 +382,7 @@ kitty_selfcheck_target(pscp)
 
 add_sources_from_current_dir(psftp no-jump-list.c nohelp.c psftp.rc
   ../kitty/kitty_crashlog.c
+  ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ../kitty/kitty_hostkeys.c        # KiTTY: the store for the host key update
   ../kitty/kitty_hostkey_blob.c    # KiTTY: a stored key's text -> its blob (kitty_hostkeys.c)
   ../kitty/kitty_termenv_console.c # KiTTY: the refused-variables NOTE, yellow on a console
@@ -1046,6 +1049,7 @@ add_executable(kitty
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c     # KiTTY: sidecar + translate
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_terminal.c # KiTTY: the terminal's hook glue
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_ppk_async.c      # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winpos.c         # KiTTY: window position per session and monitor layout
   putty.c
   help.c
@@ -1183,6 +1187,7 @@ add_executable(kitty_portable
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c     # KiTTY: sidecar + translate
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_terminal.c # KiTTY: the terminal's hook glue
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_ppk_async.c      # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winpos.c         # KiTTY: window position per session and monitor layout
   putty.c
   help.c
