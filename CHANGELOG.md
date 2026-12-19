@@ -168,6 +168,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kittygen: "Protect with Windows Hello" for security keys.** Security
+  key (FIDO): checkbox available, key handle in the PPK encrypted. Was:
+  checkbox greyed out. Also: kittygen-cli --hello-recovery for security
+  keys. Was: refused. Also: kageant key list, Protection "security key,
+  Windows Hello", row on the Windows Hello tint. Was: "security key,
+  passphrase".
 - **kittygen: notice "still Windows Hello protected" for the key in the
   window only.** Key generated, loaded or pasted after a Windows Hello save
   or after a key file with a .hello file, then saved without Windows Hello:

@@ -41,7 +41,8 @@ the device's PIN if it has one, then touch the device.
 5. Change **Key comment**: the name the key shows in kageant's key list and
    log.
 6. **Save private key** writes the key file as a PPK. kageant loads it like
-   any key file.
+   any key file. **Protect with Windows Hello**: the key handle in the file
+   encrypted, Windows Hello to decrypt it.
 7. For the server: copy the line from **Public key for pasting into
    authorized_keys file** (**Copy**).
 8. For OpenSSH (`ssh-add`, `ssh`): **Conversions > Export OpenSSH key**

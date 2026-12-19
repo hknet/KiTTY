@@ -109,9 +109,10 @@ See \k{pageant-deferred-decryption}.
 \b \q{Protection}: the protection of the key file on disk.
 \q{Windows Hello} (the row on a blue tint), \q{passphrase} or
 \q{UNPROTECTED}. A FIDO security key (the private key stays on the
-device): \q{security key}, or \q{security key, passphrase} for a key
-file with a passphrase. A key with several files: the weakest. \q{-}: no file
-known, for a key added by \c{ssh-add}.
+device): \q{security key}, \q{security key, passphrase} for a key
+file with a passphrase, or \q{security key, Windows Hello} (the row on a
+blue tint) for a key file with Windows Hello. A key with several files:
+the weakest. \q{-}: no file known, for a key added by \c{ssh-add}.
 
 \b \q{Certificate}: the key's OpenSSH certificates. A key and each
 certificate of it are separate entries in the agent (\c{ssh-add} adds

@@ -978,13 +978,6 @@ int main(int argc, char **argv)
     else if (keytype == RSA1)
         fprintf_prog(stderr, "warning: SSH-1 keys are insecure\n");
 
-    /* KiTTY: a security key's file keeps no secret to protect */
-    if (keytype == SK && hello_recovery) {
-        fprintf_prog(stderr, "--hello-recovery does not apply to security "
-                     "keys\n");
-        errs = true;
-    }
-
     if (errs)
         RETURN(1);
 

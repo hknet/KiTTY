@@ -4442,7 +4442,9 @@ int kageant_file_protection(const char *path)
     else
         known = false;
     if (known && sk)
-        prot = enc ? KAGEANT_PROT_SK_PASS : KAGEANT_PROT_SK;
+        prot = !enc ? KAGEANT_PROT_SK :
+               kageant_hello_has_sidecar(path) ? KAGEANT_PROT_SK_HELLO :
+               KAGEANT_PROT_SK_PASS;
     else if (known)
         prot = enc ? KAGEANT_PROT_PASSPHRASE : KAGEANT_PROT_NONE;
     filename_free(fn);
@@ -4484,6 +4486,7 @@ char *kageant_paths_of_blob_annotated(ptrlen blob)
         switch (kageant_file_protection(g_loaded_keypaths[i])) {
           case KAGEANT_PROT_SK:         how = KT_KAKEYS_PROT_SK; break;
           case KAGEANT_PROT_SK_PASS:    how = KT_KAKEYS_PROT_SK_PASS; break;
+          case KAGEANT_PROT_SK_HELLO:   how = KT_KAKEYS_PROT_SK_HELLO; break;
           case KAGEANT_PROT_HELLO:      how = KT_KAKEYS_FILE_HELLO; break;
           case KAGEANT_PROT_PASSPHRASE: how = KT_KAKEYS_FILE_PASSPHRASE; break;
           case KAGEANT_PROT_NONE:       how = KT_KAKEYS_FILE_UNPROTECTED; break;

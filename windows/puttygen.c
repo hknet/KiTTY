@@ -2587,7 +2587,7 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
         state->save_by_comment = false;
         kg_forget_hello_copy(state);
         kg_ppk_loaded(hwnd, realtype, state->loaded_path, true);
-        kg_sk_hello_gate(hwnd, state);   /* off for a security key */
+        kg_sk_hello_gate(hwnd, state);
         /* KiTTY: reflect the loaded file's Hello protection in the checkbox,
          * so ticking/unticking + Save is the arm/disarm gesture. Only where
          * the box is live at all. */
@@ -3274,19 +3274,13 @@ static char *kg_wev_fp(struct MainDlgState *state)
  * and the PIN. What comes back is no secret: the public key and the key
  * handle, saved as a PPK as every key (sk-keys.c's PPK form).
  */
-/* Windows Hello protection guards a secret in the file: a security key's
- * file holds none, so the box is off for one. */
+/* Windows Hello protection for every key type. A security key's file holds
+ * the key handle: without it the device cannot sign. */
 static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state)
 {
-    bool sk = state->key_exists && state->ssh2 && state->ssh2key.key &&
-              ssh_keyalg_is_sk_based(ssh_key_alg(state->ssh2key.key));
-    if (sk) {
-        CheckDlgButton(hwnd, IDC_HELLOPROTECT, BST_UNCHECKED);
-        EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT), false);
-    } else {
-        EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT),
-                     kageant_hello_offerable());
-    }
+    (void)state;
+    EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT),
+                 kageant_hello_offerable());
     kg_hello_sync(hwnd);
 }
 
@@ -4757,7 +4751,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             CheckDlgButton(hwnd, IDC_ADDCONFIRM, BST_UNCHECKED);
             CheckDlgButton(hwnd, IDC_HELLOPROTECT, BST_UNCHECKED);
             CheckDlgButton(hwnd, IDC_KGSIDEBOUND, BST_UNCHECKED);
-            kg_sk_hello_gate(hwnd, state);   /* syncs, back on if offered */
+            kg_sk_hello_gate(hwnd, state);   /* syncs */
             ui_set_state(hwnd, state, 0);
             kg_ppk_reset(hwnd);
             state->kg_dirty = false;
@@ -5033,7 +5027,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
          * is interior to the state union. */
         if (state->ssh2)
             protect_current_ssh2_key(state);
-        kg_sk_hello_gate(hwnd, state);   /* back on after a security key */
+        kg_sk_hello_gate(hwnd, state);
         break;
       case WM_HELP: {
         int id = ((LPHELPINFO)lParam)->iCtrlId;

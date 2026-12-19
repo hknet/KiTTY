@@ -1269,6 +1269,8 @@ static void keylist_insert_row(HWND hlist, int index,
                          disp->prot == KAGEANT_PROT_SK ? KT_KAKEYS_PROT_SK :
                          disp->prot == KAGEANT_PROT_SK_PASS ?
                              KT_KAKEYS_PROT_SK_PASS :
+                         disp->prot == KAGEANT_PROT_SK_HELLO ?
+                             KT_KAKEYS_PROT_SK_HELLO :
                          disp->prot == KAGEANT_PROT_PASSPHRASE ?
                              KT_KAKEYS_PROT_PASSPHRASE :
                          disp->prot == KAGEANT_PROT_NONE ? KT_KAKEYS_PROT_NONE :
@@ -8923,7 +8925,8 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                             kitty_theme_window_dark(hwnd), KITTY_INK_INFO);
                         res = CDRF_NEWFONT;
                     }
-                    if (!hit && disp->prot == KAGEANT_PROT_HELLO) {
+                    if (!hit && (disp->prot == KAGEANT_PROT_HELLO ||
+                                 disp->prot == KAGEANT_PROT_SK_HELLO)) {
                         /* KiTTY: a key file protected with Windows Hello:
                          * the row on a blue tint. The key-use tint comes
                          * first. A selected row keeps the system's

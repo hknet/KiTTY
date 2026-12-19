@@ -187,6 +187,8 @@ char *kageant_paths_of_blob_annotated(ptrlen blob);/* details' Loaded-from text 
  * Ordered from strong to weak: a key with several files takes the weakest. */
 enum {
     KAGEANT_PROT_NOFILE,       /* no file tracked, or not readable */
+    KAGEANT_PROT_SK_HELLO,     /* FIDO security key, file with Windows Hello
+                                * (a .hello file beside it) */
     KAGEANT_PROT_SK_PASS,      /* FIDO security key, file with a passphrase */
     KAGEANT_PROT_SK,           /* FIDO security key: the private key stays on
                                 * the device */

@@ -3887,6 +3887,7 @@
 #define KT_KAKEYS_PROT_NOFILE                        "-"
 #define KT_KAKEYS_PROT_SK                            "security key"
 #define KT_KAKEYS_PROT_SK_PASS                       "security key, passphrase"
+#define KT_KAKEYS_PROT_SK_HELLO                      "security key, Windows Hello"
 #define KT_KA_PATH_NOT_REACHABLE                     "   (not reachable right now)"
 #define KT_KAKEYS_CONFIRM_NO                         "no"
 #define KT_KAKEYS_CONFIRM_ASK                        "ask before each use"
