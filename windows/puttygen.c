@@ -929,8 +929,9 @@ enum {
 static uint32_t kg_time_ms = 100, kg_time_passes = 13;
 
 /* The values at start (defaults plus command line): File > New and a
- * generated key return to them. */
+ * generated key return to them. Each load starts from them too. */
 static ppk_save_parameters kg_base_params;
+static uint32_t kg_base_time_ms = 100, kg_base_time_passes = 13;
 
 /* The PPK header of the loaded file. valid: a PPK 3 file with a
  * passphrase - the only case with Argon2 values to compare. */
@@ -941,6 +942,8 @@ static struct {
     /* written by this window: the fields at save time, compared in place
      * of the file (a file stores passes, the fields may hold ms) */
     bool saved;
+    /* loaded: the fields as the load set them, compared as at_save */
+    bool based;
     ppk_save_parameters at_save;
     char *text;                         /* "Loaded file: ..." line */
 } kg_file;
@@ -1051,7 +1054,51 @@ static bool kg_ppk_weaker(void)
     return false;
 }
 
-/* The line below the fields: the loaded file, its weaker mark. */
+/* Every field at or above the loaded file's value, one above it: the save
+ * raises the file's protection. */
+static bool kg_ppk_raised(void)
+{
+    if (!kg_file.valid || kg_ppk_weaker())
+        return false;
+    return (kg_file.p.argon2_flavour != Argon2id &&
+            save_params.argon2_flavour == Argon2id) ||
+        save_params.argon2_mem > kg_file.p.argon2_mem ||
+        (!save_params.argon2_passes_auto &&
+         save_params.argon2_passes > kg_file.p.argon2_passes) ||
+        save_params.argon2_parallelism > kg_file.p.argon2_parallelism;
+}
+
+/* The weaker fields, one line each, for the question before a save.
+ * NULL: none weaker. sfree it. */
+static char *kg_ppk_weaker_lines(void)
+{
+    strbuf *sb;
+    char a[24], b[24];
+    if (!kg_ppk_weaker())
+        return NULL;
+    sb = strbuf_new();
+    put_fmt(sb, "%s", KT_KGEN_WEAKER_HEAD);
+    if (save_params.fmt_version < 3)
+        put_fmt(sb, "\n" KT_KGEN_WEAKER_VER_FMT, save_params.fmt_version,
+                kg_file.ver);
+    if (kg_file.p.argon2_flavour == Argon2id &&
+        save_params.argon2_flavour != Argon2id)
+        put_fmt(sb, "\n" KT_KGEN_WEAKER_KDF_FMT,
+                save_params.argon2_flavour == Argon2i ? "Argon2i" : "Argon2d");
+    if (save_params.argon2_mem < kg_file.p.argon2_mem) {
+        kitty_kib_format(save_params.argon2_mem, a, sizeof(a));
+        kitty_kib_format(kg_file.p.argon2_mem, b, sizeof(b));
+        put_fmt(sb, "\n" KT_KGEN_WEAKER_MEM_FMT, a, b);
+    }
+    if (!save_params.argon2_passes_auto &&
+        save_params.argon2_passes < kg_file.p.argon2_passes)
+        put_fmt(sb, "\n" KT_KGEN_WEAKER_TIME_FMT, save_params.argon2_passes,
+                kg_file.p.argon2_passes);
+    put_fmt(sb, "\n\n%s", KT_KGEN_WEAKER_Q);
+    return strbuf_to_str(sb);
+}
+
+/* The line below the fields: the loaded file, its weaker or raised mark. */
 static void kg_ppk_file_line(HWND hwnd)
 {
     char *t;
@@ -1060,7 +1107,8 @@ static void kg_ppk_file_line(HWND hwnd)
         return;
     }
     t = dupprintf("%s%s", kg_file.text,
-                  kg_ppk_weaker() ? KT_KGEN_PPK_WEAKER : "");
+                  kg_ppk_weaker() ? KT_KGEN_PPK_WEAKER :
+                  kg_ppk_raised() ? KT_KGEN_PPK_RAISED : "");
     SetDlgItemText(hwnd, IDC_GPPKFILE, t);
     sfree(t);
 }
@@ -1256,18 +1304,23 @@ static void kg_ppk_show(HWND hwnd)
 static void kg_ppk_reset(HWND hwnd)
 {
     save_params = kg_base_params;
+    kg_time_ms = kg_base_time_ms;
+    kg_time_passes = kg_base_time_passes;
     kg_file.valid = false;
     sfree(kg_file.text);
     kg_file.text = NULL;
     kg_file.ver = 0;
     kg_file.saved = false;
+    kg_file.based = false;
     kg_ppk_show(hwnd);
 }
 
 /*
- * A key loaded: the line below the fields. A PPK 3 file with a
- * passphrase raises every field below its value (never lowers one):
- * the next save is at least as strong as the file.
+ * A key loaded: the line below the fields. Each load starts from the
+ * standard values (kg_base_params), never from the previous file. A PPK 3
+ * file with a passphrase: each field the higher of the standard and the
+ * file. A weak file is saved at the standard, a stronger one keeps its
+ * protection.
  */
 static void kg_ppk_loaded_src(HWND hwnd, int realtype, const char *path,
                               const char *data, size_t len, bool raise);
@@ -1286,9 +1339,15 @@ static void kg_ppk_loaded_src(HWND hwnd, int realtype, const char *path,
     bool enc = false;
     ppk_save_parameters fp;
 
+    if (raise) {
+        save_params = kg_base_params;
+        kg_time_ms = kg_base_time_ms;
+        kg_time_passes = kg_base_time_passes;
+    }
     kg_file.valid = false;
     kg_file.ver = 0;
     kg_file.saved = !raise;
+    kg_file.based = false;
     kg_file.at_save = save_params;
     sfree(kg_file.text);
     kg_file.text = NULL;
@@ -1323,20 +1382,28 @@ static void kg_ppk_loaded_src(HWND hwnd, int realtype, const char *path,
                 save_params.argon2_flavour = Argon2id;
             if (save_params.argon2_mem < fp.argon2_mem)
                 save_params.argon2_mem = fp.argon2_mem;
-            if (save_params.argon2_passes_auto ||
-                save_params.argon2_passes < fp.argon2_passes) {
-                if (save_params.argon2_passes_auto ||
-                    kg_time_passes < fp.argon2_passes)
-                    kg_time_passes = fp.argon2_passes;
+            /* the standard passes: the fixed count, or the count kept for
+             * "passes" beside a time in ms */
+            {
+                uint32_t std = save_params.argon2_passes_auto ?
+                    kg_time_passes : save_params.argon2_passes;
                 save_params.argon2_passes_auto = false;
-                save_params.argon2_passes = kg_time_passes;
+                save_params.argon2_passes = std > fp.argon2_passes ?
+                    std : fp.argon2_passes;
+                kg_time_passes = save_params.argon2_passes;
             }
-            save_params.argon2_parallelism = fp.argon2_parallelism;
+            if (save_params.argon2_parallelism < fp.argon2_parallelism)
+                save_params.argon2_parallelism = fp.argon2_parallelism;
         }
     }
     if (data) {
         sfree(kg_file.text);
         kg_file.text = dupstr(KT_KGEN_PPK_FILE_CLIP);
+    }
+    /* "not saved" only after a change to the fields since this load */
+    if (raise) {
+        kg_file.based = true;
+        kg_file.at_save = save_params;
     }
     kg_ppk_show(hwnd);
 }
@@ -1347,7 +1414,7 @@ static bool kg_ppk_differs(void)
 {
     if (!kg_file.ver)
         return false;
-    if (kg_file.saved) {
+    if (kg_file.saved || kg_file.based) {
         const ppk_save_parameters *a = &kg_file.at_save;
         return a->fmt_version != save_params.fmt_version ||
             a->argon2_flavour != save_params.argon2_flavour ||
@@ -3770,6 +3837,8 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         }
         kg_fit_to_screen(hwnd);
         kg_base_params = save_params;
+        kg_base_time_ms = kg_time_ms;
+        kg_base_time_passes = kg_time_passes;
         kg_ppk_show(hwnd);
         DragAcceptFiles(hwnd, TRUE);   /* a key file dropped on the window */
         }
@@ -4232,9 +4301,27 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                         break;
                     }
                 }
+                /* KiTTY: fields below the loaded file's protection */
+                if (type == realtype && state->ssh2 && (*passphrase || hello)) {
+                    char *wl = kg_ppk_weaker_lines();
+                    if (wl) {
+                        int wr = MessageBox(hwnd, wl, KT_CAP_KITTYGEN_WARNING,
+                                            MB_YESNO | MB_ICONWARNING |
+                                            MB_DEFBUTTON2);
+                        sfree(wl);
+                        if (wr != IDYES) {
+                            burnstr(passphrase);
+                            break;
+                        }
+                    }
+                }
+                Filename *init = kg_save_initial(
+                    state, type != realtype ? KG_INIT_EXPORT : KG_INIT_SAVE);
                 Filename *fn = request_file(
-                    hwnd, "Save private key as:", NULL, true, NULL, false,
+                    hwnd, "Save private key as:", init, true, NULL, false,
                     (type==realtype ? FILTER_KEY_FILES : FILTER_ALL_FILES));
+                if (init)
+                    filename_free(init);
                 if (fn) {
                     int ret;
                     char *err = NULL;

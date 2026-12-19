@@ -4339,6 +4339,15 @@
 #define KT_KGEN_CLIP_WHAT                            "the key from the clipboard"
 #define KT_KGEN_CLIP_DONE                            "Private key loaded. Clipboard cleared."
 #define KT_KGEN_PPK_WEAKER                           " (weaker on save)"
+#define KT_KGEN_PPK_RAISED                           " (raised to standard on save)"
+/* Save private key with fields below the loaded file: one line per weaker
+ * field, then the question */
+#define KT_KGEN_WEAKER_HEAD                          "Weaker protection than the loaded file:"
+#define KT_KGEN_WEAKER_VER_FMT                       "PPK file version: %d (file: %u)"
+#define KT_KGEN_WEAKER_KDF_FMT                       "Key derivation: %s (file: Argon2id)"
+#define KT_KGEN_WEAKER_MEM_FMT                       "Memory: %s (file: %s)"
+#define KT_KGEN_WEAKER_TIME_FMT                      "Time: %"PRIu32" passes (file: %"PRIu32" passes)"
+#define KT_KGEN_WEAKER_Q                             "Save with these values?"
 #define KT_KGEN_UNSAVED_FMT                          "The current key is not saved. Save it before %s?"
 #define KT_KGEN_DISCARD_FMT                          "The current key data is lost. %s?"
 #define KT_KGEN_BEFORE_LOAD_FMT                      "loading %s"

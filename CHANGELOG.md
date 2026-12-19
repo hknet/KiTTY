@@ -30,6 +30,14 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **kittygen: message boxes "KiTTY++ Key File Warning" (old PPK file
   version) and the notice after an import of a foreign key: KiTTY++.** Was:
   PuTTY.
+- **kittygen: PPK Parameters at each load: the higher of the standard
+  values and the loaded file's.** Old or weak PPK file: load, Save private
+  key, saved at the standard. Line "Loaded file": "(raised to standard on
+  save)". Was: the fields kept the raise of earlier loaded files. A file
+  with fewer passes than an earlier one showed the earlier count and
+  counted as not saved. Also: Save private key with values below the
+  loaded file: warning message box with the weaker values, Yes saves, No
+  (default) saves nothing. Was: saved without a question.
 - **kittygen: "Save public key" with list "Save as type": "OpenSSH public
   key (*.pub)" (one line) or "RFC 4716 public key (*.pub)".** Default:
   OpenSSH. Was: RFC 4716 only.

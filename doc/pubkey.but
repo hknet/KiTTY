@@ -459,11 +459,16 @@ loaded key file: PPK version, key derivation, memory, passes and
 parallelism, or \q{no passphrase}, \q{PPK 2}, \q{OpenSSH format},
 \q{ssh.com format}, \q{SSH-1 format}. A generated key: no line.
 
-Load of a PPK 3 file with a passphrase: every value below the file's
-value is raised to it, none is lowered. The next save is at least as
-strong as the file. A value lowered by hand below the file's value: the
-line ends with \q{(weaker on save)}. \q{File} > \q{New (clear)} and a
-generated key: the values at program start.
+Each load starts from the standard values: the values at program start
+(defaults, \c{--ppk-param}). Load of a PPK 3 file with a passphrase: each
+value the higher of the standard and the file. An old or weak file is
+saved at the standard: load, \q{Save private key}. A stronger file keeps
+its protection. The line ends with \q{(raised to standard on save)} when
+a value is above the file's value. A value lowered by hand below the
+file's value: the line ends with \q{(weaker on save)}. \q{Save private
+key} then shows a warning message box with the weaker values: \q{Yes}
+saves them, \q{No} (default) saves nothing. \q{File} > \q{New (clear)}
+and a generated key: the values at program start.
 
 \S2{puttygen-save-ppk-version} PPK file version
 
