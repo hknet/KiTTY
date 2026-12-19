@@ -531,7 +531,7 @@ A("Application/KiTTY++ Settings/Terminal", "features", "Background images", 0, "
 A("Application/KiTTY++ Settings/Terminal", "features", "Hyperlinks in the terminal", 0, "y")
 A("Application/KiTTY++ Settings/Terminal", "features", "Slideshow interval fallback, seconds (0 = none):", 0, "f")
 A("Application/KiTTY++ Settings/Terminal", "features", "Resample a large image for Stretch+", 0, "r")
-A("Application/KiTTY++ Settings/Terminal", "features", "Send COLORTERM and TERM_PROGRAM to the server", 0, "e")
+A("Application/KiTTY++ Settings/Terminal", "features", "Send COLORTERM and TERM_PROGRAM", 0, "e")
 A("Application/KiTTY++ Settings/Terminal", "features", "Terminal minimize to Tray/Launcher:", 0, "m")
 A("Application/KiTTY++ Settings/Terminal/Renderer", "renderer", "Renderer:", 0, "r")
 A("Application/KiTTY++ Settings/Terminal/Renderer", "renderer", "Direct2D: use GDI font selection", 0, "d")

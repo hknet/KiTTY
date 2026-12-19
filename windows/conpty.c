@@ -15,6 +15,8 @@
 #include "../kitty/kitty_text.h"         /* KiTTY: the Local type's texts */
 #include "../kitty/kitty_oldwin.h"        /* KiTTY: kitty_module_path_dup */
 #include "../kitty/kitty_selfstart.h"     /* KiTTY: the file identity check */
+#include "../kitty/kitty_termenv.h"       /* KiTTY: the session's variables */
+#include "../kitty/kitty_envblock.h"      /* KiTTY: the program's environment */
 
 /*
  * KiTTY: this backend is the "Local" connection type of kitty.exe
@@ -35,6 +37,62 @@ static wchar_t *conpty_expand_env(const wchar_t *in)
         return dupwcs(in);
     }
     return out;
+}
+
+/* KiTTY: the program's environment. kitty.exe's own with the session's
+ * variables: Connection > Login > Environment plus COLORTERM /
+ * TERM_PROGRAM ([KiTTY] sendtermenv, kitty_termenv.h). Empty value: the
+ * variable removed. Each variable set: added to WSLENV with /u. NULL when
+ * nothing is set or removed: the program inherits kitty.exe's environment. */
+static wchar_t *conpty_env_block(Conf *conf)
+{
+    KittyTermEnvList *env = kitty_termenv_list_new(conf);
+    size_t nraw = 0, nset = 0, ndel = 0, i;
+    wchar_t **sn, **sv, **dn, *inherited, *block = NULL;
+    char *key, *val;
+
+    for (val = conf_get_str_strs(conf, CONF_environmt, NULL, &key);
+         val != NULL;
+         val = conf_get_str_strs(conf, CONF_environmt, key, &key))
+        nraw++;
+    sn = snewn(env->n + 1, wchar_t *);
+    sv = snewn(env->n + 1, wchar_t *);
+    dn = snewn(nraw + 1, wchar_t *);
+    for (i = 0; i < env->n; i++)
+        if (*env->values[i]) {
+            sn[nset] = dup_mb_to_wc(CP_ACP, env->names[i]);
+            sv[nset] = dup_mb_to_wc(CP_ACP, env->values[i]);
+            nset++;
+        }
+    /* the session's empty values, COLORTERM / TERM_PROGRAM included (the
+     * merge drops those two from the list) */
+    for (val = conf_get_str_strs(conf, CONF_environmt, NULL, &key);
+         val != NULL && ndel < nraw;
+         val = conf_get_str_strs(conf, CONF_environmt, key, &key))
+        if (!*val)
+            dn[ndel++] = dup_mb_to_wc(CP_ACP, key);
+    kitty_termenv_list_free(env);
+
+    if (nset || ndel) {
+        size_t len = 0;
+        inherited = GetEnvironmentStringsW();
+        block = kitty_envblock_new(inherited,
+                                   (const wchar_t *const *)sn,
+                                   (const wchar_t *const *)sv, nset,
+                                   (const wchar_t *const *)dn, ndel, &len);
+        if (inherited)
+            FreeEnvironmentStringsW(inherited);
+    }
+    for (i = 0; i < nset; i++) {
+        sfree(sn[i]);
+        burnwcs(sv[i]);
+    }
+    for (i = 0; i < ndel; i++)
+        sfree(dn[i]);
+    sfree(sn);
+    sfree(sv);
+    sfree(dn);
+    return block;
 }
 
 char *conpty_program_name(Conf *conf)
@@ -328,10 +386,14 @@ static char *conpty_init(const BackendVtable *vt, Seat *seat,
             folder = conpty_expand_env(L"%USERPROFILE%");
         }
     }
+    wchar_t *envblock = conpty_env_block(conf);
     bool created_ok = CreateProcessW(NULL, command, NULL, NULL,
-                                     false, EXTENDED_STARTUPINFO_PRESENT,
-                                     NULL, folder, &si.StartupInfo, &pi);
+                                     false, EXTENDED_STARTUPINFO_PRESENT |
+                                     (envblock ? CREATE_UNICODE_ENVIRONMENT
+                                               : 0),
+                                     envblock, folder, &si.StartupInfo, &pi);
     DWORD create_error = created_ok ? 0 : GetLastError();
+    kitty_envblock_free(envblock);
     sfree(command);
     if (!created_ok) {
         if (folder && create_error == ERROR_DIRECTORY) {

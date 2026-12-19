@@ -17,8 +17,8 @@ What ConPTY passes and drops is taken from
 |---|---|---|
 | Connection type | Session → **Other:** | **Local** |
 | Command line | Session | `wsl.exe -d <distribution> --cd ~` |
-| 24-bit colour | `~/.bashrc` in WSL | `export COLORTERM=truecolor` |
-| Shift+Enter for new lines | `~/.bashrc` in WSL | `alias claude='TERM_PROGRAM=WezTerm claude'` |
+| 24-bit colour | nothing to set | `COLORTERM=truecolor` (automatic) |
+| Shift+Enter for new lines | Connection → Login → Environment | `TERM_PROGRAM` = `WezTerm` |
 | Scrollback | Window | **Lines of scrollback**: 20000 or more |
 | Read the history while Claude Code works | Window | untick **Reset scrollback on display activity** |
 | Back to the prompt with a key | Window | tick **Reset scrollback on keypress** |
@@ -40,24 +40,27 @@ stands between KiTTY++ and WSL and changes a few things on the way (see
 [Limits of a Local session](#7-limits-of-a-local-session)). For everything
 except those limits, a Local session behaves like any other saved session.
 
-## 2. Two lines in `~/.bashrc`
+## 2. `TERM_PROGRAM` in the session environment
 
-A Local session does not yet pass `COLORTERM` and `TERM_PROGRAM` into WSL the
-way an SSH session does. Without them, Claude Code draws with 256 colours and
-does not turn on its extended keyboard mode. Add these lines to the end of
-`~/.bashrc` in the distribution (for zsh: `~/.zshrc`):
+A Local session passes `COLORTERM=truecolor` and `TERM_PROGRAM=KiTTY++` into
+WSL, as an SSH session does (**Application → KiTTY++ Settings → Terminal →
+Send COLORTERM and TERM_PROGRAM**, on by default). Claude Code then draws
+with 24-bit colour. Nothing to set for that.
 
-```bash
-# KiTTY++ draws 24-bit colour. Programs read COLORTERM for it.
-export COLORTERM=truecolor
-# Claude Code: turn on the extended keyboard mode (Shift+Enter = new line).
-alias claude='TERM_PROGRAM=WezTerm claude'
-```
+For Shift+Enter, Claude Code needs its extended keyboard mode. On the
+session's **Connection → Login → Environment** panel, add:
 
-Open a new tab or run `source ~/.bashrc`, then start `claude`.
+| Variable | Value |
+|---|---|
+| `TERM_PROGRAM` | `WezTerm` |
 
-**Why the alias names WezTerm.** Claude Code turns its extended keyboard mode
-on in one of two cases:
+Save the session. This value replaces `TERM_PROGRAM=KiTTY++`. KiTTY++ adds
+it to `WSLENV`, so `wsl.exe` passes it into the distribution. Nothing to
+change in `~/.bashrc`. An older `alias claude='TERM_PROGRAM=WezTerm claude'`
+or `export COLORTERM=truecolor` there does no harm and can be removed.
+
+**Why WezTerm.** Claude Code turns its extended keyboard mode on in one of
+two cases:
 
 - The terminal answers its keyboard-protocol query before it answers the
   device query (`CSI c`). Through ConPTY that never happens, because ConPTY
@@ -66,16 +69,16 @@ on in one of two cases:
   `WezTerm`, `kitty`, `ghostty` or `iTerm.app`, `TERM` is `xterm-kitty`, or
   `WT_SESSION` is set. `TERM_PROGRAM=KiTTY++` is not on its list.
 
-KiTTY++ supports the protocol Claude Code then requests. With the alias,
-Shift+Enter gives a new line in a KiTTY++ Local session (tested). The alias
-sets a terminal from the list for `claude` only. Other programs see the
-environment unchanged. The side effect: Claude Code believes it runs in
-WezTerm. No difference from that has been found so far. If one turns up,
-remove the alias and use Ctrl+J for new lines.
+KiTTY++ supports the protocol Claude Code then requests. With
+`TERM_PROGRAM=WezTerm`, Shift+Enter gives a new line in a KiTTY++ Local
+session (tested). The side effect: every program in this session believes
+it runs in WezTerm. No difference from that has been found so far. Keep a
+second Local session without the entry for other work. If a difference
+turns up, remove the entry and use Ctrl+J for new lines.
 
 ## 3. New lines in the prompt
 
-| Key | Without the alias | With the alias |
+| Key | Without `TERM_PROGRAM=WezTerm` | With `TERM_PROGRAM=WezTerm` |
 |---|---|---|
 | Enter | sends the prompt | sends the prompt |
 | Ctrl+J | new line | new line |
@@ -84,8 +87,8 @@ remove the alias and use Ctrl+J for new lines.
 | Ctrl+Enter | sends the prompt | sends the prompt |
 | Alt+Enter | full screen (KiTTY++ default) | full screen (KiTTY++ default) |
 
-Shift+Enter is the key most users expect, so the alias is the recommended
-setup. Ctrl+Enter sends the prompt even with the alias: KiTTY++ sends it as
+Shift+Enter is the key most users expect, so `TERM_PROGRAM=WezTerm` is the
+recommended setup. Ctrl+Enter sends the prompt even with it: KiTTY++ sends it as
 Ctrl+Enter (`CSI 13;5u`). Claude Code treats that key as Enter (tested in
 KiTTY++ and measured).
 
@@ -180,8 +183,9 @@ These come from ConPTY, not from KiTTY++ or Claude Code:
 
 - **The keyboard query.** ConPTY answers the device query (`CSI c`) itself,
   so programs that check for the keyboard protocol before turning it on do
-  not detect it. The alias in [section 2](#2-two-lines-in-bashrc) works
-  around this for Claude Code. Programs that turn the protocol on without a
+  not detect it. `TERM_PROGRAM=WezTerm` in
+  [section 2](#2-term_program-in-the-session-environment) works around this
+  for Claude Code. Programs that turn the protocol on without a
   query (the pi agent) need nothing.
 - **Synchronized output** (`CSI ? 2026`) has no effect. Claude Code uses it
   to draw a screen in one piece. Without it, a redraw can flicker.
@@ -199,8 +203,7 @@ open, which is why this page uses one.
 Run these in the WSL shell of the session:
 
 ```bash
-echo "$COLORTERM"          # truecolor
-type claude                # claude is aliased to `TERM_PROGRAM=WezTerm claude'
+echo $COLORTERM $TERM_PROGRAM   # truecolor WezTerm
 ```
 
 **What a key sends:** type `cat -v`, press Enter, then the key, then Ctrl+C.

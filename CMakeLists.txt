@@ -426,6 +426,13 @@ add_executable(test_termenv
   test/test_termenv.c
   kitty/kitty_termenv.c)
 
+# KiTTY: unit test for the environment block of a Local (ConPTY) session's
+# program (kitty/kitty_envblock.c): variables set and removed, WSLENV
+# extended, sorted, double NUL.
+add_executable(test_envblock
+  test/test_envblock.c
+  kitty/kitty_envblock.c)
+
 # KiTTY: unit test for the kitty keyboard protocol encoding
 # (kitty/kitty_kittykeys.c, shared with windows/window.c): the bytes of each
 # key at each enhancement flag, and which keys stay legacy.
@@ -627,7 +634,7 @@ foreach(t
     test_sessionpath test_sessmenu test_menuslots test_sessorder
     test_textrun test_mpw_params test_mpw_value test_hello_container
     test_far2l test_oscnotify test_progstatus test_modkeys test_kittykeys
-    test_termenv test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
+    test_termenv test_envblock test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
     test_hostkey_blob
     test_auditparse test_auditchain test_eventids test_evclass test_urluser test_rsa_oldkey test_titlereport

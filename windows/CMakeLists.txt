@@ -1104,7 +1104,7 @@ target_compile_definitions(kitty-be-list PRIVATE MOD_ADB=1)
 if(NOT HAVE_CONPTY)
   message(FATAL_ERROR "kitty needs the ConPTY declarations (CreatePseudoConsole) in the Windows headers for its Local connection type")
 endif()
-target_sources(kitty PRIVATE conpty.c)
+target_sources(kitty PRIVATE conpty.c ${KITTY_DIR}/kitty_envblock.c)
 target_compile_definitions(kitty PRIVATE MOD_CONPTY)
 target_compile_definitions(kitty-be-list PRIVATE MOD_CONPTY=1)
 set_source_files_properties(${KITTY_DIR}/blocnote/notepad.c PROPERTIES COMPILE_DEFINITIONS NOMAIN)
@@ -1216,7 +1216,7 @@ add_executable(kitty_portable
   ${KITTY_DIR}/mini/mini.c)
 be_list(kitty_portable KiTTY SSH SERIAL OTHERBACKENDS)
 target_compile_definitions(kitty_portable-be-list PRIVATE MOD_ADB=1)
-target_sources(kitty_portable PRIVATE conpty.c)   # the Local type, see the kitty target above
+target_sources(kitty_portable PRIVATE conpty.c ${KITTY_DIR}/kitty_envblock.c)   # the Local type, see the kitty target above
 target_compile_definitions(kitty_portable PRIVATE MOD_CONPTY)
 target_compile_definitions(kitty_portable-be-list PRIVATE MOD_CONPTY=1)
 add_dependencies(kitty_portable generated_licence_h)

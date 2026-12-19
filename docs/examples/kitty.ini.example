@@ -1053,7 +1053,8 @@
 
 ; sendtermenv: each new SSH or Telnet connection also sends
 ;    COLORTERM=truecolor and TERM_PROGRAM=KiTTY++, so programs on the host
-;    know they can use 24-bit colour. A session's own value for either
+;    know they can use 24-bit colour. The program of a Local session gets
+;    both in its environment. A session's own value for either
 ;    variable (Connection > Login > Environment) takes precedence. An empty
 ;    value there means that variable is not sent. no sends only the session's
 ;    variables. An SSH server drops them unless its sshd_config has

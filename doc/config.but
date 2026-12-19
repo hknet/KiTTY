@@ -1713,8 +1713,9 @@ sequences of modern terminals for arbitrary 24-bit RGB colour values.
 
 Programs learn that the terminal has 24-bit colour from the
 \cw{COLORTERM} variable, not from the terminal type. KiTTY++ sends
-\cw{COLORTERM=truecolor} with every SSH or Telnet connection (unless
-\q{Send COLORTERM and TERM_PROGRAM to the server} in Application >
+\cw{COLORTERM=truecolor} with every SSH or Telnet connection and to
+the program of a Local session (unless
+\q{Send COLORTERM and TERM_PROGRAM} in Application >
 KiTTY++ Settings > Terminal is off). While
 this option or \q{Allow terminal to specify ANSI colours} is off, it
 is not sent.
@@ -2143,6 +2144,25 @@ To add an environment variable to the list sent over the connection,
 enter the variable name in the \q{Variable} box and its value in the
 \q{Value} box. Press the \q{Add} button. To remove one from the list,
 select it in the list box and press \q{Remove}.
+
+A Local session (\k{kitty-features}) applies the list to the
+environment of its program. The program gets the environment of
+kitty.exe with these changes:
+
+\b A variable with a value is set. Names are compared without regard to
+case (\c{PATH} replaces \c{Path}).
+
+\b A variable with an empty value is removed, also one kitty.exe
+inherited.
+
+\b Each variable set is added to \c{WSLENV} with the flag \c{/u}, so a
+WSL distribution started from the session gets it too. Entries already
+in \c{WSLENV} are kept. A session's own \c{WSLENV} entry replaces the
+inherited one as the base.
+
+\b \c{COLORTERM=truecolor} and \c{TERM_PROGRAM=KiTTY++} are added as
+for an SSH connection (\k{config-truecolour}). \c{TERM} is not
+changed.
 
 \H{config-proxy} The Proxy panel
 

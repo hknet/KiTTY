@@ -11,11 +11,20 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **Local sessions: the session environment for the program.**
+  Connection > Login > Environment: a value sets the variable, an empty
+  value removes it. COLORTERM=truecolor, TERM_PROGRAM=KiTTY++ as for SSH
+  ([KiTTY] sendtermenv). Each variable set: added to WSLENV with /u, for
+  wsl.exe. TERM unchanged. Was: the environment of kitty.exe unchanged.
+  Also: the panel title "Environment variables". Was: "Environment
+  variables sent to the server". Also: the switch "Send COLORTERM and
+  TERM_PROGRAM" in Application > KiTTY++ Settings > Terminal. Was: "Send
+  COLORTERM and TERM_PROGRAM to the server".
 - **docs/CLAUDE-CODE-WSL.md: Claude Code in a WSL 2 Local session.** Session,
-  `~/.bashrc` lines, keys for new lines, keyboard, status, clipboard,
-  scrollback, limits of ConPTY, checks. Linked from FEATURES.md (Local
-  programs) and docs/KEYBOARD.md. Was: FEATURES.md pointed to an SSH session
-  into the WSL distribution.
+  TERM_PROGRAM=WezTerm in the session environment, keys for new lines,
+  keyboard, status, clipboard, scrollback, limits of ConPTY, checks. Linked
+  from FEATURES.md (Local programs) and docs/KEYBOARD.md. Was: FEATURES.md
+  pointed to an SSH session into the WSL distribution.
 - **Start menu: "KiTTY++ Key Generator".** Installers and Application >
   KiTTY++ Settings > System > Shortcuts. Was: "KiTTYgen (key generator)".
   Also: "Create in Start menu" writes the installer's set: "KiTTY++ Key

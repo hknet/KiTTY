@@ -22,7 +22,7 @@ KiTTY++ setting and the host requirement.
 | Inline images, kitty graphics | APC `_G` | **Terminal > Image Protocols > Show inline images (kitty graphics protocol)**, on | Nothing. Programs: `kitten icat`, `chafa -f kitty`, `timg -pk`, pi ([below](#inline-images)) |
 | Inline images, iTerm2 | OSC 1337 `File=` | **Terminal > Image Protocols > Show inline images (iTerm2 OSC 1337)**, on | Nothing. Programs: `imgcat`, `chafa -f iterm`, `timg -pi` |
 | Inline images, Sixel | DCS `q` | **Terminal > Image Protocols > Show inline images (Sixel)**, on | Nothing. Programs: `chafa -f sixels`, `timg` (finds it through `CSI c`, [below](#inline-images)), img2sixel, lsix |
-| True colour and terminal name | `COLORTERM`, `TERM_PROGRAM` (environment, not OSC) | **Application > KiTTY++ Settings > Terminal > Send COLORTERM and TERM_PROGRAM to the server**, on | SSH: `AcceptEnv COLORTERM TERM_PROGRAM` in `sshd_config` ([below](#colorterm-and-term_program)) |
+| True colour and terminal name | `COLORTERM`, `TERM_PROGRAM` (environment, not OSC) | **Application > KiTTY++ Settings > Terminal > Send COLORTERM and TERM_PROGRAM**, on | SSH: `AcceptEnv COLORTERM TERM_PROGRAM` in `sshd_config` ([below](#colorterm-and-term_program)) |
 | What the session reports | `CSI c`, `CSI > q`, `DCS + q`, OSC 1337 `Capabilities`, `CSI ? Ps $ p` | **Terminal > Features > Report as a VT220 with this session's features (CSI c)**, on. The other answers follow the session's switches | Nothing ([below](#what-kitty-reports-about-itself)) |
 | Keys, cursor shape, colour, focus, synchronized output | CSI, DCS, OSC 4/10/11/12 | per feature ([below](#understood-without-anything-on-the-host)) | Nothing |
 

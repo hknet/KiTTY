@@ -195,6 +195,8 @@ To have a project related to KiTTY++ linked here, notify the repo:
 
 ## Credits & licence
 
+- **KiTTY++** © [kapper.net](https://kapper.net)
+
 - **PuTTY** © [Simon Tatham](https://github.com/sgtatham) and the PuTTY team: the upstream
   this is built on ([putty homepage](https://www.chiark.greenend.org.uk/~sgtatham/putty/)).
 - **KiTTY** © Cyril Dupont (9bis): the feature fork this port carries forward (https://www.9bis.net/kitty/).

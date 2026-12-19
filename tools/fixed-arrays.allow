@@ -620,6 +620,7 @@ test/test_sixel.c | test_streaming_and_garbage() | buf | 600 | test code: fixtur
 test/test_termenv.c | check_id() | buf | KITTY_TERMENV_HOST_ID_MAX | test code: fixture / input data, sizes checked by the test
 test/test_termenv.c | check_own() | buf | 512 | test code: expected/actual text, size passed
 test/test_termenv.c | check_own() | plain | 512 | test code: expected/actual text, size passed
+test/test_envblock.c | check() | got | 1024 | test code: expected/actual text, size passed
 test/test_termenv.c | check_own() | plain_want | 512 | test code: expected/actual text, size passed
 test/test_termenv.c | main() | buf | 512 | test code: expected/actual text, size passed
 
