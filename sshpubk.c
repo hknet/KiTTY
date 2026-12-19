@@ -15,6 +15,7 @@
 #include "putty.h"
 #include "mpint.h"
 #include "ssh.h"
+#include "kitty/kitty_kib.h"   /* KiTTY: Argon2 memory with K, M or G */
 #include "misc.h"
 
 /*
@@ -680,8 +681,10 @@ static const struct ppk_cipher ppk_cipher_aes256_cbc = { "aes256-cbc", 16, 32, 1
 static const char *ppk_argon2_nomem(uint32_t mem)
 {
     static char msg[96];
+    char kib[24];
+    kitty_kib_format(mem, kib, sizeof(kib));
     snprintf(msg, sizeof(msg), "not enough memory for the passphrase "
-             "hash: Argon2 memory %"PRIu32" KiB", mem);
+             "hash: Argon2 memory %s", kib);
     return msg;
 }
 

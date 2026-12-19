@@ -11,6 +11,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **kittygen, kittygen-cli: Argon2 memory with K, M or G** (binary,
+  1M = 1024 KiB, also `1.5G`). A number alone: KiB. kittygen: field
+  "Memory:", shown as 64M or 2G, otherwise in K. "Loaded file:" line and
+  32-bit limit messages in the same form (limit 1.5G). Was: "Memory
+  (KiB):", KiB only. The PPK file stores KiB, unchanged.
+- **kittygen: PPK Parameters, first line** "Key file protection. Applied on
+  "Save private key"." on two lines. Also: Esc closes kittygen, as the
+  Close button. Help "PPK file version": Key derivation, Memory, Time and
+  Parallelism apply to version 3 only.
 - **kitty.exe, klink, kscp, ksftp: spinner beside "Decrypting the key..."**
   while a PPK 3 key file decrypts. Terminal window: Braille frames every
   80 ms, ASCII `|/-\` without UTF-8. Console: ASCII `|/-\`. Standard

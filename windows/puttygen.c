@@ -31,6 +31,7 @@
 #include <commctrl.h>
 #include "../kitty/kitty_notice.h"   /* the themed startup notice */
 #include "../kitty/kitty_text.h"     /* KiTTY: shared captions and menu words */
+#include "../kitty/kitty_kib.h"      /* KiTTY: Argon2 memory with K, M or G */
 #include "../kitty/kitty_renameguard.h"  /* KiTTY: refuse a foreign file name */
 #include "../kitty/kitty_selfcheck.h"    /* KiTTY: refuse a file changed after release */
 #include "kitty_buildlabel.h"   /* the test build's label, if this is one */
@@ -783,21 +784,20 @@ static bool kitty_kgen_argon2_mem_ok(HWND hwnd,
                                      const ppk_save_parameters *p,
                                      bool encrypted)
 {
-    char *m;
+    char *m, mem[24];
     if (!encrypted || p->fmt_version != 3 ||
         p->argon2_mem <= KITTY_PPK_ARGON2_MEM_32BIT_MAX)
         return true;
+    kitty_kib_format(p->argon2_mem, mem, sizeof(mem));
 #if SIZE_MAX <= 0xFFFFFFFFu
-    m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT,
-                  (unsigned)p->argon2_mem);
+    m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT, mem);
     MessageBox(hwnd, m, KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
     sfree(m);
     return false;
 #else
     {
         int r;
-        m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT,
-                      (unsigned)p->argon2_mem);
+        m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT, mem);
         r = MessageBox(hwnd, m, KT_CAP_KITTYGEN_WARNING,
                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
         sfree(m);
@@ -909,6 +909,7 @@ enum {
     IDC_GMEMSTATIC, IDC_GMEM, IDC_GTIMESTATIC, IDC_GTIME,
     IDC_GTIMEUNIT, IDC_GPARSTATIC, IDC_GPAR,
     IDC_GPPKFILE,
+    IDC_GPPKINFO,      /* KiTTY: the group's first line (appended) */
 };
 
 /*
@@ -1124,18 +1125,31 @@ static void kg_time_row(struct ctlpos *cp)
 static void kg_ppk_group(struct ctlpos *cp)
 {
     beginbox(cp, KT_KGEN_PPK_BOX, IDC_BOX_PPK);
+    {
+        /* what the values are for: wrapping static, 2 lines */
+        RECT r;
+        r.left = 2;
+        r.top = cp->ypos;
+        r.right = cp->width;
+        r.bottom = 9 * 2;               /* STATICHEIGHT * 2 */
+        doctl(cp, r, "STATIC", WS_CHILD | WS_VISIBLE, 0, KT_KGEN_PPK_INFO,
+              IDC_GPPKINFO);
+        cp->ypos += r.bottom;
+    }
     staticddl(cp, KT_KGEN_PPK_VER, IDC_GPPKVERSTATIC, IDC_GPPKVER, 50);
     staticddl(cp, KT_KGEN_PPK_KDF, IDC_GKDFSTATIC, IDC_GKDF, 50);
     staticedit(cp, KT_KGEN_PPK_MEM, IDC_GMEMSTATIC, IDC_GMEM, 40);
     kg_time_row(cp);
     staticedit(cp, KT_KGEN_PPK_PAR, IDC_GPARSTATIC, IDC_GPAR, 40);
     {
-        /* wrapping static, 4 lines: statictext() does not wrap */
+        /* wrapping static, 2 lines: statictext() does not wrap. 2, not
+         * 4: the first line of the group takes the other 2 (the group
+         * keeps the height of Actions + Parameters) */
         RECT r;
         r.left = 2;
         r.top = cp->ypos + 2;
         r.right = cp->width;
-        r.bottom = 9 * 4;               /* STATICHEIGHT * 4 */
+        r.bottom = 9 * 2;               /* STATICHEIGHT * 2 */
         doctl(cp, r, "STATIC", WS_CHILD | WS_VISIBLE, 0, "", IDC_GPPKFILE);
         cp->ypos += r.bottom + 4;
     }
@@ -1179,7 +1193,7 @@ static void kg_ppk_show(HWND hwnd)
     SendDlgItemMessage(hwnd, IDC_GKDF, CB_SETCURSEL,
                        save_params.argon2_flavour == Argon2i ? 1 :
                        save_params.argon2_flavour == Argon2d ? 2 : 0, 0);
-    sprintf(buf, "%"PRIu32, save_params.argon2_mem);
+    kitty_kib_format(save_params.argon2_mem, buf, sizeof(buf));
     SetDlgItemText(hwnd, IDC_GMEM, buf);
     sprintf(buf, "%"PRIu32, save_params.argon2_passes_auto ?
             kg_time_ms : kg_time_passes);
@@ -1237,12 +1251,14 @@ static void kg_ppk_loaded(HWND hwnd, int realtype, const char *path,
         } else if (ver < 3) {
             kg_file.text = dupstr(KT_KGEN_PPK_FILE_V2);
         } else {
+            char mem[24];
+            kitty_kib_format(fp.argon2_mem, mem, sizeof(mem));
             kg_file.valid = true;
             kg_file.p = fp;
             kg_file.text = dupprintf(KT_KGEN_PPK_FILE_FMT, ver,
                 fp.argon2_flavour == Argon2i ? "Argon2i" :
                 fp.argon2_flavour == Argon2d ? "Argon2d" : "Argon2id",
-                fp.argon2_mem, fp.argon2_passes, fp.argon2_parallelism);
+                mem, fp.argon2_passes, fp.argon2_parallelism);
         }
         if (enc && ver >= 3 && raise) {
             save_params.fmt_version = 3;
@@ -1393,8 +1409,14 @@ static void kg_ppk_command(HWND hwnd, int id, int code)
         }
         break;
       case IDC_GMEM:
-        if (code == EN_CHANGE)
-            try_get_dlg_item_uint32(hwnd, IDC_GMEM, &save_params.argon2_mem);
+        if (code == EN_CHANGE) {
+            /* KiTTY: KiB, or with K, M or G (64M, 1.5G) */
+            char mb[64];
+            uint32_t kib;
+            if (GetDlgItemText(hwnd, IDC_GMEM, mb, sizeof(mb)) &&
+                kitty_kib_parse(mb, &kib))
+                save_params.argon2_mem = kib;
+        }
         break;
       case IDC_GTIME:
         if (code == EN_CHANGE) {
@@ -3259,13 +3281,28 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             statictext(&cp2, "(nothing to configure for this key type)",
                        1, IDC_NOTHINGSTATIC);
             ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
+            /* KiTTY: both frames close on one bottom line, the lower
+             * of the two columns */
+            if (ymax < cpl.ypos)
+                ymax = cpl.ypos;
             cp.ypos = ymax;
+            cpl.ypos = ymax;
             endbox(&cp);
-            if (cpl.ypos < ymax)
-                cpl.ypos = ymax;
             endbox(&cpl);
-            if (cp.ypos < cpl.ypos)
-                cp.ypos = cpl.ypos;
+            /* KiTTY: one bottom line in pixels too. Each frame's top and
+             * height are converted from dialog units on their own, so the
+             * two bottoms can round one pixel apart: the left frame takes
+             * the bottom of the right one. */
+            {
+                HWND bl = GetDlgItem(hwnd, IDC_BOX_PPK);
+                HWND br = GetDlgItem(hwnd, IDC_BOX_PARAMS);
+                RECT rl, rr;
+                if (bl && br && GetWindowRect(bl, &rl) &&
+                    GetWindowRect(br, &rr) && rl.bottom != rr.bottom)
+                    SetWindowPos(bl, NULL, 0, 0, rl.right - rl.left,
+                                 rr.bottom - rl.top,
+                                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             cp.xoff = fullx;
             cp.width = fullw;
             /* KiTTY: the shared row aligner (kitty_theme.c). A combo sizes
@@ -3474,6 +3511,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             kg_ppk_command(hwnd, LOWORD(wParam), HIWORD(wParam));
             break;
           case IDC_QUIT:
+          case IDCANCEL:   /* KiTTY: Esc, as the Close button */
             PostMessage(hwnd, WM_CLOSE, 0, 0);
             break;
           case IDC_COPYPUB:
@@ -4492,7 +4530,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
           case IDC_GPPKVERSTATIC:
           case IDC_GPPKVER:
             topic = WINHELP_CTX_puttygen_ppkver; break;
-          case IDC_BOX_PPK:
+          case IDC_BOX_PPK: case IDC_GPPKINFO:
           case IDC_GKDFSTATIC: case IDC_GKDF:
           case IDC_GMEMSTATIC: case IDC_GMEM:
           case IDC_GTIMESTATIC: case IDC_GTIME:
@@ -4516,16 +4554,17 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         /* KiTTY: a close while a window of kittygen is open over this one
          * (disabled by it): a close delayed past a key file job, then the
          * passphrase prompt again (wrong passphrase). Dropped: the prompt
-         * still runs on this window's state */
+         * still runs on this window's state. Handled (1): with 0 the
+         * dialog manager posts IDCANCEL. IDCANCEL (Esc) closes. */
         if (!IsWindowEnabled(hwnd))
-            return 0;
+            return 1;
         state = (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
         /* KiTTY: an unsaved key - Esc in the public key field, the title
          * bar, Alt+F4 and File > Exit all end here */
         if (state && !state->generation_thread_exists &&
             !kg_confirm_discard(hwnd, state, KT_KGEN_BEFORE_CLOSE,
                                 KT_KGEN_ACTION_CLOSE))
-            return 0;
+            return 1;   /* close declined: no IDCANCEL, no second question */
         /* KiTTY: don't hand the key back to the allocator intact. burn_key_state
          * releases the bignums (mp_free zeroes them); the smemclr then clears
          * the struct itself, including the key union. Closing the window part
@@ -4554,7 +4593,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         sfree(state);
         quit_help(hwnd);
         EndDialog(hwnd, 1);
-        return 0;
+        return 1;
     }
     return 0;
 }
@@ -4788,6 +4827,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                     }
                     continue;
                 }
+                /* KiTTY: memory in KiB, or with K, M or G (64M, 1.5G) */
+                if (!strcmp(val, "memory") || !strcmp(val, "mem")) {
+                    uint32_t kib;
+                    if (!kitty_kib_parse(optvalue, &kib))
+                        opt_error(KT_KGENCLI_PPK_MEM_BAD_FMT, optvalue, val);
+                    save_params.argon2_mem = kib;
+                    continue;
+                }
 
                 char *end;
                 unsigned long n = strtoul(optvalue, &end, 0);
@@ -4797,9 +4844,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
                 if (!strcmp(val, "version")) {
                     save_params.fmt_version = n;
-                } else if (!strcmp(val, "memory") ||
-                           !strcmp(val, "mem")) {
-                    save_params.argon2_mem = n;
                 } else if (!strcmp(val, "time")) {
                     save_params.argon2_passes_auto = true;
                     save_params.argon2_milliseconds = n;

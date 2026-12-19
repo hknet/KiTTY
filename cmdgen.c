@@ -20,6 +20,7 @@
 #include "kitty/kitty_hello_keys.h"
 #include "kitty/kitty_sk.h"          /* KiTTY: FIDO keys made on the device */
 #include "kitty/kitty_text.h"
+#include "kitty/kitty_kib.h"         /* KiTTY: Argon2 memory with K, M or G */
 #include "kitty/kitty_renameguard.h" /* KiTTY: refuse a foreign file name */
 #include "kitty/kitty_selfcheck.h"   /* KiTTY: refuse a file changed after release */
 #endif
@@ -272,9 +273,10 @@ void help(void)
            "default 3)\n"
            "            kdf           key derivation function (argon2id, "
            "argon2i, argon2d)\n"
-           "            memory        Kbyte of memory to use in passphrase "
-           "hash\n"
-           "                             (default 65536)\n"
+           "            memory        memory to use in passphrase hash: KiB, "
+           "or with K, M\n"
+           "                             or G (1M = 1024 KiB, 1.5G = "
+           "1572864 KiB, default 64M)\n"
            "            time          approx milliseconds to hash for "
            "(default 500)\n"
            "            passes        number of hash passes to run "
@@ -683,6 +685,20 @@ int main(int argc, char **argv)
                                     }
                                     continue;
                                 }
+                                /* KiTTY: memory in KiB, or with K, M or G */
+                                if (!strcmp(val, "memory") ||
+                                    !strcmp(val, "mem")) {
+                                    uint32_t kib;
+                                    if (kitty_kib_parse(optvalue, &kib)) {
+                                        params.argon2_mem = kib;
+                                    } else {
+                                        errs = true;
+                                        fprintf_prog(stderr,
+                                            KT_KGENCLI_PPK_MEM_BAD_FMT,
+                                            optvalue, val);
+                                    }
+                                    continue;
+                                }
 
                                 char *end;
                                 unsigned long n = strtoul(optvalue, &end, 0);
@@ -696,9 +712,6 @@ int main(int argc, char **argv)
 
                                 if (!strcmp(val, "version")) {
                                     params.fmt_version = n;
-                                } else if (!strcmp(val, "memory") ||
-                                           !strcmp(val, "mem")) {
-                                    params.argon2_mem = n;
                                 } else if (!strcmp(val, "time")) {
                                     params.argon2_passes_auto = true;
                                     params.argon2_milliseconds = n;
@@ -1699,13 +1712,15 @@ int main(int argc, char **argv)
             if ((new_passphrase || hello_recovery) &&
                 params.fmt_version == 3 &&
                 params.argon2_mem > KITTY_PPK_ARGON2_MEM_32BIT_MAX) {
+                char mem[24];
+                kitty_kib_format(params.argon2_mem, mem, sizeof(mem));
 #if SIZE_MAX <= 0xFFFFFFFFu
                 fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT,
-                             (unsigned)params.argon2_mem);
+                             mem);
                 RETURN(1);
 #else
                 fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT,
-                             (unsigned)params.argon2_mem);
+                             mem);
 #endif
             }
             assert(ssh2key);

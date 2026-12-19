@@ -4313,14 +4313,15 @@
 #define KT_KGEN_MENU_HELLO_DOORS                     "Windows Hello &doors..."
 #define KT_KGEN_ADD_CONFIRMATION                     "Add confirmation"
 #define KT_KGEN_PPK_BOX                              "PPK Parameters"
+#define KT_KGEN_PPK_INFO                             "Key file protection.\nApplied on \"Save private key\"."
 #define KT_KGEN_PPK_VER                              "PPK file version:"
 #define KT_KGEN_PPK_KDF                              "Key derivation:"
-#define KT_KGEN_PPK_MEM                              "Memory (KiB):"
+#define KT_KGEN_PPK_MEM                              "Memory:"
 #define KT_KGEN_PPK_TIME                             "Time:"
 #define KT_KGEN_PPK_MS                               "ms"
 #define KT_KGEN_PPK_PASSES                           "passes"
 #define KT_KGEN_PPK_PAR                              "Parallelism:"
-#define KT_KGEN_PPK_FILE_FMT                         "Loaded file: PPK %u, %s, %"PRIu32" KiB, " \
+#define KT_KGEN_PPK_FILE_FMT                         "Loaded file: PPK %u, %s, %s, " \
                                                      "%"PRIu32" passes, parallelism %"PRIu32
 #define KT_KGEN_PPK_FILE_NOPASS_FMT                  "Loaded file: PPK %u, no passphrase"
 #define KT_KGEN_PPK_FILE_V2                          "Loaded file: PPK 2 (SHA-1 key derivation)"
@@ -4418,18 +4419,20 @@
  * MiB. Limit: 1.5 GiB. */
 #define KITTY_PPK_ARGON2_MEM_32BIT_MAX               1572864u
 #define KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT            "Memory for passphrase hash: " \
-        "%u KiB, above 1572864 KiB (1.5 GiB), the limit for 32-bit KiTTY++ " \
+        "%s, above 1.5G, the limit for 32-bit KiTTY++ " \
         "programs. They can run out of memory when they open this key." \
         "\n\nSave anyway?"
 #define KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT         "Memory for passphrase hash: " \
-        "%u KiB, above 1572864 KiB (1.5 GiB), the limit of 32-bit KiTTY++ " \
+        "%s, above 1.5G, the limit of 32-bit KiTTY++ " \
         "programs. Lower it in PPK Parameters."
-#define KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT         "warning: Argon2 memory %u " \
-        "KiB is above 1572864 KiB (1.5 GiB), the limit for 32-bit KiTTY++ " \
+#define KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT         "warning: Argon2 memory %s " \
+        "is above 1.5G, the limit for 32-bit KiTTY++ " \
         "programs: they can run out of memory when they open this key\n"
-#define KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT      "Argon2 memory %u KiB is " \
-        "above 1572864 KiB (1.5 GiB), the limit of 32-bit KiTTY++ programs: " \
-        "use --ppk-param memory=1572864 or less\n"
+#define KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT      "Argon2 memory %s is " \
+        "above 1.5G, the limit of 32-bit KiTTY++ programs: " \
+        "use --ppk-param memory=1.5G or less\n"
+#define KT_KGENCLI_PPK_MEM_BAD_FMT                   "value '%s' for PPK parameter " \
+        "'%s': expected KiB, or a number with K, M or G (64M, 1.5G)\n"
 #define KT_KGEN_NOT_SAVED_FMT                        "Not saved: %s\n\n%s"
 #define KT_KGEN_SIDECAR_WRITE_FAILED_FMT             "Could not write the .hello sidecar " \
         "beside\n%s\n%s.\n\nThe key file was removed: without its " \

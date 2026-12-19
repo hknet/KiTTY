@@ -412,8 +412,9 @@ authentication with the generated key.
 \S{puttygen-save-params} PPK Parameters
 
 The group \q{PPK Parameters} in the main window holds the values of the
-next \q{Save private key} in the PPK format. None of these values affect
-compatibility with SSH servers. Was: the dialog \q{Parameters for saving
+next \q{Save private key} in the PPK format. Top of the group, on two
+lines: \q{Key file protection.} and \q{Applied on "Save private key".}
+None of these values affect compatibility with SSH servers. Was: the dialog \q{Parameters for saving
 key files...} in the \q{Key} menu.
 
 The default settings suit most cases.
@@ -421,7 +422,7 @@ The default settings suit most cases.
 No key in the window: the group is greyed.
 
 No passphrase: the key file is not encrypted. \q{Key derivation},
-\q{Memory (KiB)}, \q{Time} and \q{Parallelism} are greyed. \q{PPK file
+\q{Memory}, \q{Time} and \q{Parallelism} are greyed. \q{PPK file
 version} stays active: PPK 2 checks the file with HMAC-SHA-1, PPK 3 with
 HMAC-SHA-256.
 
@@ -447,8 +448,9 @@ PPK version 2 is needed for private key files that must load in older
 versions of PuTTY (0.74 and older), or in other tools without support
 for the version 3 format (introduced in 2021).
 
-The version 2 format is less resistant to brute-force decryption. It
-does not support the following options that control this resistance.
+The version 2 format is less resistant to brute-force decryption: no
+Argon2 key derivation. Key derivation, Memory, Time and Parallelism apply
+to version 3 only.
 
 \S2{puttygen-save-passphrase-hashing} Options affecting \i{passphrase hashing}
 
@@ -464,10 +466,13 @@ These options only affect PPK version 3.
 \dd The variant of the \i{Argon2} key derivation function. Change it when the exposure to \i{side-channel attacks} differs from the
 norm.
 
-\dt Memory (KiB)
+\dt Memory
 
-\dd The amount of memory needed to decrypt the key, in KiB. Default:
-65536 (64 MiB). Limit for 32-bit KiTTY++ programs: 1572864 (1.5 GiB).
+\dd The amount of memory needed to decrypt the key. A number alone: KiB.
+With K, M or G: KiB, MiB or GiB (binary: 1M = 1024 KiB), also with a
+fraction (\cw{1.5G}). Shown as \cw{64M} or \cw{2G}, otherwise in K. The
+key file stores KiB. Default: 64M. Limit for 32-bit KiTTY++ programs:
+1.5G (1572864 KiB).
 A 32-bit program has about 2 GiB of address space. Above the limit, the
 32-bit kittygen refuses to save. The 64-bit kittygen shows a Yes/No confirmation
 first.
@@ -630,8 +635,10 @@ commas. The \e{key}s are:
 
 \dt \cw{memory}
 
-\dd The amount of memory needed to decrypt the key, in KiB. Default:
-65536 (64 MiB). Above 1572864 (1.5 GiB), the 32-bit kittygen-cli refuses
+\dd The amount of memory needed to decrypt the key. A number alone: KiB.
+With K, M or G: KiB, MiB or GiB (binary: \cw{memory=64M} is 65536 KiB,
+\cw{memory=1.5G} is 1572864 KiB). Default: 64M. Above 1.5G, the 32-bit
+kittygen-cli refuses
 to save. The 64-bit kittygen-cli saves with a warning: 32-bit KiTTY++
 programs can run out of memory when they open the key. Measured
 times: \k{puttygen-save-passphrase-hashing}.
