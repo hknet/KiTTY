@@ -14,8 +14,8 @@
 #include "kitty/kitty_hello_keys.h"
 #include "kitty/kitty_hello_ui.h"   /* the shared printout window */
 
-#define KG_APPNAME "KiTTYgen"   /* the one place this app names itself
-                                * to the shared Hello UI */
+/* the one place this app names itself to the shared Hello UI */
+#define KG_APPNAME "KiTTY++ Key Generator"
 #include "sshkeygen.h"
 #include "mpint.h"                     /* mp_free, for burn_key_state */
 #include "crypto/ecc.h"                /* ecc_*_point_free, ditto */
@@ -365,7 +365,8 @@ static INT_PTR CALLBACK AboutProc(HWND hwnd, UINT msg,
             const char *testbuild = "";
 #endif
             char *text = dupprintf(
-                "KiTTYgen\r\n\r\n%s%s\r\n\r\n%s\r\n\r\n%s\r\n\r\n%s\r\n\r\n%s",
+                "KiTTY++ Key Generator\r\n\r\n%s%s\r\n\r\n%s\r\n\r\n%s"
+                "\r\n\r\n%s\r\n\r\n%s",
                 ver, testbuild, buildinfo_text,
                 "KiTTY++ (c) " SHORT_COPYRIGHT_DETAILS " - https://github.com/hknet/KiTTY",
                 "KiTTY (c) 2007-2013 Cyril Dupont - https://www.9bis.net/kitty/",
@@ -616,6 +617,11 @@ struct MainDlgState {
     FingerprintType fptype;
     char **commentptr;                 /* points to key.comment or ssh2key.comment */
     char *loaded_path;   /* KiTTY: file the key was loaded from (Hello state) */
+    char *save_path;     /* KiTTY: the key's file, loaded or saved as PPK:
+                          * the start name of "Save private key as:" */
+    int save_type;       /* KiTTY: its format (SSH_KEYTYPE_*) */
+    bool save_by_comment; /* KiTTY: a generated key without a file: the start
+                           * name from the key comment */
     char *hello_saved_path;  /* KiTTY: protected copy written this session */
     ssh2_userkey ssh2key;
     union {
@@ -1752,17 +1758,18 @@ static void setupbigedit2(HWND hwnd, ssh2_userkey *key)
  */
 void old_keyfile_warning(void)
 {
-    static const char mbtitle[] = "PuTTY Key File Warning";
+    static const char mbtitle[] = "KiTTY++ Key File Warning";
     static const char message[] =
         "You are loading an SSH-2 private key which has an\n"
         "old version of the file format. This means your key\n"
         "file is not fully tamperproof. Future versions of\n"
-        "PuTTY may stop supporting this private key format,\n"
+        "KiTTY++ may stop supporting this private key format,\n"
         "so we recommend you convert your key to the new\n"
         "format.\n"
         "\n"
-        "Once the key is loaded into KiTTYgen, you can perform\n"
-        "this conversion simply by saving it again.";
+        "Once the key is loaded into KiTTY++ Key Generator,\n"
+        "you can perform this conversion simply by saving\n"
+        "it again.";
 
     MessageBox(NULL, message, mbtitle, MB_OK);
 }
@@ -2498,6 +2505,10 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
 
         sfree(state->loaded_path);
         state->loaded_path = dupstr(filename_to_str(filename));
+        sfree(state->save_path);
+        state->save_path = dupstr(state->loaded_path);
+        state->save_type = realtype;
+        state->save_by_comment = false;
         kg_ppk_loaded(hwnd, realtype, state->loaded_path, true);
         kg_sk_hello_gate(hwnd, state);   /* off for a security key */
         /* KiTTY: reflect the loaded file's Hello protection in the checkbox,
@@ -2527,9 +2538,9 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
             char msg[512];
             sprintf(msg, "Successfully imported foreign key\n"
                     "(%s).\n"
-                    "To use this key with PuTTY, you need to\n"
+                    "To use this key with KiTTY++, you need to\n"
                     "use the \"Save private key\" command to\n"
-                    "save it in PuTTY's own format.",
+                    "save it in KiTTY++'s own format.",
                     key_type_to_str(realtype));
             MessageBox(NULL, msg, KT_CAP_KGEN_NOTICE,
                        MB_OK | MB_ICONINFORMATION);
@@ -2569,6 +2580,73 @@ static char *kg_clip_text(HWND hwnd, size_t *lenp)
     }
     CloseClipboard();
     return buf;
+}
+
+/* KiTTY: the start name of "Save private key as:" and "Save public key
+ * as:". Key from a PPK file (or saved as one): that file. From an OpenSSH,
+ * PEM or ssh.com file: the same folder and name, extension .ppk. Export
+ * (Conversions): the name without .ppk. Public key: the name with the
+ * extension .pub. Generated key: the key comment, extension .ppk or .pub
+ * (export: none). Key from the clipboard: none. */
+enum { KG_INIT_SAVE, KG_INIT_EXPORT, KG_INIT_PUB };
+static Filename *kg_save_initial(struct MainDlgState *state, int what)
+{
+    const char *path = state->save_path, *name, *ext;
+    char *s;
+    Filename *fn;
+
+    if ((!path || !*path) && state->save_by_comment &&
+        state->commentptr && *state->commentptr && **state->commentptr) {
+        /* a generated key: the comment as the file name, in the folder the
+         * file dialog used last. Characters a file name cannot hold: _ */
+        char *c = dupstr(*state->commentptr);
+        size_t n;
+        for (char *q = c; *q; q++)
+            if ((unsigned char)*q < 32 || strchr("\\/:*?\"<>|", *q))
+                *q = '_';
+        n = strlen(c);
+        while (n && (c[n - 1] == '.' || c[n - 1] == ' '))
+            c[--n] = '\0';            /* Windows drops them */
+        s = !n ? NULL :
+            what == KG_INIT_PUB ? dupprintf("%s.pub", c) :
+            what == KG_INIT_EXPORT ? dupstr(c) : dupprintf("%s.ppk", c);
+        sfree(c);
+        if (!s)
+            return NULL;
+        fn = filename_from_str(s);
+        sfree(s);
+        return fn;
+    }
+    if (!path || !*path)
+        return NULL;
+    name = path;
+    for (const char *q = path; *q; q++)
+        if (*q == '\\' || *q == '/' || *q == ':')
+            name = q + 1;
+    ext = strrchr(name, '.');
+    if (ext == name)
+        ext = NULL;                    /* ".ssh_key": a name, no extension */
+    if (what == KG_INIT_PUB) {
+        if (ext)
+            s = dupprintf("%.*s.pub", (int)(ext - path), path);
+        else
+            s = dupprintf("%s.pub", path);
+    } else if (what == KG_INIT_EXPORT) {
+        if (ext && !stricmp(ext, ".ppk"))
+            s = dupprintf("%.*s", (int)(ext - path), path);
+        else
+            s = dupstr(path);
+    } else if (state->save_type == SSH_KEYTYPE_SSH2 ||
+               state->save_type == SSH_KEYTYPE_SSH1) {
+        s = dupstr(path);
+    } else if (ext) {
+        s = dupprintf("%.*s.ppk", (int)(ext - path), path);
+    } else {
+        s = dupprintf("%s.ppk", path);
+    }
+    fn = filename_from_str(s);
+    sfree(s);
+    return fn;
 }
 
 static void kg_load_clipboard(HWND hwnd, struct MainDlgState *state)
@@ -2678,6 +2756,9 @@ static void kg_load_clipboard(HWND hwnd, struct MainDlgState *state)
                              newkey2);
         sfree(state->loaded_path);
         state->loaded_path = NULL;
+        sfree(state->save_path);       /* no file: no start name */
+        state->save_path = NULL;
+        state->save_by_comment = false;
         kg_ppk_loaded_src(hwnd, realtype, NULL, data, len, true);
         kg_sk_hello_gate(hwnd, state);
         if (IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT))) {
@@ -3190,6 +3271,9 @@ static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
     update_ui_after_load(hwnd, state, "", SSH_KEYTYPE_SSH2, NULL, uk);
     sfree(state->loaded_path);
     state->loaded_path = NULL;
+    sfree(state->save_path);
+    state->save_path = NULL;
+    state->save_by_comment = true;       /* the start name: the comment */
     state->kitty_pp_from_file = false;   /* a new key has no file yet */
     state->kitty_pp_edited = false;
     kg_sk_hello_gate(hwnd, state);
@@ -3273,6 +3357,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         state->ssh2key.key = NULL;     /* KiTTY: snew does not zero */
         state->protkey2 = NULL;        /* KiTTY: ditto */
         state->loaded_path = NULL;     /* KiTTY: ditto */
+        state->save_path = NULL;       /* KiTTY: ditto */
+        state->save_type = 0;
+        state->save_by_comment = false;
         state->hello_saved_path = NULL; /* KiTTY: ditto */
         SetWindowLongPtr(hwnd, GWLP_USERDATA, (LONG_PTR) state);
         /* KiTTY: carry the same (portable)/(RESTRICTED)/test-label markers as
@@ -3974,8 +4061,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 if ((state->keytype == RSA || state->keytype == DSA) &&
                     state->key_bits < 256) {
                     char *message = dupprintf(
-                        "KiTTYgen will not generate a key smaller than 256"
-                        " bits.\nKey length reset to default %d. Continue?",
+                        "KiTTY++ Key Generator will not generate a key"
+                        " smaller than 256 bits.\nKey length reset to"
+                        " default %d. Continue?",
                         DEFAULT_KEY_BITS);
                     int ret = MessageBox(hwnd, message, KT_CAP_KITTYGEN_WARNING,
                                          MB_ICONWARNING | MB_OKCANCEL);
@@ -4412,6 +4500,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                         if (type == realtype && state->ssh2)
                             kg_ppk_loaded(hwnd, SSH_KEYTYPE_SSH2,
                                           filename_to_str(fn), false);
+                        if (type == realtype) {
+                            sfree(state->save_path);
+                            state->save_path = dupstr(filename_to_str(fn));
+                            state->save_type = realtype;
+                            state->save_by_comment = false;
+                        }
                     }
                     /* A disarmed save does NOT disarm the OTHER copies of
                      * this key: the file it was loaded from, and a
@@ -4465,9 +4559,17 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             state =
                 (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
             if (state->key_exists) {
+                Filename *init = kg_save_initial(state, KG_INIT_PUB);
+                /* KiTTY: SSH-2: list "Save as type" with the format,
+                 * OpenSSH (one line) first. Was: RFC 4716 only. */
                 Filename *fn = request_file(
-                    hwnd, "Save public key as:", NULL, true, NULL, false,
-                    FILTER_ALL_FILES);
+                    hwnd, "Save public key as:", init, true, NULL, false,
+                    state->ssh2 ? FILTER_PUBKEY_FORMATS : FILTER_ALL_FILES);
+                int pubfmt = request_file_filter_index() == 2 ?
+                    SSH_KEYTYPE_SSH2_PUBLIC_RFC4716 :
+                    SSH_KEYTYPE_SSH2_PUBLIC_OPENSSH;
+                if (init)
+                    filename_free(init);
                 if (fn) {
                     int ret;
                     /* KiTTY: why the save failed, for event 402 */
@@ -4499,8 +4601,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                             ssh_key_public_blob(
                                 state->ssh2key.key, BinarySink_UPCAST(blob));
                             ssh2_write_pubkey(fp, state->ssh2key.comment,
-                                              blob->u, blob->len,
-                                              SSH_KEYTYPE_SSH2_PUBLIC_RFC4716);
+                                              blob->u, blob->len, pubfmt);
                             strbuf_free(blob);
                         } else {
                             ssh1_write_pubkey(fp, &state->key);
@@ -4544,6 +4645,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             burn_key_state(state);
             sfree(state->loaded_path);
             state->loaded_path = NULL;
+            sfree(state->save_path);
+            state->save_path = NULL;
+            state->save_by_comment = false;
             sfree(state->hello_saved_path);
             state->hello_saved_path = NULL;
             SetDlgItemText(hwnd, IDC_COMMENTEDIT, "");
@@ -4677,8 +4781,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
       case WM_DONEKEY:
         state = (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
         kg_ppk_reset(hwnd);            /* a new key: the start values */
-        if (state)
+        if (state) {
             state->kg_dirty = true;    /* generated: in no file yet */
+            sfree(state->save_path);   /* the start name: the comment */
+            state->save_path = NULL;
+            state->save_by_comment = true;
+        }
         /* KiTTY: the key moves from the thread's params into the state's
          * union (a structure copy: the bignums change owner, nothing is
          * duplicated). The params then hold only pointers already owned
@@ -4933,6 +5041,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             }
         }
         burn_key_state(state);
+        sfree(state->loaded_path);     /* KiTTY: the key file paths */
+        sfree(state->save_path);
+        sfree(state->hello_saved_path);
         smemclr(state, sizeof(*state));
         sfree(state);
         quit_help(hwnd);
@@ -4996,6 +5107,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     dll_hijacking_protection();
     enable_dit();
+    /* KiTTY: the save dialogs open in the folder of their start name */
+    request_file_initial_folder(true);
 
     /* KiTTY: the rename guard, before any window, ini or registry access. This
      * binary ships as kittygen.exe and is built as puttygen.exe. */

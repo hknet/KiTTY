@@ -475,6 +475,9 @@ void filereq_saved_dir_free(filereq_saved_dir *state);
 Filename *request_file(
     HWND hwnd, const char *title, Filename *initial, bool save,
     filereq_saved_dir *dir, bool preserve_cwd, FilereqFilter filter);
+/* KiTTY: the "Save as type" entry (1-based) of the last file dialog */
+unsigned request_file_filter_index(void);
+void request_file_initial_folder(bool on);
 struct request_multi_file_return {
     Filename **filenames;
     size_t nfilenames;

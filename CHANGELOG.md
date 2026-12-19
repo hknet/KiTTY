@@ -16,6 +16,23 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   scrollback, limits of ConPTY, checks. Linked from FEATURES.md (Local
   programs) and docs/KEYBOARD.md. Was: FEATURES.md pointed to an SSH session
   into the WSL distribution.
+- **kittygen: file names in the save dialogs.** "Save private key": the
+  loaded or saved PPK file. Key from an OpenSSH, PEM or ssh.com file: same
+  folder and name, extension .ppk. Conversions exports: the name without
+  .ppk. "Save public key": the name with extension .pub. Generated key: the
+  key comment (ed25519-key-20261219.ppk). Key from the clipboard: empty.
+  Was: empty.
+- **kittygen: program name "KiTTY++ Key Generator" in the window titles,
+  the message box titles ("KiTTY++ Key Generator Error", "... Warning",
+  "... Fatal Error", "... Notice"), the dialog captions, the About text and
+  the manifest.** Also: the texts of kitty and kageant that point to it.
+  Was: KiTTYgen. File name: kittygen.exe, unchanged.
+- **kittygen: message boxes "KiTTY++ Key File Warning" (old PPK file
+  version) and the notice after an import of a foreign key: KiTTY++.** Was:
+  PuTTY.
+- **kittygen: "Save public key" with list "Save as type": "OpenSSH public
+  key (*.pub)" (one line) or "RFC 4716 public key (*.pub)".** Default:
+  OpenSSH. Was: RFC 4716 only.
 - **kittygen: File > "Load private key from clipboard"** (Ctrl+V outside a
   writable text field). OpenSSH, PEM, ssh.com, PPK or SSH-1 text, read in
   memory, no file written. Loaded: clipboard cleared, message box "Private

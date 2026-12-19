@@ -2470,8 +2470,8 @@ static HRESULT khw_sk_make_call(struct khw_sk_job *a, KHW_CLIENT_DATA *cd)
     user.dwVersion = 1;
     user.cbId = sizeof(uid);
     user.pbId = uid;
-    user.pwszName = L"kittygen";
-    user.pwszDisplayName = L"kittygen";
+    user.pwszName = L"KiTTY++ Key Generator";
+    user.pwszDisplayName = L"KiTTY++ Key Generator";
 
     memset(&alg, 0, sizeof(alg));
     alg.dwVersion = 1;

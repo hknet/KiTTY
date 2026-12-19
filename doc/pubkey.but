@@ -356,6 +356,24 @@ Press the \q{Save private key} button. kittygen opens a dialog box for
 the file location. Select a directory, type a file name and press
 \q{Save}.
 
+File name in the dialog box:
+
+\b Key loaded from a PPK file, or saved as one: that file.
+
+\b Key loaded from an OpenSSH, PEM or ssh.com file: the same folder and
+name, extension \c{.ppk} (\c{id_ed25519} -> \c{id_ed25519.ppk},
+\c{key.pem} -> \c{key.ppk}).
+
+\b Exports in the \q{Conversions} menu: the name without \c{.ppk}.
+
+\b Generated key: the key comment, extension \c{.ppk}
+(\c{ed25519-key-20261219.ppk}), in the folder the dialog box used last.
+Characters a file name cannot hold become \c{_}.
+
+\b Key from the clipboard: empty.
+
+An existing file: the question \q{Overwrite existing file} first.
+
 This file is in KiTTY++'s native format (\c{*.\i{PPK}}). It is the
 file KiTTY++ uses for authentication (see \k{config-ssh-privkey}) and
 the file kageant loads (see \k{pageant-mainwin-addkey}).
@@ -381,10 +399,17 @@ storing SSH-2 public keys on disk. Some SSH servers (such as
 authentication with the corresponding private key. (Others, such as
 OpenSSH, use a different format: see \k{puttygen-pastekey}.)
 
-To save the public key in the SSH-2 standard format, press the
-\q{Save public key} button in kittygen. kittygen opens a dialog box
-for the file location. Select a directory, type a file name and press
-\q{Save}.
+Press the \q{Save public key} button in kittygen. kittygen opens a
+dialog box for the file location. File name: the key file's folder and
+name, extension \c{.pub}. Generated key: the key comment, extension
+\c{.pub}. Key from the clipboard: empty. List \q{Save as type}:
+
+\b \q{OpenSSH public key (*.pub)}: one line, as in the box \q{Public
+key for pasting into OpenSSH authorized_keys file}. Default.
+
+\b \q{RFC 4716 public key (*.pub)}: the SSH-2 standard format.
+
+Select a directory, type a file name and press \q{Save}.
 
 Then copy the public key file to the SSH server.
 \k{pubkey-gettingready} describes how to configure public-key
@@ -534,7 +559,7 @@ clipboard holds a public key only. Load needs a private key.}
 
 An unsaved key in the window: Load, a drop, a load from the clipboard,
 \q{Generate}, \q{File} >
-\q{New (clear)} and closing kittygen (also Esc)
+\q{New (clear)} and closing KiTTY++ Key Generator (also Esc)
 show the message box \q{The current key is not saved. Save it before
 ...?}. Yes: the \q{Save private key} dialog, then the action (save
 cancelled: no action). No: the message box \q{The current key data is

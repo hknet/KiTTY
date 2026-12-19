@@ -599,7 +599,7 @@ A("Application/Security", "termwin", "Allow Copy All to Clipboard sent by anothe
 A("Application/Security", "thiswindows", "Report missing Windows features in terminal", 0, "f")
 A("Application/Security", "winevent", "kitty.exe sessions", 0, "k")
 A("Application/Security", "winevent", "klink, kscp, ksftp", 0, "i")
-A("Application/Security", "winevent", "kittygen", 0, "t")
+A("Application/Security", "winevent", "KiTTY++ Key Generator", 0, "g")
 A("Application/Security", "winevent", "KiTTY++ Event Viewer", 0, "e")
 A("Application/Security", "diag", "Extra tracing in the Terminal Window's Event Log", 0, "s")
 A("Application/Security/Algorithms", "weak", "Algorithms below \"warn below here\":", 0, "b")

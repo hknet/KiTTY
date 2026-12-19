@@ -1,4 +1,5 @@
 #include "putty.h"
+#include "kitty/kitty_text.h"   /* KiTTY: the public key format list */
 
 typedef enum SavedDir { SD_NONE, SD_WCHAR, SD_CHAR } SavedDir;
 
@@ -53,6 +54,25 @@ static void restore_dir(filereq_saved_dir *state)
       case SD_NONE:
         break;
     }
+}
+
+/* KiTTY: the "Save as type" entry of the last dialog (1-based), read by
+ * request_file_filter_index() after request_file() returns */
+static unsigned filereq_last_filter;
+
+unsigned request_file_filter_index(void)
+{
+    return filereq_last_filter;
+}
+
+/* KiTTY: a start name with a folder opens the dialog in that folder.
+ * Windows otherwise opens the folder used last in this program and keeps
+ * only the file name (lpstrInitialDir NULL at each call). Set by kittygen. */
+static bool filereq_initial_folder;
+
+void request_file_initial_folder(bool on)
+{
+    filereq_initial_folder = on;
 }
 
 /*
@@ -125,6 +145,11 @@ static bool do_filereq_a(
             "All Files (*.*)\0*\0\0\0";
         of.lpstrDefExt = ".wav";
         break;
+      case FILTER_PUBKEY_FORMATS:
+        of.lpstrFilter = KT_KGEN_PUB_FILTER_OPENSSH "\0*.pub\0"
+            KT_KGEN_PUB_FILTER_RFC4716 "\0*.pub\0\0";
+        of.lpstrDefExt = ".pub";
+        break;
     }
     of.nFilterIndex = 1;
 
@@ -136,6 +161,18 @@ static bool do_filereq_a(
     } else {
         *filename = '\0';
     }
+    char *initdir_a = NULL;            /* KiTTY: the start name's folder */
+    if (filereq_initial_folder && !dir && *filename) {
+        char *sep = strrchr(filename, '\\');
+        if (sep && sep[1]) {
+            /* "C:\" keeps its backslash, "C:\keys" does not */
+            int n = (int)(sep - filename) +
+                (sep == filename || sep[-1] == ':');
+            initdir_a = dupprintf("%.*s", n, filename);
+            memmove(filename, sep + 1, strlen(sep + 1) + 1);
+            of.lpstrInitialDir = initdir_a;
+        }
+    }
     of.lpstrFile = filename;
     of.nMaxFile = filename_size;
 
@@ -145,6 +182,8 @@ static bool do_filereq_a(
         of.Flags |= OFN_ALLOWMULTISELECT | OFN_EXPLORER;
 
     bool toret = save ? GetSaveFileNameA(&of) : GetOpenFileNameA(&of);
+    filereq_last_filter = of.nFilterIndex;
+    sfree(initdir_a);
 
     if (dir)
         save_dir(dir);
@@ -209,6 +248,11 @@ static bool do_filereq_w(
             "All Files (*.*)\0*\0\0\0";
         of.lpstrDefExt = L".wav";
         break;
+      case FILTER_PUBKEY_FORMATS:
+        of.lpstrFilter = L"" KT_KGEN_PUB_FILTER_OPENSSH L"\0*.pub\0"
+            L"" KT_KGEN_PUB_FILTER_RFC4716 L"\0*.pub\0\0";
+        of.lpstrDefExt = L".pub";
+        break;
     }
     of.nFilterIndex = 1;
 
@@ -219,6 +263,20 @@ static bool do_filereq_w(
         filename[filename_size - 1] = L'\0';
     } else {
         *filename = L'\0';
+    }
+    wchar_t *initdir_w = NULL;         /* KiTTY: the start name's folder */
+    if (filereq_initial_folder && !dir && *filename) {
+        wchar_t *sep = wcsrchr(filename, L'\\');
+        if (sep && sep[1]) {
+            size_t n = (size_t)(sep - filename) +
+                (sep == filename || sep[-1] == L':');
+            initdir_w = snewn(n + 1, wchar_t);
+            memcpy(initdir_w, filename, n * sizeof(wchar_t));
+            initdir_w[n] = L'\0';
+            memmove(filename, sep + 1,
+                    (wcslen(sep + 1) + 1) * sizeof(wchar_t));
+            of.lpstrInitialDir = initdir_w;
+        }
     }
     of.lpstrFile = filename;
     of.nMaxFile = filename_size;
@@ -233,6 +291,8 @@ static bool do_filereq_w(
         of.Flags |= OFN_ALLOWMULTISELECT | OFN_EXPLORER;
 
     bool toret = save ? GetSaveFileNameW(&of) : GetOpenFileNameW(&of);
+    filereq_last_filter = of.nFilterIndex;
+    sfree(initdir_w);
 
     if (dir)
         save_dir(dir);

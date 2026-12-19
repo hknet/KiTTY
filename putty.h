@@ -18,6 +18,8 @@ typedef enum {
     FILTER_KEY_OR_PUB_FILES, /* KiTTY: .ppk, or a .pub that selects the agent's key */
     FILTER_DYNLIB_FILES, /* whatever the host platform uses as shared libs */
     FILTER_SOUND_FILES, /* whatever kind of sound file we can use as bell */
+    FILTER_PUBKEY_FORMATS, /* KiTTY: kittygen's public key: 1 OpenSSH, 2 RFC 4716
+                            * (request_file_filter_index) */
     FILTER_ICON_FILES, /* KiTTY: .ico, for a session's own window icon */
     FILTER_FOLDERS, /* KiTTY: a folder, not a file - the row's button opens the folder picker */
 } FilereqFilter;

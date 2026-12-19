@@ -1158,8 +1158,8 @@
 #define KT_APPEARANCE_CRUMB_PLACE_WINDOW             "Terminal area, top right"
 #define KT_APPEARANCE_CRUMB_NOTE                     "A session switches the breadcrumb on: Terminal > " \
         "Notifications (OSC 3008)."
-#define KT_CONFIG_WINDOW_ONE_SETTING_FOR_THE_WHOLE   "One setting for the whole suite - kitty, kageant and " \
-        "kittygen all read it. Dark needs Windows 10 1809 or newer."
+#define KT_CONFIG_WINDOW_ONE_SETTING_FOR_THE_WHOLE   "One setting for KiTTY++, kageant and KiTTY++ Key " \
+        "Generator. Dark: Windows 10 1809 or newer."
 #define KT_CONFIG_WINDOW_CHANGES_APPLY_TO_WINDOWS_OPENED "Changes apply at once to all open KiTTY++ windows."
 #define KT_CONFIG_WINDOW_CATEGORY_TREE_OPENS_SHOWING "Levels of the trees to open:"
 #define KT_CONFIG_WINDOW_DISPLAY_SUPDUP              "Display SUPDUP"
@@ -1235,7 +1235,7 @@
 #define KT_SECURITY_WINDOWS_EVENT_LOG                "Windows Event Log"
 #define KT_SECURITY_EVLOG_SESSIONS                   "kitty.exe sessions"
 #define KT_SECURITY_EVLOG_CLI                        "klink, kscp, ksftp"
-#define KT_SECURITY_EVLOG_KITTYGEN                   "kittygen"
+#define KT_SECURITY_EVLOG_KITTYGEN                   "KiTTY++ Key Generator"
 
 /* Application/Security/Certificate Authorities */
 #define KT_CERTIFICATE_AUTHORITIES_TRUSTED_HOST_CERTIFICATE_AUTHORITIES "Trusted host Certificate Authorities"
@@ -2162,10 +2162,10 @@
 #define KT_URL_REGEX_FALLBACK_EVENT_FMT              "The custom URL regex is invalid: %s. " \
         "Links use the default pattern. Custom regex: %s"
 #define KT_CAP_KAGEANT                               "kageant"
-#define KT_CAP_KITTYGEN                              "KiTTYgen"
-#define KT_CAP_KITTYGEN_ERROR                        "KiTTYgen Error"
-#define KT_CAP_KITTYGEN_WARNING                      "KiTTYgen Warning"
-#define KT_CAP_KITTYGEN_FATAL                        "KiTTYgen Fatal Error"
+#define KT_CAP_KITTYGEN                              "KiTTY++ Key Generator"
+#define KT_CAP_KITTYGEN_ERROR                        "KiTTY++ Key Generator Error"
+#define KT_CAP_KITTYGEN_WARNING                      "KiTTY++ Key Generator Warning"
+#define KT_CAP_KITTYGEN_FATAL                        "KiTTY++ Key Generator Fatal Error"
 #define KT_CAP_HELLO                                 "Windows Hello"
 #define KT_CAP_HELLO_KEYS                            "Windows Hello protected keys"
 #define KT_CAP_SK_KEYS                               "FIDO security keys"
@@ -3537,18 +3537,18 @@
         "RECOVERY passphrase or printed secret."
 #define KT_KA_OLD_FORMAT_TEXT                        "A key in the startup list is an SSH-2 key in the old PPK " \
         "format, which is not fully tamperproof and may stop being " \
-        "supported. Load it into KiTTYgen and save it again to " \
+        "supported. Load it into KiTTY++ Key Generator and save it again to " \
         "convert it."
 /* A PPK key file in an old or weakly protected format: the terminal's notice
  * and Event Log line (windows/window.c, before each connection, the login
  * goes on) and kageant's notice (windows/pageant.c). %s = the file. */
 #define KT_KEYFILE_OLD_TITLE                         "Old key file format"
 #define KT_KEYFILE_OLD_FMT                           "%s: an old key file format with no integrity " \
-        "check. Convert it with KiTTYgen (load, then save)."
+        "check. Convert it with KiTTY++ Key Generator (load, then save)."
 #define KT_KEYFILE_WEAK_TITLE                        "Weak key file protection"
 #define KT_KEYFILE_WEAK_FMT                          "%s: an encrypted version 2 key file: its " \
         "passphrase is protected by a weak derivation. Convert it " \
-        "with KiTTYgen (load, then save) to version 3."
+        "with KiTTY++ Key Generator (load, then save) to version 3."
 #define KT_KA_NOTICE_WEAK_KEYFILE                    "kageant: a key file with weak passphrase protection"
 #define KT_KA_HELLO_NOT_ADDED_UNPROTECTED_FMT        "The key was NOT added:\n\n    %s\n\n" \
         "You asked for Windows Hello protection and it did not " \
@@ -3582,7 +3582,7 @@
         "Yes = try protecting it again\n" \
         "No = load it UNPROTECTED\n" \
         "Cancel = do not add it at all"
-#define KT_KA_KITTYGEN_MISSING                       "The KiTTY++ key generator (kittygen) was not found " \
+#define KT_KA_KITTYGEN_MISSING                       "KiTTY++ Key Generator (kittygen.exe) not found " \
         "next to kageant."
 #define KT_KA_KITTYGEN_UNVERIFIED_Q                  "The kittygen.exe next to kageant has another version " \
         "than kageant. Cause: an update of one of the two, or a portable " \
@@ -4246,7 +4246,7 @@
         "loaded. %s"
 #define KT_KGEN_PROTKEY_WARN_FMT                     "Windows' CryptProtectMemory is not available on this " \
         "system, so generated and loaded private keys are held " \
-        "in PLAIN memory while KiTTYgen runs. %s"
+        "in PLAIN memory while KiTTY++ Key Generator runs. %s"
 #define KT_PROTKEY_ABSENT_REASON                     "On this version of Windows the protection does not " \
         "exist."
 #define KT_PROTKEY_HOOKED_REASON                     "On a normal Windows this never happens - something is " \
@@ -4303,10 +4303,10 @@
 
 /* kittygen: captions and the window title (windows/puttygen.c) */
 #define KT_CAP_KGEN_TITLE                            "KiTTY++ Key Generator"
-#define KT_CAP_KGEN_NOTICE                           "KiTTYgen Notice"
-#define KT_CAP_KGEN_CMDLINE_ERROR                    "KiTTYgen command line error"
-#define KT_CAP_KGEN_REMOVE_DOOR                      "KiTTYgen - remove a door"
-#define KT_KGEN_NOTICE_UNPROTECTED                   "KiTTYgen: keys will not be memory-protected"
+#define KT_CAP_KGEN_NOTICE                           "KiTTY++ Key Generator Notice"
+#define KT_CAP_KGEN_CMDLINE_ERROR                    "KiTTY++ Key Generator command line error"
+#define KT_CAP_KGEN_REMOVE_DOOR                      "KiTTY++ Key Generator - remove a door"
+#define KT_KGEN_NOTICE_UNPROTECTED                   "KiTTY++ Key Generator: keys will not be memory-protected"
 
 /* kittygen: menu items and main-window controls */
 #define KT_KGEN_MENU_NEW                             "&New (clear)"
@@ -4329,6 +4329,9 @@
 #define KT_KGEN_PPK_FILE_SSHCOM                      "Loaded file: ssh.com format"
 #define KT_KGEN_PPK_FILE_SSH1                        "Loaded file: SSH-1 format"
 #define KT_KGEN_PPK_FILE_CLIP                        "Loaded file: clipboard"
+/* kittygen: "Save public key as:", list "Save as type" */
+#define KT_KGEN_PUB_FILTER_OPENSSH                   "OpenSSH public key (*.pub)"
+#define KT_KGEN_PUB_FILTER_RFC4716                   "RFC 4716 public key (*.pub)"
 #define KT_KGEN_MENU_LOAD_CLIP                       "Load private key from &clipboard\tCtrl+V"
 #define KT_KGEN_CLIP_NOKEY                           "The clipboard holds no private key."
 #define KT_KGEN_CLIP_PUBONLY                         "The clipboard holds a public key only. " \
@@ -4344,8 +4347,8 @@
 #define KT_KGEN_ACTION_GENERATE                      "Generate a new key"
 #define KT_KGEN_BEFORE_NEW                           "clearing the window"
 #define KT_KGEN_ACTION_NEW                           "Clear the window"
-#define KT_KGEN_BEFORE_CLOSE                         "closing kittygen"
-#define KT_KGEN_ACTION_CLOSE                         "Close kittygen"
+#define KT_KGEN_BEFORE_CLOSE                         "closing KiTTY++ Key Generator"
+#define KT_KGEN_ACTION_CLOSE                         "Close KiTTY++ Key Generator"
 #define KT_KGEN_DROP_ONE                             "One key file at a time."
 #define KT_KGEN_COPY_PUBKEY                          "Copy"
 #define KT_KGEN_CONFIRMATION_TIP                     "Tip: include the word \"confirmation\" in the " \
@@ -5560,7 +5563,7 @@
 #define KT_CAP_CFG_KEYGEN                            "KiTTY++ key generator"
 #define KT_CAP_CFG_KEYGEN_BLOCKED                    "KiTTY++ - key generator blocked"
 #define KT_CAP_CFG_KEYGEN_UNVERIFIED                 "KiTTY++ - key generator of another version"
-#define KT_CFG_KITTYGEN_MISSING                      "The KiTTY++ key generator (kittygen) was not found " \
+#define KT_CFG_KITTYGEN_MISSING                      "KiTTY++ Key Generator (kittygen.exe) not found " \
         "next to KiTTY++."
 #define KT_CFG_KITTYGEN_BLOCKED                      "Key generator not started: the kittygen.exe next to " \
         "KiTTY++ is not signed by the publisher of KiTTY++.\n\n" \
@@ -6234,13 +6237,13 @@
 /* puttygen.rc: 210 = passphrase prompt (KGPASS), 213 = About (KGABOUT),
  * 215 = private key file parameters (KGPPKPARAMS), 216 = certificate info
  * (KGCERTINFO); 201's caption = KT_CAP_KGEN_TITLE */
-#define KT_RC_KGPASS_CAPTION                         "KiTTYgen: Enter Passphrase"
+#define KT_RC_KGPASS_CAPTION                         "KiTTY++ Key Generator: Enter Passphrase"
 #define KT_RC_KGPASS_PROMPT                          "Enter passphrase for key"
-#define KT_RC_KGABOUT_CAPTION                        "About KiTTYgen"
-#define KT_RC_KGCERTINFO_CAPTION                     "KiTTYgen: certificate information"
+#define KT_RC_KGABOUT_CAPTION                        "About KiTTY++ Key Generator"
+#define KT_RC_KGCERTINFO_CAPTION                     "KiTTY++ Key Generator: certificate information"
 
 /* puttygen.rc: IDD_KGHELLODOORS */
-#define KT_RC_KGHELLODOORS_CAPTION                   "KiTTYgen - Windows Hello doors"
+#define KT_RC_KGHELLODOORS_CAPTION                   "KiTTY++ Key Generator - Windows Hello doors"
 #define KT_RC_KGHELLODOORS_INTRO                     "Everything that opens this key:"
 #define KT_RC_KGHELLODOORS_REMOVE                    "&Remove selected entry"
 #define KT_RC_KGHELLODOORS_ADD                       "&Add this computer..."
