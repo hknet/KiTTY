@@ -910,6 +910,7 @@ enum {
     IDC_GTIMEUNIT, IDC_GPARSTATIC, IDC_GPAR,
     IDC_GPPKFILE,
     IDC_GPPKINFO,      /* KiTTY: the group's first line (appended) */
+    IDC_LOADCLIP,      /* KiTTY: File > Load private key from clipboard */
 };
 
 /*
@@ -943,6 +944,36 @@ static struct {
  * Fills version, encrypted state and the Argon2 values. False: no PPK
  * file or an unreadable header.
  */
+/* One line of the header. False: stop (no PPK file, or the key lines). */
+static bool kg_ppk_header_line(char *line, int n, unsigned *version,
+                               bool *encrypted, ppk_save_parameters *p,
+                               bool *ok);
+
+/* The same header from text in memory (a key from the clipboard). */
+static bool kg_parse_ppk_header(const char *data, size_t len,
+                                unsigned *version, bool *encrypted,
+                                ppk_save_parameters *p)
+{
+    bool ok = false, more = true;
+    size_t pos = 0;
+    memset(p, 0, sizeof(*p));
+    *encrypted = false;
+    for (int n = 0; more && n < 200 && pos < len; n++) {
+        size_t k = 0;
+        while (pos + k < len && data[pos + k] != '\n')
+            k++;
+        char *line = snewn(k + 1, char);
+        memcpy(line, data + pos, k);
+        line[k] = '\0';
+        pos += k + (pos + k < len);    /* the '\n' */
+        more = kg_ppk_header_line(line, n, version, encrypted, p, &ok);
+        smemclr(line, k + 1);
+        sfree(line);
+    }
+    p->fmt_version = ok ? *version : 0;
+    return ok;
+}
+
 static bool kg_read_ppk_header(const char *path, unsigned *version,
                                bool *encrypted, ppk_save_parameters *p)
 {
@@ -954,36 +985,45 @@ static bool kg_read_ppk_header(const char *path, unsigned *version,
     memset(p, 0, sizeof(*p));
     *encrypted = false;
     for (int n = 0; n < 200 && fgets(line, sizeof(line), fp); n++) {
-        char *v = strchr(line, ':');
-        if (!v)
-            continue;
-        *v++ = '\0';
-        while (*v == ' ')
-            v++;
-        v[strcspn(v, "\r\n")] = '\0';
-        if (n == 0) {
-            if (strncmp(line, "PuTTY-User-Key-File-", 20))
-                break;
-            *version = (unsigned)atoi(line + 20);
-            ok = true;
-        } else if (!strcmp(line, "Encryption")) {
-            *encrypted = strcmp(v, "none") != 0;
-        } else if (!strcmp(line, "Key-Derivation")) {
-            p->argon2_flavour = !strcmp(v, "Argon2i") ? Argon2i :
-                                !strcmp(v, "Argon2d") ? Argon2d : Argon2id;
-        } else if (!strcmp(line, "Argon2-Memory")) {
-            p->argon2_mem = strtoul(v, NULL, 10);
-        } else if (!strcmp(line, "Argon2-Passes")) {
-            p->argon2_passes = strtoul(v, NULL, 10);
-        } else if (!strcmp(line, "Argon2-Parallelism")) {
-            p->argon2_parallelism = strtoul(v, NULL, 10);
-        } else if (!strcmp(line, "Private-Lines")) {
+        if (!kg_ppk_header_line(line, n, version, encrypted, p, &ok))
             break;
-        }
     }
     fclose(fp);
     p->fmt_version = ok ? *version : 0;
     return ok;
+}
+
+static bool kg_ppk_header_line(char *line, int n, unsigned *version,
+                               bool *encrypted, ppk_save_parameters *p,
+                               bool *ok)
+{
+    char *v = strchr(line, ':');
+    if (!v)
+        return true;
+    *v++ = '\0';
+    while (*v == ' ')
+        v++;
+    v[strcspn(v, "\r\n")] = '\0';
+    if (n == 0) {
+        if (strncmp(line, "PuTTY-User-Key-File-", 20))
+            return false;
+        *version = (unsigned)atoi(line + 20);
+        *ok = true;
+    } else if (!strcmp(line, "Encryption")) {
+        *encrypted = strcmp(v, "none") != 0;
+    } else if (!strcmp(line, "Key-Derivation")) {
+        p->argon2_flavour = !strcmp(v, "Argon2i") ? Argon2i :
+                            !strcmp(v, "Argon2d") ? Argon2d : Argon2id;
+    } else if (!strcmp(line, "Argon2-Memory")) {
+        p->argon2_mem = strtoul(v, NULL, 10);
+    } else if (!strcmp(line, "Argon2-Passes")) {
+        p->argon2_passes = strtoul(v, NULL, 10);
+    } else if (!strcmp(line, "Argon2-Parallelism")) {
+        p->argon2_parallelism = strtoul(v, NULL, 10);
+    } else if (!strcmp(line, "Private-Lines")) {
+        return false;
+    }
+    return true;
 }
 
 /* A field below the loaded file's value. Time in "ms": not compared, a
@@ -1223,8 +1263,18 @@ static void kg_ppk_reset(HWND hwnd)
  * passphrase raises every field below its value (never lowers one):
  * the next save is at least as strong as the file.
  */
+static void kg_ppk_loaded_src(HWND hwnd, int realtype, const char *path,
+                              const char *data, size_t len, bool raise);
 static void kg_ppk_loaded(HWND hwnd, int realtype, const char *path,
                           bool raise)
+{
+    kg_ppk_loaded_src(hwnd, realtype, path, NULL, 0, raise);
+}
+
+/* data: the key as text (the clipboard), path unused. "Loaded file:
+ * clipboard" in place of the file's line. */
+static void kg_ppk_loaded_src(HWND hwnd, int realtype, const char *path,
+                              const char *data, size_t len, bool raise)
 {
     unsigned ver = 0;
     bool enc = false;
@@ -1244,7 +1294,8 @@ static void kg_ppk_loaded(HWND hwnd, int realtype, const char *path,
     } else if (realtype == SSH_KEYTYPE_SSHCOM) {
         kg_file.text = dupstr(KT_KGEN_PPK_FILE_SSHCOM);
     } else if (realtype == SSH_KEYTYPE_SSH2 &&
-               kg_read_ppk_header(path, &ver, &enc, &fp)) {
+               (data ? kg_parse_ppk_header(data, len, &ver, &enc, &fp) :
+                kg_read_ppk_header(path, &ver, &enc, &fp))) {
         kg_file.ver = ver;
         if (!enc) {
             kg_file.text = dupprintf(KT_KGEN_PPK_FILE_NOPASS_FMT, ver);
@@ -1276,6 +1327,10 @@ static void kg_ppk_loaded(HWND hwnd, int realtype, const char *path,
             }
             save_params.argon2_parallelism = fp.argon2_parallelism;
         }
+    }
+    if (data) {
+        sfree(kg_file.text);
+        kg_file.text = dupstr(KT_KGEN_PPK_FILE_CLIP);
     }
     kg_ppk_show(hwnd);
 }
@@ -1754,6 +1809,8 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2MLDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_BITS), 1);
         EnableMenuItem(state->filemenu, IDC_LOAD, MF_ENABLED|MF_BYCOMMAND);
+        EnableMenuItem(state->filemenu, IDC_LOADCLIP,
+                       MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVE, MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVEPUB, MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->keymenu, IDC_GENERATE, MF_ENABLED|MF_BYCOMMAND);
@@ -1794,6 +1851,8 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2MLDSA), 0);
         EnableWindow(GetDlgItem(hwnd, IDC_BITS), 0);
         EnableMenuItem(state->filemenu, IDC_LOAD, MF_GRAYED|MF_BYCOMMAND);
+        EnableMenuItem(state->filemenu, IDC_LOADCLIP,
+                       MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVE, MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVEPUB, MF_GRAYED|MF_BYCOMMAND);
         EnableMenuItem(state->keymenu, IDC_GENERATE, MF_GRAYED|MF_BYCOMMAND);
@@ -1834,6 +1893,8 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         EnableWindow(GetDlgItem(hwnd, IDC_KEYSSH2MLDSA), 1);
         EnableWindow(GetDlgItem(hwnd, IDC_BITS), 1);
         EnableMenuItem(state->filemenu, IDC_LOAD, MF_ENABLED|MF_BYCOMMAND);
+        EnableMenuItem(state->filemenu, IDC_LOADCLIP,
+                       MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVE, MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->filemenu, IDC_SAVEPUB, MF_ENABLED|MF_BYCOMMAND);
         EnableMenuItem(state->keymenu, IDC_GENERATE, MF_ENABLED|MF_BYCOMMAND);
@@ -2233,6 +2294,8 @@ static void kg_busy_run(HWND hwnd, const char *text,
 struct kg_load_job {
     int type, realtype;
     Filename *filename;
+    const char *data;                  /* KiTTY: the clipboard text, or NULL */
+    size_t len;
     char *passphrase;
     RSAKey *newkey1;
     ssh2_userkey *newkey2;
@@ -2243,6 +2306,27 @@ struct kg_load_job {
 static void kg_load_job_fn(void *p)
 {
     struct kg_load_job *j = (struct kg_load_job *)p;
+    if (j->data) {
+        BinarySource src[1];
+        BinarySource_BARE_INIT(src, j->data, j->len);
+        if (j->type == SSH_KEYTYPE_SSH1) {
+            if (j->realtype == j->type)
+                j->ret = rsa1_load_s(src, j->newkey1, j->passphrase,
+                                     &j->errmsg);
+            else
+                j->ret = import_ssh1_s(src, j->realtype, j->newkey1,
+                                       j->passphrase, &j->errmsg);
+            return;
+        }
+        if (j->realtype == j->type)
+            j->newkey2 = ppk_load_s(src, j->passphrase, &j->errmsg);
+        else
+            j->newkey2 = import_ssh2_s(src, j->realtype, j->passphrase,
+                                       &j->errmsg);
+        j->ret = j->newkey2 == SSH2_WRONG_PASSPHRASE ? -1 :
+                 j->newkey2 ? 1 : 0;
+        return;
+    }
     if (j->type == SSH_KEYTYPE_SSH1) {
         if (j->realtype == j->type)
             j->ret = rsa1_load_f(j->filename, j->newkey1, j->passphrase,
@@ -2383,13 +2467,19 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
         {
             /* KiTTY: Argon2 in a worker, the window answers meanwhile */
             struct kg_load_job lj = {
-                type, realtype, filename, passphrase, &newkey1, NULL,
-                NULL, 0,
+                type, realtype, filename, NULL, 0, passphrase, &newkey1,
+                NULL, NULL, 0,
             };
             kg_busy_run(hwnd, KT_KGEN_BUSY_LOAD, kg_load_job_fn, &lj);
             newkey2 = lj.newkey2;
             errmsg = lj.errmsg;
             ret = lj.ret;
+            /* KiTTY: an encrypted new-format OpenSSH key reports a wrong
+             * passphrase as "decryption check failed": the prompt again,
+             * as in kageant. Was: an error message box. */
+            if (ret == 0 && needs_pass && errmsg &&
+                !strcmp(errmsg, "decryption check failed"))
+                ret = -1;
         }
     } while (ret == -1);
     if (comment)
@@ -2451,6 +2541,198 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
     if (kg_close_wanted && ret == 1)
         PostMessage(hwnd, WM_CLOSE, 0, 0);
     kg_close_wanted = false;
+}
+
+/*
+ * KiTTY: File > Load private key from clipboard (Ctrl+V outside a
+ * writable text field). The clipboard text read into memory, never into
+ * a file: OpenSSH, PEM, ssh.com, PPK and SSH-1 text. Loaded: the
+ * clipboard cleared, a message box shows it. Cancelled or failed: the
+ * clipboard unchanged. The key counts as unsaved: no file holds it.
+ */
+static char *kg_clip_text(HWND hwnd, size_t *lenp)
+{
+    char *buf = NULL;
+    *lenp = 0;
+    if (!OpenClipboard(hwnd))
+        return NULL;
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    const wchar_t *w = h ? (const wchar_t *)GlobalLock(h) : NULL;
+    if (w) {
+        int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+        if (n > 1) {
+            buf = snewn(n, char);
+            WideCharToMultiByte(CP_UTF8, 0, w, -1, buf, n, NULL, NULL);
+            *lenp = (size_t)(n - 1);
+        }
+        GlobalUnlock(h);
+    }
+    CloseClipboard();
+    return buf;
+}
+
+static void kg_load_clipboard(HWND hwnd, struct MainDlgState *state)
+{
+    size_t alloc = 0, len;
+    char *text, *data, *passphrase = NULL, *comment = NULL;
+    int type, realtype, ret;
+    bool needs_pass;
+    const char *errmsg = NULL;
+    RSAKey newkey1;
+    ssh2_userkey *newkey2 = NULL;
+    Filename *what;
+    BinarySource src[1];
+
+    if (!state || state->generation_thread_exists || kg_busy)
+        return;
+    text = kg_clip_text(hwnd, &alloc);
+    data = text;
+    len = alloc;
+    while (data && len && (*data == ' ' || *data == '\t' ||
+                           *data == '\r' || *data == '\n')) {
+        data++;
+        len--;
+    }
+    if (!data || !len) {
+        MessageBox(hwnd, KT_KGEN_CLIP_NOKEY, KT_CAP_KITTYGEN,
+                   MB_OK | MB_ICONINFORMATION);
+        goto out;
+    }
+    BinarySource_BARE_INIT(src, data, len);
+    type = realtype = key_type_s(src);
+    if (type == SSH_KEYTYPE_SSH1_PUBLIC ||
+        type == SSH_KEYTYPE_SSH2_PUBLIC_RFC4716 ||
+        type == SSH_KEYTYPE_SSH2_PUBLIC_OPENSSH) {
+        MessageBox(hwnd, KT_KGEN_CLIP_PUBONLY, KT_CAP_KITTYGEN,
+                   MB_OK | MB_ICONINFORMATION);
+        goto out;
+    }
+    if (type != SSH_KEYTYPE_SSH1 && type != SSH_KEYTYPE_SSH2 &&
+        !import_possible(type)) {
+        MessageBox(hwnd, KT_KGEN_CLIP_NOKEY, KT_CAP_KITTYGEN,
+                   MB_OK | MB_ICONINFORMATION);
+        goto out;
+    }
+    {
+        char *before = dupprintf(KT_KGEN_BEFORE_LOAD_FMT, KT_KGEN_CLIP_WHAT);
+        char *action = dupprintf(KT_KGEN_ACTION_LOAD_FMT, KT_KGEN_CLIP_WHAT);
+        bool ok = kg_confirm_discard(hwnd, state, before, action);
+        sfree(before);
+        sfree(action);
+        if (!ok)
+            goto out;
+    }
+    if (type != SSH_KEYTYPE_SSH1 && type != SSH_KEYTYPE_SSH2)
+        type = import_target_type(type);
+
+    what = filename_from_str("clipboard");
+    BinarySource_BARE_INIT(src, data, len);
+    if (realtype == SSH_KEYTYPE_SSH1)
+        needs_pass = rsa1_encrypted_s(src, &comment);
+    else if (realtype == SSH_KEYTYPE_SSH2)
+        needs_pass = ppk_encrypted_s(src, &comment);
+    else
+        needs_pass = import_encrypted_s(what, src, realtype, &comment);
+    do {
+        burnstr(passphrase);
+        passphrase = NULL;
+        if (needs_pass) {
+            struct PassphraseProcStruct pps;
+            pps.passphrase = &passphrase;
+            pps.comment = comment;
+            pps.hello = false;
+            if (!DialogBoxParam(hinst, MAKEINTRESOURCE(210), hwnd,
+                                PassphraseProc, (LPARAM) &pps)) {
+                ret = -2;
+                break;
+            }
+            assert(passphrase != NULL);
+        } else
+            passphrase = dupstr("");
+        {
+            struct kg_load_job lj = {
+                type, realtype, what, data, len, passphrase, &newkey1,
+                NULL, NULL, 0,
+            };
+            kg_busy_run(hwnd, KT_KGEN_BUSY_LOAD, kg_load_job_fn, &lj);
+            newkey2 = lj.newkey2;
+            errmsg = lj.errmsg;
+            ret = lj.ret;
+            /* KiTTY: an encrypted new-format OpenSSH key reports a wrong
+             * passphrase as "decryption check failed": the prompt again,
+             * as in kageant. Was: an error message box. */
+            if (ret == 0 && needs_pass && errmsg &&
+                !strcmp(errmsg, "decryption check failed"))
+                ret = -1;
+        }
+    } while (ret == -1);
+    sfree(comment);
+    filename_free(what);
+    if (ret == 0) {
+        char *msg = dupprintf("Couldn't load private key (%s)", errmsg);
+        message_box(hwnd, msg, KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR,
+                    false, HELPCTXID(errors_cantloadkey));
+        sfree(msg);
+    } else if (ret == 1) {
+        update_ui_after_load(hwnd, state, passphrase, type, &newkey1,
+                             newkey2);
+        sfree(state->loaded_path);
+        state->loaded_path = NULL;
+        kg_ppk_loaded_src(hwnd, realtype, NULL, data, len, true);
+        kg_sk_hello_gate(hwnd, state);
+        if (IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT))) {
+            CheckDlgButton(hwnd, IDC_HELLOPROTECT, BST_UNCHECKED);
+            kg_hello_sync(hwnd);
+        }
+        state->kitty_pp_from_file = true;
+        state->kitty_pp_edited = false;
+        state->kg_dirty = true;        /* no file holds this key */
+        if (OpenClipboard(hwnd)) {
+            EmptyClipboard();
+            CloseClipboard();
+        }
+        MessageBox(hwnd, KT_KGEN_CLIP_DONE, KT_CAP_KITTYGEN,
+                   MB_OK | MB_ICONINFORMATION);
+    }
+    burnstr(passphrase);
+    if (kg_close_wanted && ret == 1)
+        PostMessage(hwnd, WM_CLOSE, 0, 0);
+    kg_close_wanted = false;
+  out:
+    if (text) {
+        smemclr(text, alloc);
+        sfree(text);
+    }
+}
+
+/* Ctrl+V on the main window outside a writable text field: the clipboard
+ * load. A thread hook: the main window is a modal dialog, no message loop
+ * of its own. */
+static HHOOK kg_kbd_hook;
+static HWND kg_kbd_main;
+
+static LRESULT CALLBACK kg_kbd_proc(int code, WPARAM wParam, LPARAM lParam)
+{
+    if (code == HC_ACTION && wParam == 'V' && !(lParam & 0x80000000) &&
+        !(lParam & 0x40000000) && (GetKeyState(VK_CONTROL) & 0x8000) &&
+        !(GetKeyState(VK_MENU) & 0x8000) &&
+        !(GetKeyState(VK_SHIFT) & 0x8000) && kg_kbd_main &&
+        IsWindowEnabled(kg_kbd_main) &&
+        GetActiveWindow() == kg_kbd_main) {
+        HWND f = GetFocus();
+        char cls[16] = "";
+        if (f)
+            GetClassName(f, cls, sizeof(cls));
+        bool writable = !stricmp(cls, "Edit") &&
+            !(GetWindowLong(f, GWL_STYLE) & ES_READONLY) &&
+            IsWindowEnabled(f);
+        if (!writable) {
+            PostMessage(kg_kbd_main, WM_COMMAND,
+                        MAKEWPARAM(IDC_LOADCLIP, BN_CLICKED), 0);
+            return 1;
+        }
+    }
+    return CallNextHookEx(kg_kbd_hook, code, wParam, lParam);
 }
 
 /* KiTTY: the warning for a certificate without names (OpenSSH 10.3 matches
@@ -3013,6 +3295,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             AppendMenu(menu1, MF_ENABLED, IDC_KGNEW, KT_KGEN_MENU_NEW);
             AppendMenu(menu1, MF_SEPARATOR, 0, 0);
             AppendMenu(menu1, MF_ENABLED, IDC_LOAD, "&Load private key");
+            AppendMenu(menu1, MF_ENABLED, IDC_LOADCLIP,
+                       KT_KGEN_MENU_LOAD_CLIP);
+            kg_kbd_main = hwnd;
+            if (!kg_kbd_hook)
+                kg_kbd_hook = SetWindowsHookEx(WH_KEYBOARD, kg_kbd_proc,
+                                               NULL, GetCurrentThreadId());
             AppendMenu(menu1, MF_ENABLED, IDC_SAVEPUB, "Save p&ublic key");
             AppendMenu(menu1, MF_ENABLED, IDC_SAVE, "&Save private key");
             AppendMenu(menu1, MF_SEPARATOR, 0, 0);
@@ -3061,7 +3349,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             AppendMenu(menu1, MF_ENABLED, IDC_EXPORT_OPENSSH_AUTO,
                        "Export &OpenSSH key");
             AppendMenu(menu1, MF_ENABLED, IDC_EXPORT_OPENSSH_NEW,
-                       "Export &OpenSSH key (force new file format)");
+                       "Export OpenSSH key (force &new file format)");
             AppendMenu(menu1, MF_ENABLED, IDC_EXPORT_SSHCOM,
                        "Export &ssh.com key");
             AppendMenu(menu, MF_POPUP | MF_ENABLED, (UINT_PTR) menu1,
@@ -3139,7 +3427,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                        IDC_COMMENTHINT);
             staticpassedit(&cp, "Key p&assphrase:", IDC_PASSPHRASE1STATIC,
                            IDC_PASSPHRASE1EDIT, 82);
-            staticpassedit(&cp, "C&onfirm passphrase:",
+            staticpassedit(&cp, "Confirm passphrase:",
                            IDC_PASSPHRASE2STATIC, IDC_PASSPHRASE2EDIT, 82);
             /* KiTTY: born-protected keys. The passphrase fields then hold
              * the RECOVERY passphrase; empty = Windows Hello and the
@@ -3209,7 +3497,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                        IDC_BITSSTATIC, IDC_BITS, 20);
             ymax = cp2.ypos;
             cp2 = cp;
-            staticddl(&cp2, "Cur&ve to use for generating this key:",
+            staticddl(&cp2, "Curve to use for ge&nerating this key:",
                       IDC_ECCURVESTATIC, IDC_ECCURVE, 30);
             SendDlgItemMessage(hwnd, IDC_ECCURVE, CB_RESETCONTENT, 0, 0);
             {
@@ -3226,7 +3514,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             }
             ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
             cp2 = cp;
-            staticddl(&cp2, "Cur&ve to use for generating this key:",
+            staticddl(&cp2, "Curve to use for ge&nerating this key:",
                       IDC_EDCURVESTATIC, IDC_EDCURVE, 30);
             SendDlgItemMessage(hwnd, IDC_EDCURVE, CB_RESETCONTENT, 0, 0);
             {
@@ -3302,6 +3590,55 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     SetWindowPos(bl, NULL, 0, 0, rl.right - rl.left,
                                  rr.bottom - rl.top,
                                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            /* KiTTY: "Save public key" and "Save private key" as wide as
+             * their captions need (kitty_theme_button_width: the text in
+             * the button's font plus air). Each one gets a quarter of the
+             * box, which at 200 % put the text on the border. The right
+             * edge stays. The buttons grow to the left into the label
+             * "Save the generated key", never below its text width. */
+            {
+                HWND ls = GetDlgItem(hwnd, IDC_SAVESTATIC);
+                HWND bp = GetDlgItem(hwnd, IDC_SAVEPUB);
+                HWND bs = GetDlgItem(hwnd, IDC_SAVE);
+                RECT rl, rp, rs, tr = { 0, 0, 0, 0 };
+                if (ls && bp && bs && GetWindowRect(ls, &rl) &&
+                    GetWindowRect(bp, &rp) && GetWindowRect(bs, &rs)) {
+                    int gap = rs.left - rp.right;
+                    int ws = kitty_theme_button_width(bs, rs.right - rs.left);
+                    int wp = kitty_theme_button_width(bp, rp.right - rp.left);
+                    int sl = rs.right - ws, pl = sl - gap - wp;
+                    char lt[64];
+                    HDC dc = GetDC(ls);
+                    if (dc) {
+                        HFONT f = (HFONT)SendMessage(ls, WM_GETFONT, 0, 0);
+                        HGDIOBJ old = f ? SelectObject(dc, f) : NULL;
+                        GetWindowText(ls, lt, sizeof(lt));
+                        DrawText(dc, lt, -1, &tr,
+                                 DT_CALCRECT | DT_SINGLELINE);
+                        if (old)
+                            SelectObject(dc, old);
+                        ReleaseDC(ls, dc);
+                    }
+                    if ((sl != rs.left || pl != rp.left) &&
+                        pl - gap >= rl.left + tr.right) {
+                        POINT ps = { sl, rs.top }, pp = { pl, rp.top };
+                        ScreenToClient(hwnd, &ps);
+                        ScreenToClient(hwnd, &pp);
+                        SetWindowPos(bs, NULL, ps.x, ps.y, ws,
+                                     rs.bottom - rs.top,
+                                     SWP_NOZORDER | SWP_NOACTIVATE);
+                        SetWindowPos(bp, NULL, pp.x, pp.y, wp,
+                                     rp.bottom - rp.top,
+                                     SWP_NOZORDER | SWP_NOACTIVATE);
+                        if (rl.right > pl - gap)
+                            SetWindowPos(ls, NULL, 0, 0,
+                                         pl - gap - rl.left,
+                                         rl.bottom - rl.top,
+                                         SWP_NOMOVE | SWP_NOZORDER |
+                                         SWP_NOACTIVATE);
+                    }
+                }
             }
             cp.xoff = fullx;
             cp.width = fullw;
@@ -4286,6 +4623,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 }
             }
             break;
+          case IDC_LOADCLIP:
+            if (HIWORD(wParam) == BN_CLICKED)
+                kg_load_clipboard(
+                    hwnd, (struct MainDlgState *)
+                    GetWindowLongPtr(hwnd, GWLP_USERDATA));
+            break;
           case IDC_ADDCERT:
             if (HIWORD(wParam) != BN_CLICKED)
                 break;
@@ -4508,6 +4851,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             topic = WINHELP_CTX_puttygen_passphrase; break;
           case IDC_LOADSTATIC:
           case IDC_LOAD:
+          case IDC_LOADCLIP:
             topic = WINHELP_CTX_puttygen_load; break;
           case IDC_SAVESTATIC:
           case IDC_SAVE:
@@ -4592,6 +4936,11 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
         smemclr(state, sizeof(*state));
         sfree(state);
         quit_help(hwnd);
+        if (kg_kbd_hook) {
+            UnhookWindowsHookEx(kg_kbd_hook);
+            kg_kbd_hook = NULL;
+        }
+        kg_kbd_main = NULL;
         EndDialog(hwnd, 1);
         return 1;
     }

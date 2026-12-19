@@ -16,6 +16,29 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   scrollback, limits of ConPTY, checks. Linked from FEATURES.md (Local
   programs) and docs/KEYBOARD.md. Was: FEATURES.md pointed to an SSH session
   into the WSL distribution.
+- **kittygen: File > "Load private key from clipboard"** (Ctrl+V outside a
+  writable text field). OpenSSH, PEM, ssh.com, PPK or SSH-1 text, read in
+  memory, no file written. Loaded: clipboard cleared, message box "Private
+  key loaded. Clipboard cleared.", line "Loaded file: clipboard". The key
+  counts as unsaved. No key: "The clipboard holds no private key." Public
+  key only: "The clipboard holds a public key only. Load needs a private
+  key."
+- **kittygen: wrong passphrase for an encrypted OpenSSH key (new format):
+  the passphrase prompt again.** File load and clipboard load. Was: message
+  box "Couldn't load private key (decryption check failed)", load ended.
+- **kittygen: access keys without conflicts.** Alt+F, Alt+V and Alt+H open
+  the menus File, Conversions and Help. Was: Alt+F selected the key type
+  "FIDO", Alt+V the curve list, Alt+H "Protect with Windows Hello". New
+  keys:
+  - "FIDO": Alt+O. "Confirm passphrase:": none, Tab from "Key passphrase:".
+  - "Curve to use for generating this key:": Alt+N.
+  - "Protect with Windows Hello": Alt+W.
+  - Key menu "Windows Hello doors...": H. Was: D, also "SSH-2 DSA key".
+  - Conversions menu "Export OpenSSH key (force new file format)": N. Was:
+    O, also "Export OpenSSH key".
+- **kittygen: "Save public key" and "Save private key" as wide as their
+  captions.** Was: a quarter of the Actions box each, the text on the button
+  border at 200 %.
 - **kittygen, kittygen-cli: Argon2 memory with K, M or G** (binary,
   1M = 1024 KiB, also `1.5G`). A number alone: KiB. kittygen: field
   "Memory:", shown as 64M or 2G, otherwise in K. "Loaded file:" line and

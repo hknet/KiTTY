@@ -4310,7 +4310,7 @@
 
 /* kittygen: menu items and main-window controls */
 #define KT_KGEN_MENU_NEW                             "&New (clear)"
-#define KT_KGEN_MENU_HELLO_DOORS                     "Windows Hello &doors..."
+#define KT_KGEN_MENU_HELLO_DOORS                     "Windows &Hello doors..."
 #define KT_KGEN_ADD_CONFIRMATION                     "Add confirmation"
 #define KT_KGEN_PPK_BOX                              "PPK Parameters"
 #define KT_KGEN_PPK_INFO                             "Key file protection.\nApplied on \"Save private key\"."
@@ -4328,6 +4328,13 @@
 #define KT_KGEN_PPK_FILE_OPENSSH                     "Loaded file: OpenSSH format"
 #define KT_KGEN_PPK_FILE_SSHCOM                      "Loaded file: ssh.com format"
 #define KT_KGEN_PPK_FILE_SSH1                        "Loaded file: SSH-1 format"
+#define KT_KGEN_PPK_FILE_CLIP                        "Loaded file: clipboard"
+#define KT_KGEN_MENU_LOAD_CLIP                       "Load private key from &clipboard\tCtrl+V"
+#define KT_KGEN_CLIP_NOKEY                           "The clipboard holds no private key."
+#define KT_KGEN_CLIP_PUBONLY                         "The clipboard holds a public key only. " \
+                                                     "Load needs a private key."
+#define KT_KGEN_CLIP_WHAT                            "the key from the clipboard"
+#define KT_KGEN_CLIP_DONE                            "Private key loaded. Clipboard cleared."
 #define KT_KGEN_PPK_WEAKER                           " (weaker on save)"
 #define KT_KGEN_UNSAVED_FMT                          "The current key is not saved. Save it before %s?"
 #define KT_KGEN_DISCARD_FMT                          "The current key data is lost. %s?"
@@ -4343,12 +4350,12 @@
 #define KT_KGEN_COPY_PUBKEY                          "Copy"
 #define KT_KGEN_CONFIRMATION_TIP                     "Tip: include the word \"confirmation\" in the " \
         "comment so kageant asks before each use."
-#define KT_KGEN_HELLO_CHECKBOX                       "Protect with Windows &Hello " \
+#define KT_KGEN_HELLO_CHECKBOX                       "Protect with &Windows Hello " \
         "(passphrase = recovery passphrase)"
 #define KT_KGEN_SIDEBOUND_CHECKBOX                   "Printout is a recover&y code bound to the " \
         ".hello file, not the key's passphrase"
 /* kittygen: FIDO security keys made on the device */
-#define KT_KGEN_SK_RADIO                             "&FIDO"
+#define KT_KGEN_SK_RADIO                             "FID&O"   /* O: Confirm passphrase has none */
 #define KT_KGEN_SK_TYPE                              "Security key &type:"   /* y: Printout */
 #define KT_KGEN_SK_ED25519                           "Ed25519"
 #define KT_KGEN_SK_P256                              "NIST p256"

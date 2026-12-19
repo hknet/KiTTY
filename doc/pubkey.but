@@ -522,8 +522,19 @@ warns that the loaded key is not a KiTTY++ native key. See
 A key file dropped on the kittygen window loads as with \q{Load}. Several
 files at once: refused (\q{One key file at a time.}).
 
-An unsaved key in the window: Load, a drop, \q{Generate}, \q{File} >
-\q{New (clear)} and closing kittygen (also Esc in the public key field)
+\q{File} > \q{Load private key from clipboard} (Ctrl+V outside a writable
+text field) loads a key copied as text: OpenSSH, PEM, \cw{ssh.com}, PPK or
+SSH-1. The text stays in memory, no file is written. A key with a
+passphrase: the passphrase prompt as for a file. Loaded: the clipboard
+cleared, message box \q{Private key loaded. Clipboard cleared.}, line
+\q{Loaded file: clipboard}. Cancelled prompt or failed load: clipboard
+unchanged. A key from the clipboard counts as unsaved. Clipboard without
+a key: \q{The clipboard holds no private key.} Public key only: \q{The
+clipboard holds a public key only. Load needs a private key.}
+
+An unsaved key in the window: Load, a drop, a load from the clipboard,
+\q{Generate}, \q{File} >
+\q{New (clear)} and closing kittygen (also Esc)
 show the message box \q{The current key is not saved. Save it before
 ...?}. Yes: the \q{Save private key} dialog, then the action (save
 cancelled: no action). No: the message box \q{The current key data is
@@ -532,6 +543,8 @@ lost. ...?}, OK runs the action.
 Unsaved:
 
 \b a generated key not saved
+
+\b a key loaded from the clipboard, not saved
 
 \b a loaded key with a changed comment, passphrase, certificate or
 Windows Hello protection
