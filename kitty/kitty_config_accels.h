@@ -99,6 +99,7 @@ A("Terminal/Keyboard", "mappings", "The Function keys and keypad", 0, "f|-i640-2
 A("Terminal/Keyboard", "mappings", "Shift/Ctrl/Alt with the arrow keys", 0, "w|py")
 A("Terminal/Keyboard", "mappings", "Word navigation (Left/Right arrows)", 0, "v|l--")
 A("Terminal/Keyboard", "mappings", "Enter key sends CR LF", 0, "k")
+A("Terminal/Keyboard", "mappings", "Shift+Enter sends LF", 0, "-")
 A("Terminal/Keyboard", "mappings", "Disable AltGr (acts as plain Alt)", 0, "g")
 A("Terminal/Keyboard", "features", "AltGr acts as Compose key", 0, "t")
 A("Terminal/Keyboard", "features", "Control-Alt is different from AltGr", 0, "d")

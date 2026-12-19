@@ -11,6 +11,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **Terminal > Keyboard: "Shift+Enter sends LF".** Session setting
+  ShiftEnterSendsLF. On: Shift+Enter sends LF (as Ctrl+J), only while no
+  keyboard protocol is active. Unchanged: Enter, Ctrl+Enter,
+  Ctrl+Shift+Enter, Alt+Enter, keypad Enter. Default: off.
 - **Local sessions: the session environment for the program.**
   Connection > Login > Environment: a value sets the variable, an empty
   value removes it. COLORTERM=truecolor, TERM_PROGRAM=KiTTY++ as for SSH

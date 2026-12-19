@@ -89,6 +89,15 @@ Off by default: Enter sends CR (`\r`) alone, as terminals always have. Some
 line-based hosts and serial devices expect CR LF. This setting is for them. On
 a host that does not expect it, the setting produces doubled blank lines.
 
+### Shift+Enter sends LF
+
+Off by default: Shift+Enter sends CR, as Enter does. On: Shift+Enter sends LF
+(`\n`, as Ctrl+J). Programs such as Claude Code read LF as a new line in the
+input. Only while no program has a keyboard protocol on (kitty keyboard
+protocol, xterm modifyOtherKeys). With a protocol on, Shift+Enter is sent in
+the protocol's encoding. Unchanged: Enter, Ctrl+Enter, Ctrl+Shift+Enter,
+Alt+Enter, Enter on the numeric keypad. Session key `ShiftEnterSendsLF`.
+
 Shift+Enter as a new line in Claude Code in a Local session (ConPTY):
 [Claude Code in a WSL 2 Local session](CLAUDE-CODE-WSL.md).
 

@@ -192,6 +192,7 @@ SetWindowPos	`1` opens the window at `TermXPos` and `TermYPos`.
 ShadowBold	Unix version only: draws bold text by overprinting. Not used on Windows.
 ShadowBoldOffset	Unix version only: overprint offset of `ShadowBold`, in pixels. Not used on Windows.
 SharedClipboard	far2l clipboard sharing: `0` refused, `1` allowed, `2` decided in a dialog.
+ShiftEnterSendsLF	Shift+Enter sends LF (0x0A) in place of CR while no keyboard protocol is active.
 SSH2DES	`1` allows single-DES (`des-cbc`) in SSH-2.
 SshWarnPreQuantum	`1` warns when the negotiated key exchange is not post-quantum secure.
 StampUtmp	Unix pterm only: records the session in utmp. Not used on Windows.

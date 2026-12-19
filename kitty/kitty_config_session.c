@@ -7060,6 +7060,9 @@ void scb_panel_terminal(struct controlbox *b)
     ctrl_checkbox(s, KT_KEYBOARD_ENTER_KEY_SENDS_CR_LF, NO_SHORTCUT,
                   HELPCTX(kitty_crlf), kitty_checkbox_int_handler,
                   I(CONF_enter_sends_crlf));
+    ctrl_checkbox(s, KT_KEYBOARD_SHIFT_ENTER_SENDS_LF, NO_SHORTCUT,
+                  HELPCTX(kitty_shiftenterlf), kitty_checkbox_int_handler,
+                  I(CONF_shift_enter_lf));
 #ifdef MOD_DISABLEALTGR
     /* KiTTY: this TURNS AltGr OFF - measured, after the label first shipped
      * claiming the opposite. PuTTY already composes AltGr correctly: the key

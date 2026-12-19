@@ -103,3 +103,10 @@ size_t kitty_modkeys_encode(int level, unsigned mods, int key, unsigned ch,
         return 0;
     return (size_t)n;
 }
+
+bool kitty_modkeys_shift_enter_lf(bool setting, unsigned mods, bool keypad,
+                                  unsigned kkp_flags, int mok_level)
+{
+    return setting && mods == KMK_SHIFT && !keypad && kkp_flags == 0 &&
+           mok_level == 0;
+}

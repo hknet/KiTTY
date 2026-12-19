@@ -12770,6 +12770,22 @@ static int TranslateKey(WinGuiSeat *wgs, UINT message, WPARAM wParam,
                 goto numeric_keypad;
             }
           ordinary_return_key:
+#ifdef MOD_PERSO
+            /* KiTTY: Shift+Enter sends LF (session setting
+             * ShiftEnterSendsLF), only while no keyboard protocol is in
+             * force. The keypad Enter keeps CR. */
+            if (kitty_modkeys_shift_enter_lf(
+                    conf_get_int(wgs->conf, CONF_shift_enter_lf) != 0,
+                    ((shift_state & 1) ? KMK_SHIFT : 0) |
+                    ((shift_state & 2) ? KMK_CTRL : 0) |
+                    (left_alt ? KMK_ALT : 0),
+                    (HIWORD(lParam) & KF_EXTENDED) != 0,
+                    term_kkp_flags(wgs->term),
+                    wgs->term->modify_other_keys)) {
+                *p++ = '\n';
+                return p - output;
+            }
+#endif
             if (shift_state == 0 && wgs->term->cr_lf_return) {
                 *p++ = '\r';
                 *p++ = '\n';

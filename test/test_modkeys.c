@@ -157,6 +157,49 @@ int main(void)
         }
     }
 
+    /* Shift+Enter sends LF (ShiftEnterSendsLF): Shift alone, main Enter,
+     * no keyboard protocol. Everything else keeps its encoding. */
+    {
+        static const struct {
+            const char *what;
+            bool setting;
+            unsigned mods;
+            bool keypad;
+            unsigned kkp;
+            int mok;
+            bool want;
+        } lf[] = {
+            { "Shift+Enter, setting on",
+              true, KMK_SHIFT, false, 0, 0, true },
+            { "Shift+Enter, setting off",
+              false, KMK_SHIFT, false, 0, 0, false },
+            { "Enter",
+              true, 0, false, 0, 0, false },
+            { "Ctrl+Enter",
+              true, KMK_CTRL, false, 0, 0, false },
+            { "Ctrl+Shift+Enter",
+              true, KMK_CTRL | KMK_SHIFT, false, 0, 0, false },
+            { "Alt+Shift+Enter",
+              true, KMK_ALT | KMK_SHIFT, false, 0, 0, false },
+            { "keypad Shift+Enter",
+              true, KMK_SHIFT, true, 0, 0, false },
+            { "kitty keyboard protocol on",
+              true, KMK_SHIFT, false, 1, 0, false },
+            { "modifyOtherKeys level 1",
+              true, KMK_SHIFT, false, 0, 1, false },
+            { "modifyOtherKeys level 2",
+              true, KMK_SHIFT, false, 0, 2, false },
+        };
+        for (size_t i = 0; i < sizeof(lf) / sizeof(lf[0]); i++)
+            if (kitty_modkeys_shift_enter_lf(lf[i].setting, lf[i].mods,
+                                             lf[i].keypad, lf[i].kkp,
+                                             lf[i].mok) != lf[i].want) {
+                printf("FAIL [LF: %s]: want %s\n", lf[i].what,
+                       lf[i].want ? "LF" : "no LF");
+                failures++;
+            }
+    }
+
     if (failures)
         printf("test_modkeys: %d failure(s)\n", failures);
     else

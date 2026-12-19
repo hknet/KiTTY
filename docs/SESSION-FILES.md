@@ -11,7 +11,9 @@ Every key a saved KiTTY++ session holds: for tools that write session files ([SE
 
 ## Changed since 0.85.1.24
 
-No key added, removed or changed.
+| Change | Key | Was | Now |
+|---|---|---|---|
+| added | `ShiftEnterSendsLF` | - | int |
 
 ## Keys
 
@@ -317,6 +319,7 @@ No key added, removed or changed.
 | `ShadowBoldOffset` | number | `1` | - | Unix version only: overprint offset of `ShadowBold`, in pixels. Not used on Windows. |
 | `SharedClipboard` | `0` Deny, `1` Allow, `2` Ask | `2` | Window/Copy & Paste/Remote clipboard | far2l clipboard sharing: `0` refused, `1` allowed, `2` decided in a dialog. |
 | `ShiftedArrowKeys` | `0` Ctrl toggles app mode, `1` xterm-style bitmap | `1` | Terminal/Keyboard | This option affects the arrow keys pressed with one of the modifier keys Shift, Ctrl or Alt. |
+| `ShiftEnterSendsLF` | number | `0` | Terminal/Keyboard | Shift+Enter sends LF (0x0A) in place of CR while no keyboard protocol is active. |
 | `SixelImages` | `0` / `1` | `1` | Terminal/Image Protocols | Allows a program on the host to show pictures with Sixel (`DCS q`), the DEC VT340 format that `img2sixel`, `chafa -f sixels`, `lsix`, gnuplot and several file managers send. |
 | `SSH2DES` | `0` / `1` | `0` | Connection/SSH/Cipher | `1` allows single-DES (`des-cbc`) in SSH-2. |
 | `SshBanner` | `0` / `1` | `1` | Connection/SSH/Auth | SSH-2 servers can send a message that the client displays to the user before login. |

@@ -1753,6 +1753,9 @@ CONF_OPTION(fullscreen, VALUE_TYPE(INT), DEFAULT_INT(0), SAVE_KEYWORD("Fullscree
 CONF_OPTION(sendtotray, VALUE_TYPE(INT), DEFAULT_INT(0), SAVE_KEYWORD("SendToTray"),)
 /* ===== KiTTY (MOD_PERSO) - previously NOTPORTED keys, now added ===== */
 CONF_OPTION(enter_sends_crlf, VALUE_TYPE(INT), DEFAULT_INT(0), SAVE_KEYWORD("EnterSendsCrLf"),)
+/* KiTTY: Shift+Enter sends LF while no keyboard protocol is in force
+ * (kitty_modkeys_shift_enter_lf). */
+CONF_OPTION(shift_enter_lf, VALUE_TYPE(INT), DEFAULT_INT(0), SAVE_KEYWORD("ShiftEnterSendsLF"),)
 CONF_OPTION(host_alt, VALUE_TYPE(STR), DEFAULT_STR(""), SAVE_KEYWORD("HostAlt"),)
 CONF_OPTION(scriptfile, VALUE_TYPE(FILENAME), SAVE_KEYWORD("Scriptfile"),)
 CONF_OPTION(antiidle, VALUE_TYPE(STR), DEFAULT_STR(""), SAVE_KEYWORD("AntiIdle"),)

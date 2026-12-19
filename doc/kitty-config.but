@@ -4438,6 +4438,16 @@ Makes the Enter key send both characters instead of the one the
 terminal setting calls for. Some hosts and some line-based programs
 expect the pair. On a normal Unix host this is not wanted.
 
+\S{kitty-cfg-shiftenterlf} \q{Shift+Enter sends LF}
+
+Off: Shift+Enter sends CR, as Enter does. On: Shift+Enter sends LF
+(0x0A, as Ctrl+J). Programs such as Claude Code read LF as a new line
+in the input. Applies only while no program has a keyboard protocol on
+(kitty keyboard protocol, xterm modifyOtherKeys). With a protocol on,
+Shift+Enter is sent in the protocol's encoding. Unchanged: Enter,
+Ctrl+Enter, Ctrl+Shift+Enter, Alt+Enter, Enter on the numeric keypad.
+Default: off. Session setting \c{ShiftEnterSendsLF}.
+
 \S{kitty-cfg-fgbell} \q{Put window in foreground on bell}
 
 Brings the window to the front when the host rings the bell

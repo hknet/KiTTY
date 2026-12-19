@@ -76,6 +76,11 @@ it runs in WezTerm. No difference from that has been found so far. Keep a
 second Local session without the entry for other work. If a difference
 turns up, remove the entry and use Ctrl+J for new lines.
 
+**Without `TERM_PROGRAM=WezTerm`.** Tick **Terminal → Keyboard → Shift+Enter
+sends LF** in the session. Shift+Enter then sends LF, the byte of Ctrl+J,
+which Claude Code reads as a new line. Claude Code stays in its normal
+keyboard mode. Ctrl+Enter keeps sending the prompt.
+
 ## 3. New lines in the prompt
 
 | Key | Without `TERM_PROGRAM=WezTerm` | With `TERM_PROGRAM=WezTerm` |

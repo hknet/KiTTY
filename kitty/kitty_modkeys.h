@@ -37,4 +37,12 @@ enum {
 size_t kitty_modkeys_encode(int level, unsigned mods, int key, unsigned ch,
                             bool bksp_is_delete, char *out, size_t outsz);
 
+/* Session setting ShiftEnterSendsLF: the main Enter key with Shift alone
+ * goes out as LF (0x0A) in place of CR. True only with the setting on, mods
+ * exactly KMK_SHIFT, not the keypad Enter, no kitty keyboard protocol flags
+ * (kkp_flags 0) and modifyOtherKeys level 0. With a protocol in force the
+ * protocol's encoding stays. */
+bool kitty_modkeys_shift_enter_lf(bool setting, unsigned mods, bool keypad,
+                                  unsigned kkp_flags, int mok_level);
+
 #endif /* KITTY_MODKEYS_H */

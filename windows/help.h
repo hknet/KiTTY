@@ -117,6 +117,7 @@ typedef const char *HelpCtx;
 #define WINHELP_CTX_kitty_portfwd_notice     "kitty-cfg-portfwd-notice"
 #define WINHELP_CTX_kitty_printclip          "kitty-cfg-printclip"
 #define WINHELP_CTX_kitty_crlf               "kitty-cfg-crlf"
+#define WINHELP_CTX_kitty_shiftenterlf       "kitty-cfg-shiftenterlf"
 #define WINHELP_CTX_kitty_fgbell             "kitty-cfg-fgbell"
 #define WINHELP_CTX_kitty_nofocusrep         "kitty-cfg-nofocusrep"
 #define WINHELP_CTX_kitty_syncoutput         "kitty-cfg-syncoutput"

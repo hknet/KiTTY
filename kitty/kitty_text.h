@@ -265,6 +265,7 @@
 #define KT_KEYBOARD_CTRL                             "Ctrl"
 #define KT_KEYBOARD_BOTH                             "Both"
 #define KT_KEYBOARD_ENTER_KEY_SENDS_CR_LF            "Enter key sends CR LF"
+#define KT_KEYBOARD_SHIFT_ENTER_SENDS_LF             "Shift+Enter sends LF"
 #define KT_KEYBOARD_DISABLE_ALTGR_ACTS_AS_PLAIN      "Disable AltGr (acts as plain Alt)"
 #define KT_KEYBOARD_OFF_DEFAULT_ALTGR_COMPOSES_CHARACTERS "Off: AltGr types @ and other layout characters. On: it " \
         "sends Alt+key."
