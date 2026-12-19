@@ -183,6 +183,19 @@ int kageant_startup_forget_path(const char *path);
 int kageant_keypath_encrypted(const char *path);   /* 1/0, -1 untracked */
 char *kageant_hello_file_of_blob(ptrlen blob);     /* first file WITH a sidecar */
 char *kageant_paths_of_blob_annotated(ptrlen blob);/* details' Loaded-from text */
+/* How a key file is protected on disk: the key list's Protection column.
+ * Ordered from strong to weak: a key with several files takes the weakest. */
+enum {
+    KAGEANT_PROT_NOFILE,       /* no file tracked, or not readable */
+    KAGEANT_PROT_SK_PASS,      /* FIDO security key, file with a passphrase */
+    KAGEANT_PROT_SK,           /* FIDO security key: the private key stays on
+                                * the device */
+    KAGEANT_PROT_HELLO,        /* Windows Hello (a .hello file beside it) */
+    KAGEANT_PROT_PASSPHRASE,   /* encrypted with a passphrase */
+    KAGEANT_PROT_NONE          /* not encrypted */
+};
+int kageant_file_protection(const char *path);
+int kageant_blob_protection(ptrlen blob);
 /* pending (not-loaded) startup entries, for the key list window */
 int kageant_pending_count(void);
 int kageant_pending_get(int i, const char **path, int *encrypted,
@@ -482,6 +495,9 @@ void kageant_refresh_tray_tip(void);
 #ifndef KAGEANT_NOTICE_WARN
 #define KAGEANT_NOTICE_WARN RGB(190, 110, 0)
 #define KAGEANT_NOTICE_INFO RGB(40, 70, 170)
+/* the key list: a row whose key file is protected with Windows Hello */
+#define KAGEANT_HELLO_TINT      RGB(0xdd, 0xea, 0xfb)
+#define KAGEANT_HELLO_TINT_DARK RGB(0x1b, 0x2f, 0x4a)
 /* red: a certificate servers refuse (expired, not yet valid) */
 #define KAGEANT_NOTICE_ERR  RGB(175, 30, 30)
 #endif

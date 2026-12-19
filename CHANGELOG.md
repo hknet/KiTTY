@@ -41,6 +41,27 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **kittygen: "Save public key" with list "Save as type": "OpenSSH public
   key (*.pub)" (one line) or "RFC 4716 public key (*.pub)".** Default:
   OpenSSH. Was: RFC 4716 only.
+- **kageant: key list column "Protection"**, before "Confirm": the
+  protection of the key file. "Windows Hello" (the row on a blue tint),
+  "passphrase", "UNPROTECTED". FIDO security key: "security key", "security
+  key, passphrase". A key with several files: the weakest. "-": no file
+  known. Also: key details window, "Loaded from:": FIDO security keys,
+  encrypted OpenSSH and SSH-1 key files detected. Was: "UNPROTECTED - no
+  passphrase" for them.
+- **kageant: key list column widths kept.** A width set by a column drag or
+  stored in the settings stays. The last column takes the space left, at
+  least 60 pixels. A list wider than the window: horizontal scroll bar.
+  Stored after each column drag. Was: the fit of the last column shrank the
+  widest other column at each resize and open. Also: columns resize live
+  during a drag. Was: a black tracking line, left behind after a repaint
+  during the drag. Also: column "Held by" added after "Comment": "Comment"
+  at its stored width. Was: "Comment" kept the space left before "Held by"
+  existed, "Held by" past the right edge, a horizontal scroll bar after
+  each open.
+- **kageant: settings, page "Forwarding": list column widths.** Each column
+  fits its longest text, the last one fills the list. A width set by a
+  column drag stays (live drag), stored in [Agent] forwardlistcolumns.
+  Was: fixed widths, a long pipe name cut off.
 - **kittygen: File > "Load private key from clipboard"** (Ctrl+V outside a
   writable text field). OpenSSH, PEM, ssh.com, PPK or SSH-1 text, read in
   memory, no file written. Loaded: clipboard cleared, message box "Private

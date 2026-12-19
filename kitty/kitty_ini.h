@@ -1965,9 +1965,15 @@ char default_init_file_content[] =
 \n\
 ; keylistgeometry / keylistcolumns2: the key-list window's remembered\n\
 ; position/size and column widths. kageant writes these itself when the\n\
-; window is moved, resized or closed. Not meant for manual edits.\n\
+; window is moved, resized or closed and after a column drag. Not meant\n\
+; for manual edits.\n\
 ;keylistgeometry=\n\
 ;keylistcolumns2=\n\
+\n\
+; forwardlistcolumns: the column widths of the list on the settings page\n\
+; "Forwarding". kageant writes it after a column drag. Not meant for\n\
+; manual edits.\n\
+;forwardlistcolumns=\n\
 \n\
 ; agentloggeometry / agentlogcolumns: the agent-log window's remembered\n\
 ; position/size and column widths, written the same way. A remembered\n\

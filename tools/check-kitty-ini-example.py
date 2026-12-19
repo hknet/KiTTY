@@ -188,6 +188,8 @@ ALLOW_TEMPLATE_UNREAD = {
     ("Agent", "leavepageantwindow"),
     ("Agent", "keylistgeometry"),
     ("Agent", "keylistcolumns2"),
+    #   kageant_setting_str_dup(KI_AGENT_FORWARDLISTCOLUMNS, ...)  windows/pageant.c
+    ("Agent", "forwardlistcolumns"),
     ("Agent", "agentloggeometry"),
     ("Agent", "agentlogcolumns2"),
     ("Agent", "startupkey1"),

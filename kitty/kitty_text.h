@@ -3734,6 +3734,7 @@
  * re-encrypt immediately: KT_KAKEYS_REENC_AFTER_USE */
 #define KT_KAKEYS_COL_REENCRYPT                      "Re-encrypt in"
 #define KT_KAKEYS_REENC_AFTER_USE                    "after use"
+#define KT_KAKEYS_COL_PROTECTION                     "Protection"
 #define KT_KAKEYS_COL_CONFIRM                        "Confirm"
 #define KT_KAKEYS_COL_CERTIFICATE                    "Certificate"
 #define KT_KAKEYS_COL_COMMENT                        "Comment"
@@ -3874,6 +3875,13 @@
 #define KT_KAKEYS_FILE_HELLO                         "Windows Hello protected"
 #define KT_KAKEYS_FILE_PASSPHRASE                    "passphrase"
 #define KT_KAKEYS_FILE_UNPROTECTED                   "UNPROTECTED - no passphrase"
+/* the key list's Protection column */
+#define KT_KAKEYS_PROT_HELLO                         "Windows Hello"
+#define KT_KAKEYS_PROT_PASSPHRASE                    "passphrase"
+#define KT_KAKEYS_PROT_NONE                          "UNPROTECTED"
+#define KT_KAKEYS_PROT_NOFILE                        "-"
+#define KT_KAKEYS_PROT_SK                            "security key"
+#define KT_KAKEYS_PROT_SK_PASS                       "security key, passphrase"
 #define KT_KA_PATH_NOT_REACHABLE                     "   (not reachable right now)"
 #define KT_KAKEYS_CONFIRM_NO                         "no"
 #define KT_KAKEYS_CONFIRM_ASK                        "ask before each use"

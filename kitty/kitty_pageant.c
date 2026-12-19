@@ -4389,6 +4389,61 @@ char *kageant_hello_file_of_blob(ptrlen blob)
     return NULL;
 }
 
+/* KiTTY: how one key file is protected on disk (KAGEANT_PROT_*). PPK,
+ * SSH-1 and the imported formats (OpenSSH, ssh.com) by their own encrypted
+ * test. A FIDO security key file holds a reference only: the private key
+ * stays on the device. */
+int kageant_file_protection(const char *path)
+{
+    Filename *fn;
+    char *cmt = NULL;
+    int type, prot = KAGEANT_PROT_NOFILE;
+    bool enc = false, known = true;
+
+    bool sk;
+
+    if (!path || !*path)
+        return KAGEANT_PROT_NOFILE;
+    fn = filename_from_str(path);
+    sk = pageant_keyfile_is_sk(fn);
+    if (!sk && kageant_hello_has_sidecar(path)) {
+        filename_free(fn);
+        return KAGEANT_PROT_HELLO;
+    }
+    type = key_type(fn);
+    if (type == SSH_KEYTYPE_SSH2)
+        enc = ppk_encrypted_f(fn, &cmt);
+    else if (type == SSH_KEYTYPE_SSH1)
+        enc = rsa1_encrypted_f(fn, &cmt);
+    else if (import_possible(type))
+        enc = import_encrypted(fn, type, &cmt);
+    else
+        known = false;
+    if (known && sk)
+        prot = enc ? KAGEANT_PROT_SK_PASS : KAGEANT_PROT_SK;
+    else if (known)
+        prot = enc ? KAGEANT_PROT_PASSPHRASE : KAGEANT_PROT_NONE;
+    filename_free(fn);
+    sfree(cmt);
+    return prot;
+}
+
+/* KiTTY: the protection of a loaded key: the weakest of its files */
+int kageant_blob_protection(ptrlen blob)
+{
+    int i, prot = KAGEANT_PROT_NOFILE;
+    for (i = 0; i < g_nloaded && i < g_nblobs; i++) {
+        int p;
+        if (!g_loaded_blobs[i] || g_loaded_blobs[i]->len != blob.len ||
+            memcmp(g_loaded_blobs[i]->s, blob.ptr, blob.len))
+            continue;
+        p = kageant_file_protection(g_loaded_keypaths[i]);
+        if (p > prot)
+            prot = p;
+    }
+    return prot;
+}
+
 /* All files of a key, one per line, each annotated with how it is
  * protected on disk: the key details' "Loaded from:" text. Caller sfree;
  * NULL when nothing is tracked. Lines are separated by "\n    " like
@@ -4404,15 +4459,13 @@ char *kageant_paths_of_blob_annotated(ptrlen blob)
         if (g_loaded_blobs[i]->len != blob.len ||
             memcmp(g_loaded_blobs[i]->s, blob.ptr, blob.len))
             continue;
-        if (kageant_hello_has_sidecar(g_loaded_keypaths[i])) {
-            how = KT_KAKEYS_FILE_HELLO;
-        } else {
-            Filename *fn = filename_from_str(g_loaded_keypaths[i]);
-            char *cmt = NULL;
-            how = ppk_encrypted_f(fn, &cmt) ? KT_KAKEYS_FILE_PASSPHRASE :
-                  KT_KAKEYS_FILE_UNPROTECTED;
-            filename_free(fn);
-            sfree(cmt);
+        switch (kageant_file_protection(g_loaded_keypaths[i])) {
+          case KAGEANT_PROT_SK:         how = KT_KAKEYS_PROT_SK; break;
+          case KAGEANT_PROT_SK_PASS:    how = KT_KAKEYS_PROT_SK_PASS; break;
+          case KAGEANT_PROT_HELLO:      how = KT_KAKEYS_FILE_HELLO; break;
+          case KAGEANT_PROT_PASSPHRASE: how = KT_KAKEYS_FILE_PASSPHRASE; break;
+          case KAGEANT_PROT_NONE:       how = KT_KAKEYS_FILE_UNPROTECTED; break;
+          default:                      how = KT_KAKEYS_PROT_NOFILE; break;
         }
         if (n++)
             put_dataz(out, "\n    ");

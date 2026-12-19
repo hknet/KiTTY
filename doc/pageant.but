@@ -106,6 +106,13 @@ data. It distinguishes two certificates of the same key.
 \b The state of deferred decryption, if enabled for this key.
 See \k{pageant-deferred-decryption}.
 
+\b \q{Protection}: the protection of the key file on disk.
+\q{Windows Hello} (the row on a blue tint), \q{passphrase} or
+\q{UNPROTECTED}. A FIDO security key (the private key stays on the
+device): \q{security key}, or \q{security key, passphrase} for a key
+file with a passphrase. A key with several files: the weakest. \q{-}: no file
+known, for a key added by \c{ssh-add}.
+
 \b \q{Certificate}: the key's OpenSSH certificates. A key and each
 certificate of it are separate entries in the agent (\c{ssh-add} adds
 both when the certificate file lies beside the key), but they sign with
@@ -123,6 +130,12 @@ every certificate of it.
 agent holds shows the program and its pipe or window,
 \c{KeePass.exe (\\\\.\\pipe\\openssh-ssh-agent)}, with \q{(no answer)}
 when that target did not answer in time.
+
+Column widths: a width set by dragging a column divider stays, also
+after a restart. The last column takes the space left. A list wider
+than the window shows a horizontal scroll bar. \q{Held by} added after
+\q{Comment}: \q{Comment} at its stored width, at most the width that
+leaves room for \q{Held by}.
 
 \S{pageant-mainwin-certnotices} Certificate notices
 
@@ -1067,7 +1080,10 @@ another program. A window target is used only while \q{Leave the
 Pageant window to another program} is on (\k{pageant-leavewindow}).
 \q{Up} and \q{Down} set the order. The list holds 8 targets at most. \q{Held by} and \q{Signer} show the
 program holding each target now: \q{(none)} for no program, \q{(not
-trusted)} after a program kageant does not forward to.
+trusted)} after a program kageant does not forward to. Column widths:
+each column fits its longest text, the last one fills the list. A width
+set by dragging a column divider stays, also after a restart
+(\c{forwardlistcolumns} in \c{[Agent]}).
 
 \q{Targets}: \q{Trusted agents only} (the default) forwards to KiTTY++
 programs and to programs on the trusted list with the role \c{agent}

@@ -98,6 +98,10 @@ static void kageant_start_failed(HWND hwnd, const char *what)
 /* KiTTY: a deferred-decryption prompt that Windows Hello can answer - posted
  * so the unlock runs OUTSIDE the core's ask_passphrase callback. */
 #define KAGEANT_WM_HELLO_UNLOCK (WM_APP + 12)
+/* KiTTY: a column drag in the key list ended: store the widths */
+#define KAGEANT_WM_KL_COLSAVE (WM_APP + 22)
+/* the Forwarding page's list: a column drag ended, store the widths */
+#define KAGEANT_WM_FWD_COLSAVE (WM_APP + 23)
 /* KiTTY: balloon-click notification; absent from older SDK headers. */
 #ifndef NIN_BALLOONUSERCLICK
 #define NIN_BALLOONUSERCLICK (WM_USER + 5)
@@ -990,7 +994,8 @@ struct keylist_update_ctx {
  * (keylist_fit_last_column). */
 enum {
     KL_COL_ALG, KL_COL_BITS, KL_COL_FP, KL_COL_STATE, KL_COL_LIFETIME,
-    KL_COL_REENC, KL_COL_CONFIRM, KL_COL_CERT, KL_COL_COMMENT, KL_NCOLS
+    KL_COL_REENC, KL_COL_PROT, KL_COL_CONFIRM, KL_COL_CERT, KL_COL_COMMENT,
+    KL_NCOLS
 };
 /* Held by: after the others, only while a forwarding target is set
  * (keylist_fwd_column) */
@@ -1045,6 +1050,8 @@ struct keylist_display_data {
                                     * details dialog; NULL where inapplicable
                                     * (certificate forms of a plain key) */
     int confirm;      /* KiTTY: per-key confirm-on-use (from the ext flag) */
+    int prot;         /* KiTTY: KAGEANT_PROT_*, the Protection column. Windows
+                       * Hello: the row's tint */
     int pending;      /* KiTTY: a not-loaded startup entry, not an agent key */
     char *pendpath;   /* KiTTY: its stored file path (pending rows only) */
     int ssh_version;  /* KiTTY: 1 or 2; SSH-1 keys cannot be re-encrypted */
@@ -1088,6 +1095,12 @@ static struct kageant_fwd_view *keylist_fwd;   /* the last view, NULL none */
 static time_t keylist_fwd_when;                 /* its time */
 static bool keylist_fwd_busy;                   /* a query is running */
 static bool keylist_fwd_col;                    /* the Held by column is in */
+/* KiTTY: column widths stored or set by a drag: the fit of the last
+ * column takes no width from the others (keylist_fit_last_column) */
+static bool keylist_cols_kept;
+/* the Comment width stored or set by a drag while Held by followed it: the
+ * width Comment returns to when Held by is added (keylist_fwd_column) */
+static int keylist_comment_kept;
 static bool keylist_fwd_line;                   /* the line under the list
                                                  * shows (fixed at open) */
 static int keylist_fwd_colw = -1;               /* its stored width */
@@ -1123,6 +1136,7 @@ static void keylist_update_callback(
                     : 0;
     disp->pending = 0;
     disp->pendpath = NULL;
+    disp->prot = kageant_blob_protection(ptrlen_from_strbuf(key->blob));
     disp->ssh_version = key->ssh_version;
     disp->restricted = 0;
 
@@ -1250,6 +1264,15 @@ static void keylist_insert_row(HWND hlist, int index,
                                reenc, sizeof(reenc));
         ListView_SetItemText(hlist, row, KL_COL_REENC, reenc);
     }
+    ListView_SetItemText(hlist, row, KL_COL_PROT,
+                         disp->prot == KAGEANT_PROT_HELLO ? KT_KAKEYS_PROT_HELLO :
+                         disp->prot == KAGEANT_PROT_SK ? KT_KAKEYS_PROT_SK :
+                         disp->prot == KAGEANT_PROT_SK_PASS ?
+                             KT_KAKEYS_PROT_SK_PASS :
+                         disp->prot == KAGEANT_PROT_PASSPHRASE ?
+                             KT_KAKEYS_PROT_PASSPHRASE :
+                         disp->prot == KAGEANT_PROT_NONE ? KT_KAKEYS_PROT_NONE :
+                         KT_KAKEYS_PROT_NOFILE);
     ListView_SetItemText(hlist, row, KL_COL_CONFIRM,
                          disp->confirm == 2 ? KT_KAKEYS_CONFIRM_HELLO :
                          disp->confirm     ? KT_KAKEYS_CONFIRM_REQUIRED : "");
@@ -2042,6 +2065,25 @@ static void keylist_fwd_column(HWND hlist)
         lvc.cx = 60;
         lvc.fmt = LVCFMT_LEFT;
         ListView_InsertColumn(hlist, KL_COL_HELDBY, &lvc);
+        /* Comment was the last column: it held the width left over. Back
+         * to its stored width, at most the room that leaves Held by its
+         * heading. */
+        if (keylist_cols_kept) {
+            RECT rc;
+            int others = 0, room, hb;
+            GetClientRect(hlist, &rc);
+            for (int i = 0; i < KL_COL_COMMENT; i++)
+                others += ListView_GetColumnWidth(hlist, i);
+            hb = ListView_GetStringWidth(hlist, KT_KAKEYS_COL_HELDBY) + 24;
+            room = rc.right - GetSystemMetrics(SM_CXVSCROLL) - others - hb;
+            int cw = keylist_comment_kept > 0 ? keylist_comment_kept :
+                ListView_GetColumnWidth(hlist, KL_COL_COMMENT);
+            if (cw > room)
+                cw = room;
+            if (cw < 60)
+                cw = 60;
+            ListView_SetColumnWidth(hlist, KL_COL_COMMENT, cw);
+        }
     } else {
         ListView_DeleteColumn(hlist, KL_COL_HELDBY);
     }
@@ -2285,6 +2327,7 @@ void keylist_update(void)
             disp->pending = 1;
             disp->restricted = 0;
             disp->pendpath = dupstr(path);
+            disp->prot = kageant_file_protection(path);
             disp->ssh_version = 0;
 
             /* The path is the only name these entries have - it goes in the
@@ -2773,7 +2816,7 @@ static void keylist_fit_last_column(HWND hlist)
 
     if (!hlist)
         return;
-    /* nine columns, ten with Held by (keylist_fwd_column) */
+    /* ten columns, eleven with Held by (keylist_fwd_column) */
     ncols = Header_GetItemCount(ListView_GetHeader(hlist));
     if (ncols < 2)
         return;
@@ -2810,6 +2853,19 @@ static void keylist_fit_last_column(HWND hlist)
      * set through a control that may clamp them, so "keep taking until it
      * fits" is not a promise this code can make.
      */
+    /* KiTTY: widths stored or set by a drag stay. The last column takes
+     * what is left. Too little room: the list shows a horizontal scroll
+     * bar. */
+    if (keylist_cols_kept) {
+        used = 0;
+        for (i = 0; i < ncols - 1; i++)
+            used += ListView_GetColumnWidth(hlist, i);
+        avail = client - used - GetSystemMetrics(SM_CXVSCROLL);
+        if (avail < 60)
+            avail = 60;
+        ListView_SetColumnWidth(hlist, ncols - 1, avail);
+        return;
+    }
     for (guard = 0; guard < ncols; guard++) {
         int widest = -1, widest_w = 0, shortfall;
 
@@ -2976,7 +3032,7 @@ static void keylist_save_geometry(HWND hwnd)
     HWND hlist = GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX);
     if (hlist) {
         char cols[80];
-        sprintf(cols, "%d,%d,%d,%d,%d,%d,%d,%d,%d",
+        sprintf(cols, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
                 ListView_GetColumnWidth(hlist, 0),
                 ListView_GetColumnWidth(hlist, 1),
                 ListView_GetColumnWidth(hlist, 2),
@@ -2985,8 +3041,12 @@ static void keylist_save_geometry(HWND hwnd)
                 ListView_GetColumnWidth(hlist, 5),
                 ListView_GetColumnWidth(hlist, 6),
                 ListView_GetColumnWidth(hlist, 7),
-                ListView_GetColumnWidth(hlist, 8));
+                ListView_GetColumnWidth(hlist, 8),
+                ListView_GetColumnWidth(hlist, 9));
         kageant_setting_str_set(KI_AGENT_KEYLISTCOLUMNS2, KL_COLS_REGVAL, cols);
+        if (keylist_fwd_col)
+            keylist_comment_kept =
+                ListView_GetColumnWidth(hlist, KL_COL_COMMENT);
     }
 }
 
@@ -5569,12 +5629,92 @@ static int keylist_drop_target(HWND hwnd, POINT pt)
  * lands on the deepest window that accepts files and goes no further, so
  * the ListView must accept and forward - it covers most of the dialog.
  */
+/*
+ * KiTTY: a column divider drag resizes the column live. The list view
+ * draws an inverted tracking line instead whenever Windows' "Show window
+ * contents while dragging" is off (HDS_FULLDRAG on the header does not
+ * change that). A repaint of the list during the drag leaves the line
+ * behind. The header's own tracking: refused (HDN_BEGINTRACK answered
+ * TRUE). The drag runs here: the header captures the mouse, each move sets
+ * the column width, the release stores the widths. The capture starts after
+ * the header's own button-down handling: the header releases the mouse
+ * after the refusal.
+ */
+static struct {
+    bool pending, on;
+    int item, x0, w0;
+    HWND list;
+    UINT done;          /* posted to the list's parent at the release */
+} kl_coldrag;
+
+static LRESULT CALLBACK keylist_hdr_subclass(HWND hwnd, UINT msg,
+                                             WPARAM wParam, LPARAM lParam,
+                                             UINT_PTR id, DWORD_PTR ref)
+{
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (kl_coldrag.pending) {      /* HDN_BEGINTRACK refused meanwhile */
+            kl_coldrag.pending = false;
+            kl_coldrag.on = true;
+            SetCapture(hwnd);
+        }
+        return r;
+    }
+    if (kl_coldrag.on) {
+        switch (msg) {
+          case WM_MOUSEMOVE: {
+            int w = kl_coldrag.w0 + GET_X_LPARAM(lParam) - kl_coldrag.x0;
+            ListView_SetColumnWidth(kl_coldrag.list, kl_coldrag.item,
+                                    w < 0 ? 0 : w);
+            return 0;
+          }
+          case WM_SETCURSOR:
+            SetCursor(LoadCursor(NULL, IDC_SIZEWE));
+            return TRUE;
+          case WM_LBUTTONUP:
+            ReleaseCapture();          /* ends in WM_CAPTURECHANGED */
+            return 0;
+          case WM_CAPTURECHANGED:
+            /* released, or the capture taken away: the width so far is
+             * the new width, kept and stored */
+            kl_coldrag.on = false;
+            if (kl_coldrag.done == KAGEANT_WM_KL_COLSAVE)
+                keylist_cols_kept = true;
+            PostMessage(GetParent(kl_coldrag.list), kl_coldrag.done, 0, 0);
+            return 0;
+        }
+    }
+    if (msg == WM_NCDESTROY)
+        RemoveWindowSubclass(hwnd, keylist_hdr_subclass, id);
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+
 static LRESULT CALLBACK keylist_lv_subclass(HWND hwnd, UINT msg,
                                             WPARAM wParam, LPARAM lParam,
                                             UINT_PTR id, DWORD_PTR ref)
 {
     if (msg == WM_DROPFILES)
         return SendMessage(GetParent(hwnd), WM_DROPFILES, wParam, lParam);
+    if (msg == WM_NOTIFY) {
+        /* KiTTY: the header's notices arrive here first (the list view is
+         * its parent): a divider drag starts our own tracking */
+        NMHEADER *nh = (NMHEADER *)lParam;
+        HWND hh = ListView_GetHeader(hwnd);
+        if (nh->hdr.hwndFrom == hh && (nh->hdr.code == HDN_BEGINTRACKA ||
+                                       nh->hdr.code == HDN_BEGINTRACKW)) {
+            POINT pt;
+            GetCursorPos(&pt);
+            ScreenToClient(hh, &pt);
+            kl_coldrag.list = hwnd;
+            kl_coldrag.item = nh->iItem;
+            kl_coldrag.x0 = pt.x;
+            kl_coldrag.w0 = ListView_GetColumnWidth(hwnd, nh->iItem);
+            /* ref: the message for the parent, 0 for the key list's */
+            kl_coldrag.done = ref ? (UINT)ref : KAGEANT_WM_KL_COLSAVE;
+            kl_coldrag.pending = true; /* the capture: keylist_hdr_subclass */
+            return TRUE;               /* no tracking by the header */
+        }
+    }
     if (msg == WM_NCDESTROY)
         RemoveWindowSubclass(hwnd, keylist_lv_subclass, id);
     return DefSubclassProc(hwnd, msg, wParam, lParam);
@@ -6938,6 +7078,8 @@ static void keysettings_fwd_buttons(HWND hwnd)
     EnableWindow(GetDlgItem(hwnd, IDC_SET_FWDANY), ok);
 }
 
+static void keysettings_fwd_fit(HWND hwnd);
+
 /* The list control from kaf_rows, the selection kept at sel */
 static void keysettings_fwd_show(HWND hwnd, int sel)
 {
@@ -6960,6 +7102,7 @@ static void keysettings_fwd_show(HWND hwnd, int sel)
     if (sel >= 0 && sel < kaf_n)
         ListView_SetItemState(lv, sel, LVIS_SELECTED | LVIS_FOCUSED,
                               LVIS_SELECTED | LVIS_FOCUSED);
+    keysettings_fwd_fit(hwnd);
     keysettings_fwd_buttons(hwnd);
 }
 
@@ -6981,6 +7124,48 @@ static void keysettings_fwd_mode(HWND hwnd)
         note = dupstr(KT_RC_KEYSETTINGS_FWD_NOTE);
     SetDlgItemText(hwnd, IDC_SET_L_FWDNOTE, note);
     sfree(note);
+}
+
+/*
+ * The Forwarding page's list columns. Not set by a drag: each column fits
+ * its longest text or its heading, the last one also fills the list. Set by
+ * a drag (stored in [Agent] forwardlistcolumns): the stored widths, the
+ * last column at least up to the list's right edge. The drag: live, as in
+ * the key list (keylist_lv_subclass).
+ */
+static bool kaf_cols_kept;
+static int kaf_cols[3];
+
+static void keysettings_fwd_fit(HWND hwnd)
+{
+    HWND lv = GetDlgItem(hwnd, IDC_SET_FWDLIST);
+    RECT rc;
+    int c, used = 0;
+    if (!kaf_cols_kept) {
+        for (c = 0; c < 3; c++)
+            ListView_SetColumnWidth(lv, c, LVSCW_AUTOSIZE_USEHEADER);
+        return;
+    }
+    for (c = 0; c < 2; c++) {
+        ListView_SetColumnWidth(lv, c, kaf_cols[c]);
+        used += kaf_cols[c];
+    }
+    GetClientRect(lv, &rc);
+    ListView_SetColumnWidth(lv, 2, kaf_cols[2] > rc.right - used ?
+                            kaf_cols[2] : rc.right - used);
+}
+
+static void keysettings_fwd_cols_save(HWND hwnd)
+{
+    HWND lv = GetDlgItem(hwnd, IDC_SET_FWDLIST);
+    char s[40];
+    int c;
+    for (c = 0; c < 3; c++)
+        kaf_cols[c] = ListView_GetColumnWidth(lv, c);
+    kaf_cols_kept = true;
+    sprintf(s, "%d,%d,%d", kaf_cols[0], kaf_cols[1], kaf_cols[2]);
+    kageant_setting_str_set(KI_AGENT_FORWARDLISTCOLUMNS, "ForwardListColumns",
+                            s);
 }
 
 static void keysettings_fwd_init(HWND hwnd)
@@ -7006,6 +7191,22 @@ static void keysettings_fwd_init(HWND hwnd)
         col.pszText = (char *)cols[c];
         col.cx = r.right;
         SendMessageA(lv, LVM_INSERTCOLUMNA, c, (LPARAM)&col);
+    }
+    /* stored widths: three numbers above 0, else the fit */
+    {
+        char *s = kageant_setting_str_dup(KI_AGENT_FORWARDLISTCOLUMNS,
+                                          "ForwardListColumns");
+        kaf_cols_kept = s && sscanf(s, "%d,%d,%d", &kaf_cols[0],
+                                    &kaf_cols[1], &kaf_cols[2]) == 3 &&
+            kaf_cols[0] > 0 && kaf_cols[1] > 0 && kaf_cols[2] > 0;
+        sfree(s);
+    }
+    {
+        HWND hh = ListView_GetHeader(lv);
+        SetWindowSubclass(lv, keylist_lv_subclass, 1,
+                          (DWORD_PTR)KAGEANT_WM_FWD_COLSAVE);
+        if (hh)
+            SetWindowSubclass(hh, keylist_hdr_subclass, 1, 0);
     }
     SendDlgItemMessage(hwnd, IDC_SET_FWDTRUST, 0x160C /* BCM_SETSHIELD */,
                        0, TRUE);
@@ -7872,6 +8073,9 @@ static INT_PTR CALLBACK KeySettingsProc(HWND hwnd, UINT msg,
                                         WPARAM wParam, LPARAM lParam)
 {
     switch (msg) {
+      case KAGEANT_WM_FWD_COLSAVE:     /* a column drag in the Forwarding list */
+        keysettings_fwd_cols_save(hwnd);
+        return TRUE;
       case WM_INITDIALOG:
         kageant_set_window_icon(hwnd);
         {
@@ -8455,6 +8659,7 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                 {KT_KAKEYS_COL_STATE, 66, LVCFMT_LEFT},
                 {KT_KAKEYS_COL_LIFETIME, 40, LVCFMT_RIGHT},
                 {KT_KAKEYS_COL_REENCRYPT, 48, LVCFMT_RIGHT},
+                {KT_KAKEYS_COL_PROTECTION, 56, LVCFMT_LEFT},
                 {KT_KAKEYS_COL_CONFIRM, 44, LVCFMT_LEFT},
                 /* KiTTY: "EXPIRED since <date> (+1)" is the long one */
                 {KT_KAKEYS_COL_CERTIFICATE, 70, LVCFMT_LEFT},
@@ -8483,32 +8688,54 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             DragAcceptFiles(hlist, true);
             SetWindowSubclass(hlist, keylist_lv_subclass, 1, 0);
 
+            /* KiTTY: a divider drag resizes the column live (see
+             * keylist_hdr_subclass) */
+            {
+                HWND hh = ListView_GetHeader(hlist);
+                if (hh)
+                    SetWindowSubclass(hh, keylist_hdr_subclass, 1, 0);
+            }
+            keylist_cols_kept = false;
+            keylist_comment_kept = 0;
             /* Remembered column widths, if any, override the defaults. */
             char *colstr = kageant_setting_str_dup(KI_AGENT_KEYLISTCOLUMNS2,
                                                    KL_COLS_REGVAL);
             if (colstr) {
-                int cw[KL_NCOLS];
-                int got = sscanf(colstr, "%d,%d,%d,%d,%d,%d,%d,%d,%d",
-                                 &cw[0], &cw[1], &cw[2], &cw[3], &cw[4],
-                                 &cw[5], &cw[6], &cw[7], &cw[8]);
-                if (got == KL_NCOLS - 1 || got == KL_NCOLS - 2) {
-                    /* written before the Re-encrypt in column (8 widths:
-                     * ..., Lifetime, Confirm, Certificate, Comment) or also
-                     * before the Certificate column (7 widths: ...,
-                     * Lifetime, Confirm, Comment). The new columns keep
-                     * their defaults. */
-                    int old_cert = got == KL_NCOLS - 1 ? cw[6] : 0;
-                    int old_comment = got == KL_NCOLS - 1 ? cw[7] : cw[6];
-                    cw[KL_COL_CONFIRM] = cw[5];
-                    cw[KL_COL_REENC] = 0;
-                    cw[KL_COL_CERT] = old_cert;
-                    cw[KL_COL_COMMENT] = old_comment;
+                int cw[KL_NCOLS], in[KL_NCOLS];
+                int got = sscanf(colstr, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                                 &in[0], &in[1], &in[2], &in[3], &in[4],
+                                 &in[5], &in[6], &in[7], &in[8], &in[9]);
+                /* Older stores: 9 widths before the Protection column
+                 * (..., Lifetime, Re-encrypt in, Confirm, Certificate,
+                 * Comment), 8 before Re-encrypt in (..., Lifetime, Confirm,
+                 * Certificate, Comment), 7 before Certificate (...,
+                 * Lifetime, Confirm, Comment). A column the store does not
+                 * hold keeps its default (0: not set). */
+                if (got >= 7 && got <= KL_NCOLS) {
+                    int k = 0;
+                    for (int i = 0; i < KL_NCOLS; i++)
+                        cw[i] = 0;
+                    cw[KL_COL_ALG] = in[k++];
+                    cw[KL_COL_BITS] = in[k++];
+                    cw[KL_COL_FP] = in[k++];
+                    cw[KL_COL_STATE] = in[k++];
+                    cw[KL_COL_LIFETIME] = in[k++];
+                    if (got >= 9)
+                        cw[KL_COL_REENC] = in[k++];
+                    if (got >= 10)
+                        cw[KL_COL_PROT] = in[k++];
+                    cw[KL_COL_CONFIRM] = in[k++];
+                    if (got >= 8)
+                        cw[KL_COL_CERT] = in[k++];
+                    cw[KL_COL_COMMENT] = in[k++];
                     got = KL_NCOLS;
                 }
                 if (got == KL_NCOLS) {
                     for (int i = 0; i < KL_NCOLS; i++)
                         if (cw[i] >= 8)
                             ListView_SetColumnWidth(hlist, i, cw[i]);
+                    keylist_cols_kept = true;
+                    keylist_comment_kept = cw[KL_COL_COMMENT];
                 }
                 sfree(colstr);
             }
@@ -8581,6 +8808,10 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
          * close - a tray Exit can end the process with this window open. */
         keylist_save_geometry(hwnd);
         return 0;
+      case KAGEANT_WM_KL_COLSAVE:
+        keylist_fit_last_column(GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX));
+        keylist_save_geometry(hwnd);
+        return 0;
       case WM_CONTEXTMENU: {
         /* KiTTY: the key list's right-click menu - the actions on ALL keys
          * that used to sit in the tray menu. The tray's own handlers run
@@ -8613,6 +8844,16 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
         /* KiTTY: ListView notifications. Double-click activates a row ->
          * details. (Enter arrives as IDOK instead - see WM_COMMAND.) */
         NMHDR *nm = (NMHDR *)lParam;
+        /* KiTTY: a column width set by a drag or a divider double-click:
+         * kept from now on, stored once the header has applied it */
+        if (nm->hwndFrom == ListView_GetHeader(
+                GetDlgItem(hwnd, IDC_KEYLIST_LISTBOX)) &&
+            (nm->code == HDN_ENDTRACKA || nm->code == HDN_ENDTRACKW ||
+             nm->code == HDN_DIVIDERDBLCLICKA ||
+             nm->code == HDN_DIVIDERDBLCLICKW)) {
+            keylist_cols_kept = true;
+            PostMessage(hwnd, KAGEANT_WM_KL_COLSAVE, 0, 0);
+        }
         if (nm->idFrom == IDC_KEYLIST_LISTBOX &&
             nm->code == LVN_ITEMACTIVATE) {
             NMITEMACTIVATE *ia = (NMITEMACTIVATE *)lParam;
@@ -8680,6 +8921,15 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
                          * system's selection colours. */
                         cd->clrText = kitty_theme_ink(
                             kitty_theme_window_dark(hwnd), KITTY_INK_INFO);
+                        res = CDRF_NEWFONT;
+                    }
+                    if (!hit && disp->prot == KAGEANT_PROT_HELLO) {
+                        /* KiTTY: a key file protected with Windows Hello:
+                         * the row on a blue tint. The key-use tint comes
+                         * first. A selected row keeps the system's
+                         * selection colours. */
+                        cd->clrTextBk = kitty_theme_window_dark(hwnd) ?
+                            KAGEANT_HELLO_TINT_DARK : KAGEANT_HELLO_TINT;
                         res = CDRF_NEWFONT;
                     }
                     if (hit) {

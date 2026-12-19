@@ -318,6 +318,7 @@ static inline void kitty_ext_dot(char *v, unsigned size)
 #define KI_AGENT_HELLOCACHESECONDS          "hellocacheseconds"
 #define KI_AGENT_HELLOCONFIRM               "helloconfirm"
 #define KI_AGENT_KEYLISTCOLUMNS2            "keylistcolumns2"
+#define KI_AGENT_FORWARDLISTCOLUMNS         "forwardlistcolumns"
 #define KI_AGENT_KEYLISTGEOMETRY            "keylistgeometry"
 #define KI_AGENT_LOADKEYSONSTARTUP          "loadkeysonstartup"
 #define KI_AGENT_LOADONSTARTUP              "loadonstartup"

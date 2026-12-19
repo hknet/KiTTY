@@ -1966,6 +1966,11 @@
 ;keylistgeometry=
 ;keylistcolumns2=
 
+; forwardlistcolumns: the column widths of the list on the settings page
+; "Forwarding". kageant writes it after a column drag. Not meant for
+; manual edits.
+;forwardlistcolumns=
+
 ; agentloggeometry / agentlogcolumns: the agent-log window's remembered
 ; position/size and column widths, written the same way. A remembered
 ; position is clamped back onto a live monitor, so a display that no
