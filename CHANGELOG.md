@@ -16,6 +16,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   scrollback, limits of ConPTY, checks. Linked from FEATURES.md (Local
   programs) and docs/KEYBOARD.md. Was: FEATURES.md pointed to an SSH session
   into the WSL distribution.
+- **Start menu: "KiTTY++ Key Generator".** Installers and Application >
+  KiTTY++ Settings > System > Shortcuts. Was: "KiTTYgen (key generator)".
+  Also: "Create in Start menu" writes the installer's set: "KiTTY++ Key
+  Generator", "Kageant (SSH agent)", "KSFTP (sftp)" for the programs beside
+  kitty.exe. Was: the four kitty.exe shortcuts only.
 - **kittygen: file names in the save dialogs.** "Save private key": the
   loaded or saved PPK file. Key from an OpenSSH, PEM or ssh.com file: same
   folder and name, extension .ppk. Conversions exports: the name without
@@ -295,6 +300,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **Windows Hello key protection: credential names "KiTTY++" and "KiTTY++
+  key protection".** New credentials only. Credential created before: name
+  unchanged, still in use. Was: "kitty++", "kitty++ key protection".
 - **Application > Config Window > Session Panel: "Load last used
   Session"**. Was: "Open on the last used session". Setting:
   `[ConfigBox] loadlastsession`, unchanged.

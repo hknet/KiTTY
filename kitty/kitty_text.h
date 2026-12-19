@@ -1339,7 +1339,7 @@
 #define KT_SYSTEM_PATH_NOTE                          "Takes effect in shells opened from now on."
 /* System > Shortcuts: the installer's entry points for a copy from the ZIP */
 #define KT_SYSTEM_SC_GROUP                           "Shortcuts"
-#define KT_SYSTEM_SC_LINE                            "For a copy from the ZIP: KiTTY++, Quick-Connect, Sessions and Launcher shortcuts to this folder."
+#define KT_SYSTEM_SC_LINE                            "For a copy from the ZIP: the installer's shortcuts to this folder."
 #define KT_SYSTEM_SC_MSI                             "Installed with the KiTTY++ installer: its shortcuts are in Start menu > KiTTY++."
 #define KT_SYSTEM_SC_STARTMENU                       "Create in Start menu"
 #define KT_SYSTEM_SC_DESKTOP                         "Create on Desktop"
@@ -1349,6 +1349,10 @@
 #define KT_SYSTEM_SC_NAME_MANAGE                     "KiTTY++ Sessions"
 #define KT_SYSTEM_SC_NAME_LAUNCHER                   "KiTTY++ Launcher"
 #define KT_SYSTEM_SC_NAME_DESKTOP                    "KiTTY++ (portable)"
+/* Start menu only, as in the installers (windows/installer/kitty-*.wxs) */
+#define KT_SYSTEM_SC_NAME_KEYGEN                     "KiTTY++ Key Generator"
+#define KT_SYSTEM_SC_NAME_AGENT                      "Kageant (SSH agent)"
+#define KT_SYSTEM_SC_NAME_SFTP                       "KSFTP (sftp)"
 #define KT_SYSTEM_SC_OLD_Q                           "An older Desktop shortcut \"%s\" points to this kitty.exe. Replace it with \"%s\"?"
 #define KT_SYSTEM_SC_OLD_REMOVED                     " The older \"%s\" was removed."
 #define KT_SYSTEM_SC_WHERE_START                     "in Start menu > KiTTY++ (portable)"

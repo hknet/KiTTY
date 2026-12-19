@@ -227,7 +227,7 @@
         <Shortcut Id="sc_kitty" Name="KiTTY++" Target="[INSTALLFOLDER]kitty.exe" WorkingDirectory="INSTALLFOLDER">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="kappernet.KiTTY" />
         </Shortcut>
-        <Shortcut Id="sc_kittygen" Name="KiTTYgen (key generator)" Target="[INSTALLFOLDER]kittygen.exe" WorkingDirectory="INSTALLFOLDER">
+        <Shortcut Id="sc_kittygen" Name="KiTTY++ Key Generator" Target="[INSTALLFOLDER]kittygen.exe" WorkingDirectory="INSTALLFOLDER">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="kappernet.KiTTYgen" />
         </Shortcut>
         <Shortcut Id="sc_kageant" Name="Kageant (SSH agent)" Target="[INSTALLFOLDER]kageant.exe" WorkingDirectory="INSTALLFOLDER">

@@ -1531,14 +1531,14 @@ int kitty_hello_prf_credential(HWND owner, int create_if_missing,
     memset(&rp, 0, sizeof(rp));
     rp.dwVersion = 1;
     rp.pwszId = KHW_RP_ID;
-    rp.pwszName = L"kitty++";
+    rp.pwszName = L"KiTTY++";
 
     memset(&user, 0, sizeof(user));
     user.dwVersion = 1;
     user.cbId = (DWORD)(sizeof(uid) - 1);
     user.pbId = uid;
-    user.pwszName = L"kitty++ key protection";
-    user.pwszDisplayName = L"kitty++ key protection";
+    user.pwszName = L"KiTTY++ key protection";
+    user.pwszDisplayName = L"KiTTY++ key protection";
 
     memset(&alg, 0, sizeof(alg));
     alg.dwVersion = 1;

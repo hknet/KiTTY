@@ -3069,11 +3069,14 @@ behind: uncheck and check again from the new location.
 installer creates: \e{KiTTY++}, \e{KiTTY++ Quick-Connect}
 (\c{-quickconnect}), \e{KiTTY++ Sessions} (\c{-manage}, Manage
 Sessions) and \e{KiTTY++ Launcher} (\c{-launcher}), each pointing to
-this \c{kitty.exe} at its current location. \q{Create in Start menu}
-puts them in a Start menu folder of their own, \e{KiTTY++ (portable)},
-never in the installer's folder. \q{Create on Desktop} puts them on the
-Desktop, the first as \e{KiTTY++ (portable)} (the installer's Desktop
-shortcut is \e{KiTTY++}). A \e{KiTTY++} there that points to this
+this \c{kitty.exe} at its current location. Start menu only, for the
+programs beside this \c{kitty.exe}: \e{KiTTY++ Key Generator}
+(\c{kittygen.exe}), \e{Kageant (SSH agent)} (\c{kageant.exe}),
+\e{KSFTP (sftp)} (\c{ksftp.exe}). A program not there: no shortcut.
+\q{Create in Start menu} puts them in a Start menu folder of their own,
+\e{KiTTY++ (portable)}, never in the installer's folder. \q{Create on
+Desktop} puts the first four on the Desktop, the first as \e{KiTTY++
+(portable)} (the installer's Desktop shortcut is \e{KiTTY++}). A \e{KiTTY++} there that points to this
 \c{kitty.exe}, written by an older KiTTY++, is removed after a
 confirmation. A shortcut of the same name that points to another
 \c{kitty.exe} is replaced only after a confirmation that shows its

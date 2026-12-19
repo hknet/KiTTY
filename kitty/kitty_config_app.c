@@ -3064,8 +3064,8 @@ static void kitty_syspath_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, i
 }
 
 /*
- * System > Shortcuts: the installer's four entry points for a copy unpacked
- * from the ZIP, written for wherever this exe really is (a .lnk stores its
+ * System > Shortcuts: the installer's entry points for a copy unpacked
+ * from the ZIP (the Desktop: the four of kitty.exe), written for wherever this exe really is (a .lnk stores its
  * target's absolute path, so none can be shipped inside the ZIP). The Start
  * menu set goes into a folder of its own, "KiTTY++ (portable)", never the
  * installer's; the Desktop set beside whatever is there, its main entry as
@@ -3079,11 +3079,17 @@ static void kitty_syspath_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, i
 static const struct ksc_item {
     const char *name, *args;
     int icon;                           /* 0 = the exe's own, <0 = a resource id */
+    const char *file;                   /* NULL: this kitty.exe, else a
+                                         * program beside it: Start menu
+                                         * only, skipped when absent */
 } ksc_items[] = {
-    { KT_SYSTEM_SC_NAME_MAIN,     "",              0 },
-    { KT_SYSTEM_SC_NAME_QUICK,    "-quickconnect", -IDI_QUICKICON },
-    { KT_SYSTEM_SC_NAME_MANAGE,   "-manage",       -IDI_MANAGEICON },
-    { KT_SYSTEM_SC_NAME_LAUNCHER, "-launcher",     0 },
+    { KT_SYSTEM_SC_NAME_MAIN,     "",              0, NULL },
+    { KT_SYSTEM_SC_NAME_QUICK,    "-quickconnect", -IDI_QUICKICON, NULL },
+    { KT_SYSTEM_SC_NAME_MANAGE,   "-manage",       -IDI_MANAGEICON, NULL },
+    { KT_SYSTEM_SC_NAME_LAUNCHER, "-launcher",     0, NULL },
+    { KT_SYSTEM_SC_NAME_KEYGEN,   "",              0, "kittygen.exe" },
+    { KT_SYSTEM_SC_NAME_AGENT,    "",              0, "kageant.exe" },
+    { KT_SYSTEM_SC_NAME_SFTP,     "",              0, "ksftp.exe" },
 };
 
 struct ksc_job {
@@ -3123,14 +3129,34 @@ static int ksc_same_exe(const char *a, const char *b)
     return same;
 }
 
+/* the shortcut's program: this kitty.exe, or the one beside it. NULL for a
+ * sibling on the Desktop or a sibling not there */
+static char *ksc_target_dup(const struct ksc_job *j, size_t i)
+{
+    char *t;
+    if (!ksc_items[i].file)
+        return dupstr(j->exe);
+    if (j->desktop)
+        return NULL;
+    t = dupprintf("%s\\%s", j->workdir, ksc_items[i].file);
+    if (GetFileAttributesA(t) == INVALID_FILE_ATTRIBUTES) {
+        sfree(t);
+        return NULL;
+    }
+    return t;
+}
+
 static void ksc_write(struct ksc_job *j)
 {
     const struct ksc_item *it = &ksc_items[j->i];
     char *lnk = dupprintf("%s\\%s.lnk", j->dir, ksc_name(j, j->i));
-    if (kitty_shortcut_write(lnk, j->exe, it->args, j->workdir, j->exe, it->icon))
+    char *target = ksc_target_dup(j, j->i);
+    if (target && kitty_shortcut_write(lnk, target, it->args, j->workdir,
+                                       target, it->icon))
         j->made++;
     else
         j->failed++;
+    sfree(target);
     sfree(lnk);
 }
 
@@ -3181,10 +3207,15 @@ static void ksc_old_answer(int yes, void *ctx)
 static void ksc_step(struct ksc_job *j)
 {
     for (; j->i < lenof(ksc_items); j->i++) {
-        char *lnk = dupprintf("%s\\%s.lnk", j->dir, ksc_name(j, j->i));
-        char *other = GetFileAttributesA(lnk) != INVALID_FILE_ATTRIBUTES ?
+        char *target = ksc_target_dup(j, j->i), *lnk, *other;
+        int clash;
+        if (!target)
+            continue;                   /* not on the Desktop, or not there */
+        lnk = dupprintf("%s\\%s.lnk", j->dir, ksc_name(j, j->i));
+        other = GetFileAttributesA(lnk) != INVALID_FILE_ATTRIBUTES ?
             kitty_startup_shortcut_target_dup(lnk) : NULL;
-        int clash = other && !ksc_same_exe(other, j->exe);
+        clash = other && !ksc_same_exe(other, target);
+        sfree(target);
         sfree(lnk);
         if (clash) {
             char *q = dupprintf(KT_SYSTEM_SC_CLASH_Q, ksc_name(j, j->i),
