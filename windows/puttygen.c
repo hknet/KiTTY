@@ -2182,6 +2182,15 @@ static void update_ui_after_ssh2_pubkey_change(
     setupbigedit2(hwnd, &state->ssh2key);
 }
 
+/* KiTTY: the protected copy written this session belongs to the key in
+ * the window. Another key (generated, loaded, from the clipboard): no
+ * notice "still Windows Hello protected" for the copy of the key before. */
+static void kg_forget_hello_copy(struct MainDlgState *state)
+{
+    sfree(state->hello_saved_path);
+    state->hello_saved_path = NULL;
+}
+
 static void update_ui_after_load(HWND hwnd, struct MainDlgState *state,
                                  const char *passphrase, int type,
                                  RSAKey *newkey1, ssh2_userkey *newkey2)
@@ -2576,6 +2585,7 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
         state->save_path = dupstr(state->loaded_path);
         state->save_type = realtype;
         state->save_by_comment = false;
+        kg_forget_hello_copy(state);
         kg_ppk_loaded(hwnd, realtype, state->loaded_path, true);
         kg_sk_hello_gate(hwnd, state);   /* off for a security key */
         /* KiTTY: reflect the loaded file's Hello protection in the checkbox,
@@ -2826,6 +2836,7 @@ static void kg_load_clipboard(HWND hwnd, struct MainDlgState *state)
         sfree(state->save_path);       /* no file: no start name */
         state->save_path = NULL;
         state->save_by_comment = false;
+        kg_forget_hello_copy(state);
         kg_ppk_loaded_src(hwnd, realtype, NULL, data, len, true);
         kg_sk_hello_gate(hwnd, state);
         if (IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT))) {
@@ -3341,6 +3352,7 @@ static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
     sfree(state->save_path);
     state->save_path = NULL;
     state->save_by_comment = true;       /* the start name: the comment */
+    kg_forget_hello_copy(state);
     state->kitty_pp_from_file = false;   /* a new key has no file yet */
     state->kitty_pp_edited = false;
     kg_sk_hello_gate(hwnd, state);
@@ -4873,6 +4885,9 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             sfree(state->save_path);   /* the start name: the comment */
             state->save_path = NULL;
             state->save_by_comment = true;
+            sfree(state->loaded_path); /* a new key has no file yet */
+            state->loaded_path = NULL;
+            kg_forget_hello_copy(state);
         }
         /* KiTTY: the key moves from the thread's params into the state's
          * union (a structure copy: the bignums change owner, nothing is

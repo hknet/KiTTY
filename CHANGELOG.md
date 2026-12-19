@@ -155,6 +155,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kittygen: notice "still Windows Hello protected" for the key in the
+  window only.** Key generated, loaded or pasted after a Windows Hello save
+  or after a key file with a .hello file, then saved without Windows Hello:
+  no notice. Was: notice with the file of the key before.
 - **kageant: startup keys kept after a key file on the command line.** First
   kageant started with a key file as argument: startup keys loaded first,
   the key file added after them, the stored startup list kept in its order.
