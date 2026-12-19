@@ -226,6 +226,8 @@ static int kageant_startup_read_ini(void)
  * at the single place that decides whether to load at startup, and that is
  * where it now lives (windows/pageant.c, the kageant_load_startup_keys call).
  */
+static int kageant_list_from_ini(const char *regname);
+
 int kageant_startup_get(void)
 {
     int ini_val = kageant_startup_read_ini(), reg_val;
@@ -2942,7 +2944,7 @@ void kageant_load_startup_keys(void)
     int startup_unverified = 0, startup_mismatch = 0;
     g_startup_missing = 0;
 
-    if (!kitty_inifile_registry_authoritative() &&
+    if (kageant_list_from_ini(KAGEANT_REG_KEYS) &&
         (f = kitty_inifile_file()) != NULL) {
         char key[32], *val = NULL, *abspath = NULL;
         int i, gap;
@@ -3258,6 +3260,25 @@ int kageant_fwd_targets_policy(void)
     return n > 0;
 }
 
+/* A numbered [Agent] list (startupkeyN, keyorderN, forwardtargetN) is read
+ * from kitty.ini: kitty.ini in charge, or the registry in charge without
+ * the list (value absent or empty). kitty.ini in charge never reads the
+ * registry list. Writes: the store in charge only. */
+static int kageant_list_from_ini(const char *regname)
+{
+    DWORD type = 0, sz = 0;
+    char *buf;
+    int none;
+    if (!kitty_inifile_file())
+        return 0;
+    if (!kitty_inifile_registry_authoritative())
+        return 1;
+    buf = kitty_settings_reg_value_dup(KS_HIVE_FIXED, regname, &type, &sz);
+    none = !buf || type != REG_MULTI_SZ || !buf[0];
+    free(buf);
+    return none;
+}
+
 int kageant_fwd_targets_get(char ***out)
 {
     char **list = NULL, **pl = NULL;
@@ -3280,7 +3301,7 @@ int kageant_fwd_targets_get(char ***out)
     }
     free(pl);
 
-    if (!kitty_inifile_registry_authoritative() && kitty_inifile_file()) {
+    if (kageant_list_from_ini(KAGEANT_REG_FWDTARGETS)) {
         char key[48], *val;
         int i, gap;
         for (i = 1, gap = 0; gap < 8; i++) {
@@ -3356,8 +3377,9 @@ void kageant_apply_saved_order(void)
 {
     DWORD type = 0, sz = 0;
 
-    /* The ini first, where it is authoritative - see kageant_save_key_order. */
-    if (!kitty_inifile_registry_authoritative() && kitty_inifile_file()) {
+    /* The ini first, where it is authoritative - see kageant_save_key_order.
+     * Registry in charge without a stored order: the ini's. */
+    if (kageant_list_from_ini(KAGEANT_REG_ORDER)) {
         char key[32], val[512];
         char **fps = NULL;
         int n = 0, i, gap;

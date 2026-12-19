@@ -70,8 +70,13 @@ int kageant_reg_first(const char *regname, int dword)
            kitty_settings_policy_source(regname, dword);
 }
 
+/* kitty.ini in charge (savemode=file, savemode=dir, portable): the
+ * administrator's value only, never the user's registry value. Registry in
+ * charge: policy, the user's value, recommended. */
 static int kageant_reg_read_dword(const char *name, int *val_out)
 {
+    if (!kitty_inifile_registry_authoritative())
+        return kitty_settings_admin_dword(name, val_out);
     return kitty_settings_reg_dword(KS_HIVE_FIXED, name, val_out);
 }
 
@@ -123,9 +128,9 @@ void kageant_setting_failure_box(HWND parent)
  * THE writer of an [Agent] setting: the store in charge and only that one -
  * kitty.ini when it is authoritative, the registry otherwise. Settings used
  * to be written through to both, so a portable install wrote the registry
- * and a registry install wrote any kitty.ini lying beside it; the reads
- * already fall back to the other store when the one in charge has no value,
- * so nothing set before is lost. Returns 1 when stored, 0 (recorded for
+ * and a registry install wrote any kitty.ini lying beside it. Reads: the
+ * registry in charge falls back to kitty.ini. kitty.ini in charge never
+ * reads the user's registry values. Returns 1 when stored, 0 (recorded for
  * kageant_setting_failure_box) when not.
  */
 int kageant_setting_write(const char *inikey, const char *ini_text,
@@ -162,8 +167,9 @@ int kageant_reg_write(const char *name, int on)
 
 /*
  * KiTTY: string settings with the same store precedence as the toggles
- * above - the authoritative store wins, the other is a first-run fallback,
- * and writes go to the authoritative store only (a portable install never
+ * above - the authoritative store wins. Registry in charge: kitty.ini as the
+ * fallback. kitty.ini in charge: no fallback to the user's registry values.
+ * Writes go to the authoritative store only (a portable install never
  * touches the registry). Used for the list column widths. The windows' place
  * and size go through kitty_auxpos.c (registry, or kitty_windowpos.ini beside
  * a portable exe); the geometry values kept here before 0.85.1.14 are read
@@ -172,6 +178,8 @@ int kageant_reg_write(const char *name, int on)
 /* A REG_SZ value whole, or NULL when absent or empty (sfree it). */
 static char *kageant_reg_read_str_dup(const char *name)
 {
+    if (!kitty_inifile_registry_authoritative())
+        return kitty_settings_admin_str_dup(name);
     return kitty_settings_reg_str_dup(KS_HIVE_FIXED, name);
 }
 

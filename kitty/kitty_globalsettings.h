@@ -170,6 +170,11 @@ int kitty_settings_reg_dword(int hive, const char *name, int *value);
  * type. A policy's value as text first, then a value readonly=yes refused
  * this run. */
 char *kitty_settings_reg_str_dup(int hive, const char *name);
+/* The same, the administrator's value only (policy, else recommended):
+ * for a program with kitty.ini in charge, which never reads the user's
+ * registry values. */
+int kitty_settings_admin_dword(const char *name, int *value);
+char *kitty_settings_admin_str_dup(const char *name);
 
 /* One value under the key: 1 when stored, 0 with the reason in
  * GetLastError(). readonly=yes: not stored, KITTY_RO_REFUSED. The value

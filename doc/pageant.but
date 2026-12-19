@@ -276,6 +276,21 @@ With \c{readonly=yes} in kitty.ini the dialog shows \q{Read-only
 (readonly=yes): changes apply until kageant exits.} Nothing is
 stored, key list changes included.
 
+Where kageant reads its settings:
+
+\b Registry in charge (installed copy, \c{savemode=registry}): the
+registry value, else the \c{[Agent]} value in kitty.ini, else the
+default. The lists \c{startupkey}\e{N}, \c{keyorder}\e{N} and
+\c{forwardtarget}\e{N}: the registry list, else the kitty.ini list
+(registry value absent or empty).
+
+\b kitty.ini in charge (\c{savemode=file}, \c{savemode=dir}, portable
+copy): kitty.ini, else the default. The user's registry values are not
+read.
+
+\b Both: a Group Policy value first. kageant writes only to the store in
+charge.
+
 F1 opens the section of the page in front. On a setting with a section of
 its own, F1 opens that section.
 

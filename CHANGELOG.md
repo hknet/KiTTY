@@ -41,6 +41,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 - **kittygen: "Save public key" with list "Save as type": "OpenSSH public
   key (*.pub)" (one line) or "RFC 4716 public key (*.pub)".** Default:
   OpenSSH. Was: RFC 4716 only.
+- **kageant: settings read order.** Registry in charge (installed copy):
+  the lists startupkeyN, keyorderN and forwardtargetN in [Agent] of
+  kitty.ini are read when the registry holds no list. Was: ignored.
+  kitty.ini in charge (savemode=file, savemode=dir, portable copy): the
+  user's registry values are not read. Was: read for a setting absent from
+  kitty.ini. Group Policy values: unchanged.
 - **kageant: key list column "Protection"**, before "Confirm": the
   protection of the key file. "Windows Hello" (the row on a blue tint),
   "passphrase", "UNPROTECTED". FIDO security key: "security key", "security

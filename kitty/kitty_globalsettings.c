@@ -1327,6 +1327,29 @@ int kitty_settings_reg_dword(int hive, const char *name, int *value)
     return 0;
 }
 
+/* The administrator's value only: a policy, else a recommended value. The
+ * user's own registry value is left out (kitty.ini in charge). */
+int kitty_settings_admin_dword(const char *name, int *value)
+{
+    void *p = ks_policy_dup(name, KS_POL_DWORD, NULL);
+    if (!p)
+        p = ks_recommended_dup(NULL, name, KS_POL_DWORD);
+    if (p) {
+        DWORD v;
+        memcpy(&v, p, sizeof(v));
+        free(p);
+        *value = (int)v;
+        return 1;
+    }
+    return 0;
+}
+
+char *kitty_settings_admin_str_dup(const char *name)
+{
+    char *p = ks_policy_dup(name, KS_POL_TEXT, NULL);
+    return p ? p : ks_recommended_dup(NULL, name, KS_POL_TEXT);
+}
+
 char *kitty_settings_reg_str_dup(int hive, const char *name)
 {
     char *p = ks_policy_dup(name, KS_POL_TEXT, NULL);
