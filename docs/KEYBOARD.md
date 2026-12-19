@@ -89,6 +89,9 @@ Off by default: Enter sends CR (`\r`) alone, as terminals always have. Some
 line-based hosts and serial devices expect CR LF. This setting is for them. On
 a host that does not expect it, the setting produces doubled blank lines.
 
+Shift+Enter as a new line in Claude Code in a Local session (ConPTY):
+[Claude Code in a WSL 2 Local session](CLAUDE-CODE-WSL.md).
+
 ### AltGr and Compose
 
 Two unrelated settings with similar names:

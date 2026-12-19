@@ -11,6 +11,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **docs/CLAUDE-CODE-WSL.md: Claude Code in a WSL 2 Local session.** Session,
+  `~/.bashrc` lines, keys for new lines, keyboard, status, clipboard,
+  scrollback, limits of ConPTY, checks. Linked from FEATURES.md (Local
+  programs) and docs/KEYBOARD.md. Was: FEATURES.md pointed to an SSH session
+  into the WSL distribution.
 - **kittygen, kittygen-cli: Argon2 memory with K, M or G** (binary,
   1M = 1024 KiB, also `1.5G`). A number alone: KiB. kittygen: field
   "Memory:", shown as 64M or 2G, otherwise in K. "Loaded file:" line and
