@@ -13272,6 +13272,24 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     if (cli_rules && already_running)
         pageant_set_add_dest(cli_rules);
 
+    /* KiTTY: if "load keys on startup" is enabled, re-add the remembered keys
+     * (encrypted/deferred). Primary instance only - a second invocation just
+     * forwards to the running agent and exits.
+     *
+     * kageant_startup_active() and not the plain getter: -noload is a
+     * property of this RUN. The getter answered it as the stored setting: the
+     * settings dialog and the tray checkmark showed the option off while the
+     * stored value was on.
+     *
+     * Before the keys on the command line: each key added saves the startup
+     * list from the keys loaded at that moment. A command-line key added
+     * first replaced the stored list with that one key. */
+    if (!already_running && kageant_startup_active()) {
+        kageant_load_startup_keys();
+        pageant_forget_passphrases();
+        kageant_apply_saved_order();   /* restore the user's offer order */
+    }
+
     /*
      * Add any keys provided on the command line.
      */
@@ -13354,19 +13372,6 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* And forget any passphrases we stashed during that loop. */
     pageant_forget_passphrases();
 
-    /* KiTTY: if "load keys on startup" is enabled, re-add the remembered keys
-     * (encrypted/deferred). Primary instance only - a second invocation just
-     * forwards to the running agent and exits.
-     *
-     * kageant_startup_active() and not the plain getter: -noload is a
-     * property of this RUN, and answering it from the getter made the settings
-     * dialog and the tray checkmark report the option as off while the stored
-     * value said on. */
-    if (!already_running && kageant_startup_active()) {
-        kageant_load_startup_keys();
-        pageant_forget_passphrases();
-        kageant_apply_saved_order();   /* restore the user's offer order */
-    }
     /* KiTTY: the certificates' validity once a day; the start's own check
      * comes with the startup keys (keylist_update) */
     if (!already_running && traywindow) {

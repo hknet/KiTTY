@@ -150,6 +150,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kageant: startup keys kept after a key file on the command line.** First
+  kageant started with a key file as argument: startup keys loaded first,
+  the key file added after them, the stored startup list kept in its order.
+  Was: stored startup list replaced with the command-line key file alone.
 - **kitty: Event Log rows on a screen with other scaling** (two screens,
   for example 150 % and 100 %). Event Log moved to the other screen: row
   height measured again for the rescaled font. Was: old row height kept,

@@ -1971,7 +1971,7 @@ char default_init_file_content[] =
 ;keylistcolumns2=\n\
 \n\
 ; forwardlistcolumns: the column widths of the list on the settings page\n\
-; "Forwarding". kageant writes it after a column drag. Not meant for\n\
+; \"Forwarding\". kageant writes it after a column drag. Not meant for\n\
 ; manual edits.\n\
 ;forwardlistcolumns=\n\
 \n\
