@@ -723,7 +723,7 @@ Applies to new keys only: kittygen &quot;Generate&quot;, kittygen-cli -t. Load a
 
 Registry value: KeyTypes (REG_SZ).</string>
       <string id="KeyRequireSecurityKeyPin">Require a PIN for security keys</string>
-      <string id="KeyRequireSecurityKeyPin_Help">If you enable this policy setting, a new security key (FIDO) is generated with &quot;PIN required&quot; (verify-required): the PIN at every use. kittygen: &quot;PIN required (verify-required)&quot; checked and greyed out. kittygen-cli: -t ...-sk requires --verify-required.
+      <string id="KeyRequireSecurityKeyPin_Help">If you enable this policy setting, a new security key (FIDO) is created with &quot;PIN required&quot; (verify-required): the PIN at every use. kittygen: &quot;PIN required (verify-required)&quot; checked and greyed out. kittygen-cli: -t ...-sk requires --verify-required.
 
 Applies to new keys only: kittygen &quot;Generate&quot;, kittygen-cli -t. Load and save of existing keys: not affected. Generation against the policy: no key (kittygen: message box, kittygen-cli: error line, exit code 1).
 

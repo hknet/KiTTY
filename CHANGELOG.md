@@ -26,8 +26,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   names, minimum length as :<bits>) and KeyRequireSecurityKeyPin: new keys
   only. kageant, protection refused by a policy: question "Yes = load it
   UNPROTECTED", "No = do not add it at all". KeyHelloOnly: kageant check box
-  "No recovery passphrase - Windows Hello only". docs/GROUP-POLICY.md "Key
-  files: kittygen, kittygen-cli, kageant".
+  "No recovery passphrase - Windows Hello only". Each refusal: Windows Event
+  Log record 909 key-policy-refused (Application log, source KiTTY++, always
+  written). docs/GROUP-POLICY.md "Key files: kittygen, kittygen-cli,
+  kageant".
 - **kittygen-cli: --hello and --hello-code, Windows Hello protection as in
   kittygen.** --hello: Windows Hello prompt, Windows Hello entry in the
   .hello file, printed secret on stdout. Recovery passphrase from
@@ -241,8 +243,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   and program per kageant run. Record 164: unchanged, once per run.
 - **Change Settings after a configuration window with the Application
   tab**: no message box "This named proxy has changes that have not been
-  saved." at a panel switch. Was: the message box from the freed named
-  proxy panel of the closed configuration window.
+  saved." at a panel switch, no crash at OK. Was: the message box from the
+  freed named proxy panel of the closed configuration window. Answer
+  Discard: freed memory written, kitty.exe ended at OK (access violation,
+  kitty_crash.log).
 - **kitty.exe, klink, kscp, ksftp: decryption of a costly PPK 3 key file**
   (Argon2 memory or passes high) at the login. kitty.exe: decryption in the
   background, the terminal window answers, closing it ends kitty.exe at
@@ -334,8 +338,8 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   password replaced.
 - **Configuration window: folder navigation checkbox** (Application >
   Config Window > Session Panel). Label: "Foldernavigation in the
-  Session-List (change takes effect at next start)". Click: takes effect at
-  the next start. The open window keeps its folder view. Was: label
+  Session-List (applies at next start)". Click: takes effect at the
+  next start. The open window keeps its folder view. Was: label
   "Foldernavigation in the List". The open window mixed both views: folder
   rows beside the folder drop-down, or no folder access at all.
 

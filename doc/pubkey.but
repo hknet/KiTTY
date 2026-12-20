@@ -513,6 +513,9 @@ affected.
 \b \c{KeyRequireSecurityKeyPin}: \q{PIN required (verify-required)}
 checked and greyed.
 
+\b Each refusal: Windows Event Log record 909 \c{key-policy-refused}
+(Application log, source \c{KiTTY++}, always written).
+
 \S2{puttygen-save-ppk-version} PPK file version
 
 The default is version 3, which suits most uses.

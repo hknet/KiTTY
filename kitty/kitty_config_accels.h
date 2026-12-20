@@ -459,7 +459,7 @@ A("Application/Config Window", "closing", "always start a new KiTTY++ after the 
 A("Application/Config Window/Session Panel", "list", "Least length, in rows (6 or more):", 0, "l")
 A("Application/Config Window/Session Panel", "list", "Show \"Default Settings\":", 0, "s")
 A("Application/Config Window/Session Panel", "list", "Reset Default Settings", 0, "r")
-A("Application/Config Window/Session Panel", "list", "Foldernavigation in the Session-List (change takes effect at next start)", 0, "f")
+A("Application/Config Window/Session Panel", "list", "Foldernavigation in the Session-List (applies at next start)", 0, "f")
 A("Application/Config Window/Session Panel", "list", "Search the list as you type", 0, "t")
 A("Application/Config Window/Session Panel", "list", "Require confirmation before deleting a session", 0, "b")
 A("Application/Config Window/Session Panel", "opening", "Load last used Session (off = quick connect)", 0, "u")

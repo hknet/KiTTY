@@ -167,6 +167,7 @@ int main(void)
             KITTY_EV_HELPER_PROGRAM,
             KITTY_EV_SESSION_LOG_NOT_WRITTEN,
             KITTY_EV_BACKUP_REFUSED,
+            KITTY_EV_KEY_POLICY_REFUSED,
         };
         for (i = 0; i < sizeof(named) / sizeof(named[0]); i++)
             if (!find(named[i]))

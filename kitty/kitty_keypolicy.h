@@ -186,4 +186,12 @@ bool kitty_keypolicy_any_fixed(const kitty_keypolicy *kp);
 /* "computer policy" / "user policy" */
 const char *kitty_keypolicy_root_text(int root);
 
+/* Windows Event Log record 909 key-policy-refused (Application log,
+ * source KiTTY++, always written): program kittygen, kittygen-cli or
+ * kageant, path the key file (NULL or "" before a file is chosen),
+ * refusal the text the program shows. Windows only
+ * (kitty_keypolicy_reg.c). */
+void kitty_keypolicy_report(const char *program, const char *path,
+                            const char *refusal);
+
 #endif

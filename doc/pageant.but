@@ -232,11 +232,12 @@ startup entry with the protected copy} in the protect window puts the
 copy in the startup list. Enabled for a loaded key from a file without
 a \c{.hello} file, on a computer that offers Windows Hello. Key file
 policies (\k{puttygen-save-policy}) apply to the copy:
-\c{KeyHelloOnly}: \q{No recovery passphrase - Windows Hello and the
-printed secret only} checked and greyed, no printout.
+\c{KeyHelloOnly}: \q{No recovery passphrase - Windows Hello only}
+checked and greyed, no printout.
 \c{KeyRequireRecoveryCode}: \q{Printout is a recovery code bound to the
 .hello file} checked and greyed. A copy against a policy or an
-invalid policy: message box, no Windows Hello prompt, no file.
+invalid policy: message box, no Windows Hello prompt, no file,
+Windows Event Log record 909 \c{key-policy-refused}.
 
 \b \q{Forget a path...}: goes through the key's paths one by one. Yes
 removes that path from the startup list, No goes to the next, Cancel

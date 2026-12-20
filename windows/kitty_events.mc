@@ -506,3 +506,9 @@ SymbolicName=KITTY_SUITE_BACKUP_REFUSED
 Language=English
 %1%npath: %2%nreason: %3%0
 .
+
+MessageId=909
+SymbolicName=KITTY_SUITE_KEY_POLICY_REFUSED
+Language=English
+%1%nprogram: %2%npath: %3%nreason: %4%0
+.

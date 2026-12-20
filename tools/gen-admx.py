@@ -465,7 +465,7 @@ add("KeyTypes", "KeyTypes", "KeyGen", "text", 200,
 add("KeyRequireSecurityKeyPin", "KeyRequireSecurityKeyPin", "KeyGen", B,
     None, "Require a PIN for security keys",
     "If you enable this policy setting, a new security key (FIDO) is "
-    "generated with \"PIN required\" (verify-required): the PIN at every "
+    "created with \"PIN required\" (verify-required): the PIN at every "
     "use. kittygen: \"PIN required (verify-required)\" checked and greyed "
     "out. kittygen-cli: -t ...-sk requires --verify-required."
     + KP_GEN + "\n\nRegistry value: KeyRequireSecurityKeyPin "

@@ -1997,7 +1997,7 @@ replaced, including a host name or a stored password. To keep them,
 load \q{Default Settings} first and save it under a new session name.
 Saved sessions do not change.
 
-\b \q{Foldernavigation in the Session-List (change takes effect at next start)} lists the folders in the session
+\b \q{Foldernavigation in the Session-List (applies at next start)} lists the folders in the session
 list itself instead of in a drop-down above it. This helps with more
 than a handful of folders. A change takes effect at the next start.
 
@@ -3573,7 +3573,9 @@ written): 900 program file refused, 901 log retention, 902 missing
 Windows features, 903 session not saved, 904 store access rights not
 set, 905 program file marked red on the Applications panel, 906 helper
 program refused, allowed or declined, 907 session log not written (no
-desktop), 908 backup file refused (a key outside the KiTTY++ hive).
+desktop), 908 backup file refused (a key outside the KiTTY++ hive),
+909 key file refused by a Group Policy (kittygen, kittygen-cli,
+kageant).
 
 Refusals, failures and mismatches are warnings. 900 is an error. The
 rest are information.

@@ -1063,6 +1063,8 @@ int main(int argc, char **argv)
         if ((kprefused = kitty_keypolicy_check_gen(&kpol, fam, kbits,
                                                    pin)) != NULL) {
             fprintf_prog(stderr, "%s\n", kprefused);
+            kitty_keypolicy_report("kittygen-cli", outfile ? outfile : infile,
+                                   kprefused);
             RETURN(1);
         }
     }
@@ -1089,6 +1091,8 @@ int main(int argc, char **argv)
         kps.params = &kpp;
         if ((kprefused = kitty_keypolicy_check(&kpol, &kps)) != NULL) {
             fprintf_prog(stderr, "%s\n", kprefused);
+            kitty_keypolicy_report("kittygen-cli", outfile ? outfile : infile,
+                                   kprefused);
             RETURN(1);
         }
     }
@@ -1812,6 +1816,8 @@ int main(int argc, char **argv)
         kps.params = &kpp;
         if ((kprefused = kitty_keypolicy_check(&kpol, &kps)) != NULL) {
             fprintf_prog(stderr, "%s\n", kprefused);
+            kitty_keypolicy_report("kittygen-cli", outfile ? outfile : infile,
+                                   kprefused);
             RETURN(1);
         }
 #ifdef _WINDOWS

@@ -91,6 +91,7 @@
 #define KITTY_EV_HELPER_PROGRAM     906
 #define KITTY_EV_SESSION_LOG_NOT_WRITTEN 907
 #define KITTY_EV_BACKUP_REFUSED      908
+#define KITTY_EV_KEY_POLICY_REFUSED  909
 
 struct kitty_eventid {
     unsigned id;
@@ -357,6 +358,9 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 908, KITTY_EVB_SUITE, KITTY_EVSRC_SUITE, "backup-refused",
       "path reason",
       "Warning" },
+    { 909, KITTY_EVB_SUITE, KITTY_EVSRC_SUITE, "key-policy-refused",
+      "program path reason",
+      "Warning" },
 };
 #endif /* KITTY_EVENTIDS_TABLE */
 
@@ -541,7 +545,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "session file; 904: the folder or file created without the "
       "access rights; 905: the program file the Applications panel "
       "marked red; 906: the helper program's file; 907: the session log "
-      "file; 908: the backup file refused" },
+      "file; 908: the backup file refused; 909: the key file, empty "
+      "before a file is chosen" },
     { "pattern",
       "901: the folder and the log file name pattern searched" },
     { "pid",
@@ -568,7 +573,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "program's path, empty when it could not be read. 164: the program "
       "holding the target pipe or window, empty when it could not be "
       "read. 165, 166: the agent holding the key: the program serving "
-      "the target, empty when it could not be read" },
+      "the target, empty when it could not be read. 909: kittygen, "
+      "kittygen-cli or kageant" },
     { "protection",
       "401, 403: none, passphrase or hello" },
     { "proto",
@@ -613,7 +619,8 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "as text; 905: the reason for the red verdict, as the panel shows "
       "it; 906: why the file was not started (refused), or the signature "
       "line the question showed (allowed, declined); 908: the first key "
-      "of the file outside the KiTTY++ hive, as text; 163: not-trusted "
+      "of the file outside the KiTTY++ hive, as text; 909: the refusal "
+      "as the program shows it, as text; 163: not-trusted "
       "(no entry with the role client matches the program), "
       "unknown-program (its process id or path could not be read), "
       "not-on-xp (result served: Windows XP reports no pipe client, "

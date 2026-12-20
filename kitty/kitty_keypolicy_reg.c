@@ -3,7 +3,8 @@
  * HKLM, then HKCU, Software\Policies\kapper.net\KiTTY++ (mandatory) and
  * its Recommended subkey (start values), read through the settings module
  * (kitty_settings_policy_value_dup). Each policy is one unit: value and
- * rule from the first root holding the value (kitty_keypolicy.c).
+ * rule from the first root holding the value (kitty_keypolicy.c). Also
+ * the Windows Event Log record 909 of a refusal (kitty_keypolicy_report).
  */
 #include <windows.h>
 #include <stdio.h>
@@ -12,6 +13,18 @@
 
 #include "kitty_keypolicy.h"
 #include "kitty_globalsettings.h"
+#include "kitty_winevent.h"   /* kitty_wev_suite: a refusal (909) */
+
+void kitty_keypolicy_report(const char *program, const char *path,
+                            const char *refusal)
+{
+    const char *vals[3];
+    vals[0] = program ? program : "";
+    vals[1] = path ? path : "";
+    vals[2] = refusal ? refusal : "";
+    kitty_wev_suite(KITTY_EV_KEY_POLICY_REFUSED, EVENTLOG_WARNING_TYPE,
+                    "program path reason", vals, 3);
+}
 
 /* The value as text (REG_DWORD: its decimal number). NULL: absent or an
  * empty REG_SZ. Another type: "(registry type N)", which no policy

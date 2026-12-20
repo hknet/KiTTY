@@ -1707,7 +1707,8 @@ static void hello_doors_fill(HWND hwnd, struct hello_doors_ctx *c)
  * An invalid policy set: refused. last_hello: the change removes the last
  * Windows Hello entry (KeyRequireHello: refused). True: allowed, else
  * the message box shown. */
-static bool kg_doors_policy_ok(HWND hwnd, bool last_hello)
+static bool kg_doors_policy_ok(HWND hwnd, const char *path,
+                              bool last_hello)
 {
     char *m = NULL;
     if (kg_pol.invalid) {
@@ -1724,6 +1725,7 @@ static bool kg_doors_policy_ok(HWND hwnd, bool last_hello)
     }
     if (!m)
         return true;
+    kitty_keypolicy_report("kittygen", path, m);
     MessageBox(hwnd, m, KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
     free(m);
     return false;
@@ -1762,7 +1764,7 @@ static INT_PTR CALLBACK HelloDoorsProc(HWND hwnd, UINT msg,
                     kitty_hello_container_w_count(cont) +
                     (kitty_hello_container_has_hello(cont) ? 1 : 0) <= 1;
                 sfree(cont);
-                if (!kg_doors_policy_ok(hwnd, last))
+                if (!kg_doors_policy_ok(hwnd, c->path, last))
                     return 0;
             }
             if (MessageBox(hwnd, KT_KGEN_DOORS_REMOVE_Q, KT_CAP_KGEN_REMOVE_DOOR,
@@ -1787,7 +1789,7 @@ static INT_PTR CALLBACK HelloDoorsProc(HWND hwnd, UINT msg,
             char *cont = kageant_hello_read_sidecar(c->path);
             char *passphrase = NULL, *real = NULL, *err = NULL;
             int r;
-            if (!kg_doors_policy_ok(hwnd, false)) {
+            if (!kg_doors_policy_ok(hwnd, c->path, false)) {
                 sfree(cont);
                 return 0;
             }
@@ -4385,6 +4387,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             if (!state->generation_thread_exists) {
                 char *refused = kg_gen_policy_refused(hwnd);
                 if (refused) {
+                    kitty_keypolicy_report("kittygen", NULL, refused);
                     MessageBox(hwnd, refused, KT_CAP_KITTYGEN_ERROR,
                                MB_OK | MB_ICONERROR);
                     free(refused);
@@ -4620,6 +4623,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     kps.params = &kpp;
                     refused = kitty_keypolicy_check(&kg_pol, &kps);
                     if (refused) {
+                        kitty_keypolicy_report("kittygen", NULL, refused);
                         MessageBox(hwnd, refused, KT_CAP_KITTYGEN_ERROR,
                                    MB_OK | MB_ICONERROR);
                         free(refused);

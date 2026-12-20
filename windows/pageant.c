@@ -717,6 +717,23 @@ static int kageant_hello_add_offer(const char *src, char **newpath_out);
  * for the same key would loop prompts at the user. */
 static PageantClientDialogId *hello_tried_dlgid = NULL;
 
+/* Windows Hello offered on this computer (protect window, add-key
+ * offer). Test builds only: KITTY_TEST_HELLO_OFFERABLE=1 stands in for
+ * "offered" (no test lane has Windows Hello): the protect window opens,
+ * the key file policy checks before the Windows Hello prompt run as
+ * released. Unset: the real answer. */
+static int kageant_offerable(void)
+{
+#ifdef KITTY_TEST_BUILD_LABEL
+    char buf[8];
+    DWORD n = GetEnvironmentVariableA("KITTY_TEST_HELLO_OFFERABLE", buf,
+                                      sizeof(buf));
+    if (n > 0 && n < sizeof(buf) && !strcmp(buf, "1"))
+        return 1;
+#endif
+    return kageant_hello_offerable();
+}
+
 /* The Windows Hello unlock of a key file. Test builds only:
  * KITTY_TEST_HELLO_UNLOCK="<ms>:ok:<passphrase>" or "<ms>:deny" stands in
  * for Windows Hello (which no test lane has): a wait of <ms>, then that
@@ -2490,7 +2507,7 @@ void win_add_keyfile(Filename *filename, bool encrypted)
         bool has_pass = ppk_encrypted_f(filename, &cmt);
         sfree(cmt);
         if (!has_pass && !kageant_hello_has_sidecar(p) &&
-            kageant_hello_offerable()) {
+            kageant_offerable()) {
             char *np = NULL;
             int r = kageant_hello_add_offer(p, &np);
             if (r > 0) {
@@ -3350,6 +3367,8 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
         char *refused, *msg;
         memset(&s, 0, sizeof(s));
         refused = kitty_keypolicy_check(&kp, &s);
+        kitty_keypolicy_report("kageant", src,
+                               refused ? refused : kp.invalid);
         msg = dupprintf(KT_KA_NOT_PROTECTED_FMT,
                         refused ? refused : kp.invalid);
         kitty_message_box(owner, msg, KT_CAP_KA_NOT_PROTECTED,
@@ -3407,8 +3426,10 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
                               err ? err : KT_MSG_UNKNOWN_ERROR);
         /* a policy refusal of the save (kitty_keypolicy_check) */
         if (err && !strncmp(err, KT_KPOL_NOT_SAVED_PREFIX,
-                            strlen(KT_KPOL_NOT_SAVED_PREFIX)))
+                            strlen(KT_KPOL_NOT_SAVED_PREFIX))) {
             kageant_hello_policy_refused = 1;
+            kitty_keypolicy_report("kageant", src, err);
+        }
         kitty_message_box(owner, msg, KT_CAP_KA_NOT_PROTECTED,
                           MB_ICONWARNING | MB_OK);   /* over the owner */
         sfree(msg);
@@ -3432,7 +3453,7 @@ static int kageant_hello_add_offer(const char *src, char **newpath_out)
     *newpath_out = NULL;
     if (!hello_add_offer_armed)
         return 0;
-    if (!kageant_hello_offerable())
+    if (!kageant_offerable())
         return 0;
     msg = dupprintf(KT_KA_PROTECT_OFFER_FMT, src);
     r = kitty_message_box(hello_owner_window(), msg,   /* over the owner */
@@ -5189,7 +5210,7 @@ static INT_PTR CALLBACK KeyDetailsProc(HWND hwnd, UINT msg,
         {
             int can_protect = keypath && !disp->pending &&
                 !kageant_hello_has_sidecar(keypath) &&
-                kageant_hello_offerable();
+                kageant_offerable();
             EnableWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_PROTECT), can_protect);
             EnableWindow(GetDlgItem(hwnd, IDC_KEYDETAIL_FORGET),
                          keypath != NULL);

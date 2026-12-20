@@ -480,6 +480,10 @@ with Windows Hello". Key file load: not affected.
   PpkMemory (computer policy): minimum 64M. Key file: Argon2 memory 32M.`
   kittygen-cli `--ppk-param` below a minimum or different from an exact
   value: refused, never corrected.
+- Each refusal of kittygen, kittygen-cli and kageant: Windows Event Log
+  record 909 `key-policy-refused` (Application log, source `KiTTY++`,
+  always written). Fields: `program`, `path` (the key file, empty before a
+  file is chosen), `reason` (the message text).
 - Invalid value or policy conflict: every key file save refused, also
   without a passphrase. Policy conflicts: `PpkVersion` 2 with an Argon2
   policy, `PpkPasses` with `PpkTime`, `KeyHelloOnly` without
