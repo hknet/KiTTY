@@ -30,6 +30,7 @@
 
 #include "putty.h"
 #include "terminal.h"
+#include "unicode/version.h"
 #include "../kitty/kitty_far2l_image.h"        /* KiTTY: far2l images */
 #include "../kitty/kitty_far2l_image_term.h"
 #include "../kitty/kitty_gfx.h"                /* KiTTY: kitty graphics (APC _G) */
@@ -5154,15 +5155,27 @@ static void test_capability_reports(Mock *mk)
     cap_defaults(mk);
 
     /* --- OSC 1337 ; Capabilities --- */
+    /* "Uw<major>": the Unicode version of the width tables (unicode/version.h),
+     * not a literal: a table update changes it */
+    char cap_def[96], cap_amb[96], cap_off[96];
+    snprintf(cap_def, sizeof cap_def,
+             "\033]1337;Capabilities=T3CwMSc7UUw%dTs2BFGsSyHNoSxFP\007",
+             atoi(UNICODE_VERSION_SHORT));
+    snprintf(cap_amb, sizeof cap_amb,
+             "\033]1337;Capabilities=T3CwMSc7UAwUw%dTs2BFGsSyHNoSxFP\007",
+             atoi(UNICODE_VERSION_SHORT));
+    snprintf(cap_off, sizeof cap_off,
+             "\033]1337;Capabilities=Sc7UUw%dFGs\007",
+             atoi(UNICODE_VERSION_SHORT));
     expect_reply(mk, "Capabilities, defaults", "\033]1337;Capabilities\007",
-                 "\033]1337;Capabilities=T3CwMSc7UUw16Ts2BFGsSyHNoSxFP\007");
+                 cap_def);
     expect_reply(mk, "Capabilities, ST", "\033]1337;Capabilities\033\\",
-                 "\033]1337;Capabilities=T3CwMSc7UUw16Ts2BFGsSyHNoSxFP\007");
+                 cap_def);
     conf_set_bool(mk->conf, CONF_cjk_ambig_wide, true);
     cap_conf(mk);
     expect_reply(mk, "Capabilities, ambiguous wide",
                  "\033]1337;Capabilities\007",
-                 "\033]1337;Capabilities=T3CwMSc7UAwUw16Ts2BFGsSyHNoSxFP\007");
+                 cap_amb);
     conf_set_bool(mk->conf, CONF_true_colour, false);
     conf_set_int(mk->conf, CONF_osc52_clipboard, OSC52_CLIPBOARD_DENY);
     conf_set_bool(mk->conf, CONF_no_mouse_rep, true);
@@ -5178,7 +5191,7 @@ static void test_capability_reports(Mock *mk)
     cap_conf(mk);
     expect_reply(mk, "Capabilities, every switch off",
                  "\033]1337;Capabilities\007",
-                 "\033]1337;Capabilities=Sc7UUw16FGs\007");
+                 cap_off);
     term->ucsdata->line_codepage = CP_437;
     expect_reply(mk, "Capabilities, not UTF-8", "\033]1337;Capabilities\007",
                  "\033]1337;Capabilities=Sc7FGs\007");

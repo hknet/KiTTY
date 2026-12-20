@@ -139,9 +139,11 @@ static uchar compose_chars(uchar S, uchar C)
     }
 
     if (S - SBase < SCount && (S - SBase) % TCount == 0 &&
-        C - TBase < TCount) {
+        C - TBase - 1 < TCount - 1) {
         /* Arithmetically compose an LV Hangul character and a T jamo
-         * into a Hangul LVT character */
+         * into a Hangul LVT character. TIndex 0 (U+11A7, TBase itself)
+         * is no trailing consonant: 0 < TIndex < TCount (Unicode 18.0.0
+         * section 3.12, NormalizationTest.txt line 69). */
         return S + C - TBase;
     }
 

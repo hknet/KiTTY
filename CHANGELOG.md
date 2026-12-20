@@ -194,6 +194,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Unicode normalisation: U+11A7 is no trailing consonant.** A Hangul
+  syllable followed by U+11A7 stays two characters (Unicode 18.0.0,
+  section 3.12). Was: composed.
 - **kageant: message boxes of the offer "Protect it with Windows Hello
   now?" over the key list, in front.** Key added with "Add Key" or by drag
   and drop: message boxes themed, centred over the key list, in front. Was:
@@ -363,6 +366,8 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Changed
 
+- **Unicode 18.0.0** (was 16.0.0): character widths, combining
+  characters, bidirectional classes and mirroring, normalisation.
 - **Windows Hello key protection: credential names "KiTTY++" and "KiTTY++
   key protection".** New credentials only. Credential created before: name
   unchanged, still in use. Was: "kitty++", "kitty++ key protection".
