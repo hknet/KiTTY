@@ -726,10 +726,15 @@ static int response(void)
             rbuf[p++] = ch;
         } while (p < sizeof(rbuf) && ch != '\n');
         rbuf[p - 1] = '\0';
-        if (resp == 1)
-            tell_user(stderr, "%s", rbuf);
-        else
-            bump("%s", rbuf);
+        /* KiTTY: the server's error line without control characters
+         * (OpenSSH db78d378). Was: printed as sent. */
+        if (resp == 1) {
+            with_stripctrl(san, rbuf)
+                tell_user(stderr, "%s", san);
+        } else {
+            char *san = stripctrl_string(string_scc, rbuf);
+            bump("%s", san);           /* exits: san is not freed */
+        }
         errs++;
         return (-1);
     }

@@ -1460,6 +1460,20 @@ bool ssh1_common_get_specials(
     return false;
 }
 
+/*
+ * KiTTY: a text from the server for a message box, the console or the
+ * Terminal Window's Event Log, with control characters removed (escape
+ * sequences, BEL, CR). Was: the SSH_MSG_DISCONNECT text shown as sent
+ * (OpenSSH db78d378). The caller frees the result.
+ */
+char *ssh_remote_text_clean(ptrlen text)
+{
+    StripCtrlChars *scc = stripctrl_new(NULL, false, L'\0');
+    char *clean = stripctrl_string_ptrlen(scc, text);
+    stripctrl_free(scc);
+    return clean;
+}
+
 bool ssh1_common_filter_queue(PacketProtocolLayer *ppl)
 {
     PktIn *pktin;
@@ -1467,13 +1481,16 @@ bool ssh1_common_filter_queue(PacketProtocolLayer *ppl)
 
     while ((pktin = pq_peek(ppl->in_pq)) != NULL) {
         switch (pktin->type) {
-          case SSH1_MSG_DISCONNECT:
+          case SSH1_MSG_DISCONNECT: {
             msg = get_string(pktin);
+            char *clean = ssh_remote_text_clean(msg);   /* KiTTY */
             ssh_remote_error(ppl->ssh,
-                             "Remote side sent disconnect message:\n\"%.*s\"",
-                             PTRLEN_PRINTF(msg));
+                             "Remote side sent disconnect message:\n\"%s\"",
+                             clean);
+            sfree(clean);
             /* don't try to pop the queue, because we've been freed! */
             return true;               /* indicate that we've been freed */
+          }
 
           case SSH1_MSG_DEBUG:
             msg = get_string(pktin);

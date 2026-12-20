@@ -411,18 +411,21 @@ bool ssh2_common_filter_queue(PacketProtocolLayer *ppl)
 
     while ((pktin = pq_peek(ppl->in_pq)) != NULL) {
         switch (pktin->type) {
-          case SSH2_MSG_DISCONNECT:
+          case SSH2_MSG_DISCONNECT: {
             reason = get_uint32(pktin);
             msg = get_string(pktin);
 
+            char *clean = ssh_remote_text_clean(msg);   /* KiTTY */
             ssh_remote_error(
                 ppl->ssh, "Remote side sent disconnect message\n"
-                "type %d (%s):\n\"%.*s\"", reason,
+                "type %d (%s):\n\"%s\"", reason,
                 ((reason > 0 && reason < lenof(ssh2_disconnect_reasons)) ?
                  ssh2_disconnect_reasons[reason] : "unknown"),
-                PTRLEN_PRINTF(msg));
+                clean);
+            sfree(clean);
             /* don't try to pop the queue, because we've been freed! */
             return true;               /* indicate that we've been freed */
+          }
 
           case SSH2_MSG_DEBUG:
             /* XXX maybe we should actually take notice of the return value */

@@ -210,6 +210,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   key refused before any arithmetic. Also: DSA with an even p or q. Applies
   to host keys, kageant session bindings, key files. Was: an even modulus
   or prime ended the program (assertion), the other keys verified.
+- **SSH: server disconnect text and kscp server error line without control
+  characters.** Escape sequences, BEL and CR removed before the message
+  box, the console or the Terminal Window's Event Log. Was: shown as
+  sent, a server could rewrite the window title or clear the console.
 - **Unicode normalisation: U+11A7 is no trailing consonant.** A Hangul
   syllable followed by U+11A7 stays two characters (Unicode 18.0.0,
   section 3.12). Was: composed.

@@ -204,6 +204,8 @@ bool ssh1_common_get_specials(PacketProtocolLayer *, add_special_fn_t, void *);
 
 /* Other shared functions between ssh1 layers  */
 bool ssh1_common_filter_queue(PacketProtocolLayer *ppl);
+/* KiTTY: a server text without control characters (ssh/common.c) */
+char *ssh_remote_text_clean(ptrlen text);
 void ssh1_compute_session_id(
     unsigned char *session_id, const unsigned char *cookie,
     RSAKey *hostkey, RSAKey *servkey);
