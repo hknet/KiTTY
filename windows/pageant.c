@@ -2476,11 +2476,13 @@ void win_add_keyfile(Filename *filename, bool encrypted)
      * THAT is what gets added; a protection that was chosen and then
      * fails or is cancelled adds nothing at all (and says so); No loads
      * the file as it is. Never during the startup load, never for IPC.
-     * Never for a security key's file (OpenSSH or PPK): it keeps no
-     * secret to protect.
+     * A security key's PPK file holds the key handle: offered as any
+     * PPK file. A security key's OpenSSH file: no offer, the protected
+     * copy needs a PPK file.
      */
     if (hello_add_offer_armed && !kageant_startup_loading() &&
-        !pageant_keyfile_is_sk(filename)) {
+        (key_type(filename) == SSH_KEYTYPE_SSH2 ||
+         !pageant_keyfile_is_sk(filename))) {
         const char *p = filename_to_str(filename);
         char *cmt = NULL;
         bool has_pass = ppk_encrypted_f(filename, &cmt);
