@@ -210,6 +210,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   key refused before any arithmetic. Also: DSA with an even p or q. Applies
   to host keys, kageant session bindings, key files. Was: an even modulus
   or prime ended the program (assertion), the other keys verified.
+- **SSH: host key type "null" outside GSSAPI key exchange.** Server
+  offering only "null": connection closed, "Couldn't agree a host key
+  algorithm (available: null)". Was: the program ended.
 - **SSH: server disconnect text and kscp server error line without control
   characters.** Escape sequences, BEL and CR removed before the message
   box, the console or the Terminal Window's Event Log. Was: shown as
@@ -238,6 +241,20 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   a server sending names without end filled the memory.
 - **kscp: name strings of a transferred directory freed.** Was: kept until
   the program ended (recursive copy of many directories).
+- **SSH: Connection > SSH > Kex "Max data before rekey" in Change
+  Settings applied at once.** Was: applied one Change Settings later.
+- **SSH: a server's guessed first key exchange packet taken as right only
+  when client and server list the chosen key exchange method first.**
+  Was: one of the two lists was enough, a wrong guess processed.
+- **SSH: Terrapin warning: the check for a usable cipher other than
+  ChaCha20-Poly1305 used a list with ChaCha20-Poly1305 twice and one
+  cipher missing.**
+- **Terminal: DECSLPP `ESC [ <rows> t` with 24 rows or more set the height
+  to 24.** Height: `<rows>`. Without a number: 24.
+- **kittygen-cli `--dump` of an Ed25519 or Ed448 private key:
+  `private_seed` (the 32 or 57 bytes of the key file) and
+  `private_exponent` (the exponent derived from it).** Was: the seed shown
+  as `private_exponent`.
 - **Unicode normalisation: U+11A7 is no trailing consonant.** A Hangul
   syllable followed by U+11A7 stays two characters (Unicode 18.0.0,
   section 3.12). Was: composed.
