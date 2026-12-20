@@ -3178,7 +3178,6 @@
 #define KT_CAP_KA_SETTINGS                           "kageant - settings"
 #define KT_CAP_KA_LAUNCH_BLOCKED                     "kageant - session launch blocked"
 #define KT_CAP_KA_HELLO_ADD_HERE                     "kageant - add Windows Hello here"
-#define KT_CAP_KA_NOT_ADDED                          "kageant - not added"
 #define KT_CAP_KA_HELLO_ELSEWHERE                    "kageant - Windows Hello key from elsewhere"
 #define KT_CAP_KA_HELLO_ONLY                         "kageant - Windows Hello only"
 #define KT_CAP_KA_NOT_PROTECTED                      "kageant - not protected"
@@ -3555,10 +3554,6 @@
         "passphrase is protected by a weak derivation. Convert it " \
         "with KiTTY++ Key Generator (load, then save) to version 3."
 #define KT_KA_NOTICE_WEAK_KEYFILE                    "kageant: a key file with weak passphrase protection"
-#define KT_KA_HELLO_NOT_ADDED_UNPROTECTED_FMT        "The key was NOT added:\n\n    %s\n\n" \
-        "You asked for Windows Hello protection and it did not " \
-        "complete, so the file was not loaded unprotected. Add " \
-        "it again and answer No to load it as it is."
 #define KT_KA_HELLO_CANCELLED_PROMPT_FMT             "Windows Hello was cancelled - enter " \
         "the recovery passphrase or the " \
         "printed secret for %s"
@@ -3587,6 +3582,11 @@
         "Yes = try protecting it again\n" \
         "No = load it UNPROTECTED\n" \
         "Cancel = do not add it at all"
+#define KT_KA_BTN_YES                                "&Yes"
+#define KT_KA_BTN_NO                                 "&No"
+#define KT_KA_PROTECT_POLICY_Q                       "The key was not protected: Group Policy.\n\n" \
+        "Yes = load it UNPROTECTED\n" \
+        "No = do not add it at all"
 #define KT_KA_KITTYGEN_MISSING                       "KiTTY++ Key Generator (kittygen.exe) not found " \
         "next to kageant."
 #define KT_KA_KITTYGEN_UNVERIFIED_Q                  "The kittygen.exe next to kageant has another version " \
@@ -4476,6 +4476,7 @@
         "set without KeyRequireHello."
 #define KT_KPOL_HELLOONLY_AND_CODE                   "Policy conflict: KeyHelloOnly " \
         "and KeyRequireRecoveryCode both set."
+#define KT_KPOL_NOT_SAVED_PREFIX                     "Key file not saved."
 #define KT_KPOL_INVALID_REFUSED_FMT                  "Key file not saved. %s"
 #define KT_KPOL_REFUSED_FMT                          "Key file not saved. Policy %s " \
         "(%s): %s. Key file: %s."
@@ -6310,6 +6311,7 @@
 #define KT_RC_HELLOPROTECT_RECPASS                   "Recovery passphrase:"
 #define KT_RC_HELLOPROTECT_RECPASS2                  "Confirm:"
 #define KT_RC_HELLOPROTECT_HELLOONLY                 "&No recovery passphrase - Windows Hello and the printed secret only"
+#define KT_RC_HELLOPROTECT_HELLOONLY_POLICY          "&No recovery passphrase - Windows Hello only"
 #define KT_RC_HELLOPROTECT_REPLACE                   "&Replace this key's startup entry with the protected copy"
 #define KT_RC_HELLOPROTECT_SIDEBOUND                 "Printout is a recover&y code bound to the .hello file (not"
 #define KT_RC_HELLOPROTECT_SIDEBOUND2                "the key's passphrase - it opens nothing without the file)"

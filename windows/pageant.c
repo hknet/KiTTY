@@ -644,7 +644,9 @@ static HWND hello_owner_window(void)
 {
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
-    if (fg && GetWindowThreadProcessId(fg, &pid) &&
+    /* a visible window only: after the Add Key file dialog the hidden
+     * tray window holds the foreground, a box owned by it lands mid-screen */
+    if (fg && IsWindowVisible(fg) && GetWindowThreadProcessId(fg, &pid) &&
         pid == GetCurrentProcessId())
         return fg;
     if (keylist && IsWindowVisible(keylist))
@@ -2498,13 +2500,8 @@ void win_add_keyfile(Filename *filename, bool encrypted)
                 filename_free(nf);
                 return;
             }
-            if (r < 0) {
-                char *m = dupprintf(KT_KA_HELLO_NOT_ADDED_UNPROTECTED_FMT, p);
-                MessageBox(hello_owner_window(), m, KT_CAP_KA_NOT_ADDED,
-                           MB_ICONWARNING | MB_OK);
-                sfree(m);
-                return;
-            }
+            if (r < 0)
+                return;   /* "do not add": the key list shows the result */
         }
     }
 
@@ -3196,6 +3193,9 @@ static INT_PTR CALLBACK HelloProtectProc(HWND hwnd, UINT msg,
         if (c->policy_hello_only) {
             CheckDlgButton(hwnd, IDC_HP_HELLOONLY, BST_CHECKED);
             EnableWindow(GetDlgItem(hwnd, IDC_HP_HELLOONLY), FALSE);
+            /* the policy allows no printout */
+            SetDlgItemText(hwnd, IDC_HP_HELLOONLY,
+                           KT_RC_HELLOPROTECT_HELLOONLY_POLICY);
             CheckDlgButton(hwnd, IDC_HP_SIDEBOUND, BST_UNCHECKED);
             EnableWindow(GetDlgItem(hwnd, IDC_HP_SIDEBOUND), FALSE);
         } else if (kitty_keypolicy_on(c->kp,
@@ -3328,6 +3328,10 @@ static INT_PTR CALLBACK HelloProtectProc(HWND hwnd, UINT msg,
 /* Run the whole protect flow for one key file from a real window. Returns
  * the protected copy's path (caller sfree) when one was written, NULL
  * otherwise; replaced_out says whether the startup entry was re-pointed. */
+/* the last protect flow ended in a key file policy refusal: a retry
+ * cannot succeed while the policy stays */
+static int kageant_hello_policy_refused;
+
 static char *kageant_hello_protect_flow(HWND owner, const char *src,
                                         int *replaced_out)
 {
@@ -3337,17 +3341,19 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
     char *cmt = NULL, *printed = NULL, *err = NULL, *result = NULL;
     int r;
 
+    kageant_hello_policy_refused = 0;
     /* the key file policies: an invalid set refuses before the window */
     kitty_keypolicy_read(&kp);
     if (kp.invalid) {
+        kageant_hello_policy_refused = 1;
         kitty_kp_save s;
         char *refused, *msg;
         memset(&s, 0, sizeof(s));
         refused = kitty_keypolicy_check(&kp, &s);
         msg = dupprintf(KT_KA_NOT_PROTECTED_FMT,
                         refused ? refused : kp.invalid);
-        MessageBox(owner, msg, KT_CAP_KA_NOT_PROTECTED,
-                   MB_ICONWARNING | MB_OK);
+        kitty_message_box(owner, msg, KT_CAP_KA_NOT_PROTECTED,
+                          MB_ICONWARNING | MB_OK);   /* over the owner */
         sfree(msg);
         free(refused);
         kitty_keypolicy_free(&kp);
@@ -3399,8 +3405,12 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
     } else {
         char *msg = dupprintf(KT_KA_NOT_PROTECTED_FMT,
                               err ? err : KT_MSG_UNKNOWN_ERROR);
-        MessageBox(owner, msg, KT_CAP_KA_NOT_PROTECTED,
-                   MB_ICONWARNING | MB_OK);
+        /* a policy refusal of the save (kitty_keypolicy_check) */
+        if (err && !strncmp(err, KT_KPOL_NOT_SAVED_PREFIX,
+                            strlen(KT_KPOL_NOT_SAVED_PREFIX)))
+            kageant_hello_policy_refused = 1;
+        kitty_message_box(owner, msg, KT_CAP_KA_NOT_PROTECTED,
+                          MB_ICONWARNING | MB_OK);   /* over the owner */
         sfree(msg);
     }
     sfree(err);
@@ -3425,9 +3435,9 @@ static int kageant_hello_add_offer(const char *src, char **newpath_out)
     if (!kageant_hello_offerable())
         return 0;
     msg = dupprintf(KT_KA_PROTECT_OFFER_FMT, src);
-    r = MessageBox(hello_owner_window(), msg,
-                   KT_CAP_KA_PROTECT_KEY_Q,
-                   MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2);
+    r = kitty_message_box(hello_owner_window(), msg,   /* over the owner */
+                          KT_CAP_KA_PROTECT_KEY_Q,
+                          MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2);
     sfree(msg);
     if (r != IDYES)
         return 0;
@@ -3436,16 +3446,25 @@ static int kageant_hello_add_offer(const char *src, char **newpath_out)
                                                   NULL);
         if (*newpath_out)
             return 1;
+        /* A policy refusal: load unprotected or do not add, no retry */
+        if (kageant_hello_policy_refused) {
+            r = kitty_message_box(hello_owner_window(),
+                                  KT_KA_PROTECT_POLICY_Q,
+                                  KT_CAP_KA_PROTECT_KEY_Q,
+                                  MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2);
+            return r == IDYES ? 0 : -1;
+        }
         /* A cancelled or failed protect returns to a CHOICE - it must not
          * silently kill the whole add, nor quietly load the key
          * unprotected. */
-        r = MessageBox(hello_owner_window(),
-                       KT_KA_PROTECT_RETRY_Q,
-                       KT_CAP_KA_PROTECT_KEY_Q,
-                       MB_ICONQUESTION | MB_YESNOCANCEL | MB_DEFBUTTON1);
-        if (r == IDNO)
+        /* the themed three-way box, over the owner: 1 = Yes (retry,
+         * default), 2 = No (load unprotected), 0 = Cancel */
+        r = kitty_confirm_box3(hello_owner_window(), KT_CAP_KA_PROTECT_KEY_Q,
+                               KT_KA_PROTECT_RETRY_Q, KT_KA_BTN_YES,
+                               KT_KA_BTN_NO, KT_KITTY_CANCEL);
+        if (r == 2)
             return 0;
-        if (r != IDYES)
+        if (r != 1)
             return -1;
     }
 }
@@ -9117,6 +9136,9 @@ static INT_PTR CALLBACK KeyListProc(HWND hwnd, UINT msg,
             return 0;
         }
         UINT nfiles = DragQueryFile(drop, 0xFFFFFFFF, NULL, 0);
+        /* the drag source (Explorer) holds the foreground: the key list to
+         * the front first, the protect questions open in front of it */
+        kitty_force_foreground(hwnd);
         kitty_hello_batch_begin();   /* one Hello gesture covers the batch */
         for (UINT i = 0; i < nfiles; i++) {
             UINT len = DragQueryFile(drop, i, NULL, 0);

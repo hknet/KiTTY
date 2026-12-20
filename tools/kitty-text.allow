@@ -85,7 +85,6 @@ word | KT_RC_KEYSETTINGS_EXTRAPIPE | named | "named pipe" is the Windows term, n
 word | KT_RC_KEYSETTINGS_SSHAUTHSOCK | named | "named pipe" is the Windows term, not the verb
 word | KT_KA_CLI_HELP | named | wording debt: reword with the user's OK when its code is next changed
 word | KT_KA_CLI_HELP | asked | wording debt: reword with the user's OK when its code is next changed
-word | KT_KA_HELLO_NOT_ADDED_UNPROTECTED_FMT | asked | the person acts, not the program
 word | KT_KA_OPENSSH_NO_PIPE | named | "named pipe" is the Windows term, not the verb
 word | KT_KA_AUTOSTART_PORTABLE_FMT | asked | wording debt: reword with the user's OK when its code is next changed
 word | KT_KA_AUTOSTART_REGISTRY_FMT | asked | wording debt: reword with the user's OK when its code is next changed

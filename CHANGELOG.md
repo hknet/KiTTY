@@ -24,7 +24,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   memory, passes or time, parallelism of the policies. Was: fixed 64 MiB, 3
   passes, parallelism 4. Load: never restricted. KeyTypes (kittygen-cli -t
   names, minimum length as :<bits>) and KeyRequireSecurityKeyPin: new keys
-  only. docs/GROUP-POLICY.md "Key files: kittygen, kittygen-cli, kageant".
+  only. kageant, protection refused by a policy: question "Yes = load it
+  UNPROTECTED", "No = do not add it at all". KeyHelloOnly: kageant check box
+  "No recovery passphrase - Windows Hello only". docs/GROUP-POLICY.md "Key
+  files: kittygen, kittygen-cli, kageant".
 - **kittygen-cli: --hello and --hello-code, Windows Hello protection as in
   kittygen.** --hello: Windows Hello prompt, Windows Hello entry in the
   .hello file, printed secret on stdout. Recovery passphrase from
@@ -189,6 +192,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kageant: message boxes of the offer "Protect it with Windows Hello
+  now?" over the key list, in front.** Key added with "Add Key" or by drag
+  and drop: message boxes themed, centred over the key list, in front. Was:
+  plain Windows message boxes, centred on the screen, behind the drag
+  source. Also: retry question answered "Cancel = do not add it at all": no
+  further message box. Was: message box "kageant - not added".
 - **kittygen: security key saved without passphrase: question "Are you sure
   you want to save this key without a passphrase to protect it?".** Was: no
   question (the key handle in the file treated as no secret).
