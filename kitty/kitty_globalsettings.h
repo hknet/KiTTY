@@ -111,6 +111,14 @@ char *kitty_settings_policy_text_dup(const char *name);
  * texts (free() each and the array), the number is returned. 0 with *out
  * NULL: no policy key holds a non-empty list. src: KS_SOURCE_* (may be
  * NULL). */
+/* A policy value as stored, for a reader with its own validation (the key
+ * file policies, kitty_keypolicy_reg.c): user 0 the machine policy key, 1
+ * the user policy key. recommended 1: its Recommended subkey. The value
+ * followed by two NULs, malloc'd (free() it), NULL when absent. type, len:
+ * the registry type and size (may be NULL). */
+void *kitty_settings_policy_value_dup(int user, int recommended,
+                                      const char *name, unsigned long *type,
+                                      unsigned long *len);
 #define KS_FORWARDTARGETS_SUBKEY "ForwardTargets"
 #define KS_FORWARDTARGETS_PREFIX "target"
 int kitty_settings_policy_list_dup(const char *subkey, const char *prefix,

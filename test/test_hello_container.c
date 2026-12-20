@@ -340,6 +340,52 @@ int main(int argc, char **argv)
         sfree(c);
     }
 
+    /* Recovery passphrase entry at a policy cost (PpkMemory 128M,
+     * PpkPasses 4, PpkParallelism 2): the R line carries the cost, the
+     * entry opens. Then PpkTime 50 ms: passes measured, at most 16. Out
+     * of the limits: refused, the cost unchanged. */
+    {
+        uint32_t dm, dp, dpar;
+        kitty_hello_recovery_cost_default(&dm, &dp, &dpar);
+        check(dm == 65536 && dp == 3 && dpar == 4,
+              "recovery entry default cost 64M, 3 passes, parallelism 4");
+        check(kitty_hello_recovery_cost_set(131072, 4, 2, 0) == 1,
+              "recovery entry cost 128M, 4 passes, parallelism 2 set");
+        c = kitty_hello_container_create(NULL, pass, secret);
+        check(c && strstr(c, ":R131072,4,2,") != NULL,
+              "recovery entry written at 128M, 4 passes, parallelism 2");
+        memset(out, 0, sizeof(out));
+        check(c && kitty_hello_container_open_recovery(c, pass, out) == 1 &&
+              memcmp(out, secret, sizeof(secret)) == 0,
+              "recovery entry at the policy cost opens");
+        sfree(c);
+        check(kitty_hello_recovery_cost_set(8192, 0, 1, 50) == 1,
+              "recovery entry cost 8M, 50 ms, parallelism 1 set");
+        c = kitty_hello_container_create(NULL, pass, secret);
+        {
+            unsigned m = 0, ps = 0, pr = 0;
+            const char *r = c ? strstr(c, ":R") : NULL;
+            check(r && sscanf(r, ":R%u,%u,%u,", &m, &ps, &pr) == 3 &&
+                  m == 8192 && ps >= 1 && ps <= 16 && pr == 1,
+                  "recovery entry at 50 ms: measured passes 1..16");
+        }
+        memset(out, 0, sizeof(out));
+        check(c && kitty_hello_container_open_recovery(c, pass, out) == 1 &&
+              memcmp(out, secret, sizeof(secret)) == 0,
+              "recovery entry at measured passes opens");
+        sfree(c);
+        check(kitty_hello_recovery_cost_set(4194304, 3, 4, 0) == 0,
+              "recovery entry cost 4G refused");
+        check(kitty_hello_recovery_cost_set(65536, 17, 4, 0) == 0,
+              "recovery entry 17 passes refused");
+        check(kitty_hello_recovery_cost_set(dm, dp, dpar, 0) == 1,
+              "recovery entry cost back to the default");
+        c = kitty_hello_container_create(NULL, pass, secret);
+        check(c && strstr(c, ":R65536,3,4,") != NULL,
+              "recovery entry written at the default cost again");
+        sfree(c);
+    }
+
     /* Hello-only (the deliberate, warned no-recovery choice). */
     c = kitty_hello_container_create(kek, NULL, secret);
     check(c != NULL, "hello-only container created");

@@ -24,6 +24,7 @@
 #include "kitty_hello.h"
 #include "kitty_hello_keys.h"
 #include "kitty_text.h"     /* shared wordings */
+#include "kitty_keypolicy_ppk.h"   /* the key file policies */
 
 char *kageant_hello_sidecar_path(const char *keypath)
 {
@@ -228,7 +229,7 @@ int kageant_hello_protect(HWND owner, const char *srcpath,
                           char **err_out)
 {
     return kageant_hello_protect_ex(owner, srcpath, srcpass, recovery_pass,
-                                    destpath, 0, printed_out, err_out);
+                                    destpath, 0, NULL, printed_out, err_out);
 }
 
 /*
@@ -243,6 +244,7 @@ int kageant_hello_protect(HWND owner, const char *srcpath,
 int kageant_hello_protect_ex(HWND owner, const char *srcpath,
                              const char *srcpass, const char *recovery_pass,
                              const char *destpath, int sidebound,
+                             const kitty_keypolicy *kp,
                              char **printed_out, char **err_out)
 {
     Filename *srcfn, *dstfn;
@@ -252,6 +254,7 @@ int kageant_hello_protect_ex(HWND owner, const char *srcpath,
     char *printed = NULL, *container = NULL, *handout = NULL;
     const char *rpass;
     int ret = KAGEANT_HELLO_ERROR, hret;
+    ppk_save_parameters hello_params = ppk_save_default_parameters;
 
     *printed_out = NULL;
     *err_out = NULL;
@@ -271,6 +274,43 @@ int kageant_hello_protect_ex(HWND owner, const char *srcpath,
         *err_out = dupprintf(KT_HELLO_ERR_EXISTS_FMT,
                              destpath);
         return KAGEANT_HELLO_ERROR;
+    }
+
+    /* The passphrase is a random secret, which no guessing finds. A
+     * costlier passphrase hash adds nothing but time at each unlock,
+     * so these files keep 8 MiB and about 100 ms. A mandatory PPK
+     * policy raises them (an audit reads the values from the file). */
+    hello_params.argon2_mem = 8192;
+    hello_params.argon2_milliseconds = 100;
+    {
+        uint32_t rmem, rpasses, rpar, rms = 0;
+        kitty_hello_recovery_cost_default(&rmem, &rpasses, &rpar);
+        if (kp) {
+            kitty_kp_params kpp;
+            kitty_kp_save kps;
+            char *refused;
+            kitty_kp_from_ppk(&kpp, &hello_params);
+            kitty_keypolicy_start(kp, &kpp, true);
+            kitty_kp_to_ppk(&hello_params, &kpp);
+            memset(&kps, 0, sizeof(kps));
+            kps.format = KP_FMT_PPK;
+            kps.encrypted = true;
+            kps.hello = true;
+            kps.recovery_pass = rpass != NULL;
+            kps.recovery_code = sidebound != 0;
+            kps.printout = !kitty_keypolicy_on(kp, KP_KEY_HELLO_ONLY);
+            kps.params = &kpp;
+            if ((refused = kitty_keypolicy_check(kp, &kps)) != NULL) {
+                *err_out = dupstr(refused);
+                free(refused);
+                return KAGEANT_HELLO_ERROR;
+            }
+            kitty_keypolicy_recovery_cost(kp, &rmem, &rpasses, &rpar, &rms);
+        }
+        if (!kitty_hello_recovery_cost_set(rmem, rpasses, rpar, rms)) {
+            *err_out = dupstr(KT_HELLO_ERR_WRAP_FAILED);
+            return KAGEANT_HELLO_ERROR;
+        }
     }
     if (!kageant_hello_offerable()) {
         *err_out = dupstr(KT_HELLO_ERR_UNAVAILABLE_HERE);
@@ -332,12 +372,6 @@ int kageant_hello_protect_ex(HWND owner, const char *srcpath,
         goto out;
     }
 
-    /* The passphrase is a random secret, which no guessing finds. A
-     * costlier passphrase hash adds nothing but time at each unlock,
-     * so these files keep 8 MiB and about 100 ms. */
-    ppk_save_parameters hello_params = ppk_save_default_parameters;
-    hello_params.argon2_mem = 8192;
-    hello_params.argon2_milliseconds = 100;
     dstfn = filename_from_str(destpath);
     if (!ppk_save_f(dstfn, key, printed, &hello_params)) {
         filename_free(dstfn);

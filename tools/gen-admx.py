@@ -46,7 +46,7 @@ DOC = ROOT / "docs" / "GROUP-POLICY.md"
 BASELINE = ROOT / "docs" / "policy-baseline.txt"
 # The revision of kittypp.admx and kittypp.adml. Raise it with every change
 # to the policy set (--check compares it with the baseline's).
-REVISION = "1.2"
+REVISION = "1.3"
 # Policies removed on purpose: name -> the release and the reason.
 RETIRED: dict[str, str] = {}
 # The release a policy came with when it is not 0.85.1.22: its "Supported on".
@@ -60,7 +60,14 @@ SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
          "HostKeyMigration": "0.85.1.24", "CryptoBaseline": "0.85.1.24",
          "BaselineCipher": "0.85.1.24", "BaselineMac": "0.85.1.24",
          "BaselineKex": "0.85.1.24", "BaselineHostKey": "0.85.1.24",
-         "CopyAllRemote": "0.85.1.24"}
+         "CopyAllRemote": "0.85.1.24",
+         "PpkVersion": "0.85.1.25", "PpkArgon2": "0.85.1.25",
+         "PpkMemory": "0.85.1.25", "PpkPasses": "0.85.1.25",
+         "PpkTime": "0.85.1.25", "PpkParallelism": "0.85.1.25",
+         "KeyRequirePassphrase": "0.85.1.25",
+         "KeyRequireHello": "0.85.1.25",
+         "KeyRequireRecoveryCode": "0.85.1.25",
+         "KeyHelloOnly": "0.85.1.25"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -329,6 +336,112 @@ add("AgentLogExpireDays", "AgentLogExpireDays", "AgentLog", "dec", (0, 3650, 90)
     "The number of days after which rotated log files are deleted at the next rotation (0 to 3650, 0 = never deleted). Default: 90.\n\n"
     "Registry value: AgentLogExpireDays (REG_DWORD).", True)
 
+# --- the key generator: key files saved by kittygen, kittygen-cli and
+# kageant ("Protect with Windows Hello"). dec_rule: a number plus its rule
+# value <valueName>Rule (minimum or exact), the rule not in Recommended.
+KP_ALL = ("\n\nKey file policies: key file load not affected. Save against "
+          "a key file policy: not saved (kittygen: message box, "
+          "kittygen-cli: error line, exit code 1). Invalid value or policy "
+          "conflict: every key file save refused, also without passphrase. "
+          "Each policy read as one unit: value and rule from the computer "
+          "policy, else from the user policy. No kitty.ini entry, no "
+          "program setting.")
+add("PpkVersion", "PpkVersion", "KeyGen", "enum_dword",
+    [("PpkV2", 2), ("PpkV3", 3)],
+    "PPK file version",
+    "Specifies the PPK file version of a saved private key. Exact value: "
+    "field in kittygen greyed out. PPK version 2: no Argon2. Version 2 "
+    "with PpkArgon2, PpkMemory, PpkPasses, PpkTime or PpkParallelism: "
+    "policy conflict."
+    + KP_ALL + "\n\nRegistry value: PpkVersion (REG_DWORD 2 or 3).", True)
+add("PpkArgon2", "PpkArgon2", "KeyGen", "enum_str",
+    [("Argon2id", "Argon2id"), ("Argon2i", "Argon2i"),
+     ("Argon2d", "Argon2d")],
+    "Argon2 type",
+    "Specifies the Argon2 type of the passphrase hash of a PPK version 3 "
+    "file. Exact value: field in kittygen greyed out. Recovery passphrase "
+    "entry of a .hello file: Argon2id, not affected."
+    + KP_ALL + "\n\nRegistry value: PpkArgon2 (REG_SZ).", True)
+add("PpkMemory", "PpkMemory", "KeyGen", "dec_rule", (8, 2097152, 8192),
+    "Argon2 memory (KiB)",
+    "Specifies the Argon2 memory in KiB of the passphrase hash of a PPK "
+    "version 3 file (8 to 2097152, 2 GiB). Also applies to: recovery "
+    "passphrase entry of a .hello file. REG_SZ value with K, M or G (64M, "
+    "1G): read too.\n\n"
+    "Rule minimum: the value or more. Rule exact: the value only, field in "
+    "kittygen greyed out. Default rule: minimum.\n\n"
+    "Above 1572864 (1.5 GiB): every save refused by the 32-bit KiTTY++ "
+    "programs, these keys not openable there.\n\n"
+    "Key without passphrase: no Argon2, saved. Refused only under "
+    "KeyRequirePassphrase."
+    + KP_ALL + "\n\nRegistry values: PpkMemory (REG_DWORD), PpkMemoryRule "
+    "(REG_SZ minimum or exact).", True)
+add("PpkPasses", "PpkPasses", "KeyGen", "dec_rule", (1, 16, 3),
+    "Argon2 passes",
+    "Specifies the Argon2 passes of the passphrase hash of a PPK version 3 "
+    "file (1 to 16). Also applies to: recovery passphrase entry of a "
+    ".hello file. Unit in kittygen: passes, fixed. Passes stored in the "
+    "key file: readable by an audit.\n\n"
+    "Rule minimum: the value or more. Rule exact: the value only, field in "
+    "kittygen greyed out. Default rule: minimum.\n\n"
+    "PpkPasses and PpkTime both set: policy conflict."
+    + KP_ALL + "\n\nRegistry values: PpkPasses (REG_DWORD), PpkPassesRule "
+    "(REG_SZ minimum or exact).", True)
+add("PpkTime", "PpkTime", "KeyGen", "dec_rule", (1, 60000, 100),
+    "Argon2 time (milliseconds)",
+    "Specifies the Argon2 time in milliseconds of the passphrase hash of a "
+    "PPK version 3 file (1 to 60000). Passes measured at save. Also "
+    "applies to: recovery passphrase entry of a .hello file, at most 16 "
+    "passes. Unit in kittygen: milliseconds, fixed. Key file stores the "
+    "measured passes only: time not readable by an audit.\n\n"
+    "Rule minimum: the value or more. Rule exact: the value only, field in "
+    "kittygen greyed out. Default rule: minimum.\n\n"
+    "PpkPasses and PpkTime both set: policy conflict."
+    + KP_ALL + "\n\nRegistry values: PpkTime (REG_DWORD), PpkTimeRule "
+    "(REG_SZ minimum or exact).", True)
+add("PpkParallelism", "PpkParallelism", "KeyGen", "dec", (1, 16, 1),
+    "Argon2 parallelism",
+    "Specifies the Argon2 parallelism of the passphrase hash of a PPK "
+    "version 3 file (1 to 16). Also applies to: recovery passphrase entry "
+    "of a .hello file. Exact value: field in kittygen greyed out."
+    + KP_ALL + "\n\nRegistry value: PpkParallelism (REG_DWORD).", True)
+add("KeyRequirePassphrase", "KeyRequirePassphrase", "KeyGen", B, None,
+    "Require a passphrase for private key files",
+    "If you enable this policy setting, a private key file is saved only "
+    "with a passphrase or with Windows Hello protection. Security keys "
+    "included. kittygen-cli -O text: refused. kittygen: no question for a "
+    "save without passphrase, save refused."
+    + KP_ALL + "\n\nRegistry value: KeyRequirePassphrase (REG_DWORD).",
+    False)
+add("KeyRequireHello", "KeyRequireHello", "KeyGen", B, None,
+    "Require Windows Hello protection for private key files",
+    "If you enable this policy setting, a private key file is saved only "
+    "as a PPK file with a Windows Hello entry in its .hello file. Security "
+    "keys included. Private key export (OpenSSH, ssh.com, kittygen-cli -O "
+    "text, SSH-1): refused. kittygen: \"Protect with Windows Hello\" "
+    "checked and greyed out. Key menu \"Windows Hello doors...\": last "
+    "Windows Hello entry not removable. kittygen-cli: --hello required."
+    + KP_ALL + "\n\nRegistry value: KeyRequireHello (REG_DWORD).", False)
+add("KeyRequireRecoveryCode", "KeyRequireRecoveryCode", "KeyGen", B, None,
+    "Require a recovery code as the printout",
+    "If you enable this policy setting, the printout of a Windows Hello "
+    "protected key is a recovery code bound to the .hello file, never the "
+    "key file passphrase. kittygen and kageant: \"Printout is a recovery "
+    "code bound to the .hello file\" checked and greyed out. kittygen-cli: "
+    "--hello requires --hello-code. KeyRequireRecoveryCode and "
+    "KeyHelloOnly both set: policy conflict."
+    + KP_ALL + "\n\nRegistry value: KeyRequireRecoveryCode (REG_DWORD).",
+    False)
+add("KeyHelloOnly", "KeyHelloOnly", "KeyGen", B, None,
+    "Windows Hello entry only, no recovery",
+    "If you enable this policy setting, the .hello file of a new Windows "
+    "Hello protected key holds the Windows Hello entry only: no recovery "
+    "passphrase, no recovery code, no printout. Windows Hello lost (new "
+    "PC, re-enrolment, TPM reset): key not openable. Requires "
+    "KeyRequireHello. KeyHelloOnly without KeyRequireHello or with "
+    "KeyRequireRecoveryCode: policy conflict."
+    + KP_ALL + "\n\nRegistry value: KeyHelloOnly (REG_DWORD).", False)
+
 ENUM_TEXT = {
     "registry": "registry", "dir": "dir (portable)", "file": "file (legacy)",
     "ConfirmAuto": "Keys that request it", "ConfirmEvery": "Every key use", "ConfirmNever": "Never",
@@ -337,7 +450,13 @@ ENUM_TEXT = {
     "WinLockKeep": "No action", "WinLockLock": "Lock the agent", "WinLockReencrypt": "Re-encrypt the keys",
     "SinkFile": "File", "SinkEventLog": "Windows Event Log", "SinkBoth": "File and Windows Event Log",
     "WeakCryptoPrompt": "Prompt", "WeakCryptoRefuse": "Refuse",
+    "PpkV2": "PPK version 2", "PpkV3": "PPK version 3",
+    "Argon2id": "Argon2id", "Argon2i": "Argon2i", "Argon2d": "Argon2d",
 }
+# the rule of a dec_rule policy (<valueName>Rule)
+RULE_ITEMS = [("RuleMinimum", "minimum"), ("RuleExact", "exact")]
+RULE_TEXT = {"RuleMinimum": "Minimum (this value or more)",
+             "RuleExact": "Exact (this value)"}
 CATS = [
     ("KiTTYpp", None, "KiTTY++"),
     ("Store", "KiTTYpp", "Settings store"),
@@ -346,12 +465,14 @@ CATS = [
     ("AgentKeys", "Agent", "Keys and notifications"),
     ("AgentAccess", "Agent", "Requests from client programs"),
     ("AgentLog", "Agent", "Agent log"),
+    ("KeyGen", "KiTTYpp", "Key generator"),
     ("KiTTYpp_Rec", None, "KiTTY++ - Default Settings (users can override)"),
     ("Hardening_Rec", "KiTTYpp_Rec", "Hardening"),
     ("Agent_Rec", "KiTTYpp_Rec", "kageant (SSH agent)"),
     ("AgentKeys_Rec", "Agent_Rec", "Keys and notifications"),
     ("AgentAccess_Rec", "Agent_Rec", "Requests from client programs"),
     ("AgentLog_Rec", "Agent_Rec", "Agent log"),
+    ("KeyGen_Rec", "KiTTYpp_Rec", "Key generator"),
 ]
 REC_NOTE = ("\n\nRecommended policy: applies while the user has no value of their own. "
             "The mandatory policy of the same name under \"KiTTY++\" overrides it.")
@@ -380,9 +501,14 @@ def policy_xml(pid, vname, cat, kind, prm, rec):
                 f'      <disabledValue>{off}</disabledValue>\n    </policy>\n')
     head += f' presentation="$(presentation.{sid})">\n'
     el = "      <elements>\n"
-    if kind == "dec":
+    if kind in ("dec", "dec_rule"):
         lo, hi, _ = prm
         el += f'        <decimal id="{pid}_Value" valueName="{vname}" minValue="{lo}" maxValue="{hi}" required="true" />\n'
+        if kind == "dec_rule" and not rec:
+            el += f'        <enum id="{pid}_Rule" valueName="{vname}Rule" required="true">\n'
+            for iid, v in RULE_ITEMS:
+                el += f'          <item displayName="$(string.{pid}_{iid})"><value><string>{v}</string></value></item>\n'
+            el += '        </enum>\n'
     elif kind == "text":
         el += f'        <text id="{pid}_Value" valueName="{vname}" maxLength="{prm}" required="true" />\n'
     elif kind == "list" and prm is None:
@@ -406,8 +532,10 @@ def presentation_xml(pid, kind, prm, rec, display):
     label = esc(display)
     if kind == "list":
         s += f'        <listBox refId="{pid}_Value">{label}</listBox>\n'
-    elif kind == "dec":
+    elif kind in ("dec", "dec_rule"):
         s += f'        <decimalTextBox refId="{pid}_Value" defaultValue="{prm[2]}">{label}</decimalTextBox>\n'
+        if kind == "dec_rule" and not rec:
+            s += f'        <dropdownList refId="{pid}_Rule" noSort="true" defaultItem="0">Rule</dropdownList>\n'
     elif kind == "text":
         s += f'        <textBox refId="{pid}_Value"><label>{label}</label></textBox>\n'
     else:
@@ -453,6 +581,9 @@ for p in P:
     if kind in ("enum_str", "enum_dword"):
         for iid, _ in prm:
             strings.append((f"{pid}_{iid}", ENUM_TEXT[iid]))
+    if kind == "dec_rule":
+        for iid, _ in RULE_ITEMS:
+            strings.append((f"{pid}_{iid}", RULE_TEXT[iid]))
     pres.append(presentation_xml(pid, kind, prm, False, display))
     if rec:
         strings.append((pid + "_Recommended", display))
@@ -498,6 +629,9 @@ def values(kind, prm):
         return f"a subkey: one REG_SZ value per entry, named {prm}1, {prm}2, ...{most}"
     if kind == "dec":
         return f"REG_DWORD: {prm[0]} to {prm[1]}, default {prm[2]}"
+    if kind == "dec_rule":
+        return (f"REG_DWORD: {prm[0]} to {prm[1]}, default {prm[2]}. Rule: "
+                f"REG_SZ minimum, exact")
     if kind == "text":
         return f"REG_SZ: up to {prm} characters"
     if kind == "enum_dword":

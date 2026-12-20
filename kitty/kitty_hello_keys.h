@@ -8,6 +8,7 @@
 #define KITTY_HELLO_KEYS_H
 
 #include <windows.h>
+#include "kitty_keypolicy.h"
 
 /* The sidecar: "<keyfile>.hello" beside the protected PPK. Caller sfree.
  * has_sidecar is a plain existence test (no read). */
@@ -61,9 +62,14 @@ char *kageant_hello_translate(const char *keypath, const char *typed,
  * sidebound != 0 the printout is a recovery CODE (opens the key only
  * together with the .hello file, in KiTTY tools) - the file's literal
  * passphrase is then written nowhere. */
+/* kp: the key file policies (NULL: none). The PPK file gets the
+ * mandatory PPK policy values over 8 MiB / about 100 ms, the recovery
+ * passphrase entry the PPK policy cost. A refused save: err_out holds the
+ * policy, no file written. */
 int kageant_hello_protect_ex(HWND owner, const char *srcpath,
                              const char *srcpass, const char *recovery_pass,
                              const char *destpath, int sidebound,
+                             const kitty_keypolicy *kp,
                              char **printed_out, char **err_out);
 
 int kageant_hello_protect(HWND owner, const char *srcpath,

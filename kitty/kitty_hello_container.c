@@ -76,6 +76,66 @@ int kitty_hello_recovery_cost_ok(unsigned long mem, unsigned long passes,
            parallel <= HELLO_ARGON_PARALLEL_MAX;
 }
 
+/* The cost of a new recovery passphrase entry: the compiled-in values,
+ * or the key file policies (kitty_hello_recovery_cost_set). time_ms not
+ * 0: the passes measured at write time, at most HELLO_ARGON_PASSES_MAX.
+ * The recovery code entry keeps the compiled-in values. */
+static uint32_t hello_r_mem = HELLO_ARGON_MEM;
+static uint32_t hello_r_passes = HELLO_ARGON_PASSES;
+static uint32_t hello_r_parallel = HELLO_ARGON_PARALLEL;
+static uint32_t hello_r_ms = 0;
+
+void kitty_hello_recovery_cost_default(uint32_t *mem, uint32_t *passes,
+                                       uint32_t *parallel)
+{
+    *mem = HELLO_ARGON_MEM;
+    *passes = HELLO_ARGON_PASSES;
+    *parallel = HELLO_ARGON_PARALLEL;
+}
+
+int kitty_hello_recovery_cost_set(uint32_t mem, uint32_t passes,
+                                  uint32_t parallel, uint32_t time_ms)
+{
+    char *bad;
+    if (!kitty_hello_recovery_cost_ok(mem, passes, parallel))
+        return 0;
+    bad = argon2_params_bad(mem, passes ? passes : 1, parallel,
+                            HELLO_KEK_LEN, 1, HELLO_SALT_LEN, 0, 0);
+    if (bad) {
+        sfree(bad);
+        return 0;
+    }
+    hello_r_mem = mem;
+    hello_r_passes = passes;
+    hello_r_parallel = parallel;
+    hello_r_ms = time_ms;
+    return 1;
+}
+
+/* The passes of a new recovery passphrase entry: measured for
+ * hello_r_ms, else hello_r_passes. 0: the memory could not be
+ * allocated. */
+static uint32_t hello_r_passes_now(const char *passphrase,
+                                   const unsigned char salt[HELLO_SALT_LEN])
+{
+    uint32_t passes = hello_r_passes;
+    strbuf *sb;
+    ptrlen empty = PTRLEN_LITERAL("");
+    if (!hello_r_ms)
+        return passes;
+    sb = strbuf_new_nm();
+    if (!argon2_choose_passes_try(Argon2id, hello_r_mem, hello_r_ms,
+                                  &passes, hello_r_parallel, HELLO_KEK_LEN,
+                                  ptrlen_from_asciz(passphrase),
+                                  make_ptrlen(salt, HELLO_SALT_LEN), empty,
+                                  empty, sb))
+        passes = 0;
+    strbuf_free(sb);
+    if (passes > HELLO_ARGON_PASSES_MAX)
+        passes = HELLO_ARGON_PASSES_MAX;
+    return passes;
+}
+
 /* System CSPRNG for nonces, salts and generated secrets. PuTTY's own pool
  * is not usable here: pageant.c deliberately stubs random_read() with a
  * fatal error, and this file runs inside kageant: kitty_os_random
@@ -274,10 +334,12 @@ char *kitty_hello_container_create_ex(const unsigned char hello_kek[32],
         unsigned char salt[HELLO_SALT_LEN], kek[HELLO_KEK_LEN];
         unsigned char blob[HELLO_BLOB_LEN];
         strbuf *b64salt, *b64blob;
+        uint32_t passes = 0;
         if (!hello_random(salt, sizeof(salt)) ||
+            (passes = hello_r_passes_now(recovery_passphrase, salt)) == 0 ||
             !hello_recovery_kek(recovery_passphrase, salt,
-                                HELLO_ARGON_MEM, HELLO_ARGON_PASSES,
-                                HELLO_ARGON_PARALLEL, kek) ||
+                                hello_r_mem, passes,
+                                hello_r_parallel, kek) ||
             !hello_gcm_wrap(kek, secret, blob)) {
             smemclr(kek, sizeof(kek));
             strbuf_free(out);
@@ -289,8 +351,8 @@ char *kitty_hello_container_create_ex(const unsigned char hello_kek[32],
         if (!first)
             put_dataz(out, ".");
         put_fmt(out, "R%u,%u,%u,%s,%s",
-                    (unsigned)HELLO_ARGON_MEM, (unsigned)HELLO_ARGON_PASSES,
-                    (unsigned)HELLO_ARGON_PARALLEL, b64salt->s, b64blob->s);
+                    (unsigned)hello_r_mem, (unsigned)passes,
+                    (unsigned)hello_r_parallel, b64salt->s, b64blob->s);
         strbuf_free(b64salt);
         strbuf_free(b64blob);
         smemclr(blob, sizeof(blob));

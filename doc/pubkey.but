@@ -470,6 +470,38 @@ key} then shows a warning message box with the weaker values: \q{Yes}
 saves them, \q{No} (default) saves nothing. \q{File} > \q{New (clear)}
 and a generated key: the values at program start.
 
+\S2{puttygen-save-policy} Key file policies
+
+Group Policy (category \q{Key generator}, the source tree's
+\c{docs/GROUP-POLICY.md}) can set the values of this group and four
+requirements: \c{KeyRequirePassphrase}, \c{KeyRequireHello},
+\c{KeyRequireRecoveryCode}, \c{KeyHelloOnly}.
+
+\b A value set by an exact policy: field greyed. The \q{Loaded file:}
+line ends with \q{Greyed values: set by your administrator.}
+
+\b A minimum policy: start value raised to the minimum, field active.
+
+\b A Recommended value: start value only, field active.
+
+\b \q{Save private key} against a policy: message box, no file dialog,
+nothing saved. Example: \q{Key file not saved. Policy PpkMemory (computer
+policy): minimum 64M. Key file: Argon2 memory 32M.}
+
+\b Invalid value or policy conflict: every \q{Save private key} refused,
+also without a passphrase. Load: not affected.
+
+\b \c{KeyRequireHello}: \q{Protect with Windows Hello} checked and
+greyed. \q{Windows Hello doors}: the last Windows Hello entry is not
+removed.
+
+\b \c{KeyRequireRecoveryCode}: \q{Printout is a recovery code bound to
+the .hello file} checked and greyed. \c{KeyHelloOnly}: recovery
+passphrase fields and the printout option greyed, no printout.
+
+\b Private key export (\q{Conversions} menu) under a PPK policy or
+\c{KeyRequireHello}: refused. Public key export: not affected.
+
 \S2{puttygen-save-ppk-version} PPK file version
 
 The default is version 3, which suits most uses.
@@ -699,6 +731,13 @@ decrypt the key takes.
 
 \dd Number of parallelisable threads that can be used to decrypt the
 key.
+
+Key file policies (\k{puttygen-save-policy}): kittygen-cli starts from
+the policy values. A \cw{\-\-ppk-param} value against a policy: error
+line, exit code 1, no file. Never corrected to the policy value. The
+same for \cw{\-O} private key formats other than PPK, a save without
+passphrase under \c{KeyRequirePassphrase} and a save without
+\cw{\-\-hello} under \c{KeyRequireHello}.
 
 }
 

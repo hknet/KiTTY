@@ -271,6 +271,8 @@ error.
    - "No recovery passphrase - Windows Hello and the printed secret only":
      lose Windows Hello on this computer and only the printout opens the key
    (not "Use the current passphrase as the recovery passphrase": see failure)
+   Group Policy KeyHelloOnly: no recovery passphrase, no printout, steps 2
+   to 4 do not apply. KeyRequireRecoveryCode: step 3 is fixed.
 3. Printout form: tick "Printout is a recovery code bound to the .hello
    file" when a stolen printout alone must open nothing. Then back up the
    .hello file too: without it the code opens nothing.

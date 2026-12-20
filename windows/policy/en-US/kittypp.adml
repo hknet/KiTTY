@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.2" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.3" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>KiTTY++</displayName>
   <description>Group Policy settings of KiTTY++ and its SSH agent kageant.</description>
   <resources>
@@ -7,6 +7,7 @@
       <string id="SUPPORTED_KiTTYpp_0_85_1_22">KiTTY++ 0.85.1.22 and later</string>
       <string id="SUPPORTED_KiTTYpp_0_85_1_23">KiTTY++ 0.85.1.23 and later</string>
       <string id="SUPPORTED_KiTTYpp_0_85_1_24">KiTTY++ 0.85.1.24 and later</string>
+      <string id="SUPPORTED_KiTTYpp_0_85_1_25">KiTTY++ 0.85.1.25 and later</string>
       <string id="Cat_KiTTYpp">KiTTY++</string>
       <string id="Cat_Store">Settings store</string>
       <string id="Cat_Hardening">Hardening</string>
@@ -14,12 +15,14 @@
       <string id="Cat_AgentKeys">Keys and notifications</string>
       <string id="Cat_AgentAccess">Requests from client programs</string>
       <string id="Cat_AgentLog">Agent log</string>
+      <string id="Cat_KeyGen">Key generator</string>
       <string id="Cat_KiTTYpp_Rec">KiTTY++ - Default Settings (users can override)</string>
       <string id="Cat_Hardening_Rec">Hardening</string>
       <string id="Cat_Agent_Rec">kageant (SSH agent)</string>
       <string id="Cat_AgentKeys_Rec">Keys and notifications</string>
       <string id="Cat_AgentAccess_Rec">Requests from client programs</string>
       <string id="Cat_AgentLog_Rec">Agent log</string>
+      <string id="Cat_KeyGen_Rec">Key generator</string>
       <string id="SaveMode">Settings store type</string>
       <string id="SaveMode_Help">Specifies where KiTTY++ stores its sessions and settings.
 
@@ -562,6 +565,153 @@ Registry value: AgentLogExpireDays (REG_DWORD).</string>
 Registry value: AgentLogExpireDays (REG_DWORD).
 
 Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PpkVersion">PPK file version</string>
+      <string id="PpkVersion_Help">Specifies the PPK file version of a saved private key. Exact value: field in kittygen greyed out. PPK version 2: no Argon2. Version 2 with PpkArgon2, PpkMemory, PpkPasses, PpkTime or PpkParallelism: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: PpkVersion (REG_DWORD 2 or 3).</string>
+      <string id="PpkVersion_PpkV2">PPK version 2</string>
+      <string id="PpkVersion_PpkV3">PPK version 3</string>
+      <string id="PpkVersion_Recommended">PPK file version</string>
+      <string id="PpkVersion_Recommended_Help">Specifies the PPK file version of a saved private key. Exact value: field in kittygen greyed out. PPK version 2: no Argon2. Version 2 with PpkArgon2, PpkMemory, PpkPasses, PpkTime or PpkParallelism: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: PpkVersion (REG_DWORD 2 or 3).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PpkArgon2">Argon2 type</string>
+      <string id="PpkArgon2_Help">Specifies the Argon2 type of the passphrase hash of a PPK version 3 file. Exact value: field in kittygen greyed out. Recovery passphrase entry of a .hello file: Argon2id, not affected.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: PpkArgon2 (REG_SZ).</string>
+      <string id="PpkArgon2_Argon2id">Argon2id</string>
+      <string id="PpkArgon2_Argon2i">Argon2i</string>
+      <string id="PpkArgon2_Argon2d">Argon2d</string>
+      <string id="PpkArgon2_Recommended">Argon2 type</string>
+      <string id="PpkArgon2_Recommended_Help">Specifies the Argon2 type of the passphrase hash of a PPK version 3 file. Exact value: field in kittygen greyed out. Recovery passphrase entry of a .hello file: Argon2id, not affected.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: PpkArgon2 (REG_SZ).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PpkMemory">Argon2 memory (KiB)</string>
+      <string id="PpkMemory_Help">Specifies the Argon2 memory in KiB of the passphrase hash of a PPK version 3 file (8 to 2097152, 2 GiB). Also applies to: recovery passphrase entry of a .hello file. REG_SZ value with K, M or G (64M, 1G): read too.
+
+Rule minimum: the value or more. Rule exact: the value only, field in kittygen greyed out. Default rule: minimum.
+
+Above 1572864 (1.5 GiB): every save refused by the 32-bit KiTTY++ programs, these keys not openable there.
+
+Key without passphrase: no Argon2, saved. Refused only under KeyRequirePassphrase.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry values: PpkMemory (REG_DWORD), PpkMemoryRule (REG_SZ minimum or exact).</string>
+      <string id="PpkMemory_RuleMinimum">Minimum (this value or more)</string>
+      <string id="PpkMemory_RuleExact">Exact (this value)</string>
+      <string id="PpkMemory_Recommended">Argon2 memory (KiB)</string>
+      <string id="PpkMemory_Recommended_Help">Specifies the Argon2 memory in KiB of the passphrase hash of a PPK version 3 file (8 to 2097152, 2 GiB). Also applies to: recovery passphrase entry of a .hello file. REG_SZ value with K, M or G (64M, 1G): read too.
+
+Rule minimum: the value or more. Rule exact: the value only, field in kittygen greyed out. Default rule: minimum.
+
+Above 1572864 (1.5 GiB): every save refused by the 32-bit KiTTY++ programs, these keys not openable there.
+
+Key without passphrase: no Argon2, saved. Refused only under KeyRequirePassphrase.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry values: PpkMemory (REG_DWORD), PpkMemoryRule (REG_SZ minimum or exact).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PpkPasses">Argon2 passes</string>
+      <string id="PpkPasses_Help">Specifies the Argon2 passes of the passphrase hash of a PPK version 3 file (1 to 16). Also applies to: recovery passphrase entry of a .hello file. Unit in kittygen: passes, fixed. Passes stored in the key file: readable by an audit.
+
+Rule minimum: the value or more. Rule exact: the value only, field in kittygen greyed out. Default rule: minimum.
+
+PpkPasses and PpkTime both set: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry values: PpkPasses (REG_DWORD), PpkPassesRule (REG_SZ minimum or exact).</string>
+      <string id="PpkPasses_RuleMinimum">Minimum (this value or more)</string>
+      <string id="PpkPasses_RuleExact">Exact (this value)</string>
+      <string id="PpkPasses_Recommended">Argon2 passes</string>
+      <string id="PpkPasses_Recommended_Help">Specifies the Argon2 passes of the passphrase hash of a PPK version 3 file (1 to 16). Also applies to: recovery passphrase entry of a .hello file. Unit in kittygen: passes, fixed. Passes stored in the key file: readable by an audit.
+
+Rule minimum: the value or more. Rule exact: the value only, field in kittygen greyed out. Default rule: minimum.
+
+PpkPasses and PpkTime both set: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry values: PpkPasses (REG_DWORD), PpkPassesRule (REG_SZ minimum or exact).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PpkTime">Argon2 time (milliseconds)</string>
+      <string id="PpkTime_Help">Specifies the Argon2 time in milliseconds of the passphrase hash of a PPK version 3 file (1 to 60000). Passes measured at save. Also applies to: recovery passphrase entry of a .hello file, at most 16 passes. Unit in kittygen: milliseconds, fixed. Key file stores the measured passes only: time not readable by an audit.
+
+Rule minimum: the value or more. Rule exact: the value only, field in kittygen greyed out. Default rule: minimum.
+
+PpkPasses and PpkTime both set: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry values: PpkTime (REG_DWORD), PpkTimeRule (REG_SZ minimum or exact).</string>
+      <string id="PpkTime_RuleMinimum">Minimum (this value or more)</string>
+      <string id="PpkTime_RuleExact">Exact (this value)</string>
+      <string id="PpkTime_Recommended">Argon2 time (milliseconds)</string>
+      <string id="PpkTime_Recommended_Help">Specifies the Argon2 time in milliseconds of the passphrase hash of a PPK version 3 file (1 to 60000). Passes measured at save. Also applies to: recovery passphrase entry of a .hello file, at most 16 passes. Unit in kittygen: milliseconds, fixed. Key file stores the measured passes only: time not readable by an audit.
+
+Rule minimum: the value or more. Rule exact: the value only, field in kittygen greyed out. Default rule: minimum.
+
+PpkPasses and PpkTime both set: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry values: PpkTime (REG_DWORD), PpkTimeRule (REG_SZ minimum or exact).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="PpkParallelism">Argon2 parallelism</string>
+      <string id="PpkParallelism_Help">Specifies the Argon2 parallelism of the passphrase hash of a PPK version 3 file (1 to 16). Also applies to: recovery passphrase entry of a .hello file. Exact value: field in kittygen greyed out.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: PpkParallelism (REG_DWORD).</string>
+      <string id="PpkParallelism_Recommended">Argon2 parallelism</string>
+      <string id="PpkParallelism_Recommended_Help">Specifies the Argon2 parallelism of the passphrase hash of a PPK version 3 file (1 to 16). Also applies to: recovery passphrase entry of a .hello file. Exact value: field in kittygen greyed out.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: PpkParallelism (REG_DWORD).
+
+Recommended policy: applies while the user has no value of their own. The mandatory policy of the same name under &quot;KiTTY++&quot; overrides it.</string>
+      <string id="KeyRequirePassphrase">Require a passphrase for private key files</string>
+      <string id="KeyRequirePassphrase_Help">If you enable this policy setting, a private key file is saved only with a passphrase or with Windows Hello protection. Security keys included. kittygen-cli -O text: refused. kittygen: no question for a save without passphrase, save refused.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: KeyRequirePassphrase (REG_DWORD).</string>
+      <string id="KeyRequireHello">Require Windows Hello protection for private key files</string>
+      <string id="KeyRequireHello_Help">If you enable this policy setting, a private key file is saved only as a PPK file with a Windows Hello entry in its .hello file. Security keys included. Private key export (OpenSSH, ssh.com, kittygen-cli -O text, SSH-1): refused. kittygen: &quot;Protect with Windows Hello&quot; checked and greyed out. Key menu &quot;Windows Hello doors...&quot;: last Windows Hello entry not removable. kittygen-cli: --hello required.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: KeyRequireHello (REG_DWORD).</string>
+      <string id="KeyRequireRecoveryCode">Require a recovery code as the printout</string>
+      <string id="KeyRequireRecoveryCode_Help">If you enable this policy setting, the printout of a Windows Hello protected key is a recovery code bound to the .hello file, never the key file passphrase. kittygen and kageant: &quot;Printout is a recovery code bound to the .hello file&quot; checked and greyed out. kittygen-cli: --hello requires --hello-code. KeyRequireRecoveryCode and KeyHelloOnly both set: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: KeyRequireRecoveryCode (REG_DWORD).</string>
+      <string id="KeyHelloOnly">Windows Hello entry only, no recovery</string>
+      <string id="KeyHelloOnly_Help">If you enable this policy setting, the .hello file of a new Windows Hello protected key holds the Windows Hello entry only: no recovery passphrase, no recovery code, no printout. Windows Hello lost (new PC, re-enrolment, TPM reset): key not openable. Requires KeyRequireHello. KeyHelloOnly without KeyRequireHello or with KeyRequireRecoveryCode: policy conflict.
+
+Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
+
+Registry value: KeyHelloOnly (REG_DWORD).</string>
     </stringTable>
     <presentationTable>
       <presentation id="SaveMode">
@@ -707,6 +857,45 @@ Recommended policy: applies while the user has no value of their own. The mandat
       </presentation>
       <presentation id="AgentLogExpireDays_Recommended">
         <decimalTextBox refId="AgentLogExpireDays_Value" defaultValue="90">Rotated file retention</decimalTextBox>
+      </presentation>
+      <presentation id="PpkVersion">
+        <dropdownList refId="PpkVersion_Value" noSort="true" defaultItem="0">PPK file version</dropdownList>
+      </presentation>
+      <presentation id="PpkVersion_Recommended">
+        <dropdownList refId="PpkVersion_Value" noSort="true" defaultItem="0">PPK file version</dropdownList>
+      </presentation>
+      <presentation id="PpkArgon2">
+        <dropdownList refId="PpkArgon2_Value" noSort="true" defaultItem="0">Argon2 type</dropdownList>
+      </presentation>
+      <presentation id="PpkArgon2_Recommended">
+        <dropdownList refId="PpkArgon2_Value" noSort="true" defaultItem="0">Argon2 type</dropdownList>
+      </presentation>
+      <presentation id="PpkMemory">
+        <decimalTextBox refId="PpkMemory_Value" defaultValue="8192">Argon2 memory (KiB)</decimalTextBox>
+        <dropdownList refId="PpkMemory_Rule" noSort="true" defaultItem="0">Rule</dropdownList>
+      </presentation>
+      <presentation id="PpkMemory_Recommended">
+        <decimalTextBox refId="PpkMemory_Value" defaultValue="8192">Argon2 memory (KiB)</decimalTextBox>
+      </presentation>
+      <presentation id="PpkPasses">
+        <decimalTextBox refId="PpkPasses_Value" defaultValue="3">Argon2 passes</decimalTextBox>
+        <dropdownList refId="PpkPasses_Rule" noSort="true" defaultItem="0">Rule</dropdownList>
+      </presentation>
+      <presentation id="PpkPasses_Recommended">
+        <decimalTextBox refId="PpkPasses_Value" defaultValue="3">Argon2 passes</decimalTextBox>
+      </presentation>
+      <presentation id="PpkTime">
+        <decimalTextBox refId="PpkTime_Value" defaultValue="100">Argon2 time (milliseconds)</decimalTextBox>
+        <dropdownList refId="PpkTime_Rule" noSort="true" defaultItem="0">Rule</dropdownList>
+      </presentation>
+      <presentation id="PpkTime_Recommended">
+        <decimalTextBox refId="PpkTime_Value" defaultValue="100">Argon2 time (milliseconds)</decimalTextBox>
+      </presentation>
+      <presentation id="PpkParallelism">
+        <decimalTextBox refId="PpkParallelism_Value" defaultValue="1">Argon2 parallelism</decimalTextBox>
+      </presentation>
+      <presentation id="PpkParallelism_Recommended">
+        <decimalTextBox refId="PpkParallelism_Value" defaultValue="1">Argon2 parallelism</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

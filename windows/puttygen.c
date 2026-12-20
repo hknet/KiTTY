@@ -32,6 +32,7 @@
 #include "../kitty/kitty_notice.h"   /* the themed startup notice */
 #include "../kitty/kitty_text.h"     /* KiTTY: shared captions and menu words */
 #include "../kitty/kitty_kib.h"      /* KiTTY: Argon2 memory with K, M or G */
+#include "../kitty/kitty_keypolicy_ppk.h"   /* KiTTY: the key file policies */
 #include "../kitty/kitty_renameguard.h"  /* KiTTY: refuse a foreign file name */
 #include "../kitty/kitty_selfcheck.h"    /* KiTTY: refuse a file changed after release */
 #include "kitty_buildlabel.h"   /* the test build's label, if this is one */
@@ -306,6 +307,22 @@ static void try_get_dlg_item_uint32(HWND hwnd, int id, uint32_t *out)
 }
 
 static ppk_save_parameters save_params;
+
+/* KiTTY: the key file policies, read at start. kg_hello_locked: the
+ * policy KeyRequireHello holds "Protect with Windows Hello" checked
+ * (greyed out). */
+static kitty_keypolicy kg_pol;
+static bool kg_hello_locked;
+
+/* The mandatory PPK policy values over save_params (minimum: raised to,
+ * exact: set). */
+static void kg_policy_mandatory(void)
+{
+    kitty_kp_params k;
+    kitty_kp_from_ppk(&k, &save_params);
+    kitty_keypolicy_start(&kg_pol, &k, true);
+    kitty_kp_to_ppk(&save_params, &k);
+}
 
 /*
  * Dialog-box function for the Licence box.
@@ -791,16 +808,26 @@ static bool kitty_kgen_argon2_mem_ok(HWND hwnd,
                                      bool encrypted)
 {
     char *m, mem[24];
+    /* KiTTY: the value of the policy PpkMemory: 32-bit refusal with the
+     * policy, 64-bit no question (point 11) */
+    bool policy = kg_pol.mand[KP_PPK_MEMORY].root != KP_ROOT_NONE &&
+        kg_pol.mand[KP_PPK_MEMORY].value == p->argon2_mem;
     if (!encrypted || p->fmt_version != 3 ||
         p->argon2_mem <= KITTY_PPK_ARGON2_MEM_32BIT_MAX)
         return true;
     kitty_kib_format(p->argon2_mem, mem, sizeof(mem));
 #if SIZE_MAX <= 0xFFFFFFFFu
-    m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT, mem);
+    m = policy ?
+        dupprintf(KT_KGEN_ARGON2_MEM_32BIT_POLICY_FMT,
+                  kitty_keypolicy_root_text(
+                      kg_pol.mand[KP_PPK_MEMORY].root), mem) :
+        dupprintf(KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT, mem);
     MessageBox(hwnd, m, KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
     sfree(m);
     return false;
 #else
+    if (policy)
+        return true;
     {
         int r;
         m = dupprintf(KT_KGEN_ARGON2_MEM_32BIT_WARN_FMT, mem);
@@ -918,6 +945,14 @@ enum {
     IDC_GPPKINFO,      /* KiTTY: the group's first line (appended) */
     IDC_LOADCLIP,      /* KiTTY: File > Load private key from clipboard */
 };
+
+/* The "Protect with Windows Hello" check box in use: enabled, or held
+ * by the policy KeyRequireHello. */
+static bool kg_hello_box_live(HWND hwnd)
+{
+    return kg_hello_locked ||
+        IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT));
+}
 
 /*
  * KiTTY: the PPK Parameters group of the main window - the values the next
@@ -1041,15 +1076,19 @@ static bool kg_ppk_weaker(void)
 {
     if (!kg_file.valid)
         return false;
+    /* a field fixed by an exact policy: no warning (information line) */
     if (save_params.fmt_version < 3)
-        return true;
+        return !kitty_keypolicy_fixed(&kg_pol, KP_PPK_VERSION);
     if (kg_file.p.argon2_flavour == Argon2id &&
-        save_params.argon2_flavour != Argon2id)
+        save_params.argon2_flavour != Argon2id &&
+        !kitty_keypolicy_fixed(&kg_pol, KP_PPK_ARGON2))
         return true;
-    if (save_params.argon2_mem < kg_file.p.argon2_mem)
+    if (save_params.argon2_mem < kg_file.p.argon2_mem &&
+        !kitty_keypolicy_fixed(&kg_pol, KP_PPK_MEMORY))
         return true;
     if (!save_params.argon2_passes_auto &&
-        save_params.argon2_passes < kg_file.p.argon2_passes)
+        save_params.argon2_passes < kg_file.p.argon2_passes &&
+        !kitty_keypolicy_fixed(&kg_pol, KP_PPK_PASSES))
         return true;
     return false;
 }
@@ -1082,16 +1121,19 @@ static char *kg_ppk_weaker_lines(void)
         put_fmt(sb, "\n" KT_KGEN_WEAKER_VER_FMT, save_params.fmt_version,
                 kg_file.ver);
     if (kg_file.p.argon2_flavour == Argon2id &&
-        save_params.argon2_flavour != Argon2id)
+        save_params.argon2_flavour != Argon2id &&
+        !kitty_keypolicy_fixed(&kg_pol, KP_PPK_ARGON2))
         put_fmt(sb, "\n" KT_KGEN_WEAKER_KDF_FMT,
                 save_params.argon2_flavour == Argon2i ? "Argon2i" : "Argon2d");
-    if (save_params.argon2_mem < kg_file.p.argon2_mem) {
+    if (save_params.argon2_mem < kg_file.p.argon2_mem &&
+        !kitty_keypolicy_fixed(&kg_pol, KP_PPK_MEMORY)) {
         kitty_kib_format(save_params.argon2_mem, a, sizeof(a));
         kitty_kib_format(kg_file.p.argon2_mem, b, sizeof(b));
         put_fmt(sb, "\n" KT_KGEN_WEAKER_MEM_FMT, a, b);
     }
     if (!save_params.argon2_passes_auto &&
-        save_params.argon2_passes < kg_file.p.argon2_passes)
+        save_params.argon2_passes < kg_file.p.argon2_passes &&
+        !kitty_keypolicy_fixed(&kg_pol, KP_PPK_PASSES))
         put_fmt(sb, "\n" KT_KGEN_WEAKER_TIME_FMT, save_params.argon2_passes,
                 kg_file.p.argon2_passes);
     put_fmt(sb, "\n\n%s", KT_KGEN_WEAKER_Q);
@@ -1102,13 +1144,16 @@ static char *kg_ppk_weaker_lines(void)
 static void kg_ppk_file_line(HWND hwnd)
 {
     char *t;
+    const char *pol = kitty_keypolicy_any(&kg_pol) ?
+        KT_KGEN_PPK_POLICY_NOTE : "";
     if (!kg_file.text) {
-        SetDlgItemText(hwnd, IDC_GPPKFILE, "");
+        SetDlgItemText(hwnd, IDC_GPPKFILE, pol);
         return;
     }
-    t = dupprintf("%s%s", kg_file.text,
+    t = dupprintf("%s%s%s%s", kg_file.text,
                   kg_ppk_weaker() ? KT_KGEN_PPK_WEAKER :
-                  kg_ppk_raised() ? KT_KGEN_PPK_RAISED : "");
+                  kg_ppk_raised() ? KT_KGEN_PPK_RAISED : "",
+                  *pol ? " " : "", pol);
     SetDlgItemText(hwnd, IDC_GPPKFILE, t);
     sfree(t);
 }
@@ -1262,16 +1307,31 @@ static void kg_ppk_enable(HWND hwnd)
         IDC_GPARSTATIC, IDC_GPAR,
     };
     bool key = IsWindowEnabled(GetDlgItem(hwnd, IDC_SAVE));
-    bool hello = IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT)) &&
+    bool hello = kg_hello_box_live(hwnd) &&
         IsDlgButtonChecked(hwnd, IDC_HELLOPROTECT) == BST_CHECKED;
     bool on = key && save_params.fmt_version != 2 &&
         (hello ||
          GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE1EDIT)) > 0 ||
          GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE2EDIT)) > 0);
     EnableWindow(GetDlgItem(hwnd, IDC_GPPKVERSTATIC), key);
-    EnableWindow(GetDlgItem(hwnd, IDC_GPPKVER), key);
+    EnableWindow(GetDlgItem(hwnd, IDC_GPPKVER), key &&
+                 !kitty_keypolicy_fixed(&kg_pol, KP_PPK_VERSION));
     for (size_t i = 0; i < lenof(ids); i++)
         EnableWindow(GetDlgItem(hwnd, ids[i]), on);
+    /* KiTTY: a field fixed by an exact policy: greyed out. The unit
+     * drop-down: fixed by a mandatory PpkPasses or PpkTime. */
+    if (kitty_keypolicy_fixed(&kg_pol, KP_PPK_ARGON2))
+        EnableWindow(GetDlgItem(hwnd, IDC_GKDF), false);
+    if (kitty_keypolicy_fixed(&kg_pol, KP_PPK_MEMORY))
+        EnableWindow(GetDlgItem(hwnd, IDC_GMEM), false);
+    if (kitty_keypolicy_fixed(&kg_pol, KP_PPK_PASSES) ||
+        kitty_keypolicy_fixed(&kg_pol, KP_PPK_TIME))
+        EnableWindow(GetDlgItem(hwnd, IDC_GTIME), false);
+    if (kg_pol.mand[KP_PPK_PASSES].root != KP_ROOT_NONE ||
+        kg_pol.mand[KP_PPK_TIME].root != KP_ROOT_NONE)
+        EnableWindow(GetDlgItem(hwnd, IDC_GTIMEUNIT), false);
+    if (kitty_keypolicy_fixed(&kg_pol, KP_PPK_PARALLELISM))
+        EnableWindow(GetDlgItem(hwnd, IDC_GPAR), false);
 }
 
 /* save_params into the group's fields. */
@@ -1394,6 +1454,11 @@ static void kg_ppk_loaded_src(HWND hwnd, int realtype, const char *path,
             }
             if (save_params.argon2_parallelism < fp.argon2_parallelism)
                 save_params.argon2_parallelism = fp.argon2_parallelism;
+            /* KiTTY: an exact policy: the field not raised. A mandatory
+             * PpkTime: the unit stays milliseconds. */
+            kg_policy_mandatory();
+            kg_time_passes = save_params.argon2_passes_auto ?
+                kg_time_passes : save_params.argon2_passes;
         }
     }
     if (data) {
@@ -1638,6 +1703,32 @@ static void hello_doors_fill(HWND hwnd, struct hello_doors_ctx *c)
     sfree(cont);
 }
 
+/* KiTTY: the key file policies before a .hello file is rewritten here.
+ * An invalid policy set: refused. last_hello: the change removes the last
+ * Windows Hello entry (KeyRequireHello: refused). True: allowed, else
+ * the message box shown. */
+static bool kg_doors_policy_ok(HWND hwnd, bool last_hello)
+{
+    char *m = NULL;
+    if (kg_pol.invalid) {
+        kitty_kp_save s;
+        memset(&s, 0, sizeof(s));
+        m = kitty_keypolicy_check(&kg_pol, &s);
+    } else if (last_hello &&
+               kitty_keypolicy_on(&kg_pol, KP_KEY_REQUIRE_HELLO)) {
+        char *t = dupprintf(KT_KPOL_LAST_HELLO_FMT,
+                            kitty_keypolicy_root_text(
+                                kg_pol.mand[KP_KEY_REQUIRE_HELLO].root));
+        m = t ? strdup(t) : NULL;
+        sfree(t);
+    }
+    if (!m)
+        return true;
+    MessageBox(hwnd, m, KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
+    free(m);
+    return false;
+}
+
 static INT_PTR CALLBACK HelloDoorsProc(HWND hwnd, UINT msg,
                                        WPARAM wParam, LPARAM lParam)
 {
@@ -1665,6 +1756,15 @@ static INT_PTR CALLBACK HelloDoorsProc(HWND hwnd, UINT msg,
                            MB_OK | MB_ICONINFORMATION);
                 return 0;
             }
+            cont = kageant_hello_read_sidecar(c->path);
+            {
+                bool last = cont &&
+                    kitty_hello_container_w_count(cont) +
+                    (kitty_hello_container_has_hello(cont) ? 1 : 0) <= 1;
+                sfree(cont);
+                if (!kg_doors_policy_ok(hwnd, last))
+                    return 0;
+            }
             if (MessageBox(hwnd, KT_KGEN_DOORS_REMOVE_Q, KT_CAP_KGEN_REMOVE_DOOR,
                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2)
                     != IDYES)
@@ -1687,6 +1787,10 @@ static INT_PTR CALLBACK HelloDoorsProc(HWND hwnd, UINT msg,
             char *cont = kageant_hello_read_sidecar(c->path);
             char *passphrase = NULL, *real = NULL, *err = NULL;
             int r;
+            if (!kg_doors_policy_ok(hwnd, false)) {
+                sfree(cont);
+                return 0;
+            }
             if (cont && kitty_hello_container_my_w(cont) >= 0) {
                 MessageBox(hwnd, KT_KGEN_DOORS_ALREADY,
                            KT_CAP_KITTYGEN, MB_OK | MB_ICONINFORMATION);
@@ -1742,12 +1846,43 @@ static INT_PTR CALLBACK HelloDoorsProc(HWND hwnd, UINT msg,
  * without it there is no sidecar for the code to bind to. */
 static void kg_hello_sync(HWND hwnd)
 {
-    bool on = IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT)) &&
-              IsDlgButtonChecked(hwnd, IDC_HELLOPROTECT) == BST_CHECKED;
-    EnableWindow(GetDlgItem(hwnd, IDC_KGSIDEBOUND), on);
-    if (!on)
+    bool on, code, only;
+    if (kg_hello_locked)              /* KeyRequireHello */
+        CheckDlgButton(hwnd, IDC_HELLOPROTECT, BST_CHECKED);
+    on = kg_hello_box_live(hwnd) &&
+         IsDlgButtonChecked(hwnd, IDC_HELLOPROTECT) == BST_CHECKED;
+    /* KeyHelloOnly: no recovery passphrase, no recovery code.
+     * KeyRequireRecoveryCode: the printout is a recovery code. */
+    only = on && kitty_keypolicy_on(&kg_pol, KP_KEY_HELLO_ONLY);
+    code = on && kitty_keypolicy_on(&kg_pol, KP_KEY_REQUIRE_RECOVERY_CODE);
+    EnableWindow(GetDlgItem(hwnd, IDC_KGSIDEBOUND), on && !only && !code);
+    if (!on || only)
         CheckDlgButton(hwnd, IDC_KGSIDEBOUND, BST_UNCHECKED);
+    else if (code)
+        CheckDlgButton(hwnd, IDC_KGSIDEBOUND, BST_CHECKED);
+    if (only) {
+        if (GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE1EDIT)))
+            SetDlgItemText(hwnd, IDC_PASSPHRASE1EDIT, "");
+        if (GetWindowTextLength(GetDlgItem(hwnd, IDC_PASSPHRASE2EDIT)))
+            SetDlgItemText(hwnd, IDC_PASSPHRASE2EDIT, "");
+    }
+    EnableWindow(GetDlgItem(hwnd, IDC_PASSPHRASE1STATIC), !only);
+    EnableWindow(GetDlgItem(hwnd, IDC_PASSPHRASE1EDIT), !only);
+    EnableWindow(GetDlgItem(hwnd, IDC_PASSPHRASE2STATIC), !only);
+    EnableWindow(GetDlgItem(hwnd, IDC_PASSPHRASE2EDIT), !only);
     kg_ppk_enable(hwnd);   /* Hello: Argon2 applies */
+}
+
+/* KiTTY: "Protect with Windows Hello" available here, held checked by
+ * the policy KeyRequireHello. */
+static void kg_hello_gate(HWND hwnd)
+{
+    bool offer = kageant_hello_offerable();
+    kg_hello_locked = offer &&
+        kitty_keypolicy_on(&kg_pol, KP_KEY_REQUIRE_HELLO);
+    EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT),
+                 offer && !kg_hello_locked);
+    kg_hello_sync(hwnd);
 }
 
 /* KiTTY: the public-key box's Copy button. The box holds one line (the
@@ -2591,7 +2726,7 @@ void load_key_file(HWND hwnd, struct MainDlgState *state,
         /* KiTTY: reflect the loaded file's Hello protection in the checkbox,
          * so ticking/unticking + Save is the arm/disarm gesture. Only where
          * the box is live at all. */
-        if (IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT))) {
+        if (kg_hello_box_live(hwnd)) {
             CheckDlgButton(hwnd, IDC_HELLOPROTECT,
                            (realtype == SSH_KEYTYPE_SSH2 &&
                             kageant_hello_has_sidecar(
@@ -2839,7 +2974,7 @@ static void kg_load_clipboard(HWND hwnd, struct MainDlgState *state)
         kg_forget_hello_copy(state);
         kg_ppk_loaded_src(hwnd, realtype, NULL, data, len, true);
         kg_sk_hello_gate(hwnd, state);
-        if (IsWindowEnabled(GetDlgItem(hwnd, IDC_HELLOPROTECT))) {
+        if (kg_hello_box_live(hwnd)) {
             CheckDlgButton(hwnd, IDC_HELLOPROTECT, BST_UNCHECKED);
             kg_hello_sync(hwnd);
         }
@@ -3279,9 +3414,7 @@ static char *kg_wev_fp(struct MainDlgState *state)
 static void kg_sk_hello_gate(HWND hwnd, struct MainDlgState *state)
 {
     (void)state;
-    EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT),
-                 kageant_hello_offerable());
-    kg_hello_sync(hwnd);
+    kg_hello_gate(hwnd);
 }
 
 /* The security key types the "Security key type" drop-down offers, in its
@@ -3596,9 +3729,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                      IDC_HELLOPROTECT);
             checkbox(&cp, KT_KGEN_SIDEBOUND_CHECKBOX,
                      IDC_KGSIDEBOUND);
-            if (!kageant_hello_offerable())
-                EnableWindow(GetDlgItem(hwnd, IDC_HELLOPROTECT), false);
-            kg_hello_sync(hwnd);
+            kg_hello_gate(hwnd);
             endbox(&cp);
             /* KiTTY: two columns below the Key box (his sketch 17.12.2026):
              * the PPK Parameters group on the left over the full height of
@@ -4282,17 +4413,59 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     BST_CHECKED;
                 bool sidebound = hello &&
                     IsDlgButtonChecked(hwnd, IDC_KGSIDEBOUND) == BST_CHECKED;
+                /* KiTTY: KeyHelloOnly: no printout */
+                bool hello_only = hello &&
+                    kitty_keypolicy_on(&kg_pol, KP_KEY_HELLO_ONLY);
                 if (hello && (type != realtype || !state->ssh2)) {
                     MessageBox(hwnd, KT_KGEN_HELLO_NEEDS_PPK,
                                KT_CAP_KITTYGEN_ERROR, MB_OK | MB_ICONERROR);
                     burnstr(passphrase);
                     break;
                 }
-                /* KiTTY: a FIDO security key's file holds no secret (the
-                 * device keeps it): no warning for an empty passphrase */
-                bool sk_key = state->ssh2 && state->ssh2key.key &&
-                    ssh_keyalg_is_sk_based(ssh_key_alg(state->ssh2key.key));
-                if (!*passphrase && !sk_key) {
+                /* KiTTY: the key file policies, before any question */
+                {
+                    kitty_kp_params kpp;
+                    kitty_kp_save kps;
+                    char *refused;
+                    memset(&kps, 0, sizeof(kps));
+                    kps.format = !state->ssh2 ?
+                        (type == realtype ? KP_FMT_SSH1 : KP_FMT_OPENSSH) :
+                        type == SSH_KEYTYPE_SSHCOM ? KP_FMT_SSHCOM :
+                        type != realtype ? KP_FMT_OPENSSH : KP_FMT_PPK;
+                    kps.encrypted = *passphrase || hello;
+                    kps.hello = hello;
+                    kps.recovery_pass = hello && *passphrase;
+                    kps.recovery_code = sidebound;
+                    kps.printout = hello && !hello_only;
+                    kitty_kp_from_ppk(&kpp, &save_params);
+                    kps.params = &kpp;
+                    refused = kitty_keypolicy_check(&kg_pol, &kps);
+                    if (refused) {
+                        MessageBox(hwnd, refused, KT_CAP_KITTYGEN_ERROR,
+                                   MB_OK | MB_ICONERROR);
+                        free(refused);
+                        burnstr(passphrase);
+                        break;
+                    }
+                    if (kps.recovery_pass) {
+                        uint32_t rm, rp, rpar, rms;
+                        kitty_hello_recovery_cost_default(&rm, &rp, &rpar);
+                        kitty_keypolicy_recovery_cost(&kg_pol, &rm, &rp,
+                                                      &rpar, &rms);
+                        if (!kitty_hello_recovery_cost_set(rm, rp, rpar,
+                                                           rms)) {
+                            MessageBox(hwnd, KT_KGEN_HELLO_FAILED_NOT_SAVED,
+                                       KT_CAP_KITTYGEN_ERROR,
+                                       MB_OK | MB_ICONERROR);
+                            burnstr(passphrase);
+                            break;
+                        }
+                    }
+                }
+                /* KiTTY: a security key's file holds the key handle: the
+                 * warning applies (KeyHelloOnly: no question, the policy
+                 * decides) */
+                if (!*passphrase && !hello_only) {
                     int ret;
                     ret = MessageBox(hwnd,
                                      hello ?
@@ -4527,10 +4700,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                             sfree(state->hello_saved_path);
                             state->hello_saved_path =
                                 dupstr(filename_to_str(fn));
-                            kitty_hello_ui_show_printout(
-                                hwnd, KG_APPNAME,
-                                hello_handout ? hello_handout : hello_printed,
-                                hello_handout != NULL);
+                            if (!hello_only)   /* KeyHelloOnly */
+                                kitty_hello_ui_show_printout(
+                                    hwnd, KG_APPNAME,
+                                    hello_handout ? hello_handout :
+                                        hello_printed,
+                                    hello_handout != NULL);
                         }
                     } else if (type == realtype &&
                                kageant_hello_has_sidecar(
@@ -5270,6 +5445,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     params->mldsa_index = 0;
 
     save_params = ppk_save_default_parameters;
+    /* KiTTY: the key file policies. Recommended: start values, a
+     * --ppk-param value wins. Mandatory: applied after the command line
+     * (point 12: the field starts at the policy value). */
+    kitty_keypolicy_read(&kg_pol);
+    {
+        kitty_kp_params k;
+        kitty_kp_from_ppk(&k, &save_params);
+        kitty_keypolicy_start(&kg_pol, &k, false);
+        kitty_kp_to_ppk(&save_params, &k);
+    }
 
     int argbits = -1;
     AuxMatchOpt amo = aux_match_opt_init(opt_error);
@@ -5459,6 +5644,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                       cmdline_arg_to_str(amo.arglist->args[amo.index]));
         }
     }
+    kg_policy_mandatory();             /* KiTTY: the key file policies */
 
     /* Translate argbits into eccurve_index and edcurve_index */
     if (argbits > 0) {

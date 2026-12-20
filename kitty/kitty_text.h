@@ -3704,6 +3704,15 @@
 #define KT_KA_HP_NO_PASSPHRASE                       "This key has NO passphrase. Keeping the original beside the " \
         "protected copy defeats the protection for whoever holds both " \
         "files.\r\n\r\n"
+#define KT_KA_HP_EXPLAIN_POLICY_HELLOONLY_FMT        "%s" \
+        "Original key file: unchanged.\r\n" \
+        "Protected copy: same key, random secret as passphrase.\r\n\r\n" \
+        "Policy KeyHelloOnly: enabled. Windows Hello on this computer " \
+        "opens the copy. No recovery passphrase. No printout.\r\n" \
+        "Windows Hello lost (new PC, re-enrolment, TPM reset): copy " \
+        "cannot be opened.\r\n\r\n" \
+        "Copy tested: delete the original. \"Forget a path\" removes it " \
+        "from the key list."
 #define KT_KA_HP_HELLO_ONLY_CLAUSE                   "NO recovery passphrase: lose Windows Hello here (new PC, " \
         "re-enrolment, TPM reset) and ONLY the printout opens it -"
 #define KT_KA_HP_RECOVERY_CLAUSE                     "the recovery passphrase opens it anywhere,"
@@ -4446,6 +4455,47 @@
 #define KT_KGEN_HELLO_FAILED_NOT_SAVED               "Windows Hello protection failed - " \
         "the key was NOT saved."
 #define KT_KGEN_PPK_PARAMS_INVALID                   "PPK parameters invalid: "
+
+/* Key file policies (kitty_keypolicy.c): kittygen, kittygen-cli, kageant */
+#define KT_KPOL_LAST_HELLO_FMT                       "Not removed: last Windows Hello entry. Policy KeyRequireHello (%s): enabled."
+#define KT_KGEN_PPK_POLICY_NOTE                      "Greyed values: set by your administrator."
+#define KT_KPOL_ROOT_HKLM                            "computer policy"
+#define KT_KPOL_ROOT_HKCU                            "user policy"
+#define KT_KPOL_ROOT_REC_HKLM                        "computer policy, Recommended"
+#define KT_KPOL_ROOT_REC_HKCU                        "user policy, Recommended"
+#define KT_KPOL_RULE_MINIMUM                         "minimum"
+#define KT_KPOL_RULE_EXACT                           "exact"
+#define KT_KPOL_ENABLED                              "enabled"
+#define KT_KPOL_INVALID_FMT                          "Policy %s (%s): value " \
+        "\"%s\" invalid."
+#define KT_KPOL_V2_ARGON2_FMT                        "Policy conflict: PpkVersion 2 " \
+        "and %s set. PPK version 2: no Argon2."
+#define KT_KPOL_PASSES_AND_TIME                      "Policy conflict: PpkPasses and " \
+        "PpkTime both set."
+#define KT_KPOL_HELLOONLY_NEEDS_HELLO                "Policy conflict: KeyHelloOnly " \
+        "set without KeyRequireHello."
+#define KT_KPOL_HELLOONLY_AND_CODE                   "Policy conflict: KeyHelloOnly " \
+        "and KeyRequireRecoveryCode both set."
+#define KT_KPOL_INVALID_REFUSED_FMT                  "Key file not saved. %s"
+#define KT_KPOL_REFUSED_FMT                          "Key file not saved. Policy %s " \
+        "(%s): %s. Key file: %s."
+#define KT_KPOL_WHAT_EXPORT                          "format other than PPK"
+#define KT_KPOL_WHAT_NO_PASSPHRASE                   "no passphrase"
+#define KT_KPOL_WHAT_NO_HELLO                        "no Windows Hello protection"
+#define KT_KPOL_WHAT_RECOVERY                        "recovery passphrase, recovery " \
+        "code or printout"
+#define KT_KPOL_WHAT_PRINTOUT                        "printout of the key file " \
+        "passphrase"
+#define KT_KPOL_WHAT_V2_NO_ARGON2                    "PPK version 2, no Argon2"
+#define KT_KPOL_WHAT_VERSION_FMT                     "PPK version %u"
+#define KT_KPOL_WHAT_ARGON2_FMT                      "%s"
+#define KT_KPOL_WHAT_MEMORY_FMT                      "Argon2 memory %s"
+#define KT_KPOL_WHAT_PASSES_FMT                      "%u passes"
+#define KT_KPOL_WHAT_TIME_FMT                        "%u ms"
+#define KT_KPOL_WHAT_PARALLELISM_FMT                 "parallelism %u"
+#define KT_KPOL_WHAT_UNIT_MS                         "Argon2 time in " \
+        "milliseconds"
+#define KT_KPOL_WHAT_UNIT_PASSES                     "Argon2 time in passes"
 /* Argon2 memory (KiB) above what a 32-bit KiTTY++ program allocates as one
  * block. Measured: the 32-bit kittygen-cli saves with 1536 MiB on 32-bit
  * and 64-bit Windows. It stops with "Out of memory" at 1792 MiB or 2048
@@ -4458,6 +4508,10 @@
 #define KT_KGEN_ARGON2_MEM_32BIT_REFUSED_FMT         "Memory for passphrase hash: " \
         "%s, above 1.5G, the limit of 32-bit KiTTY++ " \
         "programs. Lower it in PPK Parameters."
+#define KT_KGEN_ARGON2_MEM_32BIT_POLICY_FMT          "Key file not saved. Policy " \
+        "PpkMemory (%s): %s. Limit of 32-bit KiTTY++ programs: 1.5G."
+#define KT_KGENCLI_ARGON2_MEM_32BIT_POLICY_FMT       "Key file not saved. Policy " \
+        "PpkMemory (%s): %s. Limit of 32-bit KiTTY++ programs: 1.5G.\n"
 #define KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT         "warning: Argon2 memory %s " \
         "is above 1.5G, the limit for 32-bit KiTTY++ " \
         "programs: they can run out of memory when they open this key\n"

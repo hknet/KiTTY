@@ -46,7 +46,9 @@ the device's PIN if it has one, then touch the device.
 7. For the server: copy the line from **Public key for pasting into
    authorized_keys file** (**Copy**).
 8. For OpenSSH (`ssh-add`, `ssh`): **Conversions > Export OpenSSH key**
-   writes the same key in OpenSSH's format.
+   writes the same key in OpenSSH's format. Under a key file policy
+   (PPK values or `KeyRequireHello`, [GROUP-POLICY.md](GROUP-POLICY.md)):
+   refused.
 
 ### With kittygen-cli
 

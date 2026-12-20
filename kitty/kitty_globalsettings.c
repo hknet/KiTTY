@@ -503,6 +503,25 @@ static void *ks_recommended_dup(const char *sub, const char *name, int want)
     return ks_policy_dup_in(path, name, want, NULL);
 }
 
+void *kitty_settings_policy_value_dup(int user, int recommended,
+                                      const char *name, unsigned long *type,
+                                      unsigned long *len)
+{
+    DWORD t = 0, n = 0;
+    void *v;
+    if (!name || !name[0])
+        return NULL;
+    v = ks_key_value_dup(user ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE,
+                         recommended ? KS_POLICY_PATH "\\Recommended"
+                                     : KS_POLICY_PATH,
+                         name, KEY_QUERY_VALUE, &t, &n);
+    if (v) {
+        if (type) *type = t;
+        if (len) *len = n;
+    }
+    return v;
+}
+
 char *kitty_settings_recommended_text_dup(const char *section, const char *name)
 {
     return ks_recommended_dup(kitty_settings_section_subkey(section), name,

@@ -728,6 +728,11 @@ covering further unlocks (default 60, `0` requires a gesture every time).
 (`[Agent] helloconfirm=yes`) demands a Hello gesture for every key-use
 confirmation instead of a click. Windows Hello must be set up in Windows. On
 a machine without it, protected keys open through their recovery door.
+**Group Policy:** the key file policies (category "Key generator") set the
+PPK values and can require a passphrase, Windows Hello protection, a recovery
+code as the printout, or the Windows Hello entry only. They apply to
+kittygen, kittygen-cli and kageant's protect window. See
+[docs/GROUP-POLICY.md](docs/GROUP-POLICY.md).
 
 **Over Remote Desktop:** the Windows Hello prompt of a Remote Desktop
 session runs at the client PC: the client's face, fingerprint or PIN

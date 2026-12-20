@@ -13,6 +13,7 @@
 #define KITTY_HELLO_H
 
 #include <windows.h>
+#include <stdint.h>
 
 /* kitty_hello_verify outcomes. Callers FAIL CLOSED on everything except
  * VERIFIED; UNAVAILABLE vs DENIED matter only for what the user is shown. */
@@ -92,6 +93,15 @@ int kitty_hello_container_open_kek(const char *container,
  * door is opened with (memory 2 GiB, 16 passes, parallelism 16). */
 int kitty_hello_recovery_cost_ok(unsigned long mem, unsigned long passes,
                                  unsigned long parallel);
+/* The cost of a new recovery passphrase entry (the key file policies,
+ * kitty_keypolicy_recovery_cost): the compiled-in values. Set: a new
+ * cost for this process. time_ms not 0: passes measured at write time
+ * (at most 16). 0: a value above a limit or invalid for Argon2, the cost
+ * unchanged. The recovery code entry keeps the compiled-in values. */
+void kitty_hello_recovery_cost_default(uint32_t *mem, uint32_t *passes,
+                                       uint32_t *parallel);
+int kitty_hello_recovery_cost_set(uint32_t mem, uint32_t passes,
+                                  uint32_t parallel, uint32_t time_ms);
 int kitty_hello_container_open_recovery(const char *container,
                                         const char *passphrase,
                                         unsigned char

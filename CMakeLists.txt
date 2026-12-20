@@ -257,6 +257,12 @@ add_executable(test_modkeys
   test/test_modkeys.c
   kitty/kitty_modkeys.c)
 
+# KiTTY: unit test for the key file policies (kitty/kitty_keypolicy.c,
+# kittygen, kittygen-cli, kageant): parsing, contradictions, the check.
+add_executable(test_keypolicy
+  test/test_keypolicy.c
+  kitty/kitty_keypolicy.c)
+
 # KiTTY: unit test for the text typed after a drag-and-drop upload
 # (kitty/kitty_droppath.c, shared with kitty/kitty_xfer.c): the remote path in
 # each target case, its shell quoting, plain and bracketed.
@@ -634,7 +640,7 @@ foreach(t
     test_sessionpath test_sessmenu test_menuslots test_sessorder
     test_textrun test_mpw_params test_mpw_value test_hello_container
     test_far2l test_oscnotify test_progstatus test_modkeys test_kittykeys
-    test_termenv test_envblock test_droppath test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
+    test_termenv test_envblock test_droppath test_keypolicy test_sendesc test_strbuf_catf test_secretmask test_getfile test_hostmatch test_search test_acceptnew test_jumphost test_hostkeys00
     test_agentbind test_agentrestrict test_certinfo test_sk test_mldsa
     test_hostkey_blob
     test_auditparse test_auditchain test_eventids test_evclass test_urluser test_rsa_oldkey test_titlereport

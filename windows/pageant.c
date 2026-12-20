@@ -3119,12 +3119,22 @@ struct hello_protect_ctx {
                              * the box would be forever grey - hide it */
     int hello_only;         /* out: no recovery wrap at all (warned) */
     int sidebound;          /* out: printout = code bound to the sidecar */
+    const kitty_keypolicy *kp;   /* the key file policies */
+    int policy_hello_only;  /* KeyHelloOnly: no recovery, no printout */
 };
 
 static void hello_protect_explain(HWND hwnd, struct hello_protect_ctx *c)
 {
     int hello_only = IsDlgButtonChecked(hwnd, IDC_HP_HELLOONLY) == BST_CHECKED;
-    char *text = dupprintf(
+    char *text;
+    if (c->policy_hello_only) {
+        text = dupprintf(KT_KA_HP_EXPLAIN_POLICY_HELLOONLY_FMT,
+                         c->src_encrypted ? "" : KT_KA_HP_NO_PASSPHRASE);
+        SetDlgItemText(hwnd, IDC_HP_WARN, text);
+        sfree(text);
+        return;
+    }
+    text = dupprintf(
         KT_KA_HP_EXPLAIN_FMT,
         c->src_encrypted ? "" :
         KT_KA_HP_NO_PASSPHRASE,
@@ -3182,6 +3192,17 @@ static INT_PTR CALLBACK HelloProtectProc(HWND hwnd, UINT msg,
         EnableWindow(GetDlgItem(hwnd, IDC_HP_REPLACE), c->tracked);
         CheckDlgButton(hwnd, IDC_HP_REPLACE,
                        c->tracked ? BST_CHECKED : BST_UNCHECKED);
+        /* the key file policies: the choices they fix, greyed out */
+        if (c->policy_hello_only) {
+            CheckDlgButton(hwnd, IDC_HP_HELLOONLY, BST_CHECKED);
+            EnableWindow(GetDlgItem(hwnd, IDC_HP_HELLOONLY), FALSE);
+            CheckDlgButton(hwnd, IDC_HP_SIDEBOUND, BST_UNCHECKED);
+            EnableWindow(GetDlgItem(hwnd, IDC_HP_SIDEBOUND), FALSE);
+        } else if (kitty_keypolicy_on(c->kp,
+                                      KP_KEY_REQUIRE_RECOVERY_CODE)) {
+            CheckDlgButton(hwnd, IDC_HP_SIDEBOUND, BST_CHECKED);
+            EnableWindow(GetDlgItem(hwnd, IDC_HP_SIDEBOUND), FALSE);
+        }
         hello_protect_sync(hwnd, c);
         kitty_auxpos_apply(hwnd, KR_DLGPOS_KA_HELLOPROTECT, GetWindow(hwnd, GW_OWNER), 0);
         return 1;
@@ -3264,7 +3285,7 @@ static INT_PTR CALLBACK HelloProtectProc(HWND hwnd, UINT msg,
                 burnstr(rec2);
                 return 0;
             }
-            if (hello_only &&
+            if (hello_only && !c->policy_hello_only &&
                 MessageBox(hwnd,
                            KT_HELLO_ONLY_WARN_Q,
                            KT_CAP_KA_HELLO_ONLY,
@@ -3311,11 +3332,32 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
                                         int *replaced_out)
 {
     struct hello_protect_ctx c;
-    Filename *fn = filename_from_str(src);
+    kitty_keypolicy kp;
+    Filename *fn;
     char *cmt = NULL, *printed = NULL, *err = NULL, *result = NULL;
     int r;
 
+    /* the key file policies: an invalid set refuses before the window */
+    kitty_keypolicy_read(&kp);
+    if (kp.invalid) {
+        kitty_kp_save s;
+        char *refused, *msg;
+        memset(&s, 0, sizeof(s));
+        refused = kitty_keypolicy_check(&kp, &s);
+        msg = dupprintf(KT_KA_NOT_PROTECTED_FMT,
+                        refused ? refused : kp.invalid);
+        MessageBox(owner, msg, KT_CAP_KA_NOT_PROTECTED,
+                   MB_ICONWARNING | MB_OK);
+        sfree(msg);
+        free(refused);
+        kitty_keypolicy_free(&kp);
+        return NULL;
+    }
+
+    fn = filename_from_str(src);
     memset(&c, 0, sizeof(c));
+    c.kp = &kp;
+    c.policy_hello_only = kitty_keypolicy_on(&kp, KP_KEY_HELLO_ONLY);
     c.src = src;
     c.src_encrypted = ppk_encrypted_f(fn, &cmt);
     filename_free(fn);
@@ -3328,19 +3370,22 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
         *replaced_out = 0;
 
     if (!DialogBoxParam(hinst, MAKEINTRESOURCE(IDD_HELLOPROTECT), owner,
-                        HelloProtectProc, (LPARAM)&c))
+                        HelloProtectProc, (LPARAM)&c)) {
+        kitty_keypolicy_free(&kp);
         return NULL;
+    }
 
     r = kageant_hello_protect_ex(owner, src, c.srcpass, c.recpass, c.dest,
-                                 c.sidebound, &printed, &err);
+                                 c.sidebound, &kp, &printed, &err);
     kitty_audit("hello-protect", "path", src, "dest", c.dest, "result",
                 r == KAGEANT_HELLO_OK ? "protected" :
                 r == KAGEANT_HELLO_DENIED ? "denied" : "failed",
                 "detail", kitty_hello_last_detail(), "err", err ? err : "",
                 (const char *)NULL);
     if (r == KAGEANT_HELLO_OK) {
-        kitty_hello_ui_show_printout(owner, APPNAME, printed,
-                                     c.sidebound);
+        if (!c.policy_hello_only)   /* KeyHelloOnly: no printout */
+            kitty_hello_ui_show_printout(owner, APPNAME, printed,
+                                         c.sidebound);
         burnstr(printed);
         if (c.replace && kageant_startup_replace_path(src, c.dest, -1) == 1) {
             if (replaced_out)
@@ -3362,6 +3407,7 @@ static char *kageant_hello_protect_flow(HWND owner, const char *src,
     sfree(c.dest);
     burnstr(c.srcpass);
     burnstr(c.recpass);
+    kitty_keypolicy_free(&kp);
     return result;
 }
 

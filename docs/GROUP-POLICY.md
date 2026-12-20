@@ -9,7 +9,29 @@ script.
 <!-- gen-admx: the changes since the last release, written by tools/gen-admx.py -->
 ## Changed since 0.85.1.24
 
-No policy added, removed or changed. The template is the one of 0.85.1.24 (revision 1.2).
+Template revision 1.3 (0.85.1.24: 1.2). Replace kittypp.admx and kittypp.adml where they are stored: [The template files](#the-template-files).
+
+| Change | Policy | Folder | Value name | Was | Now |
+|---|---|---|---|---|---|
+| added | Argon2 memory (KiB) | KiTTY++ > Key generator | `PpkMemory` | - | REG_DWORD: 8 to 2097152 |
+| added | Argon2 memory (KiB) | KiTTY++ > Key generator | `PpkMemoryRule` | - | REG_SZ: minimum, exact |
+| added | Argon2 memory (KiB) | KiTTY++ - Default Settings (users can override) > Key generator | `PpkMemory` | - | REG_DWORD: 8 to 2097152 |
+| added | Argon2 parallelism | KiTTY++ > Key generator | `PpkParallelism` | - | REG_DWORD: 1 to 16 |
+| added | Argon2 parallelism | KiTTY++ - Default Settings (users can override) > Key generator | `PpkParallelism` | - | REG_DWORD: 1 to 16 |
+| added | Argon2 passes | KiTTY++ > Key generator | `PpkPasses` | - | REG_DWORD: 1 to 16 |
+| added | Argon2 passes | KiTTY++ > Key generator | `PpkPassesRule` | - | REG_SZ: minimum, exact |
+| added | Argon2 passes | KiTTY++ - Default Settings (users can override) > Key generator | `PpkPasses` | - | REG_DWORD: 1 to 16 |
+| added | Argon2 time (milliseconds) | KiTTY++ > Key generator | `PpkTime` | - | REG_DWORD: 1 to 60000 |
+| added | Argon2 time (milliseconds) | KiTTY++ > Key generator | `PpkTimeRule` | - | REG_SZ: minimum, exact |
+| added | Argon2 time (milliseconds) | KiTTY++ - Default Settings (users can override) > Key generator | `PpkTime` | - | REG_DWORD: 1 to 60000 |
+| added | Argon2 type | KiTTY++ > Key generator | `PpkArgon2` | - | REG_SZ: Argon2id, Argon2i, Argon2d |
+| added | Argon2 type | KiTTY++ - Default Settings (users can override) > Key generator | `PpkArgon2` | - | REG_SZ: Argon2id, Argon2i, Argon2d |
+| added | PPK file version | KiTTY++ > Key generator | `PpkVersion` | - | REG_DWORD: 2, 3 |
+| added | PPK file version | KiTTY++ - Default Settings (users can override) > Key generator | `PpkVersion` | - | REG_DWORD: 2, 3 |
+| added | Require a passphrase for private key files | KiTTY++ > Key generator | `KeyRequirePassphrase` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
+| added | Require a recovery code as the printout | KiTTY++ > Key generator | `KeyRequireRecoveryCode` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
+| added | Require Windows Hello protection for private key files | KiTTY++ > Key generator | `KeyRequireHello` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
+| added | Windows Hello entry only, no recovery | KiTTY++ > Key generator | `KeyHelloOnly` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 <!-- gen-admx: end of the changes -->
 
 - [How policies apply](#how-policies-apply)
@@ -427,6 +449,50 @@ elevated for a refused program and stores its entry with the role
 above.
 
 
+## Key files: kittygen, kittygen-cli, kageant
+
+The policies in **Key generator** apply to every private key file saved by
+kittygen, kittygen-cli and the kageant window "kageant - protect a key
+with Windows Hello". Key file load: not affected.
+
+| Policy | Value | Rule |
+|---|---|---|
+| PPK file version (`PpkVersion`) | 2, 3 | exact |
+| Argon2 type (`PpkArgon2`) | Argon2id, Argon2i, Argon2d | exact |
+| Argon2 memory (`PpkMemory`) | KiB, REG_SZ with K, M or G | `PpkMemoryRule` |
+| Argon2 passes (`PpkPasses`) | 1 to 16 | `PpkPassesRule` |
+| Argon2 time (`PpkTime`) | 1 to 60000 ms | `PpkTimeRule` |
+| Argon2 parallelism (`PpkParallelism`) | 1 to 16 | exact |
+| `KeyRequirePassphrase`, `KeyRequireHello`, `KeyRequireRecoveryCode`, `KeyHelloOnly` | 1 on, 0 off | - |
+
+- Rule `minimum` (default): the value or more. Rule `exact`: the value
+  only, field in kittygen greyed out.
+- Each policy is one unit: value and rule from the first key holding the
+  value, HKLM before HKCU. A rule without its value: no policy in that
+  key.
+- Recommended: the PPK values only, as start values in kittygen and
+  kittygen-cli. A `--ppk-param` value wins. The rule is not read there.
+- A save against a policy: not saved. kittygen: message box. kittygen-cli:
+  error line, exit code 1. Message format: `Key file not saved. Policy
+  PpkMemory (computer policy): minimum 64M. Key file: Argon2 memory 32M.`
+  kittygen-cli `--ppk-param` below a minimum or different from an exact
+  value: refused, never corrected.
+- Invalid value or policy conflict: every key file save refused, also
+  without a passphrase. Policy conflicts: `PpkVersion` 2 with an Argon2
+  policy, `PpkPasses` with `PpkTime`, `KeyHelloOnly` without
+  `KeyRequireHello`, `KeyHelloOnly` with `KeyRequireRecoveryCode`. An
+  invalid Recommended value: ignored.
+- Private key export (OpenSSH, ssh.com, kittygen-cli `-O text`, SSH-1):
+  refused under a mandatory PPK policy or `KeyRequireHello`. Public key
+  export: always.
+- The recovery passphrase entry of a `.hello` file: `PpkMemory`,
+  `PpkPasses` or `PpkTime` (at most 16 passes), `PpkParallelism`. Always
+  Argon2id. The recovery code entry: 64 MiB, 3 passes, parallelism 4.
+- Registry values only: no `kitty.ini` entry, no program setting.
+- Not covered: other key tools (OpenSSH `ssh-keygen`, PuTTYgen). The
+  server decides the accepted key types (`PubkeyAcceptedAlgorithms`).
+
+
 ## Verifying the applied policies
 
 - `gpresult /h report.html` (from an elevated command prompt for the computer
@@ -501,4 +567,14 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Maximum log file size | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogMaxKB` | REG_DWORD: 16 to 1048576, default 5120 | yes |
 | Number of rotated files to keep | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogKeep` | REG_DWORD: 1 to 99, default 3 | yes |
 | Rotated file retention | KiTTY++ > kageant (SSH agent) > Agent log | `AgentLogExpireDays` | REG_DWORD: 0 to 3650, default 90 | yes |
+| PPK file version | KiTTY++ > Key generator | `PpkVersion` | REG_DWORD: 2 PPK version 2, 3 PPK version 3 | yes |
+| Argon2 type | KiTTY++ > Key generator | `PpkArgon2` | REG_SZ: Argon2id, Argon2i, Argon2d | yes |
+| Argon2 memory (KiB) | KiTTY++ > Key generator | `PpkMemory` | REG_DWORD: 8 to 2097152, default 8192. Rule: REG_SZ minimum, exact | yes |
+| Argon2 passes | KiTTY++ > Key generator | `PpkPasses` | REG_DWORD: 1 to 16, default 3. Rule: REG_SZ minimum, exact | yes |
+| Argon2 time (milliseconds) | KiTTY++ > Key generator | `PpkTime` | REG_DWORD: 1 to 60000, default 100. Rule: REG_SZ minimum, exact | yes |
+| Argon2 parallelism | KiTTY++ > Key generator | `PpkParallelism` | REG_DWORD: 1 to 16, default 1 | yes |
+| Require a passphrase for private key files | KiTTY++ > Key generator | `KeyRequirePassphrase` | REG_DWORD: 1 on, 0 off | no |
+| Require Windows Hello protection for private key files | KiTTY++ > Key generator | `KeyRequireHello` | REG_DWORD: 1 on, 0 off | no |
+| Require a recovery code as the printout | KiTTY++ > Key generator | `KeyRequireRecoveryCode` | REG_DWORD: 1 on, 0 off | no |
+| Windows Hello entry only, no recovery | KiTTY++ > Key generator | `KeyHelloOnly` | REG_DWORD: 1 on, 0 off | no |
 <!-- gen-admx: end of the table -->

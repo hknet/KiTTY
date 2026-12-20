@@ -11,6 +11,19 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **Group Policy: key file policies, ADMX category "Key generator"
+  (template revision 1.3).** kittygen, kittygen-cli and the kageant window
+  "kageant - protect a key with Windows Hello". PpkVersion, PpkArgon2,
+  PpkParallelism: exact value. PpkMemory, PpkPasses, PpkTime: value plus
+  rule (minimum or exact). KeyRequirePassphrase, KeyRequireHello,
+  KeyRequireRecoveryCode, KeyHelloOnly. A save against a policy: not
+  saved, message with the policy, the key and the value. Invalid value or
+  policy conflict: every key file save refused. kittygen: fields of
+  an exact policy greyed out, "Protect with Windows Hello" held checked by
+  KeyRequireHello. The recovery passphrase entry of a .hello file: Argon2
+  memory, passes or time, parallelism of the policies. Was: fixed 64 MiB, 3
+  passes, parallelism 4. Load: never restricted. docs/GROUP-POLICY.md "Key
+  files: kittygen, kittygen-cli, kageant".
 - **kittygen-cli: --hello and --hello-code, Windows Hello protection as in
   kittygen.** --hello: Windows Hello prompt, Windows Hello entry in the
   .hello file, printed secret on stdout. Recovery passphrase from
@@ -175,6 +188,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kittygen: security key saved without passphrase: question "Are you sure
+  you want to save this key without a passphrase to protect it?".** Was: no
+  question (the key handle in the file treated as no secret).
 - **kittygen-cli: --hello-recovery with an SSH-1 key or a format other than
   PPK refused.** Was: key saved without encryption, no error.
 - **kittygen: "Protect with Windows Hello" for security keys.** Security

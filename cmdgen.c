@@ -21,6 +21,7 @@
 #include "kitty/kitty_sk.h"          /* KiTTY: FIDO keys made on the device */
 #include "kitty/kitty_text.h"
 #include "kitty/kitty_kib.h"         /* KiTTY: Argon2 memory with K, M or G */
+#include "kitty/kitty_keypolicy_ppk.h"   /* KiTTY: the key file policies */
 #include "kitty/kitty_renameguard.h" /* KiTTY: refuse a foreign file name */
 #include "kitty/kitty_selfcheck.h"   /* KiTTY: refuse a file changed after release */
 #endif
@@ -431,9 +432,25 @@ int main(int argc, char **argv)
 #ifdef _WINDOWS
     bool hello_prompted = false;
 #endif
+    /* KiTTY: the key file policies. hello_only: KeyHelloOnly with --hello,
+     * no recovery prompt, no printout. */
+    kitty_keypolicy kpol;
+    kitty_kp_params kpp;
+    kitty_kp_save kps;
+    char *kprefused = NULL;
+    bool hello_only = false;
     FingerprintType fptype = SSH_FPTYPE_DEFAULT;
 
     enable_dit();
+
+    /* KiTTY: the PPK start values: Recommended, then the mandatory values
+     * (minimum raised to, exact set). A --ppk-param value replaces a start
+     * value and is checked against the policy below, never corrected. */
+    kitty_keypolicy_read(&kpol);
+    kitty_kp_from_ppk(&kpp, &params);
+    kitty_keypolicy_start(&kpol, &kpp, false);
+    kitty_keypolicy_start(&kpol, &kpp, true);
+    kitty_kp_to_ppk(&params, &kpp);
 
 #ifdef _WINDOWS
     /* KiTTY: the rename guard, before the command line is looked at. This
@@ -1021,6 +1038,32 @@ int main(int argc, char **argv)
         errs = true;
     }
 #endif
+
+    /* KiTTY: the key file policies, before a key is generated or a
+     * passphrase typed: format, Windows Hello entries, PPK values. The
+     * passphrase itself is checked before the file is written. */
+    hello_only = hello && kitty_keypolicy_on(&kpol, KP_KEY_HELLO_ONLY);
+    if (!errs && !nogo &&
+        (outtype == PRIVATE || outtype == OPENSSH_AUTO ||
+         outtype == OPENSSH_NEW || outtype == SSHCOM ||
+         (outtype == TEXT && keytype != NOKEYGEN))) {
+        memset(&kps, 0, sizeof(kps));
+        kps.format = outtype == TEXT ? KP_FMT_TEXT :
+            outtype == SSHCOM ? KP_FMT_SSHCOM :
+            outtype != PRIVATE ? KP_FMT_OPENSSH :
+            keytype == RSA1 ? KP_FMT_SSH1 : KP_FMT_PPK;
+        kps.encrypted = outtype != TEXT;
+        kps.hello = hello;
+        kps.recovery_pass = hello_recovery != NULL;
+        kps.recovery_code = hello_code;
+        kps.printout = (hello || hello_recovery) && !hello_only;
+        kitty_kp_from_ppk(&kpp, &params);
+        kps.params = &kpp;
+        if ((kprefused = kitty_keypolicy_check(&kpol, &kps)) != NULL) {
+            fprintf_prog(stderr, "%s\n", kprefused);
+            RETURN(1);
+        }
+    }
 
     if (errs)
         RETURN(1);
@@ -1645,7 +1688,7 @@ int main(int argc, char **argv)
 #ifdef _WINDOWS
     /* KiTTY: --hello without --hello-recovery: the recovery passphrase
      * from the console, as the kittygen passphrase field. */
-    if (hello && !hello_recovery) {
+    if (hello && !hello_recovery && !hello_only) {
         prompts_t *p = new_prompts();
         SeatPromptResult spr;
 
@@ -1714,6 +1757,49 @@ int main(int argc, char **argv)
     if (new_passphrase && !*new_passphrase) {
         sfree(new_passphrase);
         new_passphrase = NULL;
+    }
+
+    /* KiTTY: the key file policies on the save as it is now: the
+     * passphrase known, the format of the loaded key known. A public key
+     * written (-O public, -L, -l, -O text of a public key) is never
+     * checked. */
+    if (outtype == PRIVATE || outtype == OPENSSH_AUTO ||
+        outtype == OPENSSH_NEW || outtype == SSHCOM ||
+        (outtype == TEXT && (sshver == 1 ?
+                             (keytype != NOKEYGEN ||
+                              intype == SSH_KEYTYPE_SSH1) :
+                             ssh2key != NULL))) {
+        memset(&kps, 0, sizeof(kps));
+        kps.format = outtype == TEXT ? KP_FMT_TEXT :
+            outtype == SSHCOM ? KP_FMT_SSHCOM :
+            outtype != PRIVATE ? KP_FMT_OPENSSH :
+            sshver == 1 ? KP_FMT_SSH1 : KP_FMT_PPK;
+        kps.hello = hello;
+        kps.recovery_pass = hello_recovery && *hello_recovery;
+        kps.recovery_code = hello_code;
+        kps.printout = (hello || hello_recovery) && !hello_only;
+        kps.encrypted = outtype != TEXT &&
+            (new_passphrase || hello || kps.recovery_pass);
+        kitty_kp_from_ppk(&kpp, &params);
+        kps.params = &kpp;
+        if ((kprefused = kitty_keypolicy_check(&kpol, &kps)) != NULL) {
+            fprintf_prog(stderr, "%s\n", kprefused);
+            RETURN(1);
+        }
+#ifdef _WINDOWS
+        /* the recovery passphrase entry of a .hello file: the PPK
+         * policies' memory, passes or time, parallelism */
+        if (kps.recovery_pass) {
+            uint32_t rmem, rpasses, rpar, rms;
+            kitty_hello_recovery_cost_default(&rmem, &rpasses, &rpar);
+            kitty_keypolicy_recovery_cost(&kpol, &rmem, &rpasses, &rpar,
+                                          &rms);
+            if (!kitty_hello_recovery_cost_set(rmem, rpasses, rpar, rms)) {
+                fprintf_prog(stderr, "could not wrap the key secret\n");
+                RETURN(1);
+            }
+        }
+#endif
     }
 
     /*
@@ -1795,14 +1881,26 @@ int main(int argc, char **argv)
                 params.fmt_version == 3 &&
                 params.argon2_mem > KITTY_PPK_ARGON2_MEM_32BIT_MAX) {
                 char mem[24];
+                /* the value of the policy PpkMemory: 32-bit refusal with
+                 * the policy, 64-bit no warning (point 11) */
+                bool kpmem = kpol.mand[KP_PPK_MEMORY].root != KP_ROOT_NONE &&
+                    kpol.mand[KP_PPK_MEMORY].value == params.argon2_mem;
                 kitty_kib_format(params.argon2_mem, mem, sizeof(mem));
 #if SIZE_MAX <= 0xFFFFFFFFu
-                fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT,
-                             mem);
+                if (kpmem)
+                    fprintf_prog(stderr,
+                                 KT_KGENCLI_ARGON2_MEM_32BIT_POLICY_FMT,
+                                 kitty_keypolicy_root_text(
+                                     kpol.mand[KP_PPK_MEMORY].root), mem);
+                else
+                    fprintf_prog(stderr,
+                                 KT_KGENCLI_ARGON2_MEM_32BIT_REFUSED_FMT,
+                                 mem);
                 RETURN(1);
 #else
-                fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT,
-                             mem);
+                if (!kpmem)
+                    fprintf_prog(stderr, KT_KGENCLI_ARGON2_MEM_32BIT_WARN_FMT,
+                                 mem);
 #endif
             }
             assert(ssh2key);
@@ -1901,7 +1999,8 @@ int main(int argc, char **argv)
                                  "sidecar; the key file was removed\n");
                     RETURN(1);
                 }
-                printf("%s\n", codetext ? codetext : printed);
+                if (!hello_only)   /* KeyHelloOnly: no printout */
+                    printf("%s\n", codetext ? codetext : printed);
                 burnstr(printed);
                 burnstr(codetext);
                 burnstr(container);
@@ -2221,6 +2320,9 @@ int main(int argc, char **argv)
   out:
 
     #undef RETURN
+
+    free(kprefused);
+    kitty_keypolicy_free(&kpol);
 
 #ifdef _WINDOWS
     /*

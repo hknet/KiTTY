@@ -314,6 +314,8 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c  # KiTTY: Hello-protected keys (sidecar, protect/unlock/enrol)
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy_reg.c  # KiTTY: key file policy registry reader
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_ui.c    # KiTTY: the shared printout window
   ${CMAKE_SOURCE_DIR}/kitty/kitty_auditlog.c # KiTTY: the audit log's file sink
   ${CMAKE_SOURCE_DIR}/kitty/kitty_auditparse.c # KiTTY: reading its lines (test/test_auditparse.c)
@@ -438,6 +440,8 @@ add_executable(puttygen
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c  # KiTTY: the .hello sidecar
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy_reg.c  # KiTTY: key file policy registry reader
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_ui.c    # KiTTY: the shared printout window
   ${CMAKE_SOURCE_DIR}/callback.c   # KiTTY: kitty_hello.c's nested pump
   handle-wait.c                    # KiTTY: ditto
@@ -490,6 +494,8 @@ add_executable(kittygen-cli
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c  # KiTTY: the .hello sidecar writer
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy_reg.c  # KiTTY: key file policy registry reader
   ${CMAKE_SOURCE_DIR}/callback.c   # KiTTY: kitty_hello.c's nested pump (unused here, must link)
   handle-wait.c                    # KiTTY: ditto
   ${CMAKE_SOURCE_DIR}/kitty/kitty_protkey.c  # KiTTY: shared CryptProtectMemory key holder (#4)
@@ -864,6 +870,7 @@ add_executable(test_hello_container
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check (kitty_hello_keys.c)
   ${CMAKE_SOURCE_DIR}/sshpubk.c)
 # KITTY_HELLO_DIAG unlocks the hands-on diagnostics (selftest, the
 # WebAuthn probe modes, stage tracing) in kitty_hello.c - ONLY here, so
@@ -1051,6 +1058,7 @@ add_executable(kitty
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c     # KiTTY: sidecar + translate
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check (kitty_hello_keys.c)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_terminal.c # KiTTY: the terminal's hook glue
   ${CMAKE_SOURCE_DIR}/kitty/kitty_ppk_async.c      # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winpos.c         # KiTTY: window position per session and monitor layout
@@ -1189,6 +1197,7 @@ add_executable(kitty_portable
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c     # KiTTY: sidecar + translate
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check (kitty_hello_keys.c)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_terminal.c # KiTTY: the terminal's hook glue
   ${CMAKE_SOURCE_DIR}/kitty/kitty_ppk_async.c      # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winpos.c         # KiTTY: window position per session and monitor layout
@@ -1348,6 +1357,7 @@ add_executable(test_hello_gui
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_container.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_foreground.c
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check (kitty_hello_keys.c)
   ${CMAKE_SOURCE_DIR}/sshpubk.c
   test_hello_gui.rc)
 target_compile_definitions(test_hello_gui PRIVATE KITTY_HELLO_DIAG)

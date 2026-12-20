@@ -98,6 +98,7 @@ add_library(puttygen-common OBJECT
 
 add_executable(puttygen
   ${CMAKE_SOURCE_DIR}/cmdgen.c
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c
   $<TARGET_OBJECTS:puttygen-common>)
 target_link_libraries(puttygen keygen console crypto utils)
 installed_program(puttygen)
