@@ -3,7 +3,8 @@
  * parsing of each policy value and rule, the first root wins, invalid
  * values and contradictions refuse every save, the check of one save
  * (export, passphrase, Windows Hello entries, PPK values), the start
- * values and the recovery entry cost.
+ * values, the recovery entry cost, KeyTypes and KeyRequireSecurityKeyPin
+ * at key generation.
  *
  * Returns non-zero on any failure.
  */
@@ -445,6 +446,113 @@ int main(void)
     kitty_keypolicy_recovery_cost(&kp, &mem, &passes, &par, &ms);
     expect_true("recovery entry 1G, 5 passes, parallelism 1",
                 mem == 1048576 && passes == 5 && par == 1 && ms == 0);
+    kitty_keypolicy_free(&kp);
+
+    /* KeyTypes: generation only */
+    memset(&kp, 0, sizeof(kp));
+    put(&kp, KP_KEY_TYPES, HKLM, "ed25519, rsa:3072,ecdsa:384 ecdsa-sk",
+        NULL);
+    put(&kp, KP_KEY_TYPES, HKCU, "rsa", NULL);       /* HKLM wins */
+    kitty_keypolicy_finish(&kp);
+    {   /* the minimum lookup behind the kittygen greying */
+        static const struct { int fam; uint32_t min; } tm[] = {
+            { KP_KT_EDDSA, 255 }, { KP_KT_RSA, 3072 }, { KP_KT_ECDSA, 384 },
+            { KP_KT_SK_ECDSA, 256 }, { KP_KT_DSA, 0xFFFFFFFFu },
+            { KP_KT_MLDSA87, 0xFFFFFFFFu }, { KP_KT_SK_ED25519, 0xFFFFFFFFu },
+        };
+        for (size_t i = 0; i < sizeof(tm) / sizeof(*tm); i++)
+            if (kitty_keypolicy_type_min(&kp, tm[i].fam) != tm[i].min) {
+                printf("FAIL [KeyTypes type_min %d]: %u\n", tm[i].fam,
+                       (unsigned)kitty_keypolicy_type_min(&kp, tm[i].fam));
+                failures++;
+            }
+    }
+    expect("KeyTypes, ed25519", kitty_keypolicy_check_gen(&kp, KP_KT_EDDSA,
+           255, false), NULL);
+    expect("KeyTypes, ed448 (ed25519 minimum 255)",
+           kitty_keypolicy_check_gen(&kp, KP_KT_EDDSA, 448, false), NULL);
+    expect("KeyTypes, rsa 4096", kitty_keypolicy_check_gen(&kp, KP_KT_RSA,
+           4096, false), NULL);
+    expect("KeyTypes, rsa 2048", kitty_keypolicy_check_gen(&kp, KP_KT_RSA,
+           2048, false),
+           "Key not generated. Policy KeyTypes (computer policy): ed25519, "
+           "rsa:3072, ecdsa:384, ecdsa-sk. Key: rsa:2048.");
+    expect("KeyTypes, ecdsa 256", kitty_keypolicy_check_gen(&kp,
+           KP_KT_ECDSA, 256, false), "Key: ecdsa:256.");
+    expect("KeyTypes, ecdsa 521", kitty_keypolicy_check_gen(&kp,
+           KP_KT_ECDSA, 521, false), NULL);
+    expect("KeyTypes, dsa", kitty_keypolicy_check_gen(&kp, KP_KT_DSA,
+           2048, false), "Key: dsa:2048.");
+    expect("KeyTypes, ecdsa384-sk (ecdsa-sk minimum 256)",
+           kitty_keypolicy_check_gen(&kp, KP_KT_SK_ECDSA, 384, false), NULL);
+    expect("KeyTypes, ed25519-sk", kitty_keypolicy_check_gen(&kp,
+           KP_KT_SK_ED25519, 255, false), "Key: ed25519-sk.");
+    expect("KeyTypes, mldsa87-p384", kitty_keypolicy_check_gen(&kp,
+           KP_KT_MLDSA87, 640, false), "Key: mldsa87-p384.");
+    s = ppk(&p);
+    expect("KeyTypes, save of an existing key", kitty_keypolicy_check(&kp,
+           &s), NULL);
+    expect_true("KeyTypes: no PPK field fixed",
+                !kitty_keypolicy_any_fixed(&kp));
+    kitty_keypolicy_free(&kp);
+
+    {
+        static const char *const bad[] = {
+            "rsa:100", "ecdsa:300", "ed25519:255", "foo", "rsa:", ":3072",
+            "", "ecdsa-sk:256",
+        };
+        size_t i;
+        for (i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
+            char what[64];
+            memset(&kp, 0, sizeof(kp));
+            put(&kp, KP_KEY_TYPES, HKCU, "ed25519", NULL);
+            put(&kp, KP_KEY_TYPES, HKLM, bad[i], NULL);
+            kitty_keypolicy_finish(&kp);
+            snprintf(what, sizeof(what), "KeyTypes \"%s\"", bad[i]);
+            s = ppk(&p);
+            if (*bad[i])
+                expect(what, kitty_keypolicy_check(&kp, &s),
+                       "Key file not saved. Policy KeyTypes ");
+            else
+                expect(what, kitty_keypolicy_check(&kp, &s), NULL);
+            expect(what, kitty_keypolicy_check_gen(&kp, KP_KT_EDDSA,
+                   255, false), NULL);   /* the save check refuses */
+            if (kitty_keypolicy_type_min(&kp, KP_KT_RSA) !=
+                (*bad[i] ? 0 : 0xFFFFFFFFu)) {   /* "": HKCU ed25519 */
+                printf("FAIL [%s]: type_min not 0\n", what);
+                failures++;
+            }
+            kitty_keypolicy_free(&kp);
+        }
+    }
+    memset(&kp, 0, sizeof(kp));
+    putdw(&kp, KP_KEY_TYPES, HKLM, "1");
+    kitty_keypolicy_finish(&kp);
+    s = ppk(&p);
+    expect("KeyTypes REG_DWORD: invalid, every save refused",
+           kitty_keypolicy_check(&kp, &s),
+           "Key file not saved. Policy KeyTypes (computer policy): value "
+           "\"1\" invalid.");
+    kitty_keypolicy_free(&kp);
+    memset(&kp, 0, sizeof(kp));
+    put(&kp, KP_KEY_TYPES, RECM, "ed25519", NULL);
+    kitty_keypolicy_finish(&kp);
+    expect("KeyTypes Recommended: ignored", kitty_keypolicy_check_gen(&kp,
+           KP_KT_RSA, 1024, false), NULL);
+    kitty_keypolicy_free(&kp);
+
+    /* KeyRequireSecurityKeyPin */
+    memset(&kp, 0, sizeof(kp));
+    put(&kp, KP_KEY_REQUIRE_SK_PIN, HKCU, "1", NULL);
+    kitty_keypolicy_finish(&kp);
+    expect("KeyRequireSecurityKeyPin, security key without PIN",
+           kitty_keypolicy_check_gen(&kp, KP_KT_SK_ED25519, 255, false),
+           "Key not generated. Policy KeyRequireSecurityKeyPin (user "
+           "policy): enabled. Key: security key without PIN.");
+    expect("KeyRequireSecurityKeyPin, security key with PIN",
+           kitty_keypolicy_check_gen(&kp, KP_KT_SK_ECDSA, 256, true), NULL);
+    expect("KeyRequireSecurityKeyPin, ed25519",
+           kitty_keypolicy_check_gen(&kp, KP_KT_EDDSA, 255, false), NULL);
     kitty_keypolicy_free(&kp);
 
     if (failures)

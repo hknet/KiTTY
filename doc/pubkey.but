@@ -502,6 +502,17 @@ passphrase fields and the printout option greyed, no printout.
 \b Private key export (\q{Conversions} menu) under a PPK policy or
 \c{KeyRequireHello}: refused. Public key export: not affected.
 
+\b \c{KeyTypes}: radio buttons and \q{Key} menu items of other types
+greyed. Curve list entries below the minimum: removed. Start selection:
+the first allowed type. Number of bits: raised to the minimum. A lower
+value typed by hand, \q{Generate}: message box, no key, the loaded key
+stays. Example: \q{Key not generated. Policy KeyTypes (computer policy):
+ed448, rsa:4096. Key: rsa:3072.} Load and save of existing keys: not
+affected.
+
+\b \c{KeyRequireSecurityKeyPin}: \q{PIN required (verify-required)}
+checked and greyed.
+
 \S2{puttygen-save-ppk-version} PPK file version
 
 The default is version 3, which suits most uses.

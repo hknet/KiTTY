@@ -39,8 +39,23 @@ enum {
     KP_KEY_REQUIRE_HELLO,
     KP_KEY_REQUIRE_RECOVERY_CODE,
     KP_KEY_HELLO_ONLY,
+    KP_KEY_REQUIRE_SK_PIN,        /* KeyRequireSecurityKeyPin */
+    KP_KEY_TYPES,                 /* KeyTypes: a list, see types[] */
     KP_COUNT
 };
+
+/* Key type families of KeyTypes (the kittygen-cli -t names). */
+enum {
+    KP_KT_RSA, KP_KT_RSA1, KP_KT_DSA, KP_KT_ECDSA, KP_KT_EDDSA,
+    KP_KT_MLDSA44, KP_KT_MLDSA87, KP_KT_SK_ED25519, KP_KT_SK_ECDSA,
+    KP_KT_COUNT
+};
+#define KP_TYPES_MAX 24
+
+typedef struct kitty_kp_type {
+    int family;                   /* KP_KT_* */
+    uint32_t min_bits;            /* 0 = any length */
+} kitty_kp_type;
 
 /* Argon2 types as in ssh.h (Argon2Flavour). */
 enum { KP_ARGON2D = 0, KP_ARGON2I = 1, KP_ARGON2ID = 2 };
@@ -63,6 +78,9 @@ typedef struct kitty_keypolicy {
     kitty_kp_value rec[KP_COUNT];    /* Recommended (PPK only) */
     char *invalid;    /* first invalid value or contradiction, NULL = none
                        * (malloc'd, kitty_keypolicy_free) */
+    kitty_kp_type types[KP_TYPES_MAX];   /* KeyTypes, mand[KP_KEY_TYPES] */
+    int ntypes;
+    char types_text[200];         /* KeyTypes as shown in a refusal */
 } kitty_keypolicy;
 
 /* The registry value name of a policy, its rule value name (NULL: exact
@@ -148,6 +166,22 @@ void kitty_keypolicy_recovery_cost(const kitty_keypolicy *kp,
                                    uint32_t *mem_kib, uint32_t *passes,
                                    uint32_t *parallelism,
                                    uint32_t *time_ms);
+
+/* A key to generate: KeyTypes and KeyRequireSecurityKeyPin (new keys
+ * only). An invalid set: NULL, kitty_keypolicy_check refuses the save.
+ * family: KP_KT_*. bits: RSA/DSA length, ECDSA/EdDSA curve bits,
+ * security key curve bits. sk_pin: a security key with "PIN required".
+ * NULL: allowed. Else the refusal (malloc'd, free()). */
+char *kitty_keypolicy_check_gen(const kitty_keypolicy *kp, int family,
+                                uint32_t bits, bool sk_pin);
+
+/* KeyTypes: the lowest length allowed for a family (0: any length),
+ * UINT32_MAX: the family is not in the list. No KeyTypes or an invalid
+ * set or an empty value: 0. */
+uint32_t kitty_keypolicy_type_min(const kitty_keypolicy *kp, int family);
+
+/* Any PPK field fixed by an exact policy (the GUI information line). */
+bool kitty_keypolicy_any_fixed(const kitty_keypolicy *kp);
 
 /* "computer policy" / "user policy" */
 const char *kitty_keypolicy_root_text(int root);

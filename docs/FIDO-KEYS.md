@@ -37,6 +37,7 @@ the device's PIN if it has one, then touch the device.
 2. **Security key type:** *Ed25519*, *NIST p256* for a device without
    Ed25519, or *NIST p384* for a device with ES384.
 3. Tick **PIN required (verify-required)** for the PIN at every login.
+   Group Policy `KeyRequireSecurityKeyPin`: ticked and greyed.
 4. **Generate**, then the PIN and the touch in Windows' prompt.
 5. Change **Key comment**: the name the key shows in kageant's key list and
    log.

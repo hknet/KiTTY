@@ -16,13 +16,128 @@
 static const char *const kp_names[KP_COUNT] = {
     "PpkVersion", "PpkArgon2", "PpkMemory", "PpkPasses", "PpkTime",
     "PpkParallelism", "KeyRequirePassphrase", "KeyRequireHello",
-    "KeyRequireRecoveryCode", "KeyHelloOnly",
+    "KeyRequireRecoveryCode", "KeyHelloOnly", "KeyRequireSecurityKeyPin",
+    "KeyTypes",
 };
 
 static const char *const kp_rule_names[KP_COUNT] = {
     NULL, NULL, "PpkMemoryRule", "PpkPassesRule", "PpkTimeRule", NULL,
-    NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL, NULL, NULL,
 };
+
+static bool kp_decimal(const char *s, uint32_t *out);
+static bool kp_ieq(const char *a, const char *b);
+
+/* KeyTypes: the kittygen-cli -t names. bits: the length the name fixes
+ * (0: none), lengths: the lengths a ":<bits>" may give (NULL: any
+ * from 512 to 16384, "": none allowed). */
+static const struct kp_type_name {
+    const char *name;
+    int family;
+    uint32_t bits;
+    const uint32_t *lengths;
+} kp_type_names[] = {
+#define KP_NOLEN ((const uint32_t *)"")
+    { "rsa", KP_KT_RSA, 0, NULL },
+    { "rsa2", KP_KT_RSA, 0, NULL },
+    { "rsa1", KP_KT_RSA1, 0, NULL },
+    { "dsa", KP_KT_DSA, 0, NULL },
+    { "dss", KP_KT_DSA, 0, NULL },
+    { "ecdsa", KP_KT_ECDSA, 0, (const uint32_t[]){ 256, 384, 521, 0 } },
+    { "eddsa", KP_KT_EDDSA, 0, (const uint32_t[]){ 255, 448, 0 } },
+    { "ed25519", KP_KT_EDDSA, 255, KP_NOLEN },
+    { "ed448", KP_KT_EDDSA, 448, KP_NOLEN },
+    { "mldsa44-ed25519", KP_KT_MLDSA44, 0, KP_NOLEN },
+    { "mldsa87-p384", KP_KT_MLDSA87, 0, KP_NOLEN },
+    { "ed25519-sk", KP_KT_SK_ED25519, 0, KP_NOLEN },
+    { "ecdsa-sk", KP_KT_SK_ECDSA, 256, KP_NOLEN },
+    { "ecdsa256-sk", KP_KT_SK_ECDSA, 256, KP_NOLEN },
+    { "ecdsa384-sk", KP_KT_SK_ECDSA, 384, KP_NOLEN },
+};
+
+/* One KeyTypes entry ("rsa:3072"), true when valid. */
+static bool kp_type_entry(const char *s, size_t len, kitty_kp_type *out)
+{
+    char word[32];
+    const char *colon = memchr(s, ':', len);
+    size_t wl = colon ? (size_t)(colon - s) : len;
+    uint32_t bits = 0;
+    size_t i;
+    if (wl == 0 || wl >= sizeof(word))
+        return false;
+    memcpy(word, s, wl);
+    word[wl] = '\0';
+    if (colon) {
+        char num[12];
+        size_t nl = len - wl - 1;
+        if (nl == 0 || nl >= sizeof(num))
+            return false;
+        memcpy(num, colon + 1, nl);
+        num[nl] = '\0';
+        if (!kp_decimal(num, &bits))
+            return false;
+    }
+    for (i = 0; i < sizeof(kp_type_names) / sizeof(*kp_type_names); i++) {
+        const struct kp_type_name *t = &kp_type_names[i];
+        if (!kp_ieq(word, t->name))
+            continue;
+        if (colon) {
+            if (t->lengths == KP_NOLEN)
+                return false;
+            if (t->lengths) {
+                const uint32_t *l = t->lengths;
+                while (*l && *l != bits)
+                    l++;
+                if (!*l)
+                    return false;
+            } else if (bits < 512 || bits > 16384) {
+                return false;
+            }
+        } else {
+            bits = t->bits;
+        }
+        out->family = t->family;
+        out->min_bits = bits;
+        return true;
+    }
+    return false;
+}
+
+/* KeyTypes: entries separated by commas or spaces. */
+static bool kp_parse_types(kitty_keypolicy *kp, const char *text)
+{
+    const char *p = text;
+    int n = 0;
+    size_t tl = 0;
+    while (*p) {
+        const char *e;
+        while (*p == ',' || *p == ' ' || *p == '\t')
+            p++;
+        if (!*p)
+            break;
+        e = p;
+        while (*e && *e != ',' && *e != ' ' && *e != '\t')
+            e++;
+        if (n >= KP_TYPES_MAX || !kp_type_entry(p, (size_t)(e - p),
+                                                &kp->types[n]))
+            return false;
+        if (tl + (size_t)(e - p) + 3 < sizeof(kp->types_text)) {
+            if (tl) {
+                memcpy(kp->types_text + tl, ", ", 2);
+                tl += 2;
+            }
+            memcpy(kp->types_text + tl, p, (size_t)(e - p));
+            tl += (size_t)(e - p);
+            kp->types_text[tl] = '\0';
+        }
+        n++;
+        p = e;
+    }
+    if (n == 0)
+        return false;
+    kp->ntypes = n;
+    return true;
+}
 
 const char *kitty_keypolicy_name(int which)
 {
@@ -142,6 +257,26 @@ void kitty_keypolicy_put(kitty_keypolicy *kp, int which, int root,
         return;                       /* requirements: no Recommended */
     slot = rec ? &kp->rec[which] : &kp->mand[which];
 
+    if (which == KP_KEY_TYPES) {
+        /* a list: parsed into a copy, kept from the first root only */
+        kitty_keypolicy t;
+        memset(&t, 0, sizeof(t));
+        if (is_dword || !kp_parse_types(&t, text)) {
+            kp_set_invalid(kp, kp_fmt(KT_KPOL_INVALID_FMT, kp_names[which],
+                                      kitty_keypolicy_root_text(root),
+                                      text));
+            return;
+        }
+        if (slot->root != KP_ROOT_NONE)
+            return;
+        memcpy(kp->types, t.types, sizeof(kp->types));
+        kp->ntypes = t.ntypes;
+        memcpy(kp->types_text, t.types_text, sizeof(kp->types_text));
+        slot->root = root;
+        slot->value = 1;
+        slot->rule = KP_RULE_EXACT;
+        return;
+    }
     if (!kp_parse(which, text, is_dword, &v)) {
         if (!rec)
             kp_set_invalid(kp, kp_fmt(KT_KPOL_INVALID_FMT, kp_names[which],
@@ -298,6 +433,9 @@ static void kp_policy_value(const kitty_keypolicy *kp, int which,
       case KP_PPK_PARALLELISM:
         snprintf(num, sizeof(num), "%u", (unsigned)v->value);
         break;
+      case KP_KEY_TYPES:
+        snprintf(buf, len, "%s", kp->types_text);
+        return;
       default:                       /* the Key... switches */
         snprintf(num, sizeof(num), "%s", KT_KPOL_ENABLED);
         break;
@@ -411,6 +549,80 @@ char *kitty_keypolicy_check(const kitty_keypolicy *kp,
         return kp_refuse(kp, KP_PPK_PARALLELISM, what);
     }
     return NULL;
+}
+
+/* "rsa:2048", "ed25519", "ecdsa384-sk": the key in KeyTypes notation */
+static void kp_key_text(int family, uint32_t bits, char *buf, size_t len)
+{
+    switch (family) {
+      case KP_KT_RSA:   snprintf(buf, len, "rsa:%u", (unsigned)bits); break;
+      case KP_KT_RSA1:  snprintf(buf, len, "rsa1:%u", (unsigned)bits); break;
+      case KP_KT_DSA:   snprintf(buf, len, "dsa:%u", (unsigned)bits); break;
+      case KP_KT_ECDSA: snprintf(buf, len, "ecdsa:%u", (unsigned)bits); break;
+      case KP_KT_EDDSA:
+        snprintf(buf, len, "%s", bits == 448 ? "ed448" : "ed25519");
+        break;
+      case KP_KT_MLDSA44: snprintf(buf, len, "mldsa44-ed25519"); break;
+      case KP_KT_MLDSA87: snprintf(buf, len, "mldsa87-p384"); break;
+      case KP_KT_SK_ED25519: snprintf(buf, len, "ed25519-sk"); break;
+      default:
+        snprintf(buf, len, "%s", bits == 384 ? "ecdsa384-sk" : "ecdsa-sk");
+        break;
+    }
+}
+
+char *kitty_keypolicy_check_gen(const kitty_keypolicy *kp, int family,
+                                uint32_t bits, bool sk_pin)
+{
+    char what[48], pv[220];
+    int i;
+    bool sk = family == KP_KT_SK_ED25519 || family == KP_KT_SK_ECDSA;
+
+    if (kp->invalid)
+        return NULL;            /* the save check refuses every save */
+    if (kp_set(kp, KP_KEY_TYPES)) {
+        bool ok = false;
+        for (i = 0; i < kp->ntypes && !ok; i++)
+            ok = kp->types[i].family == family &&
+                 bits >= kp->types[i].min_bits;
+        if (!ok) {
+            kp_key_text(family, bits, what, sizeof(what));
+            kp_policy_value(kp, KP_KEY_TYPES, pv, sizeof(pv));
+            return kp_fmt(KT_KPOL_GEN_REFUSED_FMT, kp_names[KP_KEY_TYPES],
+                          kitty_keypolicy_root_text(
+                              kp->mand[KP_KEY_TYPES].root), pv, what);
+        }
+    }
+    if (sk && !sk_pin && kp_on(kp, KP_KEY_REQUIRE_SK_PIN)) {
+        kp_policy_value(kp, KP_KEY_REQUIRE_SK_PIN, pv, sizeof(pv));
+        return kp_fmt(KT_KPOL_GEN_REFUSED_FMT,
+                      kp_names[KP_KEY_REQUIRE_SK_PIN],
+                      kitty_keypolicy_root_text(
+                          kp->mand[KP_KEY_REQUIRE_SK_PIN].root),
+                      pv, KT_KPOL_WHAT_SK_NO_PIN);
+    }
+    return NULL;
+}
+
+uint32_t kitty_keypolicy_type_min(const kitty_keypolicy *kp, int family)
+{
+    uint32_t m = 0xFFFFFFFFu;
+    int i;
+    if (kp->invalid || !kp_set(kp, KP_KEY_TYPES) || kp->ntypes == 0)
+        return 0;
+    for (i = 0; i < kp->ntypes; i++)
+        if (kp->types[i].family == family && kp->types[i].min_bits < m)
+            m = kp->types[i].min_bits;
+    return m;
+}
+
+bool kitty_keypolicy_any_fixed(const kitty_keypolicy *kp)
+{
+    int i;
+    for (i = KP_PPK_VERSION; i <= KP_PPK_PARALLELISM; i++)
+        if (kitty_keypolicy_fixed(kp, i))
+            return true;
+    return false;
 }
 
 #ifndef _WIN32

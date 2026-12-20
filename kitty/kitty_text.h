@@ -4495,6 +4495,9 @@
 #define KT_KPOL_WHAT_PARALLELISM_FMT                 "parallelism %u"
 #define KT_KPOL_WHAT_UNIT_MS                         "Argon2 time in " \
         "milliseconds"
+#define KT_KPOL_GEN_REFUSED_FMT                      "Key not generated. Policy %s " \
+        "(%s): %s. Key: %s."
+#define KT_KPOL_WHAT_SK_NO_PIN                       "security key without PIN"
 #define KT_KPOL_WHAT_UNIT_PASSES                     "Argon2 time in passes"
 /* Argon2 memory (KiB) above what a 32-bit KiTTY++ program allocates as one
  * block. Measured: the 32-bit kittygen-cli saves with 1536 MiB on 32-bit

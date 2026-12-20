@@ -712,6 +712,22 @@ Registry value: KeyRequireRecoveryCode (REG_DWORD).</string>
 Key file policies: key file load not affected. Save against a key file policy: not saved (kittygen: message box, kittygen-cli: error line, exit code 1). Invalid value or policy conflict: every key file save refused, also without passphrase. Each policy read as one unit: value and rule from the computer policy, else from the user policy. No kitty.ini entry, no program setting.
 
 Registry value: KeyHelloOnly (REG_DWORD).</string>
+      <string id="KeyTypes">Allowed key types</string>
+      <string id="KeyTypes_Help">Specifies the key types kittygen and kittygen-cli generate. Entries separated by commas: the kittygen-cli -t names, a minimum length as :&lt;bits&gt;. Example: ed25519, ecdsa:384, rsa:3072, ed25519-sk, ecdsa-sk.
+
+Names: rsa (rsa2), rsa1, dsa (dss), ecdsa, eddsa, ed25519, ed448, mldsa44-ed25519, mldsa87-p384, ed25519-sk, ecdsa-sk (ecdsa256-sk), ecdsa384-sk. Length: rsa, rsa1, dsa 512 to 16384, ecdsa 256, 384 or 521, eddsa 255 or 448. ed25519 allows ed448, ecdsa-sk allows ecdsa384-sk. Unknown name or length: invalid value, every key file save refused.
+
+kittygen: radio buttons and Key menu items of other types greyed out. Curve entries below the minimum: removed. Number of bits: raised to the minimum.
+
+Applies to new keys only: kittygen &quot;Generate&quot;, kittygen-cli -t. Load and save of existing keys: not affected. Generation against the policy: no key (kittygen: message box, kittygen-cli: error line, exit code 1).
+
+Registry value: KeyTypes (REG_SZ).</string>
+      <string id="KeyRequireSecurityKeyPin">Require a PIN for security keys</string>
+      <string id="KeyRequireSecurityKeyPin_Help">If you enable this policy setting, a new security key (FIDO) is generated with &quot;PIN required&quot; (verify-required): the PIN at every use. kittygen: &quot;PIN required (verify-required)&quot; checked and greyed out. kittygen-cli: -t ...-sk requires --verify-required.
+
+Applies to new keys only: kittygen &quot;Generate&quot;, kittygen-cli -t. Load and save of existing keys: not affected. Generation against the policy: no key (kittygen: message box, kittygen-cli: error line, exit code 1).
+
+Registry value: KeyRequireSecurityKeyPin (REG_DWORD).</string>
     </stringTable>
     <presentationTable>
       <presentation id="SaveMode">
@@ -896,6 +912,9 @@ Registry value: KeyHelloOnly (REG_DWORD).</string>
       </presentation>
       <presentation id="PpkParallelism_Recommended">
         <decimalTextBox refId="PpkParallelism_Value" defaultValue="1">Argon2 parallelism</decimalTextBox>
+      </presentation>
+      <presentation id="KeyTypes">
+        <textBox refId="KeyTypes_Value"><label>Allowed key types</label></textBox>
       </presentation>
     </presentationTable>
   </resources>

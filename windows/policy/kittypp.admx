@@ -506,6 +506,19 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="KeyTypes" class="Both" displayName="$(string.KeyTypes)" explainText="$(string.KeyTypes_Help)" key="Software\Policies\kapper.net\KiTTY++" presentation="$(presentation.KeyTypes)">
+      <parentCategory ref="KeyGen" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_25" />
+      <elements>
+        <text id="KeyTypes_Value" valueName="KeyTypes" maxLength="200" required="true" />
+      </elements>
+    </policy>
+    <policy name="KeyRequireSecurityKeyPin" class="Both" displayName="$(string.KeyRequireSecurityKeyPin)" explainText="$(string.KeyRequireSecurityKeyPin_Help)" key="Software\Policies\kapper.net\KiTTY++" valueName="KeyRequireSecurityKeyPin">
+      <parentCategory ref="KeyGen" />
+      <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_25" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="RestrictAcl_Recommended" class="Both" displayName="$(string.RestrictAcl_Recommended)" explainText="$(string.RestrictAcl_Recommended_Help)" key="Software\Policies\kapper.net\KiTTY++\Recommended" valueName="restrictacl">
       <parentCategory ref="Hardening_Rec" />
       <supportedOn ref="SUPPORTED_KiTTYpp_0_85_1_22" />

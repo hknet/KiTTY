@@ -13,6 +13,7 @@ Template revision 1.3 (0.85.1.24: 1.2). Replace kittypp.admx and kittypp.adml wh
 
 | Change | Policy | Folder | Value name | Was | Now |
 |---|---|---|---|---|---|
+| added | Allowed key types | KiTTY++ > Key generator | `KeyTypes` | - | REG_SZ: up to 200 characters |
 | added | Argon2 memory (KiB) | KiTTY++ > Key generator | `PpkMemory` | - | REG_DWORD: 8 to 2097152 |
 | added | Argon2 memory (KiB) | KiTTY++ > Key generator | `PpkMemoryRule` | - | REG_SZ: minimum, exact |
 | added | Argon2 memory (KiB) | KiTTY++ - Default Settings (users can override) > Key generator | `PpkMemory` | - | REG_DWORD: 8 to 2097152 |
@@ -29,6 +30,7 @@ Template revision 1.3 (0.85.1.24: 1.2). Replace kittypp.admx and kittypp.adml wh
 | added | PPK file version | KiTTY++ > Key generator | `PpkVersion` | - | REG_DWORD: 2, 3 |
 | added | PPK file version | KiTTY++ - Default Settings (users can override) > Key generator | `PpkVersion` | - | REG_DWORD: 2, 3 |
 | added | Require a passphrase for private key files | KiTTY++ > Key generator | `KeyRequirePassphrase` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
+| added | Require a PIN for security keys | KiTTY++ > Key generator | `KeyRequireSecurityKeyPin` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 | added | Require a recovery code as the printout | KiTTY++ > Key generator | `KeyRequireRecoveryCode` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 | added | Require Windows Hello protection for private key files | KiTTY++ > Key generator | `KeyRequireHello` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
 | added | Windows Hello entry only, no recovery | KiTTY++ > Key generator | `KeyHelloOnly` | - | REG_DWORD: 1 (Enabled), 0 (Disabled) |
@@ -463,7 +465,8 @@ with Windows Hello". Key file load: not affected.
 | Argon2 passes (`PpkPasses`) | 1 to 16 | `PpkPassesRule` |
 | Argon2 time (`PpkTime`) | 1 to 60000 ms | `PpkTimeRule` |
 | Argon2 parallelism (`PpkParallelism`) | 1 to 16 | exact |
-| `KeyRequirePassphrase`, `KeyRequireHello`, `KeyRequireRecoveryCode`, `KeyHelloOnly` | 1 on, 0 off | - |
+| `KeyRequirePassphrase`, `KeyRequireHello`, `KeyRequireRecoveryCode`, `KeyHelloOnly`, `KeyRequireSecurityKeyPin` | 1 on, 0 off | - |
+| Allowed key types (`KeyTypes`) | kittygen-cli `-t` names, `:<bits>` minimum | - |
 
 - Rule `minimum` (default): the value or more. Rule `exact`: the value
   only, field in kittygen greyed out.
@@ -489,6 +492,19 @@ with Windows Hello". Key file load: not affected.
   `PpkPasses` or `PpkTime` (at most 16 passes), `PpkParallelism`. Always
   Argon2id. The recovery code entry: 64 MiB, 3 passes, parallelism 4.
 - Registry values only: no `kitty.ini` entry, no program setting.
+- `KeyTypes` and `KeyRequireSecurityKeyPin`: new keys only (kittygen
+  "Generate", kittygen-cli `-t`). Load and save of existing keys: not
+  affected. Message format: `Key not generated. Policy KeyTypes (computer
+  policy): ed25519, rsa:3072. Key: rsa:2048.` Example value:
+  `ed25519, ecdsa:384, rsa:3072, ed25519-sk, ecdsa-sk`. A name is a
+  minimum: `ed25519` allows `ed448`, `ecdsa-sk` allows `ecdsa384-sk`.
+- kittygen under `KeyTypes`: radio buttons and "Key" menu items of other
+  types greyed. Curve list entries below the minimum: removed. Start
+  selection: the first allowed type. Number of bits: raised to the
+  minimum. A lower value typed by hand: refused on "Generate".
+- `KeyRequireSecurityKeyPin`: kittygen "PIN required (verify-required)"
+  checked and greyed. kittygen-cli `-t ...-sk` without
+  `--verify-required`: refused before the security key is touched.
 - Not covered: other key tools (OpenSSH `ssh-keygen`, PuTTYgen). The
   server decides the accepted key types (`PubkeyAcceptedAlgorithms`).
 
@@ -577,4 +593,6 @@ Settings (users can override)", which writes to the `Recommended` subkey.
 | Require Windows Hello protection for private key files | KiTTY++ > Key generator | `KeyRequireHello` | REG_DWORD: 1 on, 0 off | no |
 | Require a recovery code as the printout | KiTTY++ > Key generator | `KeyRequireRecoveryCode` | REG_DWORD: 1 on, 0 off | no |
 | Windows Hello entry only, no recovery | KiTTY++ > Key generator | `KeyHelloOnly` | REG_DWORD: 1 on, 0 off | no |
+| Allowed key types | KiTTY++ > Key generator | `KeyTypes` | REG_SZ: up to 200 characters | no |
+| Require a PIN for security keys | KiTTY++ > Key generator | `KeyRequireSecurityKeyPin` | REG_DWORD: 1 on, 0 off | no |
 <!-- gen-admx: end of the table -->

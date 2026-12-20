@@ -67,7 +67,8 @@ SINCE = {"PipeClients": "0.85.1.23", "TrustedAgents": "0.85.1.23",
          "KeyRequirePassphrase": "0.85.1.25",
          "KeyRequireHello": "0.85.1.25",
          "KeyRequireRecoveryCode": "0.85.1.25",
-         "KeyHelloOnly": "0.85.1.25"}
+         "KeyHelloOnly": "0.85.1.25", "KeyTypes": "0.85.1.25",
+         "KeyRequireSecurityKeyPin": "0.85.1.25"}
 FIRST = "0.85.1.22"
 def sup_id(ver): return "SUPPORTED_KiTTYpp_" + ver.replace(".", "_")
 DOC_BEGIN = "<!-- gen-admx: the table below is written by tools/gen-admx.py -->"
@@ -441,6 +442,34 @@ add("KeyHelloOnly", "KeyHelloOnly", "KeyGen", B, None,
     "KeyRequireHello. KeyHelloOnly without KeyRequireHello or with "
     "KeyRequireRecoveryCode: policy conflict."
     + KP_ALL + "\n\nRegistry value: KeyHelloOnly (REG_DWORD).", False)
+KP_GEN = ("\n\nApplies to new keys only: kittygen \"Generate\", "
+          "kittygen-cli -t. Load and save of existing keys: not affected. "
+          "Generation against the policy: no key (kittygen: message box, "
+          "kittygen-cli: error line, exit code 1).")
+add("KeyTypes", "KeyTypes", "KeyGen", "text", 200,
+    "Allowed key types",
+    "Specifies the key types kittygen and kittygen-cli generate. Entries "
+    "separated by commas: the kittygen-cli -t names, a minimum length as "
+    ":<bits>. Example: ed25519, ecdsa:384, rsa:3072, ed25519-sk, "
+    "ecdsa-sk.\n\n"
+    "Names: rsa (rsa2), rsa1, dsa (dss), ecdsa, eddsa, ed25519, ed448, "
+    "mldsa44-ed25519, mldsa87-p384, ed25519-sk, ecdsa-sk (ecdsa256-sk), "
+    "ecdsa384-sk. Length: rsa, rsa1, dsa 512 to 16384, ecdsa 256, 384 or "
+    "521, eddsa 255 or 448. ed25519 allows ed448, ecdsa-sk allows "
+    "ecdsa384-sk. Unknown name or length: invalid value, every key file "
+    "save refused.\n\n"
+    "kittygen: radio buttons and Key menu items of other types greyed "
+    "out. Curve entries below the minimum: removed. Number of bits: "
+    "raised to the minimum."
+    + KP_GEN + "\n\nRegistry value: KeyTypes (REG_SZ).", False)
+add("KeyRequireSecurityKeyPin", "KeyRequireSecurityKeyPin", "KeyGen", B,
+    None, "Require a PIN for security keys",
+    "If you enable this policy setting, a new security key (FIDO) is "
+    "generated with \"PIN required\" (verify-required): the PIN at every "
+    "use. kittygen: \"PIN required (verify-required)\" checked and greyed "
+    "out. kittygen-cli: -t ...-sk requires --verify-required."
+    + KP_GEN + "\n\nRegistry value: KeyRequireSecurityKeyPin "
+    "(REG_DWORD).", False)
 
 ENUM_TEXT = {
     "registry": "registry", "dir": "dir (portable)", "file": "file (legacy)",

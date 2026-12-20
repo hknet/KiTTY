@@ -1144,7 +1144,7 @@ static char *kg_ppk_weaker_lines(void)
 static void kg_ppk_file_line(HWND hwnd)
 {
     char *t;
-    const char *pol = kitty_keypolicy_any(&kg_pol) ?
+    const char *pol = kitty_keypolicy_any_fixed(&kg_pol) ?
         KT_KGEN_PPK_POLICY_NOTE : "";
     if (!kg_file.text) {
         SetDlgItemText(hwnd, IDC_GPPKFILE, pol);
@@ -1995,6 +1995,38 @@ static const int gotkey_ids_conditional[] = {
  * Small UI helper function to switch the state of the main dialog
  * by enabling and disabling controls and menu items.
  */
+/* KiTTY: KeyTypes - the radio buttons and Key menu items of types not
+ * in the list greyed (never enabled here: generation greys them all) */
+static const struct { int id; int family; } kg_type_buttons[] = {
+    { IDC_KEYSSH2EDDSA, KP_KT_EDDSA }, { IDC_KEYSSH2ECDSA, KP_KT_ECDSA },
+    { IDC_KEYSSH2RSA, KP_KT_RSA }, { IDC_KEYSSH2MLDSA, -1 },
+    { IDC_KEYSSH2SK, -2 }, { IDC_KEYSSH2DSA, KP_KT_DSA },
+    { IDC_KEYSSH1, KP_KT_RSA1 },
+};
+static bool kg_type_allowed(int family)
+{
+    if (family == -1)
+        return kitty_keypolicy_type_min(&kg_pol, KP_KT_MLDSA44) !=
+            0xFFFFFFFFu ||
+            kitty_keypolicy_type_min(&kg_pol, KP_KT_MLDSA87) != 0xFFFFFFFFu;
+    if (family == -2)
+        return kitty_keypolicy_type_min(&kg_pol, KP_KT_SK_ED25519) !=
+            0xFFFFFFFFu ||
+            kitty_keypolicy_type_min(&kg_pol, KP_KT_SK_ECDSA) != 0xFFFFFFFFu;
+    return kitty_keypolicy_type_min(&kg_pol, family) != 0xFFFFFFFFu;
+}
+static void kg_types_grey(HWND hwnd, struct MainDlgState *state)
+{
+    for (size_t i = 0; i < lenof(kg_type_buttons); i++) {
+        if (kg_type_allowed(kg_type_buttons[i].family))
+            continue;
+        EnableWindow(GetDlgItem(hwnd, kg_type_buttons[i].id), false);
+        if (kg_type_buttons[i].id != IDC_KEYSSH2SK)
+            EnableMenuItem(state->keymenu, kg_type_buttons[i].id,
+                           MF_GRAYED | MF_BYCOMMAND);
+    }
+}
+
 void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
 {
     int type;
@@ -2161,6 +2193,7 @@ void ui_set_state(HWND hwnd, struct MainDlgState *state, int status)
         break;
     }
     kg_ppk_enable(hwnd);   /* KiTTY: PPK Parameters follow Save private key */
+    kg_types_grey(hwnd, state);   /* KiTTY: KeyTypes */
 }
 
 /*
@@ -2215,6 +2248,27 @@ void ui_update_key_type_ctrls(HWND hwnd)
     hidemany(hwnd, sk_ids, which != SK);
     hidemany(hwnd, mldsa_ids, which != MLDSAPARAMS);
     hidemany(hwnd, nothing_ids, which != NOTHING);
+    /* KiTTY: KeyTypes: the bit count starts at the minimum. On a change
+     * of key type only: a typed value stays for the Generate check. */
+    {
+        static int kg_bits_fam = -1;
+        int fam = which != BITS ? -1 :
+            IsDlgButtonChecked(hwnd, IDC_KEYSSH1) ? KP_KT_RSA1 :
+            IsDlgButtonChecked(hwnd, IDC_KEYSSH2DSA) ? KP_KT_DSA : KP_KT_RSA;
+        if (fam != -1 && fam != kg_bits_fam) {
+            uint32_t min = kitty_keypolicy_type_min(&kg_pol, fam);
+            BOOL ok;
+            UINT b = GetDlgItemInt(hwnd, IDC_BITS, &ok, false);
+            if (min && min != 0xFFFFFFFFu && (!ok || b < min))
+                SetDlgItemInt(hwnd, IDC_BITS, min, false);
+        }
+        kg_bits_fam = fam;
+    }
+    /* KiTTY: KeyRequireSecurityKeyPin: "PIN required" checked, greyed */
+    if (kitty_keypolicy_on(&kg_pol, KP_KEY_REQUIRE_SK_PIN)) {
+        CheckDlgButton(hwnd, IDC_SKUV, BST_CHECKED);
+        EnableWindow(GetDlgItem(hwnd, IDC_SKUV), false);
+    }
 }
 void ui_set_key_type(HWND hwnd, struct MainDlgState *state, int button)
 {
@@ -3431,9 +3485,116 @@ static const struct kg_sk_type {
       "ecdsa384-sk-key-%Y%m%d" },
 };
 
+/* KiTTY: the item data of a list's selection (curve bits, the
+ * kg_sk_types index, the ML-DSA set), -1: none */
+static LRESULT kg_combo_data(HWND hwnd, int id)
+{
+    LRESULT sel = SendDlgItemMessage(hwnd, id, CB_GETCURSEL, 0, 0);
+    if (sel < 0)
+        return -1;
+    return SendDlgItemMessage(hwnd, id, CB_GETITEMDATA, sel, 0);
+}
+
+/* KiTTY: KeyTypes - list entries below the minimum removed, the first
+ * allowed type selected when the current one is not allowed */
+static void kg_types_filter(HWND hwnd, struct MainDlgState *state)
+{
+    static const int lists[] = { IDC_ECCURVE, IDC_EDCURVE, IDC_SKTYPE,
+                                 IDC_MLDSA };
+    if (!kitty_keypolicy_any(&kg_pol))
+        return;
+    for (size_t l = 0; l < lenof(lists); l++) {
+        LRESULT n = SendDlgItemMessage(hwnd, lists[l], CB_GETCOUNT, 0, 0);
+        LRESULT sel = SendDlgItemMessage(hwnd, lists[l], CB_GETCURSEL, 0, 0);
+        bool lost = false;
+        for (LRESULT i = n - 1; i >= 0; i--) {
+            LRESULT d = SendDlgItemMessage(hwnd, lists[l], CB_GETITEMDATA,
+                                           i, 0);
+            int fam;
+            uint32_t bits;
+            if (lists[l] == IDC_SKTYPE) {
+                const struct kg_sk_type *t = &kg_sk_types[d];
+                fam = t->alg == &ssh_sk_ed25519 ? KP_KT_SK_ED25519 :
+                    KP_KT_SK_ECDSA;
+                bits = (uint32_t)atoi(t->bits);
+            } else if (lists[l] == IDC_MLDSA) {
+                fam = d == 1 ? KP_KT_MLDSA87 : KP_KT_MLDSA44;
+                bits = 0;
+            } else {
+                fam = lists[l] == IDC_ECCURVE ? KP_KT_ECDSA : KP_KT_EDDSA;
+                bits = (uint32_t)d;
+            }
+            uint32_t min = kitty_keypolicy_type_min(&kg_pol, fam);
+            if (min == 0xFFFFFFFFu || bits < min) {
+                /* a list never goes empty: its type button is greyed */
+                if (SendDlgItemMessage(hwnd, lists[l], CB_GETCOUNT, 0, 0)
+                    <= 1)
+                    break;
+                SendDlgItemMessage(hwnd, lists[l], CB_DELETESTRING, i, 0);
+                if (i == sel)
+                    lost = true;
+                else if (i < sel)
+                    sel--;
+            }
+        }
+        SendDlgItemMessage(hwnd, lists[l], CB_SETCURSEL,
+                           lost || sel < 0 ? 0 : sel, 0);
+    }
+    bool cur_ok = false;
+    for (size_t i = 0; i < lenof(kg_type_buttons); i++)
+        if (IsDlgButtonChecked(hwnd, kg_type_buttons[i].id) &&
+            kg_type_allowed(kg_type_buttons[i].family))
+            cur_ok = true;
+    for (size_t i = 0; i < lenof(kg_type_buttons) && !cur_ok; i++)
+        if (kg_type_allowed(kg_type_buttons[i].family)) {
+            ui_set_key_type(hwnd, state, kg_type_buttons[i].id);
+            cur_ok = true;
+        }
+    ui_update_key_type_ctrls(hwnd);   /* the bit count raised */
+}
+
+/* KiTTY: KeyTypes and KeyRequireSecurityKeyPin for the key the
+ * controls describe (NULL: allowed, else the refusal, free()). */
+static char *kg_gen_policy_refused(HWND hwnd)
+{
+    int fam;
+    uint32_t bits = 0;
+    bool pin = false;
+    BOOL ok;
+    LRESULT i;
+    if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2SK)) {
+        i = kg_combo_data(hwnd, IDC_SKTYPE);
+        const struct kg_sk_type *t =
+            &kg_sk_types[(i >= 0 && i < (LRESULT)lenof(kg_sk_types)) ? i : 0];
+        fam = t->alg == &ssh_sk_ed25519 ? KP_KT_SK_ED25519 : KP_KT_SK_ECDSA;
+        bits = (uint32_t)atoi(t->bits);
+        pin = IsDlgButtonChecked(hwnd, IDC_SKUV) == BST_CHECKED;
+    } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2ECDSA)) {
+        i = kg_combo_data(hwnd, IDC_ECCURVE);
+        fam = KP_KT_ECDSA;
+        if (i > 0)
+            bits = (uint32_t)i;
+    } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2EDDSA)) {
+        i = kg_combo_data(hwnd, IDC_EDCURVE);
+        fam = KP_KT_EDDSA;
+        if (i > 0)
+            bits = (uint32_t)i;
+    } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2MLDSA)) {
+        i = kg_combo_data(hwnd, IDC_MLDSA);
+        fam = i == 1 ? KP_KT_MLDSA87 : KP_KT_MLDSA44;
+    } else {
+        fam = IsDlgButtonChecked(hwnd, IDC_KEYSSH1) ? KP_KT_RSA1 :
+            IsDlgButtonChecked(hwnd, IDC_KEYSSH2DSA) ? KP_KT_DSA : KP_KT_RSA;
+        bits = GetDlgItemInt(hwnd, IDC_BITS, &ok, false);
+        if (!ok)
+            bits = DEFAULT_KEY_BITS;
+    }
+    return kitty_keypolicy_check_gen(&kg_pol, fam, bits, pin);
+}
+
 static void kg_sk_generate(HWND hwnd, struct MainDlgState *state)
 {
-    LRESULT sel = SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_GETCURSEL, 0, 0);
+    LRESULT sel = kg_combo_data(hwnd, IDC_SKTYPE);
     const struct kg_sk_type *t =
         &kg_sk_types[(sel >= 0 && sel < (LRESULT)lenof(kg_sk_types)) ?
                      sel : 0];
@@ -3799,8 +3960,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 for (i = 0; i < n_ec_nist_curve_lengths; i++) {
                     bits = ec_nist_curve_lengths[i];
                     ec_nist_alg_and_curve_by_bits(bits, &curve, &alg);
-                    SendDlgItemMessage(hwnd, IDC_ECCURVE, CB_ADDSTRING, 0,
-                                       (LPARAM)curve->textname);
+                    LRESULT ix = SendDlgItemMessage(hwnd, IDC_ECCURVE,
+                        CB_ADDSTRING, 0, (LPARAM)curve->textname);
+                    SendDlgItemMessage(hwnd, IDC_ECCURVE, CB_SETITEMDATA,
+                                       ix, bits);   /* KiTTY: KeyTypes */
                 }
             }
             ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
@@ -3818,8 +3981,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     ec_ed_alg_and_curve_by_bits(bits, &curve, &alg);
                     char *desc = dupprintf("%s (%d bits)",
                                            curve->textname, bits);
-                    SendDlgItemMessage(hwnd, IDC_EDCURVE, CB_ADDSTRING, 0,
-                                       (LPARAM)desc);
+                    LRESULT ix = SendDlgItemMessage(hwnd, IDC_EDCURVE,
+                        CB_ADDSTRING, 0, (LPARAM)desc);
+                    SendDlgItemMessage(hwnd, IDC_EDCURVE, CB_SETITEMDATA,
+                                       ix, bits);   /* KiTTY: KeyTypes */
                     sfree(desc);
                 }
             }
@@ -3831,8 +3996,10 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             SendDlgItemMessage(hwnd, IDC_MLDSA, CB_RESETCONTENT, 0, 0);
             SendDlgItemMessage(hwnd, IDC_MLDSA, CB_ADDSTRING, 0,
                                (LPARAM)KT_KGEN_MLDSA_44);
+            SendDlgItemMessage(hwnd, IDC_MLDSA, CB_SETITEMDATA, 0, 0);
             SendDlgItemMessage(hwnd, IDC_MLDSA, CB_ADDSTRING, 0,
                                (LPARAM)KT_KGEN_MLDSA_87);
+            SendDlgItemMessage(hwnd, IDC_MLDSA, CB_SETITEMDATA, 1, 1);
             ymax = ymax > cp2.ypos ? ymax : cp2.ypos;
             /* KiTTY: FIDO - the key type on the device and its PIN
              * requirement, one row in place of the bits/curve row */
@@ -3843,9 +4010,12 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 staticddl(&cp2, KT_KGEN_SK_TYPE, IDC_SKTYPESTATIC,
                           IDC_SKTYPE, 45);
                 SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_RESETCONTENT, 0, 0);
-                for (size_t i = 0; i < lenof(kg_sk_types); i++)
-                    SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_ADDSTRING, 0,
-                                       (LPARAM)kg_sk_types[i].label);
+                for (size_t i = 0; i < lenof(kg_sk_types); i++) {
+                    LRESULT ix = SendDlgItemMessage(hwnd, IDC_SKTYPE,
+                        CB_ADDSTRING, 0, (LPARAM)kg_sk_types[i].label);
+                    SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_SETITEMDATA,
+                                       ix, i);   /* KiTTY: KeyTypes */
+                }
                 SendDlgItemMessage(hwnd, IDC_SKTYPE, CB_SETCURSEL, 0, 0);
                 cp3 = cp;
                 cp3.xoff = cp.xoff + cp.width * 58 / 100;
@@ -3991,6 +4161,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                            params->edcurve_index, 0);
         SendDlgItemMessage(hwnd, IDC_MLDSA, CB_SETCURSEL,
                            params->mldsa_index, 0);
+        kg_types_filter(hwnd, state);   /* KiTTY: KeyTypes */
 
         /*
          * Initially, hide the progress bar and the key display,
@@ -4209,6 +4380,17 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                 break;
             state =
                 (struct MainDlgState *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
+            /* KiTTY: KeyTypes, KeyRequireSecurityKeyPin: before the
+             * unsaved-key question, the current key stays */
+            if (!state->generation_thread_exists) {
+                char *refused = kg_gen_policy_refused(hwnd);
+                if (refused) {
+                    MessageBox(hwnd, refused, KT_CAP_KITTYGEN_ERROR,
+                               MB_OK | MB_ICONERROR);
+                    free(refused);
+                    break;
+                }
+            }
             if (!state->generation_thread_exists &&
                 !kg_confirm_discard(hwnd, state, KT_KGEN_BEFORE_GENERATE,
                                     KT_KGEN_ACTION_GENERATE))
@@ -4241,22 +4423,19 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                     state->keytype = DSA;
                 } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2ECDSA)) {
                     state->keytype = ECDSA;
-                    int curveindex = SendDlgItemMessage(hwnd, IDC_ECCURVE,
-                                                        CB_GETCURSEL, 0, 0);
-                    assert(curveindex >= 0);
-                    assert(curveindex < n_ec_nist_curve_lengths);
-                    state->curve_bits = ec_nist_curve_lengths[curveindex];
+                    /* KiTTY: the bits from the item data (KeyTypes
+                     * removes entries) */
+                    int cbits = (int)kg_combo_data(hwnd, IDC_ECCURVE);
+                    assert(cbits > 0);
+                    state->curve_bits = cbits;
                 } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2EDDSA)) {
                     state->keytype = EDDSA;
-                    int curveindex = SendDlgItemMessage(hwnd, IDC_EDCURVE,
-                                                        CB_GETCURSEL, 0, 0);
-                    assert(curveindex >= 0);
-                    assert(curveindex < n_ec_ed_curve_lengths);
-                    state->curve_bits = ec_ed_curve_lengths[curveindex];
+                    int cbits = (int)kg_combo_data(hwnd, IDC_EDCURVE);
+                    assert(cbits > 0);
+                    state->curve_bits = cbits;
                 } else if (IsDlgButtonChecked(hwnd, IDC_KEYSSH2MLDSA)) {
                     state->keytype = MLDSA;
-                    int psindex = SendDlgItemMessage(hwnd, IDC_MLDSA,
-                                                     CB_GETCURSEL, 0, 0);
+                    int psindex = (int)kg_combo_data(hwnd, IDC_MLDSA);
                     state->mldsa_alg = (psindex == 1 ? &ssh_mldsa87_p384 :
                                         &ssh_mldsa44_ed25519);
                 } else {

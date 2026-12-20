@@ -1039,6 +1039,34 @@ int main(int argc, char **argv)
     }
 #endif
 
+    /* KiTTY: KeyTypes and KeyRequireSecurityKeyPin, new keys only */
+    if (!errs && !nogo && keytype != NOKEYGEN) {
+        int fam = KP_KT_RSA;
+        uint32_t kbits = bits > 0 ? (uint32_t)bits : 0;
+        bool pin = false;
+        switch (keytype) {
+          case RSA1:    fam = KP_KT_RSA1; break;
+          case DSA:     fam = KP_KT_DSA; break;
+          case ECDSA:   fam = KP_KT_ECDSA; break;
+          case EDDSA:   fam = KP_KT_EDDSA; break;
+          case MLDSA44: fam = KP_KT_MLDSA44; break;
+          case MLDSA87: fam = KP_KT_MLDSA87; break;
+#ifdef _WINDOWS
+          case SK:
+            fam = sk_type->alg == &ssh_sk_ed25519 ? KP_KT_SK_ED25519 :
+                KP_KT_SK_ECDSA;
+            pin = sk_uv;
+            break;
+#endif
+          default:      fam = KP_KT_RSA; break;
+        }
+        if ((kprefused = kitty_keypolicy_check_gen(&kpol, fam, kbits,
+                                                   pin)) != NULL) {
+            fprintf_prog(stderr, "%s\n", kprefused);
+            RETURN(1);
+        }
+    }
+
     /* KiTTY: the key file policies, before a key is generated or a
      * passphrase typed: format, Windows Hello entries, PPK values. The
      * passphrase itself is checked before the file is written. */

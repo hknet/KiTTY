@@ -22,8 +22,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   an exact policy greyed out, "Protect with Windows Hello" held checked by
   KeyRequireHello. The recovery passphrase entry of a .hello file: Argon2
   memory, passes or time, parallelism of the policies. Was: fixed 64 MiB, 3
-  passes, parallelism 4. Load: never restricted. docs/GROUP-POLICY.md "Key
-  files: kittygen, kittygen-cli, kageant".
+  passes, parallelism 4. Load: never restricted. KeyTypes (kittygen-cli -t
+  names, minimum length as :<bits>) and KeyRequireSecurityKeyPin: new keys
+  only. docs/GROUP-POLICY.md "Key files: kittygen, kittygen-cli, kageant".
 - **kittygen-cli: --hello and --hello-code, Windows Hello protection as in
   kittygen.** --hello: Windows Hello prompt, Windows Hello entry in the
   .hello file, printed secret on stdout. Recovery passphrase from
