@@ -254,11 +254,19 @@ void help(void)
 #ifdef _WINDOWS
            "  --verify-required    FIDO security key: the PIN at every use\n"
 #endif
+#ifdef _WINDOWS
+           "  --hello              save the key Windows Hello protected: the\n"
+           "        Windows Hello prompt, a .hello file beside the key, the\n"
+           "        printed secret on stdout ONCE (opens the key without the\n"
+           "        .hello file). Without --hello-recovery: prompt for a\n"
+           "        recovery passphrase, empty = no recovery passphrase\n"
+           "  --hello-code         with --hello: the printout is a recovery\n"
+           "        code, valid only with the .hello file\n"
+#endif
            "  --hello-recovery file\n"
-           "        save the key Hello-protected: its passphrase is a random\n"
-           "        printed secret (written to stdout ONCE), and the .hello\n"
-           "        sidecar carries a recovery door keyed on the passphrase\n"
-           "        in the given file\n"
+           "        the recovery passphrase from the file. Without --hello:\n"
+           "        no Windows Hello prompt, the .hello file holds the\n"
+           "        recovery passphrase entry only\n"
            "  --random-device device\n"
            "        specify device to read entropy from (e.g. /dev/urandom)\n"
            "  --primes <type>      select prime-generation method:\n"
@@ -415,6 +423,14 @@ int main(int argc, char **argv)
      * RECOVERY door only (no Windows Hello prompt - the headless half of
      * the feature). The printed secret goes to stdout ONCE. */
     char *hello_recovery = NULL;
+    /* KiTTY: --hello: the Windows Hello entry as in kittygen (prompt).
+     * --hello-code: the printout is a recovery code bound to the .hello
+     * file. hello_prompted: the recovery passphrase came from the prompt
+     * (empty = no recovery passphrase entry). */
+    bool hello = false, hello_code = false;
+#ifdef _WINDOWS
+    bool hello_prompted = false;
+#endif
     FingerprintType fptype = SSH_FPTYPE_DEFAULT;
 
     enable_dit();
@@ -629,6 +645,10 @@ int main(int argc, char **argv)
                         remove_cert = true;
                     } else if (!strcmp(opt, "-verify-required")) {
                         sk_uv = true;
+                    } else if (!strcmp(opt, "-hello")) {
+                        hello = true;
+                    } else if (!strcmp(opt, "-hello-code")) {
+                        hello_code = true;
                     } else if (!strcmp(opt, "-hello-recovery")) {
                         if (!val && argc > 1)
                             --argc, val = *++argv;
@@ -978,6 +998,30 @@ int main(int argc, char **argv)
     else if (keytype == RSA1)
         fprintf_prog(stderr, "warning: SSH-1 keys are insecure\n");
 
+    /* KiTTY: Windows Hello protection writes a PPK file only. Other
+     * formats would save the key without encryption. */
+#ifdef _WINDOWS
+    if (hello_code && !hello) {
+        fprintf_prog(stderr, "--hello-code needs --hello\n");
+        errs = true;
+    }
+    if ((hello || hello_recovery) && (outtype != PRIVATE || keytype == RSA1)) {
+        fprintf_prog(stderr, "--hello and --hello-recovery need a PPK "
+                     "file (SSH-2, -O private)\n");
+        errs = true;
+    }
+    /* checked before a key is generated: no wasted security key touch */
+    if (hello && !errs && !kageant_hello_offerable()) {
+        fprintf_prog(stderr, "%s\n", KT_HELLO_ERR_UNAVAILABLE_HERE);
+        errs = true;
+    }
+#else
+    if (hello || hello_code || hello_recovery) {
+        fprintf_prog(stderr, "Windows Hello protection: Windows only\n");
+        errs = true;
+    }
+#endif
+
     if (errs)
         RETURN(1);
 
@@ -1099,7 +1143,7 @@ int main(int argc, char **argv)
         }
 
         if (!change_passphrase && !comment && !reencrypt && !certfile &&
-            !remove_cert) {
+            !remove_cert && !hello && !hello_recovery) {
             fprintf_prog(stderr, "this command would perform no useful"
                     " action\n");
             RETURN(1);
@@ -1587,8 +1631,41 @@ int main(int argc, char **argv)
      * Unless we're changing the passphrase, the old one (if any) is a
      * reasonable default.
      */
-    if (!change_passphrase && old_passphrase && !new_passphrase)
+    if (!change_passphrase && old_passphrase && !new_passphrase &&
+        !hello && !hello_recovery)  /* KiTTY: protection sets its own */
         new_passphrase = dupstr(old_passphrase);
+
+#ifdef _WINDOWS
+    /* KiTTY: --hello without --hello-recovery: the recovery passphrase
+     * from the console, as the kittygen passphrase field. */
+    if (hello && !hello_recovery) {
+        prompts_t *p = new_prompts();
+        SeatPromptResult spr;
+
+        p->to_server = false;
+        p->from_server = false;
+        p->name = dupstr("Windows Hello recovery passphrase");
+        add_prompt(p, dupstr("Enter recovery passphrase "
+                             "(empty = none): "), false);
+        add_prompt(p, dupstr("Re-enter recovery passphrase: "), false);
+        spr = console_get_userpass_input(p);
+        assert(spr.kind != SPRK_INCOMPLETE);
+        if (spr_is_abort(spr)) {
+            free_prompts(p);
+            spr_error(spr);
+            RETURN(1);
+        }
+        if (strcmp(prompt_get_result_ref(p->prompts[0]),
+                   prompt_get_result_ref(p->prompts[1]))) {
+            free_prompts(p);
+            fprintf_prog(stderr, "passphrases do not match\n");
+            RETURN(1);
+        }
+        hello_recovery = prompt_get_result(p->prompts[0]);
+        hello_prompted = true;
+        free_prompts(p);
+    }
+#endif
 
     /*
      * Prompt for a new passphrase if we have been asked to, or if
@@ -1599,7 +1676,7 @@ int main(int argc, char **argv)
      * in any case.
      */
     /* KiTTY: a Hello-protected save sets its own passphrase - never ask. */
-    if (!hello_recovery &&
+    if (!hello_recovery && !hello &&
         !new_passphrase &&
         (change_passphrase || (keytype != NOKEYGEN && outtype != TEXT))) {
         prompts_t *p = new_prompts();
@@ -1684,6 +1761,11 @@ int main(int argc, char **argv)
         random_ref(); /* we'll need a few random bytes in the save file */
         if (sshver == 1) {
             assert(ssh1key);
+            if (hello || hello_recovery) {   /* KiTTY: SSH-1 input file */
+                fprintf_prog(stderr, "--hello and --hello-recovery need a "
+                             "PPK file (SSH-2, -O private)\n");
+                RETURN(1);
+            }
             ret = rsa1_save_f(outfilename, ssh1key, new_passphrase);
             if (!ret) {
                 fprintf_prog(stderr, "unable to save SSH-1 private key\n");
@@ -1702,7 +1784,7 @@ int main(int argc, char **argv)
             /* KiTTY: Argon2 memory above the 32-bit limit. The 32-bit
              * kittygen-cli refuses (it would stop with "Out of memory" and
              * leave a broken file). The 64-bit one saves with a warning. */
-            if ((new_passphrase || hello_recovery) &&
+            if ((new_passphrase || hello_recovery || hello) &&
                 params.fmt_version == 3 &&
                 params.argon2_mem > KITTY_PPK_ARGON2_MEM_32BIT_MAX) {
                 char mem[24];
@@ -1718,23 +1800,34 @@ int main(int argc, char **argv)
             }
             assert(ssh2key);
 #ifdef _WINDOWS
-            if (hello_recovery) {
+            if (hello || hello_recovery) {
                 /* KiTTY: a protected key - the file's passphrase is a random
-                 * secret, and the sidecar beside it carries the RECOVERY
-                 * door. Windows Hello doors are added later, on a machine
-                 * that has Hello, by opening the key with this passphrase.
-                 * The printed secret goes to stdout ONCE: it is the file's
-                 * literal passphrase and nothing else stores it. */
+                 * secret. The .hello file beside it holds the entries:
+                 * --hello the Windows Hello entry (prompt, as kittygen), a
+                 * recovery passphrase entry when one is given, with
+                 * --hello-code a recovery code entry. Without --hello the
+                 * recovery passphrase entry only. The printout goes to
+                 * stdout ONCE: the file's passphrase or the recovery code.
+                 * The Windows Hello prompt comes first: a cancelled or
+                 * failed prompt leaves no file. */
                 unsigned char secret[KITTY_HELLO_SECRET_LEN];
-                char *printed, *container;
+                char *printed, *container = NULL, *codetext = NULL;
+                const char *recovery = hello_recovery && *hello_recovery ?
+                    hello_recovery : NULL;
                 if (new_passphrase) {
                     fprintf_prog(stderr, "a protected key sets its own "
                                  "passphrase - do not give one\n");
                     RETURN(1);
                 }
-                if (!*hello_recovery) {
+                if (!hello && !recovery) {
                     fprintf_prog(stderr, "the recovery passphrase must not "
                                  "be empty\n");
+                    RETURN(1);
+                }
+                if (hello && hello_recovery && !hello_prompted &&
+                    !recovery) {
+                    fprintf_prog(stderr, "the recovery passphrase file is "
+                                 "empty\n");
                     RETURN(1);
                 }
                 if (!kitty_hello_new_secret(secret)) {
@@ -1743,10 +1836,43 @@ int main(int argc, char **argv)
                     RETURN(1);
                 }
                 printed = kitty_hello_secret_text(secret);
-                container = kitty_hello_container_create(NULL, hello_recovery,
-                                                         secret);
+                if (hello) {
+                    int hret = kitty_hello_wrap_auto(NULL, secret, recovery,
+                                                     &container, NULL);
+                    if (hret == KITTY_HELLO_VERIFIED && container &&
+                        hello_code) {
+                        unsigned char code[KITTY_HELLO_SECRET_LEN];
+                        char *withcode = NULL;
+                        if (kitty_hello_new_secret(code)) {
+                            codetext = kitty_hello_code_text(code);
+                            smemclr(code, sizeof(code));
+                            withcode = codetext ?
+                                kitty_hello_container_append_recovery(
+                                    container, codetext, secret) : NULL;
+                        }
+                        burnstr(container);
+                        container = withcode;
+                        if (!withcode)
+                            hret = KITTY_HELLO_ERROR;
+                    }
+                    if (hret != KITTY_HELLO_VERIFIED || !container) {
+                        smemclr(secret, sizeof(secret));
+                        burnstr(printed);
+                        burnstr(container);
+                        burnstr(codetext);
+                        fprintf_prog(stderr, "%s\n",
+                                     hret == KITTY_HELLO_DENIED ?
+                                     KT_KGEN_HELLO_CANCELLED_NOT_SAVED :
+                                     KT_KGEN_HELLO_FAILED_NOT_SAVED);
+                        RETURN(1);
+                    }
+                } else {
+                    container = kitty_hello_container_create(NULL, recovery,
+                                                             secret);
+                }
                 smemclr(secret, sizeof(secret));
                 if (!printed || !container) {
+                    burnstr(codetext);
                     fprintf_prog(stderr, "could not wrap the key secret\n");
                     RETURN(1);
                 }
@@ -1768,8 +1894,9 @@ int main(int argc, char **argv)
                                  "sidecar; the key file was removed\n");
                     RETURN(1);
                 }
-                printf("%s\n", printed);
+                printf("%s\n", codetext ? codetext : printed);
                 burnstr(printed);
+                burnstr(codetext);
                 burnstr(container);
             } else
 #endif
@@ -2097,7 +2224,7 @@ int main(int argc, char **argv)
     if (kwev_writing && outfile && kitty_wev_enabled()) {
         bool ok = exit_status == 0;
         char *fp = kwev_fp(ssh2key, ssh1key, ssh2blob);
-        const char *prot = hello_recovery ? "hello" :
+        const char *prot = (hello || hello_recovery) ? "hello" :
             new_passphrase ? "passphrase" : "none";
         if (outtype == PRIVATE || outtype == OPENSSH_AUTO ||
             outtype == OPENSSH_NEW || outtype == SSHCOM) {

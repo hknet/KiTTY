@@ -365,8 +365,13 @@ account can be added (kageant offers it, kittygen through \q{Windows Hello
 doors}, which also removes W doors but never the last door). A copied
 key needs its sidecar under the new name plus \c{.hello}. Without it
 only the printed secret opens the key.
-kittygen-cli \c{\-\-hello-recovery} \e{file} writes a sidecar with a
-single R door and prints the printed secret.
+kittygen-cli \c{\-\-hello} writes a sidecar with a W door (Windows
+Hello prompt) plus an R door for the recovery passphrase from
+\c{\-\-hello-recovery} \e{file} or from the prompt (empty: no R door).
+\c{\-\-hello-code} adds an R door for a recovery code and prints the
+code instead of the printed secret. \c{\-\-hello-recovery} \e{file}
+without \c{\-\-hello} writes a sidecar with a single R door and prints
+the printed secret.
 
 \H{ppk-old} Older versions of the PPK format
 

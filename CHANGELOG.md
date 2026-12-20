@@ -11,6 +11,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **kittygen-cli: --hello and --hello-code, Windows Hello protection as in
+  kittygen.** --hello: Windows Hello prompt, Windows Hello entry in the
+  .hello file, printed secret on stdout. Recovery passphrase from
+  --hello-recovery or from the prompt (empty: none). --hello-code: printout
+  = recovery code. Cancelled or failed prompt: no file. Was: recovery
+  passphrase entry only (--hello-recovery).
 - **Terminal > Keyboard: "Shift+Enter sends LF".** Session setting
   ShiftEnterSendsLF. On: Shift+Enter sends LF (as Ctrl+J), only while no
   keyboard protocol is active. Unchanged: Enter, Ctrl+Enter,
@@ -168,6 +174,8 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **kittygen-cli: --hello-recovery with an SSH-1 key or a format other than
+  PPK refused.** Was: key saved without encryption, no error.
 - **kittygen: "Protect with Windows Hello" for security keys.** Security
   key (FIDO): checkbox available, key handle in the PPK encrypted. Was:
   checkbox greyed out. Also: kittygen-cli --hello-recovery for security

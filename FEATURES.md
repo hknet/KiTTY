@@ -706,8 +706,8 @@ key is copied.
 Where it works: **kageant** unlocks protected keys when it loads them (one
 gesture covers a whole batch. A short cache covers quick successive
 unlocks). **kittygen** generates keys born protected, arms or disarms an
-existing key and lists and edits a key's doors. **kittygen-cli** covers scripts
-with `--hello-recovery`. **KiTTY++ itself** opens a protected key configured in a
+existing key and lists and edits a key's doors. **kittygen-cli** covers scripts:
+`--hello` (Windows Hello prompt, as kittygen), `--hello-code`, `--hello-recovery`. **KiTTY++ itself** opens a protected key configured in a
 session. It shows a prompt card in front of the terminal that requires it, so with
 several windows open it is clear which one wants the authorization. Cancelling
 the gesture falls back to a typed prompt that also accepts the recovery
