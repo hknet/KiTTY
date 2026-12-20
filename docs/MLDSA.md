@@ -147,11 +147,14 @@ P-384 (d uniform in [1, n-1]). The two halves share no randomness.
 | .ppk with a certificate (since 0.85.1.24) | first line `PuTTY-User-Key-File-3: ssh-mldsa44-ed25519-cert-v1@kapper.net` (or `ssh-mldsa87-p384-cert-v1@kapper.net`). The public lines hold the certificate. The private lines hold `string composite_private_key`, as OpenSSH writes the private part of a certified ML-DSA key |
 | Certificates | OpenSSH 10.6's names `ssh-mldsa44-ed25519-cert` and `ssh-mldsa87-p384-cert` (no `-v01@openssh.com`). The key field is the composite public key as one string, as in the plain key. Checked against certificates of OpenSSH 10.6p2 and its development version, both ways. OpenSSH 10.4/10.5's `ssh-mldsa44-ed25519-cert-v01@openssh.com` (same layout): host certificates and CA keys, checked against OpenSSH 10.5p1 both ways |
 
-PuTTY has not defined a .ppk layout for these keys. The `-v1@kapper.net`
-name states whose layout the file has and its version. PuTTY, also once
-it defines its own layout under the plain name, refuses such a file at
-its first line. KiTTY++ refuses the plain name in a .ppk file until that
-layout exists. The OpenSSH format is the interoperable export.
+No PuTTY release has a .ppk layout for these keys. The `-v1@kapper.net`
+name states whose layout the file has and its version. PuTTY refuses such
+a file at its first line. PuTTY's development line writes the plain name
+`ssh-mldsa44-ed25519` or `ssh-mldsa87-p384`, private lines
+`string(ML-DSA seed) || string(Ed25519 or ECDSA private part)`: KiTTY++
+reads that layout (since 0.85.1.25) and writes its own until a PuTTY
+release writes the plain name. Certificates under the plain name: refused.
+The OpenSSH format is the interoperable export.
 
 ## References
 

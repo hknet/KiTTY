@@ -594,7 +594,11 @@ const size_t n_keyalgs = lenof(all_keyalgs);
  * first line instead of misreading the private part. The MAC of a
  * version 2 or 3 file covers this name. The public blob inside the file
  * carries the standard name, so the exported public key is standard.
- * The plain names are refused in a .ppk file until PuTTY defines them.
+ * The plain names: the layout of PuTTY's development line (no PuTTY
+ * release writes it yet), read, never written - the private part there is
+ * string(ML-DSA seed) || string(the second half's private blob),
+ * converted to ours by ppk_private_from_putty. KiTTY++ writes the
+ * @kapper.net names until a PuTTY release writes the plain ones.
  * A key with its certificate gets the same treatment:
  * ssh-mldsa44-ed25519-cert-v1@kapper.net (and ssh-mldsa87-p384-cert-...)
  * in the file, the certificate name of OpenSSH 10.6 refused there.
@@ -633,15 +637,57 @@ static const char *ppk_unknown_type_error(const char *name)
     return msg;
 }
 
-static const ssh_keyalg *ppk_find_key_type(const char *name)
+/* putty_layout (may be NULL): set for a plain ML-DSA name, the private
+ * part is in the layout of PuTTY's development line. A plain certificate
+ * name stays refused: PuTTY has no file layout for it. */
+static const ssh_keyalg *ppk_find_key_type(const char *name,
+                                           bool *putty_layout)
 {
+    if (putty_layout)
+        *putty_layout = false;
     for (size_t i = 0; i < lenof(kitty_ppk_names); i++) {
         if (!strcmp(name, kitty_ppk_names[i].ppk_name))
             return kitty_ppk_names[i].alg;
-        if (!strcmp(name, kitty_ppk_names[i].alg->ssh_id))
-            return NULL;
+        if (!strcmp(name, kitty_ppk_names[i].alg->ssh_id)) {
+            if (kitty_ppk_names[i].alg != &ssh_mldsa44_ed25519 &&
+                kitty_ppk_names[i].alg != &ssh_mldsa87_p384)
+                return NULL;
+            if (putty_layout)
+                *putty_layout = true;
+            return kitty_ppk_names[i].alg;
+        }
     }
     return find_pubkey_alg(name);
+}
+
+/* KiTTY: the private part of a .ppk file in the layout of PuTTY's
+ * development line, string(32-byte ML-DSA seed) || string(second half's
+ * private blob), as KiTTY++ stores it: string(seed || second half).
+ * Second half: Ed25519 string(32-byte seed) in PuTTY's layout, the 32
+ * bytes alone in ours. ECDSA P-384: mpint in both. NULL for another
+ * seed length. Bytes after the two strings (the padding of an encrypted
+ * file) are ignored, as in the other key types. */
+static strbuf *ppk_private_from_putty(const ssh_keyalg *alg, ptrlen priv)
+{
+    BinarySource src[1];
+    BinarySource_BARE_INIT_PL(src, priv);
+    ptrlen seed = get_string(src);
+    ptrlen trad = get_string(src);
+    if (get_err(src) || seed.len != 32)
+        return NULL;
+    if (alg == &ssh_mldsa44_ed25519) {
+        BinarySource tsrc[1];
+        BinarySource_BARE_INIT_PL(tsrc, trad);
+        trad = get_string(tsrc);
+        if (get_err(tsrc) || get_avail(tsrc) || trad.len != 32)
+            return NULL;
+    }
+    strbuf *inner = strbuf_new_nm();
+    put_datapl(inner, seed);
+    put_datapl(inner, trad);
+    strbuf *out = strbuf_new_nm();
+    put_stringsb(out, inner);
+    return out;
 }
 
 const ssh_keyalg *find_pubkey_alg_len(ptrlen name)
@@ -826,6 +872,7 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
     const struct ppk_cipher *ciphertype;
     int i;
     bool is_mac;
+    bool putty_layout = false;       /* KiTTY: ppk_find_key_type */
     unsigned fmt_version;
     const char *error = NULL;
     ppk_save_parameters params;
@@ -862,7 +909,7 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
     if ((b = read_body(src)) == NULL)
         goto error;
     /* Select key algorithm structure. */
-    alg = ppk_find_key_type(b);
+    alg = ppk_find_key_type(b, &putty_layout);
     if (!alg) {
         error = ppk_unknown_type_error(b);   /* KiTTY */
         sfree(b);
@@ -1052,7 +1099,10 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
             free_macdata = false;
         } else {
             macdata = strbuf_new_nm();
-            put_stringz(macdata, ppk_key_type_name(alg));
+            /* KiTTY: the name as in the file - the plain name for
+             * PuTTY's development-line layout (putty_layout) */
+            put_stringz(macdata, putty_layout ? alg->ssh_id
+                                              : ppk_key_type_name(alg));
             put_stringz(macdata, encryption);
             put_stringz(macdata, comment);
             put_string(macdata, public_blob->s,
@@ -1098,6 +1148,16 @@ ssh2_userkey *ppk_load_s(BinarySource *src, const char *passphrase,
     /*
      * Create the ssh_key.
      */
+    if (putty_layout) {                  /* KiTTY */
+        strbuf *conv = ppk_private_from_putty(
+            alg, ptrlen_from_strbuf(private_blob));
+        if (!conv) {
+            error = "createkey failed";
+            goto error;
+        }
+        strbuf_free(private_blob);
+        private_blob = conv;
+    }
     skey = ssh_key_new_priv(
         alg, ptrlen_from_strbuf(public_blob),
         ptrlen_from_strbuf(private_blob));
@@ -1402,7 +1462,7 @@ bool ppk_loadpub_s(BinarySource *src, char **algorithm, BinarySink *bs,
     if ((b = read_body(src)) == NULL)
         goto error;
     /* Select key algorithm structure. */
-    alg = ppk_find_key_type(b);
+    alg = ppk_find_key_type(b, NULL);
     if (!alg)
         error = ppk_unknown_type_error(b);   /* KiTTY */
     sfree(b);

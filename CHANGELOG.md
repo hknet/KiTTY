@@ -11,6 +11,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **kittygen, kittygen-cli, kageant, kitty.exe, klink, kscp, ksftp: ML-DSA
+  key files of PuTTY's development line read.** Key type line
+  `ssh-mldsa44-ed25519` or `ssh-mldsa87-p384`, private part string(ML-DSA
+  seed) followed by string(Ed25519 or ECDSA private part). Written: the
+  KiTTY++ layout, `ssh-mldsa44-ed25519-v1@kapper.net` and
+  `ssh-mldsa87-p384-v1@kapper.net`, unchanged. Was: "unknown key type".
 - **Group Policy: key file policies, ADMX category "Key generator"
   (template revision 1.3).** kittygen, kittygen-cli and the kageant window
   "kageant - protect a key with Windows Hello". PpkVersion, PpkArgon2,
