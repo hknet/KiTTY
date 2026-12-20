@@ -4576,6 +4576,17 @@ struct pageant_conn_state {
     size_t req_index;      /* for indexing requests in log messages */
     unsigned long client_pid;   /* KiTTY: best-effort peer pid (0 unknown) */
     int crLine;            /* for coroutine in pageant_conn_receive */
+    /* KiTTY: answers written but not yet sent (sk_write's and the sent
+     * callback's count) and requests read but not yet answered (pending:
+     * pageant_handle_msg answers from a toplevel callback). Above
+     * PAGEANT_CONN_BACKLOG_MAX or PAGEANT_CONN_PENDING_MAX the connection
+     * is frozen and the unread rest of the data received is held (wiped
+     * when freed) until the client has read enough. Was: every request
+     * read and answered, the answers queued without limit (OpenSSH
+     * bcb2b254). */
+    size_t backlog, pending;
+    bool frozen, in_receive;
+    strbuf *held;
 
     struct pageant_conn_queued_response response_queue;
 
@@ -4587,6 +4598,10 @@ struct pageant_conn_state {
  * Above the limit a new connection is closed at once, one log line per run
  * of refusals. */
 #define PAGEANT_CONN_MAX 4096
+/* KiTTY: unsent answers (bytes) and unanswered requests per connection
+ * before kageant stops reading it */
+#define PAGEANT_CONN_BACKLOG_MAX (256 * 1024)
+#define PAGEANT_CONN_PENDING_MAX 32
 static size_t pageant_conn_open;
 static bool pageant_conn_refusal_logged;
 
@@ -4604,6 +4619,8 @@ static void pageant_conn_closing(Plug *plug, PlugCloseType type,
     sk_close(pc->connsock);
     if (pc->pktbuf)                    /* KiTTY: a message cut off */
         strbuf_free(pc->pktbuf);
+    if (pc->held)                      /* KiTTY: data held while frozen */
+        strbuf_free(pc->held);
     pageant_conn_open--;               /* KiTTY */
     pageant_conn_refusal_logged = false;
     pageant_unregister_client(&pc->pc);
@@ -4611,17 +4628,43 @@ static void pageant_conn_closing(Plug *plug, PlugCloseType type,
     sfree(pc);
 }
 
+static void pageant_conn_receive(
+    Plug *plug, int urgent, const char *data, size_t len);
+
+/* KiTTY: a connection above one of its limits */
+static bool pageant_conn_over(struct pageant_conn_state *pc)
+{
+    return pc->backlog > PAGEANT_CONN_BACKLOG_MAX ||
+        pc->pending >= PAGEANT_CONN_PENDING_MAX;
+}
+
+/* KiTTY: below both limits a frozen connection is read again, the data
+ * held first. From the sent callback and from the answer path, never from
+ * inside pageant_conn_receive. */
+static void pageant_conn_thaw(struct pageant_conn_state *pc)
+{
+    if (!pc->frozen || pc->in_receive || pageant_conn_over(pc))
+        return;
+    pc->frozen = false;
+    if (pc->held) {
+        strbuf *h = pc->held;
+        pc->held = NULL;
+        pageant_conn_receive(&pc->plug, 0, h->s, h->len);
+        strbuf_free(h);
+    }
+    if (!pc->frozen)
+        sk_set_frozen(pc->connsock, false);
+}
+
+/* KiTTY: the client has read answers. Inherited, this did nothing
+ * ("clients will typically not send many requests"). */
 static void pageant_conn_sent(Plug *plug, size_t bufsize)
 {
-    /* struct pageant_conn_state *pc = container_of(
-        plug, struct pageant_conn_state, plug); */
+    struct pageant_conn_state *pc = container_of(
+        plug, struct pageant_conn_state, plug);
 
-    /*
-     * We do nothing here, because we expect that there won't be a
-     * need to throttle and unthrottle the connection to an agent -
-     * clients will typically not send many requests, and will wait
-     * until they receive each reply before sending a new request.
-     */
+    pc->backlog = bufsize;
+    pageant_conn_thaw(pc);
 }
 
 static void pageant_conn_log(PageantClient *pc, PageantClientRequestId *reqid,
@@ -4652,12 +4695,14 @@ static void pageant_conn_got_response(
     while (pcs->response_queue.next != &pcs->response_queue &&
            pcs->response_queue.next->sb) {
         qr = pcs->response_queue.next;
-        sk_write(pcs->connsock, qr->sb->u, qr->sb->len);
+        pcs->backlog = sk_write(pcs->connsock, qr->sb->u, qr->sb->len);
+        pcs->pending--;                /* KiTTY: backpressure */
         qr->next->prev = qr->prev;
         qr->prev->next = qr->next;
         strbuf_free(qr->sb);
         sfree(qr);
     }
+    pageant_conn_thaw(pcs);            /* KiTTY */
 }
 
 static bool pageant_conn_ask_passphrase(
@@ -4674,16 +4719,27 @@ static const PageantClientVtable pageant_connection_clientvt = {
     .ask_passphrase = pageant_conn_ask_passphrase,
 };
 
-static void pageant_conn_receive(
-    Plug *plug, int urgent, const char *data, size_t len)
+static void pageant_conn_receive_cr(
+    struct pageant_conn_state *pc, const char *data, size_t len)
 {
-    struct pageant_conn_state *pc = container_of(
-        plug, struct pageant_conn_state, plug);
     char c;
 
     crBegin(pc->crLine);
 
     while (len > 0) {
+        /* KiTTY: too many answers unsent or requests unanswered - hold
+         * the rest, stop reading */
+        if (pageant_conn_over(pc)) {
+            if (!pc->held)
+                pc->held = strbuf_new_nm();
+            put_data(pc->held, data, len);
+            if (!pc->frozen) {
+                pc->frozen = true;
+                sk_set_frozen(pc->connsock, true);
+            }
+            crReturnV;
+            continue;
+        }
         pc->got = 0;
         while (pc->got < 4) {
             crGetChar(c);
@@ -4702,6 +4758,7 @@ static void pageant_conn_receive(
             qr->prev->next = qr->next->prev = qr;
             qr->sb = NULL;
             qr->req_index = pc->req_index++;
+            pc->pending++;             /* KiTTY: backpressure */
         }
 
         if (!pc->real_packet) {
@@ -4752,6 +4809,16 @@ static void pageant_conn_receive(
     }
 
     crFinishV;
+}
+
+static void pageant_conn_receive(
+    Plug *plug, int urgent, const char *data, size_t len)
+{
+    struct pageant_conn_state *pc = container_of(
+        plug, struct pageant_conn_state, plug);
+    pc->in_receive = true;
+    pageant_conn_receive_cr(pc, data, len);
+    pc->in_receive = false;
 }
 
 struct pageant_listen_state {
@@ -4805,6 +4872,9 @@ static int pageant_listen_accepting(Plug *plug,
 
     pc = snew(struct pageant_conn_state);
     pc->pktbuf = NULL;                 /* KiTTY */
+    pc->backlog = pc->pending = 0;     /* KiTTY: backpressure */
+    pc->frozen = pc->in_receive = false;
+    pc->held = NULL;
     pc->plug.vt = &pageant_connection_plugvt;
     pc->pc.vt = &pageant_connection_clientvt;
     pc->plc = pl->plc;

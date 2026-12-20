@@ -214,6 +214,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   characters.** Escape sequences, BEL and CR removed before the message
   box, the console or the Terminal Window's Event Log. Was: shown as
   sent, a server could rewrite the window title or clear the console.
+- **kageant: connection frozen above 256 KiB of unsent answers or 32
+  unanswered requests.** Read again once the client reads its answers.
+  Was: every request answered, the answers queued in memory without
+  limit.
 - **ksftp, kscp: directory listings limited to 256 MiB, all listings held
   at once.** Above it: "<path>: too many directory entries", that
   directory not listed or not transferred, the program continues. Was:
