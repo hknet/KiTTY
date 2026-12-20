@@ -194,6 +194,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **SSH: Diffie-Hellman group exchange: the server's group checked before
+  use.** Group above 8192 bits, below 1024 bits or an even number in place
+  of the prime: connection closed, "Diffie-Hellman group exchange returned
+  a ...". Also: GSSAPI key exchange with group exchange. Was: an even
+  number ended the program (assertion), a group of any size used.
 - **Unicode normalisation: U+11A7 is no trailing consonant.** A Hangul
   syllable followed by U+11A7 stays two characters (Unicode 18.0.0,
   section 3.12). Was: composed.

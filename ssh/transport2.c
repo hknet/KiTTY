@@ -11,6 +11,7 @@
 #include "kitty/kitty_hkverify.h"       /* KiTTY: stored key verification */
 #include "kitty/kitty_algbaseline.h"    /* KiTTY: the algorithm baseline */
 #include "kitty/kitty_inifile.h"        /* KiTTY: kitty_store_readonly */
+#include "kitty_buildlabel.h"           /* KiTTY: test door (test builds) */
 #include "ssh.h"
 #include "bpp.h"
 #include "ppl.h"
@@ -1832,6 +1833,13 @@ static void ssh2_transport_process_queue(PacketProtocolLayer *ppl)
          */
         if (!s->got_session_id && (s->gss_status & GSS_CTXT_MAYFAIL) != 0)
             s->can_gssapi_keyex = false;
+#ifdef KITTY_TEST_BUILD_LABEL
+        /* test door: GSSAPI kex counted usable without a Kerberos ticket,
+         * for the hostile-server legs ("null" host key type, GSSAPI group
+         * exchange). The test guests have no Kerberos. */
+        if (getenv("KITTY_TEST_GSSKEX_CAPABLE"))
+            s->can_gssapi_keyex = true;
+#endif
         s->gss_delegate = conf_get_bool(s->conf, CONF_gssapifwd);
     } else {
         s->can_gssapi_keyex = false;

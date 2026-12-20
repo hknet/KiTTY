@@ -23,6 +23,42 @@
 extern char *kitty_cert_nameless_ca;
 
 /*
+ * The group a server sent for Diffie-Hellman group exchange, checked before
+ * any arithmetic (upstream d664c6dec, hand-ported): DH_MIN_SIZE to
+ * DH_MAX_SIZE bits, odd - the Montgomery setup in dh_setup_gex asserts
+ * an odd modulus. KiTTY: also for the GSSAPI group exchange. false: the
+ * connection is closed with the reason.
+ */
+static bool kex2_gex_group_ok(struct ssh2_transport_state *s)
+{
+    int actual_pbits = mp_get_nbits(s->p);
+    if (actual_pbits > DH_MAX_SIZE) {
+        ssh_proto_error(s->ppl.ssh,
+                        "Diffie-Hellman group exchange returned a "
+                        "%d-bit group, larger than our maximum %d",
+                        actual_pbits, DH_MAX_SIZE);
+        return false;
+    }
+    if (actual_pbits < DH_MIN_SIZE) {
+        ssh_proto_error(s->ppl.ssh,
+                        "Diffie-Hellman group exchange returned a "
+                        "%d-bit group, smaller than our minimum %d",
+                        actual_pbits, DH_MIN_SIZE);
+        return false;
+    }
+    if (!mp_get_bit(s->p, 0)) {
+        /* It's not feasible to check p fully for primality,
+         * but checking it's at least odd avoids failing an
+         * assertion when we set up a Montgomery context for it */
+        ssh_proto_error(s->ppl.ssh,
+                        "Diffie-Hellman group exchange returned an "
+                        "even number in place of a prime");
+        return false;
+    }
+    return true;
+}
+
+/*
  * KiTTY: host key migration, the "Migrate host key" question
  * (kitty/kitty_hkverify.h) with the server's key: SPR_OK for Yes,
  * SPR_USER_ABORT for No or no one to answer (no UI, hidden window,
@@ -119,6 +155,10 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
             if (get_err(pktin)) {
                 ssh_proto_error(s->ppl.ssh,
                                 "Unable to parse Diffie-Hellman group packet");
+                *aborted = true;
+                return;
+            }
+            if (!kex2_gex_group_ok(s)) {
                 *aborted = true;
                 return;
             }
@@ -357,6 +397,10 @@ void ssh2kex_coroutine(struct ssh2_transport_state *s, bool *aborted)
             if (get_err(pktin)) {
                 ssh_proto_error(s->ppl.ssh,
                                 "Unable to parse Diffie-Hellman group packet");
+                *aborted = true;
+                return;
+            }
+            if (!kex2_gex_group_ok(s)) {
                 *aborted = true;
                 return;
             }
