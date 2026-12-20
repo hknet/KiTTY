@@ -16,7 +16,8 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   .hello file, printed secret on stdout. Recovery passphrase from
   --hello-recovery or from the prompt (empty: none). --hello-code: printout
   = recovery code. Cancelled or failed prompt: no file. Was: recovery
-  passphrase entry only (--hello-recovery).
+  passphrase entry only (--hello-recovery). Also: an existing key file
+  converted with -o only. Without -o: refused, the original unchanged.
 - **Terminal > Keyboard: "Shift+Enter sends LF".** Session setting
   ShiftEnterSendsLF. On: Shift+Enter sends LF (as Ctrl+J), only while no
   keyboard protocol is active. Unchanged: Enter, Ctrl+Enter,

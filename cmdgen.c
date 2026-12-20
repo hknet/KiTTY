@@ -1138,6 +1138,13 @@ int main(int argc, char **argv)
         (intype == SSH_KEYTYPE_OPENSSH_NEW && outtype == OPENSSH_NEW) ||
         (intype == SSH_KEYTYPE_SSHCOM && outtype == SSHCOM)) {
         if (!outfile) {
+            /* KiTTY: Windows Hello protection writes a new key file with
+             * its .hello file beside it. The original stays unchanged. */
+            if (hello || hello_recovery) {
+                fprintf_prog(stderr, "--hello and --hello-recovery write "
+                             "a new key file: give -o <file>\n");
+                RETURN(1);
+            }
             outfile = infile;
             outfiletmp = dupcat(outfile, ".tmp");
         }
