@@ -516,6 +516,18 @@ static ssh_key *rsa2_new_pub(const ssh_keyalg *self, ptrlen data)
         return NULL;
     }
 
+    /* KiTTY: size limits as OpenSSH (ssh-rsa.c: SSH_RSA_MAXIMUM_MODULUS_SIZE,
+     * ssh_rsa_check_modulus_exponent): modulus at most 16384 bits. Above
+     * 3072 bits, exponent at most 64 bits (libcrypto's limit for public key
+     * operations). Checked before any arithmetic: a key outside them does
+     * not decode. */
+    if (mp_get_nbits(rsa->modulus) > 16384 ||
+        (mp_get_nbits(rsa->modulus) > 3072 &&
+         mp_get_nbits(rsa->exponent) > 64)) {
+        rsa2_freekey(&rsa->sshk);
+        return NULL;
+    }
+
     return &rsa->sshk;
 }
 

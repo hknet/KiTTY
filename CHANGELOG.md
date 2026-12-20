@@ -199,6 +199,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   of the prime: connection closed, "Diffie-Hellman group exchange returned
   a ...". Also: GSSAPI key exchange with group exchange. Was: an even
   number ended the program (assertion), a group of any size used.
+- **SSH, kageant: RSA public key limits.** Modulus above 16384 bits,
+  exponent above 64 bits with a modulus above 3072 bits, even modulus:
+  key refused before any arithmetic. Also: DSA with an even p or q. Applies
+  to host keys, kageant session bindings, key files. Was: an even modulus
+  or prime ended the program (assertion), the other keys verified.
 - **Unicode normalisation: U+11A7 is no trailing consonant.** A Hangul
   syllable followed by U+11A7 stays two characters (Unicode 18.0.0,
   section 3.12). Was: composed.
