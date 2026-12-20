@@ -5,8 +5,8 @@
  * agent connection a login holds (is_forwarding 0) and by
  * ssh/connection2-client.c on each forwarded agent connection
  * (is_forwarding 1), as OpenSSH's client does. After the bind, kageant's
- * session-bind-host-v00@kapper.net and withheld-keys-v00@kapper.net
- * (kitty_agentbind.h).
+ * session-bind-host-v00@kapper.net and withheld-keys-v01@kapper.net (v00
+ * to a kageant without v01, kitty_agentbind.h).
  *
  * Member of the sshcommon library, beside the transport layer.
  */
@@ -79,6 +79,16 @@ strbuf *kitty_agentbind_withheld_query(void)
     size_t n = kitty_agentbind_withheld_encode(NULL, 0);
     strbuf *q = strbuf_new_for_agent_query();
     kitty_agentbind_withheld_encode(strbuf_append(q, n), n);
+    strbuf_finalise_agent_query(q);
+    return q;
+}
+
+/* withheld-keys-v01@kapper.net */
+strbuf *kitty_agentbind_withheld1_query(void)
+{
+    size_t n = kitty_agentbind_withheld1_encode(NULL, 0);
+    strbuf *q = strbuf_new_for_agent_query();
+    kitty_agentbind_withheld1_encode(strbuf_append(q, n), n);
     strbuf_finalise_agent_query(q);
     return q;
 }

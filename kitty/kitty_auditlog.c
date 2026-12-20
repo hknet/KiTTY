@@ -116,6 +116,7 @@ int kitty_audit_is_warning(const char *ev, const char *result)
     return kitty_audit_result_is_warning(result) ||
            (ev && (!strcmp(ev, "keyfile-warning") ||
                    !strcmp(ev, "knownhosts-revoked") ||   /* 142 */
+                   !strcmp(ev, "knownhosts-damaged") ||   /* 143 */
                    !strcmp(ev, "foreign-window")));   /* 161 */
 }
 
@@ -324,6 +325,9 @@ static const char *const af_keywarn[] = {
 static const char *const af_khrevoked[] = {
     "host", "fp", "path", "seq", "sig", "ts", "prev", NULL
 };
+static const char *const af_khdamaged[] = {
+    "path", "line", "seq", "sig", "ts", "prev", NULL
+};
 static const char *const af_cert[] = {
     "fp", "comment", "result", "valid", "seq", "sig", "ts", "prev", NULL
 };
@@ -383,6 +387,7 @@ static const struct audit_kind {
     { "keyfile-warning", 140, af_keywarn },
     { "certificate",     141, af_cert },
     { "knownhosts-revoked", 142, af_khrevoked },
+    { "knownhosts-damaged", 143, af_khdamaged },
     { "reencrypt-all",   150, af_use },
     { "reencrypt",       151, af_use },
     { "decrypt",         152, af_decrypt },

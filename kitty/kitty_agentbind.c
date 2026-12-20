@@ -78,6 +78,43 @@ size_t kitty_agentbind_withheld_encode(unsigned char *out, size_t cap)
     return put_str(out, 1, cap, name, strlen(name));
 }
 
+size_t kitty_agentbind_withheld1_encode(unsigned char *out, size_t cap)
+{
+    const char *name = KITTY_AGENTBIND_WITHHELD1_EXT;
+    size_t need = 1 + (4 + strlen(name));
+
+    if (!out || cap < need)
+        return need;
+    out[0] = KITTY_AGENTBIND_MSG_EXT;
+    return put_str(out, 1, cap, name, strlen(name));
+}
+
+/* a big-endian uint32 into p */
+static void put_u32(unsigned char *p, uint32_t v)
+{
+    p[0] = (unsigned char)(v >> 24);
+    p[1] = (unsigned char)(v >> 16);
+    p[2] = (unsigned char)(v >> 8);
+    p[3] = (unsigned char)v;
+}
+
+size_t kitty_agentbind_withheld1_answer(unsigned char *out, size_t cap,
+                                        uint32_t count, unsigned flags,
+                                        uint32_t line, const char *path,
+                                        size_t path_len)
+{
+    size_t need = 4 + 1 + 4 + 1 + 4 + (4 + path_len);
+
+    if (!out || cap < need)
+        return need;
+    put_u32(out, (uint32_t)(need - 4));
+    out[4] = KITTY_AGENTBIND_MSG_SUCCESS;
+    put_u32(out + 5, count);
+    out[9] = (unsigned char)flags;
+    put_u32(out + 10, line);
+    return put_str(out, 14, cap, path, path_len);
+}
+
 size_t kitty_agentbind_keystate_encode(unsigned char *out, size_t cap,
                                        const void *blob, size_t blob_len)
 {
@@ -162,6 +199,37 @@ bool kitty_agentbind_withheld_reply(const void *reply, size_t len,
     *count = ((uint32_t)p[5] << 24) | ((uint32_t)p[6] << 16) |
         ((uint32_t)p[7] << 8) | (uint32_t)p[8];
     return true;
+}
+
+bool kitty_agentbind_withheld1_reply(const void *reply, size_t len,
+                                     uint32_t *count, unsigned *flags,
+                                     uint32_t *line, const char **path,
+                                     size_t *path_len)
+{
+    const unsigned char *p = (const unsigned char *)reply;
+    size_t n;
+
+    /* type, uint32, byte, uint32, then string: 14 bytes before the
+     * string's length field */
+    if (kitty_agentbind_reply_type(reply, len) != KITTY_AGENTBIND_MSG_SUCCESS ||
+        len < 4 + 1 + 4 + 1 + 4 + 4)
+        return false;
+    n = get_u32(p + 14);
+    if (n > KITTY_AGENTBIND_MAX_KH_PATH || len != 18 + n)
+        return false;
+    *count = get_u32(p + 5);
+    *flags = p[9];
+    *line = get_u32(p + 10);
+    *path = (const char *)(p + 18);
+    *path_len = n;
+    return true;
+}
+
+void kitty_agentbind_path_clean(char *s)
+{
+    for (; *s; s++)
+        if ((unsigned char)*s < 0x20 || (unsigned char)*s == 0x7f)
+            *s = '?';
 }
 
 int kitty_agentbind_withheld_text(char *out, size_t cap, unsigned long count)

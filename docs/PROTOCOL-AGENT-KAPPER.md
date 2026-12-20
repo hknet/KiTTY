@@ -1,15 +1,15 @@
 # kageant's agent protocol extensions
 
-This file describes the five extensions of the SSH agent protocol that
+This file describes the six extensions of the SSH agent protocol that
 kageant (the KiTTY++ agent) adds to OpenSSH's protocol (`PROTOCOL.agent`,
-draft-miller-ssh-agent). All five are sent with `SSH_AGENTC_EXTENSION` (27).
+draft-miller-ssh-agent). All six are sent with `SSH_AGENTC_EXTENSION` (27).
 Their names follow the `name@domain` rule of RFC 4251 section 6:
 `kapper.net` is the KiTTY++ domain. Each name carries a version, as
 OpenSSH's `restrict-destination-v00@openssh.com` does. A changed format
 gets a new name (`-v01`). kageant then answers both names while clients
 move to the new one.
 
-`withheld-keys-v00` and `session-bind-host-v00` build on OpenSSH's
+`withheld-keys-v00`, `withheld-keys-v01` and `session-bind-host-v00` build on OpenSSH's
 `session-bind@openssh.com` (section 1 of `PROTOCOL.agent`): a client binds
 its agent connection to the server it completed key exchange with. kageant
 keeps the bindings per connection. The destination rules of keys
@@ -24,7 +24,7 @@ kageant answers PuTTY's extensions.
 ## Discovery
 
 kageant answers the standard `query` extension with every extension it
-supports, these five included:
+supports, these six included:
 
     byte        SSH_AGENTC_EXTENSION (27)
     string      "query"
@@ -82,6 +82,42 @@ count only means something for the server bound. The refusal is
 `SSH_AGENT_EXTENSION_FAILURE`, as RFC 9987 section 5.8 recommends for a
 known extension that fails. It does not show whether keys exist. kageant
 writes no refusal record for it: no key use was refused.
+
+## withheld-keys-v01@kapper.net
+
+`withheld-keys-v00` plus whether kageant left its known_hosts file unused
+while it made the key list of this connection.
+
+    byte        SSH_AGENTC_EXTENSION (27)
+    string      "withheld-keys-v01@kapper.net"
+
+Answer on a connection whose bindings are all for a login:
+
+    byte        SSH_AGENT_SUCCESS (6)
+    uint32      count
+    byte        flags
+    uint32      line
+    string      path
+
+`count`: as in `withheld-keys-v00`. Flag bit 0: the known_hosts file
+`path` holds a NUL byte, first in `line` (counted from 1). kageant read
+no name, no key and no `@revoked` line from it. Bit 0 clear: `line` 0,
+`path` empty. Other bits: reserved, 0, ignored by the client. `path`: at
+most 4096 bytes. The client replaces each control character of it by `?`.
+
+Refusals: as in `withheld-keys-v00`.
+
+**When KiTTY++ sends it.** In place of `withheld-keys-v00`, at the same
+point. An answer `SSH_AGENT_FAILURE` (a kageant without it): `withheld-keys-v00`
+is sent instead. Flag bit 0 set: the line below at once, in the
+terminal or on stderr and in the Terminal Window's Event Log (NOTABLE
+there):
+
+    kageant: known_hosts not used: NUL byte in line 3 (C:\Users\u\.ssh\known_hosts)
+
+**Security.** The path is the agent user's own file, on the agent's own
+machine. The answer is refused on a connection with a binding for
+forwarding: a remote server learns neither the count nor the path.
 
 ## session-bind-host-v00@kapper.net
 

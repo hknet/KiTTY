@@ -176,6 +176,8 @@ char *kitty_agentbind_hostkey_fp(PacketProtocolLayer *ssh2_transport_ptr);
  * count query of withheld keys. */
 strbuf *kitty_agentbind_host_query(PacketProtocolLayer *ssh2_transport_ptr);
 strbuf *kitty_agentbind_withheld_query(void);
+/* KiTTY: withheld-keys-v01@kapper.net, sent before v00 */
+strbuf *kitty_agentbind_withheld1_query(void);
 void ssh2_connection_kitty_set_transport(PacketProtocolLayer *connection,
                                          PacketProtocolLayer *transport);
 /* KiTTY: weakcrypto=refuse - the list kind a Change Settings rekey would

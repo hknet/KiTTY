@@ -165,7 +165,7 @@ The IDs:
 | Range | Source | Records |
 |---|---|---|
 | 0 | `KiTTY++` | text only, no longer written: listed for the records of earlier versions |
-| 100-199 | `KiTTY++_agent` | sign (100), confirm (101), session-bind (102), refused request (103), refused by a key's destination rules (104), add (110), load at startup (111), forget a path (112), retry (113), remove (114), remove all (115), rules changed in the rule editor (116), a startup key back on a drive (117), lock (120), unlock (121), Windows Hello enrol/protect/unlock (130-132), key file warning (140), a certificate expiring, expired or not yet valid (141), a revoked known_hosts key left out (142), re-encrypt all (150), re-encrypt one key (151), decrypt a key (152), agent start/stop (160), another program holds the Pageant window (161), a further agent pipe (162), a pipe client refused (163), a forwarding target refused or not answering in time (164), sign with a forwarded key (165), confirm a forwarded key (166), log rotation (170), log chain anchor (171), a record repeated (172) |
+| 100-199 | `KiTTY++_agent` | sign (100), confirm (101), session-bind (102), refused request (103), refused by a key's destination rules (104), add (110), load at startup (111), forget a path (112), retry (113), remove (114), remove all (115), rules changed in the rule editor (116), a startup key back on a drive (117), lock (120), unlock (121), Windows Hello enrol/protect/unlock (130-132), key file warning (140), a certificate expiring, expired or not yet valid (141), a revoked known_hosts key left out (142), the known_hosts file not used: a NUL byte (143), re-encrypt all (150), re-encrypt one key (151), decrypt a key (152), agent start/stop (160), another program holds the Pageant window (161), a further agent pipe (162), a pipe client refused (163), a forwarding target refused or not answering in time (164), sign with a forwarded key (165), confirm a forwarded key (166), log rotation (170), log chain anchor (171), a record repeated (172) |
 | 200-299 | `KiTTY++_kitty` | session opened (200) and closed (201), host key known (210), new (211), mismatch (212), host key update (213), login succeeded (220) and failed (221), proxy used (225), SSH agent not verified (226), not checkable (227) or trusted (228), far-end request refused (230), file transferred (240) and failed (241), both for ZModem and kitten transfers |
 | 300-399 | `KiTTY++_cli` | 300-328 as 200-228. File transferred (330) and failed (331) |
 | 400-499 | `KiTTY++_kittygen` | key generated (400), private key saved (401), public key saved (402), passphrase changed (403) |
@@ -1242,6 +1242,19 @@ Source `KiTTY++_agent`, `%1` = `knownhosts-revoked`.
 | `%6` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
 | `%7` | `ts` | the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone |
 | `%8` | `prev` | the SHA-256 of the line before this record in the file (base64), none for the first line of a file, empty when the file is not written |
+
+### 143 knownhosts-damaged
+
+Source `KiTTY++_agent`, `%1` = `knownhosts-damaged`.
+
+| Position | Label | Meaning |
+|---:|---|---|
+| `%2` | `path` | the known_hosts file |
+| `%3` | `line` | the first line of the known_hosts file with a NUL byte, counted from 1 |
+| `%4` | `seq` | the record's line in the chain of the agent log file, counted over every file and every run, empty when the file is not written |
+| `%5` | `sig` | the Ed25519 signature (base64) of the record's line up to its sig field, under the run's logkey, empty when the file is not written. The signed line is rebuilt from the event alone: ts=, the kind as ev=, the fields in the order of this table when not empty, then seq and prev |
+| `%6` | `ts` | the time of the record as its file line carries it (UTC), empty when the file is not written. With prev it lets the signature be checked from the event alone |
+| `%7` | `prev` | the SHA-256 of the line before this record in the file (base64), none for the first line of a file, empty when the file is not written |
 
 ### 150 reencrypt-all
 

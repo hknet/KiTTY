@@ -4201,11 +4201,20 @@ static void kr_lookup_ca(HWND hwnd, struct kr_state *st, struct kr_dest *d)
 }
 
 /* Look up the selected destination's host keys (and its via host's). */
+/* KiTTY: the last report of a known_hosts file not used (a NUL byte in
+ * it, kageant_known_hosts_damaged), kept for the rule editor's "Look up
+ * host keys". kageant_kh_damage_seen counts every report. */
+static char *kageant_kh_damage_path;
+static unsigned long kageant_kh_damage_line;
+static unsigned long kageant_kh_damage_seen;
+static ULONGLONG kageant_kh_damage_size, kageant_kh_damage_time;
+
 static void kr_lookup(HWND hwnd, struct kr_state *st)
 {
     struct kr_dest *d;
     struct kageant_dest_found *ft = NULL, *ff = NULL;
     size_t nt = 0, nf = 0;
+    unsigned long kh_seen;             /* KiTTY: kageant_kh_damage_seen */
     char *host = NULL, *via = NULL, *msg = NULL;
     int port = 22, vport = 22;
     strbuf *sb;
@@ -4236,6 +4245,7 @@ static void kr_lookup(HWND hwnd, struct kr_state *st)
         SetFocus(GetDlgItem(hwnd, IDC_KR_MATCH));
         return;
     }
+    kh_seen = kageant_kh_damage_seen;   /* KiTTY: known_hosts not used */
     if (d->match == KAR_MATCH_STORED_NOW ||
         d->match == KAR_MATCH_STORED_LATER) {
         /* every key stored now under a name the pattern matches; for
@@ -4245,9 +4255,15 @@ static void kr_lookup(HWND hwnd, struct kr_state *st)
         nt = kageant_dest_lookup(host, port, &ft);
     }
     if (!nt && d->match != KAR_MATCH_STORED_LATER) {
-        msg = dupprintf(kageant_readknownhosts_get() ?
-                        KT_KARULES_NO_KEYS_KH_FMT : KT_KARULES_NO_KEYS_FMT,
-                        d->host);
+        /* KiTTY: nothing found while known_hosts went unused (a NUL byte
+         * in it): that reason in place of the no-keys text */
+        if (kageant_kh_damage_seen != kh_seen && kageant_kh_damage_path)
+            msg = dupprintf(KT_KARULES_KH_DAMAGED_FMT,
+                            kageant_kh_damage_line, kageant_kh_damage_path);
+        else
+            msg = dupprintf(kageant_readknownhosts_get() ?
+                            KT_KARULES_NO_KEYS_KH_FMT :
+                            KT_KARULES_NO_KEYS_FMT, d->host);
         goto out;
     }
     if (*d->via) {
@@ -12578,6 +12594,35 @@ static void kageant_known_hosts_revoked(const char *host, ptrlen blob)
     sfree(fp);
 }
 
+/* KiTTY: the known_hosts file not used, a NUL byte in it (kkh_open): a
+ * warning in the agent log (event 143), once per state of the file - the
+ * same path, size and last write time write no second record. */
+static void kageant_known_hosts_damaged(const char *path, unsigned long line)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    ULONGLONG size = 0, wtime = 0;
+    char lb[24];
+
+    kageant_kh_damage_seen++;
+    if (GetFileAttributesExA(path, GetFileExInfoStandard, &fa)) {
+        size = ((ULONGLONG)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+        wtime = ((ULONGLONG)fa.ftLastWriteTime.dwHighDateTime << 32) |
+            fa.ftLastWriteTime.dwLowDateTime;
+    }
+    if (kageant_kh_damage_path && !strcmp(kageant_kh_damage_path, path) &&
+        kageant_kh_damage_line == line && kageant_kh_damage_size == size &&
+        kageant_kh_damage_time == wtime)
+        return;
+    sfree(kageant_kh_damage_path);
+    kageant_kh_damage_path = dupstr(path);
+    kageant_kh_damage_line = line;
+    kageant_kh_damage_size = size;
+    kageant_kh_damage_time = wtime;
+    snprintf(lb, sizeof(lb), "%lu", line);
+    kitty_audit("knownhosts-damaged", "path", path, "line", lb,
+                (const char *)NULL);
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     MSG msg;
@@ -13177,6 +13222,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         kar_ca_lookup = kageant_ca_by_name;           /* CA destinations */
         kkh_path_hook = kageant_known_hosts_path;     /* known_hosts opt-in */
         kkh_revoked_hook = kageant_known_hosts_revoked; /* event 142 */
+        kkh_damaged_hook = kageant_known_hosts_damaged; /* event 143 */
         kageant_req_path_hook = kageant_req_path_dup; /* a rule's origin */
         /* forwarding to other agents: the hooks and the event that
          * brings finished jobs back (Windows XP: none, forwarding off) */

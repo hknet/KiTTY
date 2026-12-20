@@ -845,7 +845,7 @@ static void test_ext(strbuf *user, strbuf *web01, strbuf *web02,
 #define TEST_EXT_NAME(id, name) name,
     static const char *const known[] = { KNOWN_EXTENSIONS(TEST_EXT_NAME) };
 #undef TEST_EXT_NAME
-    bool wk = false, bh = false, ks = false;
+    bool wk = false, wk1 = false, bh = false, ks = false;
     char *out = NULL, *t;
     const char *why = NULL;
     char *longhost = snewn(256, char);
@@ -855,12 +855,15 @@ static void test_ext(strbuf *user, strbuf *web01, strbuf *web02,
     for (size_t i = 0; i < lenof(known); i++) {
         if (!strcmp(known[i], KAR_EXT_WITHHELD))
             wk = true;
+        if (!strcmp(known[i], KAR_EXT_WITHHELD1))
+            wk1 = true;
         if (!strcmp(known[i], KAR_EXT_BIND_HOST))
             bh = true;
         if (!strcmp(known[i], KAR_EXT_KEY_STATE))
             ks = true;
     }
     expect("query lists withheld-keys-v00@kapper.net", wk, true);
+    expect("query lists withheld-keys-v01@kapper.net", wk1, true);
     expect("query lists session-bind-host-v00@kapper.net", bh, true);
     expect("query lists key-state-v00@kapper.net", ks, true);
     {
@@ -877,6 +880,7 @@ static void test_ext(strbuf *user, strbuf *web01, strbuf *web02,
     }
     expect("the names carry their version",
            !strcmp(KAR_EXT_WITHHELD, "withheld-keys-v00@kapper.net") &&
+           !strcmp(KAR_EXT_WITHHELD1, "withheld-keys-v01@kapper.net") &&
            !strcmp(KAR_EXT_BIND_HOST, "session-bind-host-v00@kapper.net") &&
            !strcmp(KAR_EXT_KEY_STATE, "key-state-v00@kapper.net"),
            true);
@@ -1736,6 +1740,14 @@ static char *kh_fp(strbuf *blob, bool is_ca)
     return out;
 }
 
+/* kkh_damaged_hook: "line N;" per report */
+static strbuf *kh_damaged_seen = NULL;
+static void kh_damaged_add(const char *path, unsigned long line)
+{
+    (void)path;
+    put_fmt(kh_damaged_seen, "line %lu;", line);
+}
+
 /* known_hosts read only with the setting on, and the origin texts */
 static void test_known_hosts(strbuf *user, strbuf *web01, strbuf *web02,
                              strbuf *ca2)
@@ -2053,6 +2065,74 @@ static void test_known_hosts(strbuf *user, strbuf *web01, strbuf *web02,
         sfree(r);
         sfree(a);
         sfree(c);
+    }
+
+    /* Login ("Checked at each login: any matching host"): a key on a
+     * @revoked line gives no name, also with a plain line of its own.
+     * Was: kkh_names skipped every marker line and took the plain names. */
+    fp = fopen(kh_path, "a");
+    expect("known_hosts: the plain line of the revoked key is written",
+           fp != NULL, true);
+    if (fp) {
+        fprintf(fp, "kh-rev.example.com ssh-ed25519 %s\n", b64_02->s);
+        fclose(fp);
+        char *r = ssh2_fingerprint_blob(ptrlen_from_strbuf(web02),
+                                        SSH_FPTYPE_SHA256);
+        kh_revoked_seen = strbuf_new();
+        kkh_revoked_hook = kh_revoked_add;
+        strbuf_clear(got);
+        kkh_names(ptrlen_from_strbuf(web02), kh_name_add, got);
+        expect("known_hosts at login: a revoked key gets no name",
+               got->len == 0, true);
+        want = dupprintf("kh-rev.example.com %s;", r);
+        expect("known_hosts at login: the revoked key reported once with "
+               "its name", !strcmp(kh_revoked_seen->s, want), true);
+        sfree(want);
+        strbuf_clear(kh_revoked_seen);
+        strbuf_clear(got);
+        kkh_names(ptrlen_from_strbuf(web01), kh_name_add, got);
+        expect("known_hosts at login: a key not revoked keeps its names",
+               got->len > 0 && kh_revoked_seen->len == 0, true);
+        kkh_revoked_hook = NULL;
+        strbuf_free(kh_revoked_seen);
+        kh_revoked_seen = NULL;
+        sfree(r);
+    }
+
+    /* A NUL byte: the file is not used, reported once with its line. Line
+     * 1 a @revoked line for web01 with a NUL in its key text, line 2 a
+     * comment, line 3 web01's plain line. Was: line 2 merged into line 1,
+     * the revocation lost, web01 taken from line 3. */
+    fp = fopen(kh_path, "wb");
+    expect("known_hosts: the file with a NUL byte is written", fp != NULL,
+           true);
+    if (fp) {
+        size_t half = b64_01->len / 2;
+        fprintf(fp, "@revoked * ssh-ed25519 ");
+        fwrite(b64_01->s, 1, half, fp);
+        fputc('\0', fp);
+        fwrite(b64_01->s + half, 1, b64_01->len - half, fp);
+        fprintf(fp, "\n# a comment\nkh-web.example.com ssh-ed25519 %s\n",
+                b64_01->s);
+        fclose(fp);
+        kh_damaged_seen = strbuf_new();
+        kkh_damaged_hook = kh_damaged_add;
+        strbuf_clear(got);
+        kkh_lookup("kh-web.example.com", 22, false, kh_key_add, got);
+        expect("known_hosts with a NUL byte: look-up takes no key",
+               got->len == 0, true);
+        expect("known_hosts with a NUL byte: reported with line 1",
+               !strcmp(kh_damaged_seen->s, "line 1;"), true);
+        strbuf_clear(kh_damaged_seen);
+        strbuf_clear(got);
+        kkh_names(ptrlen_from_strbuf(web01), kh_name_add, got);
+        expect("known_hosts with a NUL byte: login match takes no name",
+               got->len == 0, true);
+        expect("known_hosts with a NUL byte: reported at login too",
+               !strcmp(kh_damaged_seen->s, "line 1;"), true);
+        kkh_damaged_hook = NULL;
+        strbuf_free(kh_damaged_seen);
+        kh_damaged_seen = NULL;
     }
 
     kh_on = false;

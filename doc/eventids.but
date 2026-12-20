@@ -87,6 +87,8 @@ The fields, by name:
 
 \b \c{last} - 172: the time of the last repeat counted (UTC, as ts in the file).
 
+\b \c{line} - 143: the first line of the known_hosts file with a NUL byte, counted from 1.
+
 \b \c{loaded} - 113: startup keys loaded.
 
 \b \c{local} - 240, 241, 330, 331: the file's full local path; a 331 for a run that failed before any file: the local path as given.
@@ -107,7 +109,7 @@ The fields, by name:
 
 \b \c{ownerpid} - 161: the process id of the program that holds the Pageant window.
 
-\b \c{path} - 100-141, 150-170: the key file; 142: the known_hosts file; 401-403: the file written; 903: the session file; 904: the folder or file created without the access rights; 905: the program file the Applications panel marked red; 906: the helper program's file; 907: the session log file; 908: the backup file refused; 909: the key file, empty before a file is chosen.
+\b \c{path} - 100-141, 150-170: the key file; 142, 143: the known_hosts file; 401-403: the file written; 903: the session file; 904: the folder or file created without the access rights; 905: the program file the Applications panel marked red; 906: the helper program's file; 907: the session log file; 908: the backup file refused; 909: the key file, empty before a file is chosen.
 
 \b \c{pattern} - 901: the folder and the log file name pattern searched.
 
@@ -228,6 +230,8 @@ The event IDs:
 \b \c{141} \c{KiTTY++_agent} (Information; Warning for expired and not-yet-valid): \c{certificate}, then \c{fp}, \c{comment}, \c{result}, \c{valid}, \c{seq}, \c{sig}, \c{ts}, \c{prev}.
 
 \b \c{142} \c{KiTTY++_agent} (Warning): \c{knownhosts-revoked}, then \c{host}, \c{fp}, \c{path}, \c{seq}, \c{sig}, \c{ts}, \c{prev}.
+
+\b \c{143} \c{KiTTY++_agent} (Warning): \c{knownhosts-damaged}, then \c{path}, \c{line}, \c{seq}, \c{sig}, \c{ts}, \c{prev}.
 
 \b \c{150} \c{KiTTY++_agent} (Information; Warning for a refusal or failure): \c{reencrypt-all}, then \c{fp}, \c{comment}, \c{result}, \c{reason}, \c{req}, \c{reqpath}, \c{pid}, \c{seq}, \c{sig}, \c{ts}, \c{prev}.
 

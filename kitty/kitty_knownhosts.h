@@ -20,9 +20,15 @@
 extern char *(*kkh_path_hook)(void);
 /* Called when kkh_lookup leaves out a key that a @revoked line holds and
  * that would have been taken for host (as looked up, with a port when not
- * 22). kageant writes the warning to its agent log (event 142). NULL =
- * not reported. */
+ * 22). Called too when kkh_names leaves out a name of such a key (host:
+ * the name, as kkh_names gives it). kageant writes the warning to its
+ * agent log (event 142). NULL = not reported. */
 extern void (*kkh_revoked_hook)(const char *host, ptrlen blob);
+/* Called when the file holds a NUL byte: the file is not used (no name, no
+ * key, no revocation read from it). line: the first line with one,
+ * counted from 1. kageant writes event 143 and the notices. NULL = not
+ * reported. */
+extern void (*kkh_damaged_hook)(const char *path, unsigned long line);
 /* How often a known_hosts file was opened - every read counts: each
  * kkh_names and kkh_lookup call, one per program rule in Key details and
  * the editor's tree (kar_origin_text). The tests prove that nothing is read
@@ -32,7 +38,8 @@ extern unsigned long kkh_opened;
 /* Every name a plain host key (its blob; a certificate's own key) is
  * stored under: "host", "host:port" for a [host]:port entry. A hashed
  * entry, a marker line, a negated or wildcard name give none. add() once
- * per name found, in file order. */
+ * per name found, in file order. A key on a @revoked line (any host
+ * field) gives no name: kkh_revoked_hook once per name left out. */
 void kkh_names(ptrlen keyblob, void (*add)(void *ctx, const char *name),
                void *ctx);
 

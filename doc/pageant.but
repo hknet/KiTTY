@@ -451,6 +451,7 @@ remove all, 116 rules changed in the rule editor, 117 a startup key
 back on a drive, 120 lock, 121 unlock, 130 Hello enrol, 131 Hello protect,
 132 Hello unlock, 140 key file warning, 141 a certificate expiring,
 expired or not yet valid, 142 a revoked \c{known_hosts} key left out,
+143 the \c{known_hosts} file not used (a NUL byte),
 150 re-encrypt all, 151
 re-encrypt one key, 152 decrypt a key, 160 agent start/stop, 161 another program holds
 the Pageant window, 162 a further agent pipe, 163 a pipe client
@@ -1258,7 +1259,16 @@ A key on a \c{@revoked} line is never taken, whatever host that line
 holds: not from a plain entry, not from a \c{@cert-authority} entry.
 OpenSSH revokes per host. Each key left out: event 142
 (\c{ev="knownhosts-revoked"}, Warning) with the host, the key's
-fingerprint and the file.
+fingerprint and the file. The same at login, for a destination
+"Checked at each login".
+
+A file with a NUL byte is not used: no name, no key, no
+\c{@revoked} line is taken from it. Event 143
+(\c{ev="knownhosts-damaged"}, Warning) with the file and the first
+line with one, once per state of the file. A login whose key list kageant
+made without the file shows "kageant: known_hosts not used: NUL byte in
+line <n> (<path>)" in the terminal and on standard error, NOTABLE in the
+Terminal Window's Event Log. "Look up host keys" shows the same reason.
 
 OK with the setting newly ticked checks the file at once. The box shows
 it not there yet (ssh.exe creates it with the first host key it

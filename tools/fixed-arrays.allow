@@ -786,6 +786,7 @@ kitty/kitty_onetime.c | kitty_migrate_old_proxies() | sub | MAX_KEY_LENGTH + 1 |
 kitty/kitty_onetime.c | RepairSharrowDefaults() | name | MAX_KEY_LENGTH+1 | registry key name from RegEnumKeyEx; key names are limited to 255 characters
 kitty/kitty_onetime.c | MigrateScpAutoPwd() | name | MAX_KEY_LENGTH+1 | registry key name from RegEnumKeyEx; key names are limited to 255 characters
 kitty/kitty_onetime.c | MigratePuttyIni() | err | 256 | FormatMessage text, size passed
+kitty/kitty_knownhosts.c | kkh_nul_line() | buf | 4096 | fread chunk of the known_hosts scan for a NUL byte, size passed
 crypto/mldsa.c | expand_mask() | buf | 32 * 20 | FIPS 204 algorithm 34: 32 * (1 + bitlen(gamma1 - 1)) bytes, at most 640 for gamma1 = 2^19
 crypto/mldsa.c | rej_bounded_poly() | buf | 256 | XOF output for 512 half-byte candidates (FIPS 204 RejBoundedPoly), read with sizeof
 crypto/mldsa.c | sample_in_ball() | buf | 384 | XOF output for 384 SampleInBall candidates, read with sizeof

@@ -28,6 +28,15 @@
  *        this connection's key list because of their destination rules;
  *        or a failure (ignored: an agent without it, a forwarded agent)
  *
+ *   byte    SSH_AGENTC_EXTENSION (27)
+ *   string  "withheld-keys-v01@kapper.net"
+ *     -> SSH_AGENT_SUCCESS, uint32 count as in v00, byte flags, uint32
+ *        line, string path. Flag bit 0: kageant did not use its
+ *        known_hosts file (path) for this list, a NUL byte in line (from
+ *        1). Other bits: reserved, ignored. Bit 0 clear: line 0, path
+ *        empty. Sent first. SSH_AGENT_FAILURE (a kageant without v01):
+ *        v00 sent instead.
+ *
  * kitty.exe's reconnect wait (kitty_reconnect.c) reads the state of its key
  * with a third one, on a connection of its own:
  *
@@ -52,6 +61,11 @@
 #define KITTY_AGENTBIND_EXT_NAME     "session-bind@openssh.com"
 #define KITTY_AGENTBIND_HOST_EXT     "session-bind-host-v00@kapper.net"
 #define KITTY_AGENTBIND_WITHHELD_EXT "withheld-keys-v00@kapper.net"
+#define KITTY_AGENTBIND_WITHHELD1_EXT "withheld-keys-v01@kapper.net"
+/* withheld-keys-v01@kapper.net's flag: known_hosts not used, NUL byte */
+#define KITTY_AGENTBIND_WH_KH_NUL    0x01
+/* the longest path withheld-keys-v01@kapper.net carries */
+#define KITTY_AGENTBIND_MAX_KH_PATH  4096
 #define KITTY_AGENTBIND_KEYSTATE_EXT "key-state-v00@kapper.net"
 /* the longest host name session-bind-host-v00@kapper.net carries */
 #define KITTY_AGENTBIND_MAX_HOST     255
@@ -176,6 +190,35 @@ size_t kitty_agentbind_withheld_encode(unsigned char *out, size_t cap);
  * followed by exactly one uint32. */
 bool kitty_agentbind_withheld_reply(const void *reply, size_t len,
                                     uint32_t *count);
+
+/* KiTTY: withheld-keys-v01@kapper.net's body into out, sized the same
+ * way. */
+size_t kitty_agentbind_withheld1_encode(unsigned char *out, size_t cap);
+
+/* kageant's answer to it: SSH_AGENT_SUCCESS, uint32 count, byte flags,
+ * uint32 line, string path (path_len bytes) into out (cap bytes), sized as
+ * kitty_agentbind_encode is. Length field first, as an agent answer goes
+ * on the wire. */
+size_t kitty_agentbind_withheld1_answer(unsigned char *out, size_t cap,
+                                        uint32_t count, unsigned flags,
+                                        uint32_t line, const char *path,
+                                        size_t path_len);
+
+/* The answer to withheld-keys-v01@kapper.net (length field first): true
+ * only for SSH_AGENT_SUCCESS followed by exactly uint32, byte, uint32 and
+ * one string of at most KITTY_AGENTBIND_MAX_KH_PATH bytes. Out: *count,
+ * *flags, *line, *path and *path_len (the string's bytes inside reply, not
+ * terminated, unchecked: kitty_agentbind_path_clean before display). */
+bool kitty_agentbind_withheld1_reply(const void *reply, size_t len,
+                                     uint32_t *count, unsigned *flags,
+                                     uint32_t *line, const char **path,
+                                     size_t *path_len);
+
+/* Each control character (below 0x20, 0x7f) of the terminated string s
+ * replaced by '?', in place: a path from the agent made fit for the
+ * terminal and the Event Log. The line shown with it is
+ * KT_AGENT_MSG_KH_DAMAGED_FMT (kitty_text.h). */
+void kitty_agentbind_path_clean(char *s);
 
 /* key-state-v00@kapper.net's body for one key (blob_len bytes of its
  * public blob; blob NULL or blob_len 0: every key) into out, sized as

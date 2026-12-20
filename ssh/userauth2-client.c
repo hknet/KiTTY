@@ -177,6 +177,9 @@ struct ssh2_userauth_state {
     bool kitty_agent_bound, kitty_host_sent;
     unsigned long kitty_withheld;
     bool kitty_withheld_shown;
+    /* KiTTY: the agent answered withheld-keys-v01@kapper.net with
+     * SSH_AGENT_FAILURE: v00 sent instead */
+    bool kitty_withheld_v00;
     bufchain banner;
     bufchain_sink banner_bs;
     StripCtrlChars *banner_scc;
@@ -982,12 +985,47 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
         }
         if (s->kitty_host_sent)
             crWaitUntilV(!s->auth_agent_query);
+        /* KiTTY: v01 first - the count, plus whether kageant left its
+         * known_hosts file unused (a NUL byte in it): shown at once, a
+         * NOTABLE line in the Terminal Window's Event Log. SSH_AGENT_FAILURE
+         * (a kageant without v01): v00. */
         if (s->kitty_agent_bound) {
-            strbuf *wq = kitty_agentbind_withheld_query();
+            strbuf *wq = kitty_agentbind_withheld1_query();
             ssh2_userauth_agent_query(s, wq);
             strbuf_free(wq);
         }
         if (s->kitty_agent_bound) {
+            crWaitUntilV(!s->auth_agent_query);
+            s->kitty_withheld_v00 = kitty_agentbind_reply_type(
+                s->agent_response.ptr, s->agent_response.len) ==
+                KITTY_AGENTBIND_MSG_FAILURE;
+            if (!s->kitty_withheld_v00) {
+                uint32_t nw, line;
+                unsigned flags;
+                const char *pp;
+                size_t pl;
+                if (kitty_agentbind_withheld1_reply(
+                        s->agent_response.ptr, s->agent_response.len,
+                        &nw, &flags, &line, &pp, &pl)) {
+                    s->kitty_withheld = nw;
+                    if (flags & KITTY_AGENTBIND_WH_KH_NUL) {
+                        char *path = dupprintf("%.*s", (int)pl, pp);
+                        char *kt;
+                        kitty_agentbind_path_clean(path);
+                        kt = dupprintf(KT_AGENT_MSG_KH_DAMAGED_FMT,
+                                       (unsigned long)line, path);
+                        ppl_printf("%s\r\n", kt);
+                        ppl_logevent("%s", kt);
+                        sfree(kt);
+                        sfree(path);
+                    }
+                }
+            }
+        }
+        if (s->kitty_agent_bound && s->kitty_withheld_v00) {
+            strbuf *wq = kitty_agentbind_withheld_query();
+            ssh2_userauth_agent_query(s, wq);
+            strbuf_free(wq);
             crWaitUntilV(!s->auth_agent_query);
             {
                 uint32_t nw;

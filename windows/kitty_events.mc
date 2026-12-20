@@ -158,6 +158,12 @@ Language=English
 %1%nhost: %2%nfp: %3%npath: %4%nseq: %5%nsig: %6%nts: %7%nprev: %8%0
 .
 
+MessageId=143
+SymbolicName=KITTY_AGENT_KNOWNHOSTS_DAMAGED
+Language=English
+%1%npath: %2%nline: %3%nseq: %4%nsig: %5%nts: %6%nprev: %7%0
+.
+
 MessageId=150
 SymbolicName=KITTY_AGENT_REENCRYPT_ALL
 Language=English

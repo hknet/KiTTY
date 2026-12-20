@@ -59,8 +59,9 @@ const char *kitty_audit_path(void);   /* "" until configured */
 /* 1 when a record's result value means a refusal or a failure. */
 int kitty_audit_result_is_warning(const char *result);
 /* 1 for the records the Event Log sink reports as warnings: refusals,
- * failures, key file warnings (ev "keyfile-warning") and revoked
- * known_hosts keys left out (ev "knownhosts-revoked"). */
+ * failures, key file warnings (ev "keyfile-warning"), revoked
+ * known_hosts keys left out (ev "knownhosts-revoked") and a known_hosts
+ * file not used (ev "knownhosts-damaged"). */
 int kitty_audit_is_warning(const char *ev, const char *result);
 
 /* Write one event. Arguments are key,value string pairs, terminated by a

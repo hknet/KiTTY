@@ -9,6 +9,10 @@
  * extensions (docs/PROTOCOL-AGENT-KAPPER.md): session-bind-host-v00 and
  * withheld-keys-v00 byte for byte, the count read from the answer only
  * when it is SUCCESS + one uint32, and the line shown for it;
+ * withheld-keys-v01 byte for byte, kageant's answer byte for byte, the
+ * answer read only at its exact length (a path over 4096 bytes refused,
+ * control characters of the path as '?'), FAILURE read as no answer (the
+ * fallback to v00), the known_hosts line;
  * key-state-v00 byte for byte (one key, every key), the flags of the key
  * read from a well-formed EXTENSION_RESPONSE only, FAILURE read as an
  * agent without it (the fallback to list-extended).
@@ -16,9 +20,11 @@
  * Returns non-zero on any failure.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../kitty/kitty_agentbind.h"
+#include "../kitty/kitty_text.h"   /* KT_AGENT_MSG_KH_DAMAGED_FMT */
 
 static int failures = 0;
 
@@ -277,6 +283,95 @@ int main(void)
         expect("withheld: the line for three keys",
                !strcmp(line, "kageant: 3 keys restricted to other servers "
                        "were not offered."), true);
+    }
+
+    /* KiTTY: withheld-keys-v01@kapper.net */
+    {
+        static const unsigned char want_wk1[] = {
+            27,
+            0, 0, 0, 28, 'w', 'i', 't', 'h', 'h', 'e', 'l', 'd', '-', 'k',
+            'e', 'y', 's', '-', 'v', '0', '1', '@', 'k', 'a', 'p', 'p', 'e',
+            'r', '.', 'n', 'e', 't' };
+        /* SUCCESS, count 2, flags 1, line 7, path "C:\kh" */
+        static const unsigned char ans[] = {
+            0, 0, 0, 19, 6, 0, 0, 0, 2, 1, 0, 0, 0, 7,
+            0, 0, 0, 5, 'C', ':', '\\', 'k', 'h' };
+        /* SUCCESS, count 0, flags 0, line 0, empty path */
+        static const unsigned char clean[] = {
+            0, 0, 0, 14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        /* a path with ESC and BEL */
+        static const unsigned char ctl[] = {
+            0, 0, 0, 17, 6, 0, 0, 0, 1, 1, 0, 0, 0, 1,
+            0, 0, 0, 3, 'a', 0x1b, 0x07 };
+        static const unsigned char v00ans[] = { 0, 0, 0, 5, 6, 0, 0, 0, 3 };
+        static const unsigned char fail[] = { 0, 0, 0, 1, 5 };
+        unsigned char *big = malloc(18 + 4097);
+        uint32_t c = 77, ln = 77;
+        unsigned fl = 77;
+        const char *pp = NULL;
+        size_t pl = 0;
+        char path[64], line[160];
+
+        n = kitty_agentbind_withheld1_encode(NULL, 0);
+        expect_size("withheld v01: sizing call", n, sizeof(want_wk1));
+        n = kitty_agentbind_withheld1_encode(buf, sizeof(buf));
+        expect_bytes("withheld v01: byte for byte", buf, want_wk1,
+                     sizeof(want_wk1));
+
+        n = kitty_agentbind_withheld1_answer(NULL, 0, 2, 1, 7, "C:\\kh", 5);
+        expect_size("withheld v01 answer: sizing call", n, sizeof(ans));
+        n = kitty_agentbind_withheld1_answer(buf, sizeof(buf), 2, 1, 7,
+                                             "C:\\kh", 5);
+        expect_bytes("withheld v01 answer: byte for byte", buf, ans,
+                     sizeof(ans));
+
+        expect("withheld v01: the answer is read",
+               kitty_agentbind_withheld1_reply(ans, sizeof(ans), &c, &fl, &ln,
+                                               &pp, &pl) &&
+               c == 2 && fl == 1 && ln == 7 && pl == 5 &&
+               !memcmp(pp, "C:\\kh", 5), true);
+        expect("withheld v01: a clean answer is read",
+               kitty_agentbind_withheld1_reply(clean, sizeof(clean), &c, &fl,
+                                               &ln, &pp, &pl) &&
+               c == 0 && fl == 0 && ln == 0 && pl == 0, true);
+        expect("withheld v01: the path of a control character answer",
+               kitty_agentbind_withheld1_reply(ctl, sizeof(ctl), &c, &fl, &ln,
+                                               &pp, &pl) && pl == 3, true);
+        snprintf(path, sizeof(path), "%.*s", (int)pl, pp);
+        kitty_agentbind_path_clean(path);
+        expect("withheld v01: control characters of the path as '?'",
+               !strcmp(path, "a??"), true);
+        expect("withheld v01: one byte short is no answer",
+               kitty_agentbind_withheld1_reply(ans, sizeof(ans) - 1, &c, &fl,
+                                               &ln, &pp, &pl), false);
+        expect("withheld v01: a v00 answer is no answer",
+               kitty_agentbind_withheld1_reply(v00ans, sizeof(v00ans), &c,
+                                               &fl, &ln, &pp, &pl), false);
+        expect("withheld v01: FAILURE (a kageant without v01) is no answer",
+               kitty_agentbind_withheld1_reply(fail, sizeof(fail), &c, &fl,
+                                               &ln, &pp, &pl), false);
+        if (big) {
+            memset(big, 'p', 18 + 4097);
+            big[0] = 0; big[1] = 0; big[2] = 0x10; big[3] = 0x0f; /* 4111 */
+            big[4] = 6;
+            big[14] = 0; big[15] = 0; big[16] = 0x10; big[17] = 0x01;
+            expect("withheld v01: a path over 4096 bytes is no answer",
+                   kitty_agentbind_withheld1_reply(big, 18 + 4097, &c, &fl,
+                                                   &ln, &pp, &pl), false);
+            big[17] = 0x00;                     /* 4096 */
+            big[3] = 0x0e;
+            expect("withheld v01: a path of 4096 bytes is read",
+                   kitty_agentbind_withheld1_reply(big, 18 + 4096, &c, &fl,
+                                                   &ln, &pp, &pl) &&
+                   pl == 4096, true);
+            free(big);
+        }
+
+        snprintf(line, sizeof(line), KT_AGENT_MSG_KH_DAMAGED_FMT, 3UL,
+                 "C:\\kh");
+        expect("withheld v01: the known_hosts line",
+               !strcmp(line, "kageant: known_hosts not used: NUL byte in "
+                       "line 3 (C:\\kh)"), true);
     }
 
     /* key-state-v00@kapper.net */

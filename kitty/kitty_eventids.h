@@ -174,6 +174,9 @@ static const struct kitty_eventid kitty_eventids[] = {
     { 142, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "knownhosts-revoked",
       "host fp path seq sig ts prev",
       "Warning" },
+    { 143, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "knownhosts-damaged",
+      "path line seq sig ts prev",
+      "Warning" },
     { 150, KITTY_EVB_AGENT, KITTY_EVSRC_AGENT, "reencrypt-all",
       "fp comment result reason req reqpath pid seq sig ts prev",
       "Information; Warning for a refusal or failure" },
@@ -505,6 +508,9 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "empty in a 213, 313 refused; 400: the key's SSH type" },
     { "last",
       "172: the time of the last repeat counted (UTC, as ts in the file)" },
+    { "line",
+      "143: the first line of the known_hosts file with a NUL byte, "
+      "counted from 1" },
     { "loaded",
       "113: startup keys loaded" },
     { "local",
@@ -541,7 +547,7 @@ static const struct kitty_eventfield kitty_eventfields[] = {
       "161: the process id of the program that holds the Pageant "
       "window" },
     { "path",
-      "100-141, 150-170: the key file; 142: the known_hosts file; 401-403: the file written; 903: the "
+      "100-141, 150-170: the key file; 142, 143: the known_hosts file; 401-403: the file written; 903: the "
       "session file; 904: the folder or file created without the "
       "access rights; 905: the program file the Applications panel "
       "marked red; 906: the helper program's file; 907: the session log "

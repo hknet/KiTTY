@@ -16,22 +16,97 @@
 
 char *(*kkh_path_hook)(void) = NULL;
 void (*kkh_revoked_hook)(const char *host, ptrlen blob) = NULL;
+void (*kkh_damaged_hook)(const char *path, unsigned long line) = NULL;
 unsigned long kkh_opened = 0;
 
+static bool kkh_split(char *line, char **marker, char **hosts, char **b64);
+
+/* The first line of fp holding a NUL byte, counted from 1; 0 for none.
+ * fp is rewound. */
+static unsigned long kkh_nul_line(FILE *fp)
+{
+    unsigned char buf[4096];
+    unsigned long line = 1;
+    size_t n;
+
+    while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
+        for (size_t i = 0; i < n; i++) {
+            if (buf[i] == '\0') {
+                rewind(fp);
+                return line;
+            }
+            if (buf[i] == '\n')
+                line++;
+        }
+    }
+    rewind(fp);
+    return 0;
+}
+
 /* The file, opened for reading; NULL when the setting is off or it is not
- * there. */
+ * there. A file with a NUL byte is not used (OpenSSH 72bdf31e): a line
+ * read with fgets ends at the NUL, the rest of it is taken as the next
+ * line, a @revoked line could lose its key. NULL then, reported through
+ * kkh_damaged_hook. Binary mode: a Ctrl-Z byte does not end the file;
+ * kkh_split drops the CR of a CRLF line. */
 static FILE *kkh_open(void)
 {
     char *path;
     FILE *fp;
+    unsigned long nul;
 
     if (!kkh_path_hook || (path = kkh_path_hook()) == NULL)
         return NULL;
-    fp = fopen(path, "r");
-    sfree(path);
-    if (fp)
+    fp = fopen(path, "rb");
+    if (fp) {
         kkh_opened++;
+        if ((nul = kkh_nul_line(fp)) != 0) {
+            fclose(fp);
+            fp = NULL;
+            if (kkh_damaged_hook)
+                kkh_damaged_hook(path, nul);
+        }
+    }
+    sfree(path);
     return fp;
+}
+
+/* Every key on a @revoked line, whatever its host field; *n of them. The
+ * caller frees each and the array (kkh_revoked_free). fp is rewound. */
+static strbuf **kkh_revoked_read(FILE *fp, size_t *n)
+{
+    strbuf **revoked = NULL;
+    size_t size = 0;
+    char *line;
+
+    *n = 0;
+    while ((line = fgetline(fp)) != NULL) {
+        char *marker, *hosts, *b64;
+        if (kkh_split(line, &marker, &hosts, &b64) &&
+            !strcmp(marker, "revoked")) {
+            sgrowarray(revoked, size, *n);
+            revoked[(*n)++] = base64_decode_sb(ptrlen_from_asciz(b64));
+        }
+        sfree(line);
+    }
+    rewind(fp);
+    return revoked;
+}
+
+static void kkh_revoked_free(strbuf **revoked, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        strbuf_free(revoked[i]);
+    sfree(revoked);
+}
+
+/* Is blob one of the n revoked keys? */
+static bool kkh_revoked(strbuf **revoked, size_t n, ptrlen blob)
+{
+    for (size_t i = 0; i < n; i++)
+        if (ptrlen_eq_ptrlen(ptrlen_from_strbuf(revoked[i]), blob))
+            return true;
+    return false;
 }
 
 /* A host name with its port when that is not 22. sfree it. */
@@ -87,9 +162,18 @@ void kkh_names(ptrlen keyblob, void (*add)(void *ctx, const char *name),
 {
     FILE *fp = kkh_open();
     char *line;
+    strbuf **revoked;
+    size_t nrevoked;
+    bool is_revoked;
 
     if (!fp)
         return;
+    /* KiTTY: a key on a @revoked line gives no name, reported per name
+     * through kkh_revoked_hook. Was: marker lines skipped, the plain line
+     * of a revoked key matched at login. */
+    revoked = kkh_revoked_read(fp, &nrevoked);
+    is_revoked = kkh_revoked(revoked, nrevoked, keyblob);
+    kkh_revoked_free(revoked, nrevoked);
     while ((line = fgetline(fp)) != NULL) {
         char *marker, *hosts, *b64, *tok, *next;
         strbuf *blob;
@@ -115,7 +199,10 @@ void kkh_names(ptrlen keyblob, void (*add)(void *ctx, const char *name),
             } else {
                 name = dupstr(tok);
             }
-            add(ctx, name);
+            if (!is_revoked)
+                add(ctx, name);
+            else if (kkh_revoked_hook)
+                kkh_revoked_hook(name, keyblob);
             sfree(name);
         }
         sfree(line);
@@ -259,22 +346,13 @@ static bool kkh_names_take(const char *pattern, int port, const char *field)
     return ok;
 }
 
-/* Is blob one of the n revoked keys? */
-static bool kkh_revoked(strbuf **revoked, size_t n, ptrlen blob)
-{
-    for (size_t i = 0; i < n; i++)
-        if (ptrlen_eq_ptrlen(ptrlen_from_strbuf(revoked[i]), blob))
-            return true;
-    return false;
-}
-
 void kkh_lookup(const char *host, int port, bool pattern,
                 void (*add)(void *ctx, ptrlen blob, bool is_ca), void *ctx)
 {
     FILE *fp;
     char *line, *target;
-    strbuf **revoked = NULL;
-    size_t nrevoked = 0, revokedsize = 0;
+    strbuf **revoked;
+    size_t nrevoked;
 
     if (!host || !*host || (fp = kkh_open()) == NULL)
         return;
@@ -284,16 +362,7 @@ void kkh_lookup(const char *host, int port, bool pattern,
      * Such a key is never taken, also not from a plain or a
      * @cert-authority line (stricter than OpenSSH, which revokes per
      * host). */
-    while ((line = fgetline(fp)) != NULL) {
-        char *marker, *hosts, *b64;
-        if (kkh_split(line, &marker, &hosts, &b64) &&
-            !strcmp(marker, "revoked")) {
-            sgrowarray(revoked, revokedsize, nrevoked);
-            revoked[nrevoked++] = base64_decode_sb(ptrlen_from_asciz(b64));
-        }
-        sfree(line);
-    }
-    rewind(fp);
+    revoked = kkh_revoked_read(fp, &nrevoked);
     target = kkh_target(host, port);
     while ((line = fgetline(fp)) != NULL) {
         char *marker, *hosts, *b64;
@@ -322,9 +391,7 @@ void kkh_lookup(const char *host, int port, bool pattern,
         }
         sfree(line);
     }
-    for (size_t i = 0; i < nrevoked; i++)
-        strbuf_free(revoked[i]);
-    sfree(revoked);
+    kkh_revoked_free(revoked, nrevoked);
     sfree(target);
     fclose(fp);
 }

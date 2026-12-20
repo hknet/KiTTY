@@ -214,6 +214,20 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   characters.** Escape sequences, BEL and CR removed before the message
   box, the console or the Terminal Window's Event Log. Was: shown as
   sent, a server could rewrite the window title or clear the console.
+- **kageant: known_hosts with a NUL byte not used.** No host name, no key,
+  no revocation read from it. Windows Event Log record 143
+  `knownhosts-damaged` (Warning, fields path, line), once per file state.
+  kitty.exe: NOTABLE line in the Terminal Window's Event Log "kageant:
+  known_hosts not used: NUL byte in line <n> (<path>)". klink, kscp,
+  ksftp: the same line on standard error. Rule editor "Look up host keys":
+  the same text. Agent extension `withheld-keys-v01@kapper.net` (count,
+  flags, line, path). Older kageant: v00 used. Was: the line cut at the
+  NUL byte, the rest read as the next line, a @revoked line could lose
+  its key.
+- **kageant: "Checked at each login: any matching host": a key on a
+  @revoked line of known_hosts gives no host name.** Windows Event Log
+  record 142 `knownhosts-revoked`. Was: the plain line of the revoked key
+  matched at login.
 - **kageant: connection frozen above 256 KiB of unsent answers or 32
   unanswered requests.** Read again once the client reads its answers.
   Was: every request answered, the answers queued in memory without

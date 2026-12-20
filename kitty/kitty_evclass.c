@@ -26,6 +26,10 @@ static const char *const kitty_evclass_notable[] = {
     /* no instance of the agent's pipe came free within agentpipewait: the
      * agent request failed (KT_WIN_AGENT_PIPE_BUSY_FMT) */
     "SSH agent pipe busy: no answer within * s",
+    /* kageant did not use its known_hosts file for the key list of this
+     * login: a NUL byte in it (KT_AGENT_MSG_KH_DAMAGED_FMT, kageant's
+     * record 143) */
+    "kageant: known_hosts not used: NUL byte in line * (*)",
     /* Break of a Local session not sent: the program file at kitty.exe's
      * path changed since the start (KT_CONPTY_BREAK_REFUSED_LOG, event 900).
      * No notice of its own: the badge is the only sign. */

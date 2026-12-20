@@ -34,6 +34,11 @@
  * rules. SSH_AGENT_FAILURE without a binding or with a binding for
  * forwarding: a remote server never learns of keys for other servers.
  *
+ * withheld-keys-v01@kapper.net - no data. As v00, the uint32 followed by
+ * byte flags, uint32 line, string path: flag bit 0 when kageant did not use
+ * its known_hosts file while it made that list (a NUL byte in line, path
+ * the file, kitty_knownhosts.c). Bit 0 clear: line 0, path empty.
+ *
  * session-bind-host-v00@kapper.net - string host, uint32 port: the name the
  * client connected to, sent right after its session-bind. Kept with the
  * last binding as the client's word, shown beside the host key's
@@ -48,6 +53,7 @@
  * section 5.8). A key not held or left out of the list has no entry.
  */
 #define KAR_EXT_WITHHELD    "withheld-keys-v00@kapper.net"
+#define KAR_EXT_WITHHELD1   "withheld-keys-v01@kapper.net"
 #define KAR_EXT_KEY_STATE   "key-state-v00@kapper.net"
 #define KAR_EXT_BIND_HOST   "session-bind-host-v00@kapper.net"
 #define KAR_MAX_BIND_HOST   255     /* bytes of the host name */

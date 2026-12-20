@@ -530,6 +530,7 @@ int pageant_sign(struct pageant_pubkey *key, ptrlen message, strbuf *out,
     X(EXT_SESSION_BIND, "session-bind@openssh.com")     \
     /* KiTTY: kageant's own (docs/PROTOCOL-AGENT-KAPPER.md) */   \
     X(EXT_WITHHELD_KEYS, "withheld-keys-v00@kapper.net")         \
+    X(EXT_WITHHELD_KEYS_V01, "withheld-keys-v01@kapper.net")     \
     X(EXT_SESSION_BIND_HOST, "session-bind-host-v00@kapper.net") \
     X(EXT_KEY_STATE, "key-state-v00@kapper.net")                 \
     X(EXT_RULES_LIST, "rules-list-v00@kapper.net")               \

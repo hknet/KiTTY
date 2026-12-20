@@ -24,6 +24,9 @@
 /* KiTTY: destination-restricted keys (ssh-add -h) - the constraint, the
  * check and the rule store, kitty/kitty_agentrestrict.c */
 #include "kitty/kitty_agentrestrict.h"
+/* KiTTY: known_hosts not used (withheld-keys-v01@kapper.net) */
+#include "kitty/kitty_knownhosts.h"
+#include "kitty/kitty_agentbind.h"
 #ifndef CRYPTPROTECTMEMORY_SAME_PROCESS
 #define CRYPTPROTECTMEMORY_SAME_PROCESS 0x00
 #endif
@@ -943,6 +946,22 @@ static unsigned long withheld_count(PageantClientInfo *info)
             list_leaves_out(info, puborder[oi], 2))
             n++;
     return n;
+}
+
+/* KiTTY: the known_hosts file found unusable while withheld_count ran
+ * (withheld-keys-v01@kapper.net): the first report, passed on to the hook
+ * that was set (kageant's record 143). */
+static unsigned long withheld_kh_line;
+static char *withheld_kh_path;
+static void (*withheld_kh_chain)(const char *path, unsigned long line);
+static void withheld_kh_seen(const char *path, unsigned long line)
+{
+    if (!withheld_kh_line) {
+        withheld_kh_line = line;
+        withheld_kh_path = dupstr(path);
+    }
+    if (withheld_kh_chain)
+        withheld_kh_chain(path, line);
 }
 
 /* KiTTY: the group of a listed key on a connection bound for a login
@@ -3990,7 +4009,8 @@ static PageantAsyncOp *pageant_make_op(
             break;
           }
 
-          case EXT_WITHHELD_KEYS: {
+          case EXT_WITHHELD_KEYS:
+          case EXT_WITHHELD_KEYS_V01: {
             /*
              * KiTTY: withheld-keys-v00@kapper.net
              * (docs/PROTOCOL-AGENT-KAPPER.md): how many keys the key list
@@ -4019,11 +4039,35 @@ static PageantAsyncOp *pageant_make_op(
                                    "not bound");
                 goto responded;
             }
-            unsigned long nw = withheld_count(info);
+            if (exttype == EXT_WITHHELD_KEYS) {
+                unsigned long nw = withheld_count(info);
+                put_byte(sb, SSH_AGENT_SUCCESS);
+                put_uint32(sb, nw);
+                pageant_client_log(pc, reqid, "reply: SSH_AGENT_SUCCESS "
+                                   "(%lu keys withheld)", nw);
+                break;
+            }
+            /* KiTTY: v01 - the same count, plus whether known_hosts was
+             * left unused while the list was made (a NUL byte in it) */
+            withheld_kh_line = 0;
+            withheld_kh_path = NULL;
+            withheld_kh_chain = kkh_damaged_hook;
+            kkh_damaged_hook = withheld_kh_seen;
+            unsigned long nw1 = withheld_count(info);
+            kkh_damaged_hook = withheld_kh_chain;
+            withheld_kh_chain = NULL;
             put_byte(sb, SSH_AGENT_SUCCESS);
-            put_uint32(sb, nw);
+            put_uint32(sb, nw1);
+            put_byte(sb, withheld_kh_line ? KITTY_AGENTBIND_WH_KH_NUL : 0);
+            put_uint32(sb, withheld_kh_line);
+            put_stringz(sb, withheld_kh_path ? withheld_kh_path : "");
             pageant_client_log(pc, reqid, "reply: SSH_AGENT_SUCCESS "
-                               "(%lu keys withheld)", nw);
+                               "(%lu keys withheld%s)", nw1,
+                               withheld_kh_line ? ", known_hosts not used" :
+                               "");
+            sfree(withheld_kh_path);
+            withheld_kh_path = NULL;
+            withheld_kh_line = 0;
             break;
           }
 

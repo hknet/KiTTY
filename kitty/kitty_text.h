@@ -4253,6 +4253,9 @@
 /* the same while kageant reads known_hosts */
 #define KT_KARULES_NO_KEYS_KH_FMT                    "No host key of %s in the KiTTY++ host-key store, " \
         "known_hosts or the CA store."
+/* KiTTY: the rule editor's "Look up host keys" found nothing, known_hosts
+ * was not used: a NUL byte in it (record 143). %lu the line, %s the file. */
+#define KT_KARULES_KH_DAMAGED_FMT                    "known_hosts not used: NUL byte in line %lu (%s)"
 #define KT_KARULES_FOUND_FMT                         "%d host key(s) found for %s."
 #define KT_KARULES_TOO_MANY                          "1024 destinations per key at most."
 #define KT_KARULES_NOT_LOOKED_UP_FMT                 "%s: host keys not looked up."
@@ -4862,6 +4865,12 @@
  * (kitty_agentbind_withheld_text). */
 #define KT_AGENT_MSG_WITHHELD1                       "kageant: 1 key restricted to other servers was not offered."
 #define KT_AGENT_MSG_WITHHELD_FMT                    "kageant: %lu keys restricted to other servers were not offered."
+/* KiTTY: kageant did not use its known_hosts file for the key list of a
+ * bound login: a NUL byte in it (withheld-keys-v01@kapper.net, record 143).
+ * In the terminal / on stderr at once, the same line (without the line
+ * end) in the Terminal Window's Event Log, NOTABLE there
+ * (kitty_agentbind_kh_damaged_text). */
+#define KT_AGENT_MSG_KH_DAMAGED_FMT                  "kageant: known_hosts not used: NUL byte in line %lu (%s)"
 /* windows/plink.c, pscp.c, psftp.c: the -agent / -noagent help lines */
 #define KT_CLI_USAGE_NOAGENT                         "  -noagent  disable use of kageant\n"
 #define KT_CLI_USAGE_AGENT                           "  -agent    enable use of kageant\n"

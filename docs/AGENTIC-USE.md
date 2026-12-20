@@ -690,6 +690,7 @@ agent's computer. Set `autostoresshkey=yes` as a replacement for layer 2.
   | 140 | `keyfile-warning` | a weak or old key file |
   | 141 | `certificate` | a certificate of a key expiring within 14 days, expired or not yet valid |
   | 142 | `knownhosts-revoked` | a key on a `@revoked` line of known_hosts left out of a destination |
+  | 143 | `knownhosts-damaged` | the known_hosts file not used: a NUL byte in it |
   | 150 | `reencrypt-all` | every key re-encrypted |
   | 151 | `reencrypt` | one key re-encrypted |
   | 152 | `decrypt` | a key decrypted |
