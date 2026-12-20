@@ -814,10 +814,18 @@ void scp_sftp_listdir(const char *dirname)
                 break;
             }
 
-            for (size_t i = 0; i < names->nnames; i++)
-                list_directory_from_sftp_feed(ctx, &names->names[i]);
+            bool too_many = false;     /* KiTTY: listing limit */
+            for (size_t i = 0; i < names->nnames && !too_many; i++)
+                if (!list_directory_from_sftp_feed(ctx, &names->names[i]))
+                    too_many = true;
 
             fxp_free_names(names);
+            if (too_many) {
+                with_stripctrl(san, dirname)
+                    tell_user(stderr, "%s: too many directory entries", san);
+                errs++;
+                break;
+            }
         }
         req = fxp_close_send(dirh);
         pktin = sftp_wait_for_reply(req);
@@ -841,6 +849,7 @@ static struct scp_sftp_dirstack {
     char *dirpath;
     char *wildcard;
     bool matched_something;     /* wildcard match set was non-empty */
+    size_t held;                /* KiTTY: sftp_listing_take */
 } *scp_sftp_dirstack_head;
 static char *scp_sftp_remotepath, *scp_sftp_currentname;
 static char *scp_sftp_wildcard;
@@ -1350,7 +1359,14 @@ int scp_get_sink_action(struct scp_sink_action *act)
                 }
 
                 sfree(head->dirpath);
+                /* KiTTY: the name strings too. Was: only the array freed,
+                 * the strings of each listing kept until exit. */
+                for (int j = 0; j < head->namelen; j++) {
+                    sfree(head->names[j].filename);
+                    sfree(head->names[j].longname);
+                }
                 sfree(head->names);
+                sftp_listing_drop(&head->held);   /* KiTTY */
                 scp_sftp_dirstack_head = head->next;
                 sfree(head);
 
@@ -1381,6 +1397,7 @@ int scp_get_sink_action(struct scp_sink_action *act)
             size_t nnames, namesize;
             struct fxp_name *ournames;
             struct fxp_names *names;
+            size_t held = 0;           /* KiTTY: sftp_listing_take */
 
             /*
              * It's a directory. If we're not in recursive mode,
@@ -1454,6 +1471,7 @@ int scp_get_sink_action(struct scp_sink_action *act)
 
                     if (must_free_fname) sfree(fname);
                     sfree(ournames);
+                    sftp_listing_drop(&held);   /* KiTTY */
                     errs++;
                     return 1;
                 }
@@ -1474,8 +1492,31 @@ int scp_get_sink_action(struct scp_sink_action *act)
                         with_stripctrl(san, names->names[i].filename)
                             tell_user(stderr, "ignoring potentially dangerous "
                                       "server-supplied filename '%s'", san);
-                    } else
+                    } else if (!sftp_listing_take(&held, &names->names[i])) {
+                        /* KiTTY: listing limit, this directory is not
+                         * transferred */
+                        with_stripctrl(san, fname)
+                            tell_user(stderr, "%s: too many directory "
+                                      "entries", san);
+                        fxp_free_names(names);
+                        req = fxp_close_send(dirhandle);
+                        pktin = sftp_wait_for_reply(req);
+                        fxp_close_recv(pktin, req);
+                        for (size_t j = 0; j < nnames; j++) {
+                            sfree(ournames[j].filename);
+                            sfree(ournames[j].longname);
+                        }
+                        if (must_free_fname) sfree(fname);
+                        sfree(ournames);
+                        sftp_listing_drop(&held);
+                        errs++;
+                        return 1;
+                    } else {
                         ournames[nnames++] = names->names[i];
+                        /* KiTTY: the strings now belong to ournames */
+                        names->names[i].filename = NULL;
+                        names->names[i].longname = NULL;
+                    }
                 }
                 names->nnames = 0;             /* prevent free_names */
                 fxp_free_names(names);
@@ -1489,6 +1530,7 @@ int scp_get_sink_action(struct scp_sink_action *act)
             newitem->names = ournames;
             newitem->namepos = 0;
             newitem->namelen = nnames;
+            newitem->held = held;              /* KiTTY */
             if (must_free_fname)
                 newitem->dirpath = fname;
             else

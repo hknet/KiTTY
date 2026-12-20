@@ -271,7 +271,8 @@ in \k{pscp-usage-basics}.
 The newer \i{SFTP} protocol, usually associated with SSH-2 servers, is
 specified in a more platform-independent way. It leaves issues such as
 wildcard syntax to the client. (\k{psftp-wildcards} describes the
-KiTTY++ SFTP wildcard syntax.) SFTP is therefore more consistent across
+KiTTY++ SFTP wildcard syntax. \c{*} also matches names that start with a
+dot. OpenSSH: no.) SFTP is therefore more consistent across
 platforms and better suited to scripting and automation. It is also
 free of the security issues of wildcard matching.
 

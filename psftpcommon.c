@@ -13,6 +13,28 @@
 
 #define MAX_NAMES_MEMORY ((size_t)8 << 20)
 
+/* KiTTY: limit of all directory listings held at once (OpenSSH 5b1cfe15).
+ * Was: no limit, a server sending names without end filled the memory. */
+#define MAX_LISTING_MEMORY ((size_t)256 << 20)
+static size_t listing_memory;
+
+bool sftp_listing_take(size_t *held, const struct fxp_name *name)
+{
+    size_t size = sizeof(struct fxp_name *) + sizeof(struct fxp_name) +
+        strlen(name->filename) + strlen(name->longname);
+    if (MAX_LISTING_MEMORY - listing_memory < size)
+        return false;
+    listing_memory += size;
+    *held += size;
+    return true;
+}
+
+void sftp_listing_drop(size_t *held)
+{
+    listing_memory -= *held;
+    *held = 0;
+}
+
 /*
  * qsort comparison routine for fxp_name structures. Sorts by real
  * file name.
@@ -26,6 +48,7 @@ int sftp_name_compare(const void *av, const void *bv)
 
 struct list_directory_from_sftp_ctx {
     size_t nnames, namesize, total_memory;
+    size_t listed;     /* KiTTY: sftp_listing_take count, printed names too */
     struct fxp_name **names;
     bool sorting;
 };
@@ -44,12 +67,17 @@ void list_directory_from_sftp_free(struct list_directory_from_sftp_ctx *ctx)
     for (size_t i = 0; i < ctx->nnames; i++)
         fxp_free_name(ctx->names[i]);
     sfree(ctx->names);
+    sftp_listing_drop(&ctx->listed);   /* KiTTY */
     sfree(ctx);
 }
 
-void list_directory_from_sftp_feed(struct list_directory_from_sftp_ctx *ctx,
+bool list_directory_from_sftp_feed(struct list_directory_from_sftp_ctx *ctx,
                                    struct fxp_name *name)
 {
+    /* KiTTY: an unsorted listing holds no names, still counted: the limit
+     * ends a listing without end */
+    if (!sftp_listing_take(&ctx->listed, name))
+        return false;
     if (ctx->sorting) {
         /*
          * Accumulate these filenames into an array that we'll sort -
@@ -89,6 +117,7 @@ void list_directory_from_sftp_feed(struct list_directory_from_sftp_ctx *ctx,
     } else {
         list_directory_from_sftp_print(name);
     }
+    return true;
 }
 
 void list_directory_from_sftp_finish(struct list_directory_from_sftp_ctx *ctx)

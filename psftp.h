@@ -216,10 +216,23 @@ int sftp_name_compare(const void *av, const void *bv);
 struct list_directory_from_sftp_ctx;
 struct fxp_name; /* in sftp.h */
 struct list_directory_from_sftp_ctx *list_directory_from_sftp_new(void);
-void list_directory_from_sftp_feed(struct list_directory_from_sftp_ctx *ctx,
+/* KiTTY: false - the listing passed the limit of sftp_listing_take, the
+ * name is not listed. The caller stops reading the directory. */
+bool list_directory_from_sftp_feed(struct list_directory_from_sftp_ctx *ctx,
                                    struct fxp_name *name);
 void list_directory_from_sftp_finish(struct list_directory_from_sftp_ctx *ctx);
 void list_directory_from_sftp_free(struct list_directory_from_sftp_ctx *ctx);
+/*
+ * KiTTY: memory of directory listings, all listings of the process
+ * together (ls, get -r, kscp -r - a recursive transfer holds the listing
+ * of each directory above the current one). sftp_listing_take counts one
+ * name into *held: false when the total would pass 256 MiB, the caller
+ * abandons that listing with "<path>: too many directory entries".
+ * sftp_listing_drop returns *held when the listing is freed.
+ */
+bool sftp_listing_take(size_t *held, const struct fxp_name *name);
+void sftp_listing_drop(size_t *held);
+
 /* Callbacks provided by the tool front end */
 void list_directory_from_sftp_warn_unsorted(void);
 void list_directory_from_sftp_print(struct fxp_name *name);

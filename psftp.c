@@ -304,6 +304,7 @@ bool sftp_get_file(char *fname, char *outfname, bool recurse, bool restart)
             struct fxp_name **ournames;
             struct fxp_names *names;
             int i;
+            size_t held = 0;           /* KiTTY: sftp_listing_take */
 
             /*
              * First, attempt to create the destination directory,
@@ -350,7 +351,10 @@ bool sftp_get_file(char *fname, char *outfname, bool recurse, bool restart)
                     pktin = sftp_wait_for_reply(req);
                     fxp_close_recv(pktin, req);
 
+                    for (size_t j = 0; j < nnames; j++)   /* KiTTY */
+                        fxp_free_name(ournames[j]);
                     sfree(ournames);
+                    sftp_listing_drop(&held);
                     return false;
                 }
                 if (names->nnames == 0) {
@@ -365,6 +369,22 @@ bool sftp_get_file(char *fname, char *outfname, bool recurse, bool restart)
                             with_stripctrl(san, names->names[i].filename)
                                 printf("ignoring potentially dangerous server-"
                                        "supplied filename '%s'\n", san);
+                        } else if (!sftp_listing_take(
+                                       &held, &names->names[i])) {
+                            /* KiTTY: listing limit, this directory is
+                             * not transferred */
+                            with_stripctrl(san, fname)
+                                printf("%s: too many directory entries\n",
+                                       san);
+                            fxp_free_names(names);
+                            req = fxp_close_send(dirhandle);
+                            pktin = sftp_wait_for_reply(req);
+                            fxp_close_recv(pktin, req);
+                            for (size_t j = 0; j < nnames; j++)
+                                fxp_free_name(ournames[j]);
+                            sfree(ournames);
+                            sftp_listing_drop(&held);
+                            return false;
                         } else {
                             ournames[nnames++] =
                                 fxp_dup_name(&names->names[i]);
@@ -434,6 +454,7 @@ bool sftp_get_file(char *fname, char *outfname, bool recurse, bool restart)
                         fxp_free_name(ournames[i]);
                     }
                     sfree(ournames);
+                    sftp_listing_drop(&held);   /* KiTTY */
                     return false;
                 }
             }
@@ -445,6 +466,7 @@ bool sftp_get_file(char *fname, char *outfname, bool recurse, bool restart)
                 fxp_free_name(ournames[i]);
             }
             sfree(ournames);
+            sftp_listing_drop(&held);           /* KiTTY */
 
             return true;
         }
@@ -1180,11 +1202,19 @@ int sftp_cmd_ls(struct sftp_command *cmd)
                 break;
             }
 
-            for (size_t i = 0; i < names->nnames; i++)
-                if (!wildcard || wc_match(wildcard, names->names[i].filename))
-                    list_directory_from_sftp_feed(ctx, &names->names[i]);
+            bool too_many = false;     /* KiTTY: listing limit */
+            for (size_t i = 0; i < names->nnames && !too_many; i++)
+                if ((!wildcard ||
+                     wc_match(wildcard, names->names[i].filename)) &&
+                    !list_directory_from_sftp_feed(ctx, &names->names[i]))
+                    too_many = true;
 
             fxp_free_names(names);
+            if (too_many) {
+                with_stripctrl(san, cdir)
+                    printf("%s: too many directory entries\n", san);
+                break;
+            }
         }
 
         req = fxp_close_send(dirh);

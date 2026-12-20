@@ -211,7 +211,7 @@ removes that character's special meaning.
 
 A leading period (\cw{.}) in a file name has no special meaning,
 unlike in some Unix contexts. \c{get *} fetches all files, with or
-without a leading period.
+without a leading period. (OpenSSH \c{sftp}: \c{*} skips such names.)
 
 \S{psftp-cmd-open} The \c{open} command: start a session
 

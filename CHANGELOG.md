@@ -214,6 +214,12 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   characters.** Escape sequences, BEL and CR removed before the message
   box, the console or the Terminal Window's Event Log. Was: shown as
   sent, a server could rewrite the window title or clear the console.
+- **ksftp, kscp: directory listings limited to 256 MiB, all listings held
+  at once.** Above it: "<path>: too many directory entries", that
+  directory not listed or not transferred, the program continues. Was:
+  a server sending names without end filled the memory.
+- **kscp: name strings of a transferred directory freed.** Was: kept until
+  the program ended (recursive copy of many directories).
 - **Unicode normalisation: U+11A7 is no trailing consonant.** A Hangul
   syllable followed by U+11A7 stays two characters (Unicode 18.0.0,
   section 3.12). Was: composed.
