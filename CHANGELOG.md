@@ -378,6 +378,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 - **Unicode 18.0.0** (was 16.0.0): character widths, combining
   characters, bidirectional classes and mirroring, normalisation.
+- **ML-DSA: ExpandA, ExpandS and SampleInBall in constant time** except
+  with a probability below 2^-100. Was: one branch per rejected
+  candidate, as in FIPS 204. Keys and signatures unchanged.
 - **Windows Hello key protection: credential names "KiTTY++" and "KiTTY++
   key protection".** New credentials only. Credential created before: name
   unchanged, still in use. Was: "kitty++", "kitty++ key protection".

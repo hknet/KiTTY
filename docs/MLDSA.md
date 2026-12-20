@@ -76,18 +76,18 @@ range it relies on.
 | Part | Running time depends on |
 |---|---|
 | NTT, reductions, packing, norm checks, hint, Decompose | nothing secret: no branch, table index or division on secret values |
-| ExpandA | the public seed rho |
-| ExpandS | the number of rejected bytes of the secret seed rho' (as in FIPS 204 and every known implementation) |
-| SampleInBall | the challenge seed, which the signature makes public |
+| ExpandA, ExpandS, SampleInBall | nothing, except with a probability below 2^-100 (ML-DSA-44, ML-DSA-87): more candidates drawn than needed, the accepted ones moved to the front by a constant-time sort (`crypto/ctsort.c`). Too few accepted: one more block of fixed size, repeated until enough are accepted. The time reveals the number of blocks only. The method of PuTTY's development line. Was: one branch per rejected candidate, as in FIPS 204 |
 | The signing loop | how many attempts a signature needs. A rejected attempt reveals nothing about the key (FIPS 204, section 3.4) |
 | Verification | public values only |
 
 Secret buffers are cleared with `smemclr()` before they are freed: the
 work area of every operation, the seeds, mu, rho'' and rnd.
 
-The table above comes from code review. No automated timing test covers
-`crypto/mldsa.c`: upstream's side-channel tester `test/testsc.c` has no
-ML-DSA case.
+The table above comes from code review. `test/testsc.c` (run under
+DynamoRIO) checks two parts on the instruction and memory trace: the
+secret arithmetic of one signing attempt (`mldsa_sign_ops`) and the three
+sampling steps (`mldsa_expand_a`, `mldsa_expand_s_eta2`,
+`mldsa44_sample_in_ball`, `mldsa87_sample_in_ball`).
 
 ## Tests
 

@@ -5,6 +5,8 @@
  *  - Decompose (algorithm 36) against the standard's definition for
  *    every r in [0, q) and both values of gamma2;
  *  - one NIST ACVP keyGen answer per parameter set (SHA-256 of pk, sk);
+ *  - ExpandA, ExpandS, SampleInBall against the FIPS 204 loops, 4000
+ *    seeds per parameter set, the second-block path of eta 4 included;
  *  - sign / verify round trips, also with each part of the signature,
  *    the message, the context and the lengths changed.
  *
@@ -302,11 +304,134 @@ static void test_roundtrip(const char *name, const mldsa_params *p)
     strbuf_free(sk);
 }
 
+/*
+ * The three samplers against the loops of FIPS 204 (algorithms 29, 30, 31
+ * with 14, 15): one branch per candidate, no sort. 4000 seeds per
+ * parameter set, from SHAKE256 of a counter: the same seeds every run.
+ * ML-DSA-65 (eta 4) needs a second block of half-bytes for 1 polynomial
+ * in 511: the seeds include such cases, counted and required.
+ */
+static int32_t modq(int32_t x)
+{
+    x %= Q;
+    return x < 0 ? x + Q : x;
+}
+
+static void ref_rej_ntt(int32_t *a, const unsigned char *seed34)
+{
+    ShakeXOF *x = shake128_xof_from_input(make_ptrlen(seed34, 34));
+    unsigned j = 0;
+    while (j < 256) {
+        unsigned char b[3];
+        shake_xof_read(x, b, 3);
+        int32_t z = b[0] | (b[1] << 8) | ((b[2] & 0x7F) << 16);
+        if (z < Q)
+            a[j++] = z;
+    }
+    shake_xof_free(x);
+}
+
+static int ref_half_byte(unsigned b, int eta)
+{
+    if (eta == 2)
+        return b < 15 ? 2 - (int)(b % 5) : 99;
+    return b < 9 ? 4 - (int)b : 99;
+}
+
+/* returns the number accepted in the first 512 half-bytes */
+static unsigned ref_rej_bounded(int32_t *a, int eta,
+                                const unsigned char *rhop)
+{
+    unsigned char seed[66];
+    memcpy(seed, rhop, 64);
+    seed[64] = seed[65] = 0;
+    ShakeXOF *x = shake256_xof_from_input(make_ptrlen(seed, 66));
+    unsigned j = 0, n = 0, first = 0;
+    while (j < 256) {
+        unsigned char z;
+        shake_xof_read(x, &z, 1);
+        int z0 = ref_half_byte(z & 0xF, eta), z1 = ref_half_byte(z >> 4, eta);
+        if (z0 != 99) {
+            a[j++] = z0;
+            first += n < 512;
+        }
+        n++;
+        if (z1 != 99 && j < 256) {
+            a[j++] = z1;
+            first += n < 512;
+        }
+        n++;
+    }
+    shake_xof_free(x);
+    return first;
+}
+
+static void ref_sample_in_ball(int32_t *c, int tau, const unsigned char *ct,
+                               size_t len)
+{
+    ShakeXOF *x = shake256_xof_from_input(make_ptrlen(ct, len));
+    unsigned char s[8];
+    shake_xof_read(x, s, 8);
+    for (unsigned i = 0; i < 256; i++)
+        c[i] = 0;
+    for (unsigned i = 256 - tau; i < 256; i++) {
+        unsigned char j;
+        do {
+            shake_xof_read(x, &j, 1);
+        } while (j > i);
+        unsigned k = i + tau - 256;
+        c[i] = c[j];
+        c[j] = (s[k >> 3] >> (k & 7)) & 1 ? -1 : 1;
+    }
+    shake_xof_free(x);
+}
+
+static void test_samplers(const char *name, const mldsa_params *p, int eta,
+                          int tau, size_t ctlen)
+{
+    unsigned bad[3] = { 0, 0, 0 }, second = 0;
+    for (uint32_t i = 0; i < 4000; i++) {
+        unsigned char ctr[4] = { i, i >> 8, i >> 16, i >> 24 }, seed[64];
+        ShakeXOF *x = shake256_xof_from_input(make_ptrlen(ctr, 4));
+        shake_xof_read(x, seed, 64);
+        shake_xof_free(x);
+
+        int32_t got[256], want[256];
+        mldsa_sample_for_test(p, 0, seed, got);
+        ref_rej_ntt(want, seed);
+        for (unsigned k = 0; k < 256; k++)
+            bad[0] += modq(got[k]) != modq(want[k]);
+
+        mldsa_sample_for_test(p, 1, seed, got);
+        second += ref_rej_bounded(want, eta, seed) < 256;
+        for (unsigned k = 0; k < 256; k++)
+            bad[1] += modq(got[k]) != modq(want[k]);
+
+        mldsa_sample_for_test(p, 2, seed, got);
+        ref_sample_in_ball(want, tau, seed, ctlen);
+        for (unsigned k = 0; k < 256; k++)
+            bad[2] += modq(got[k]) != modq(want[k]);
+    }
+    check(bad[0] == 0, "%s: RejNTTPoly differs from FIPS 204 in %u "
+          "coefficients", name, bad[0]);
+    check(bad[1] == 0, "%s: RejBoundedPoly differs from FIPS 204 in %u "
+          "coefficients", name, bad[1]);
+    check(bad[2] == 0, "%s: SampleInBall differs from FIPS 204 in %u "
+          "coefficients", name, bad[2]);
+    if (eta == 4)
+        check(second > 0, "%s: no seed needed a second block", name);
+    printf("%s: samplers, 4000 seeds, %u with a second ExpandS block\n",
+           name, second);
+}
+
 int main(void)
 {
     test_zetas();
     test_decompose();
     test_keygen_kat();
+    test_samplers("ML-DSA-44", &mldsa_params_44, 2, 39, 32);
+    test_samplers("ML-DSA-65", &mldsa_params_65, 4, 49, 48);
+    test_samplers("ML-DSA-87", &mldsa_params_87, 2, 60, 64);
     test_roundtrip("ML-DSA-44", &mldsa_params_44);
     test_roundtrip("ML-DSA-65", &mldsa_params_65);
     test_roundtrip("ML-DSA-87", &mldsa_params_87);

@@ -373,6 +373,10 @@ VOLATILE_WRAPPED_DEFN(static, size_t, looplimit, (size_t x))
     X(mlkem768)                                 \
     X(mlkem1024)                                \
     X(mldsa_sign_ops)                           \
+    X(mldsa_expand_a)                           \
+    X(mldsa_expand_s_eta2)                      \
+    X(mldsa44_sample_in_ball)                   \
+    X(mldsa87_sample_in_ball)                   \
     X(rfc6979_setup)                            \
     X(rfc6979_attempt)                          \
     /* end of list */
@@ -1774,6 +1778,38 @@ static void test_mldsa_sign_ops(void)
         log_end();
     }
 }
+
+/*
+ * ML-DSA sampling: ExpandA's RejNTTPoly (which 0), ExpandS's
+ * RejBoundedPoly (1) and SampleInBall (2) draw more candidates than they
+ * need and sort them in constant time. A fresh seed per run: the same
+ * trace each time. ExpandA: the same for every parameter set. ExpandS:
+ * eta 2 (ML-DSA-44, ML-DSA-87, the sets in use). Fewer accepted
+ * candidates than needed: probability below 2^-100. Not eta 4 (ML-DSA-65):
+ * a second block for 1 polynomial in 511, about 1 key in 47. Its refill
+ * path: test_mldsa.
+ */
+static void mldsa_sample_runs(const mldsa_params *params, int which)
+{
+    unsigned char seed[64];
+    int32_t out[256];
+
+    for (size_t i = 0; i < looplimit(16); i++) {
+        testrandom_advance_counter();
+        random_read(seed, sizeof(seed));
+        log_start();
+        mldsa_sample_for_test(params, which, seed, out);
+        log_end();
+    }
+}
+static void test_mldsa_expand_a(void)
+{ mldsa_sample_runs(&mldsa_params_44, 0); }
+static void test_mldsa_expand_s_eta2(void)
+{ mldsa_sample_runs(&mldsa_params_44, 1); }
+static void test_mldsa44_sample_in_ball(void)
+{ mldsa_sample_runs(&mldsa_params_44, 2); }
+static void test_mldsa87_sample_in_ball(void)
+{ mldsa_sample_runs(&mldsa_params_87, 2); }
 
 static void test_rfc6979_setup(void)
 {
