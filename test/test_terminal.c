@@ -53,6 +53,9 @@ typedef struct Mock {
 
     bool any_test_failed;
 
+    /* the last size the terminal requested of the window (request_resize) */
+    int resize_w, resize_h;
+
     TermWin tw;
 } Mock;
 
@@ -69,6 +72,8 @@ static void mock_palette_set(TermWin *win, unsigned start, unsigned ncolours,
 static void mock_palette_get_overrides(TermWin *tw, Terminal *term) {}
 static void mock_set_title(TermWin *win, const char *title, int codepage);
 static void mock_set_icon_title(TermWin *win, const char *title, int cp) {}
+static void mock_request_resize(TermWin *win, int w, int h);
+static void mock_unthrottle(TermWin *win, size_t bufsize) {}
 
 static void mock_clip_write(
     TermWin *tw, int clipboard, wchar_t *data, int *attr,
@@ -92,6 +97,8 @@ static const TermWinVtable mock_termwin_vt = {
     .draw_cursor = mock_draw_cursor,
     .set_title = mock_set_title,
     .set_icon_title = mock_set_icon_title,
+    .request_resize = mock_request_resize,
+    .unthrottle = mock_unthrottle,  /* KiTTY: term_out_cb after a resize */
     .set_raw_mouse_mode = mock_set_raw_mouse_mode,
     .set_raw_mouse_mode_pointer = mock_set_raw_mouse_mode_pointer,
     .palette_set = mock_palette_set,
@@ -172,6 +179,15 @@ static void mock_set_title(TermWin *win, const char *title, int codepage)
     Mock *mk = container_of(win, Mock, tw);
     strbuf_clear(mk->title);
     put_dataz(mk->title, title);
+}
+
+/* records the size, then answers as a window that cannot resize */
+static void mock_request_resize(TermWin *win, int w, int h)
+{
+    Mock *mk = container_of(win, Mock, tw);
+    mk->resize_w = w;
+    mk->resize_h = h;
+    term_resize_request_completed(mk->term);
 }
 
 static void reset(Mock *mk)
@@ -606,6 +622,38 @@ static void test_wintitle(Mock *mk)
     SEQUAL(mk->title->s, "bar");
 }
 
+/* DECSLPP (CSI <rows> t, rows >= 24) requests <rows> rows. Without a
+ * number, 24. The xterm form CSI 8;<rows>;<cols> t is separate. */
+static void test_decslpp(Mock *mk)
+{
+    reset(mk);
+    mk->resize_w = mk->resize_h = -1;
+    term_datapl(mk->term, PTRLEN_LITERAL("\033[40t"));
+    term_update(mk->term);
+    IEQUAL(mk->resize_h, 40);
+    IEQUAL(mk->resize_w, 80);
+    while (run_toplevel_callbacks())
+        /* empty loop body */;
+
+    reset(mk);
+    mk->resize_w = mk->resize_h = -1;
+    term_size(mk->term, 30, 80, 0);
+    term_datapl(mk->term, PTRLEN_LITERAL("\033[t"));
+    term_update(mk->term);
+    IEQUAL(mk->resize_h, 24);
+    while (run_toplevel_callbacks())
+        /* empty loop body */;
+
+    reset(mk);
+    mk->resize_w = mk->resize_h = -1;
+    term_datapl(mk->term, PTRLEN_LITERAL("\033[8;40;120t"));
+    term_update(mk->term);
+    IEQUAL(mk->resize_h, 40);
+    IEQUAL(mk->resize_w, 120);
+    while (run_toplevel_callbacks())
+        /* empty loop body */;
+}
+
 static strbuf *get_terminal_input(Mock *mk)
 {
     strbuf *sb = strbuf_new();
@@ -741,6 +789,7 @@ int main(void)
     test_wrap(mk);
     test_nonwrap(mk);
     test_wintitle(mk);
+    test_decslpp(mk);
     test_title_report(mk);
     test_selection(mk);
 
