@@ -471,6 +471,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   window frame size at desktop position 0,0, image only where the window
   overlapped that rectangle. Image larger than the window: drawn into
   the window's device context in place of the background bitmap.
+- **Connection sharing: channel messages checked against the channels of
+  the sending downstream.** Channel number of another downstream: sending
+  downstream disconnected, "Channel message (type <n>) cited unknown
+  channel <id>". Was: passed to the server, the other downstream's channel
+  closed or written to, the server then dropped the shared connection.
 
 ### Changed
 

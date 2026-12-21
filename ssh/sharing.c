@@ -1572,6 +1572,17 @@ static void share_got_pkt_from_downstream(struct ssh_sharing_connstate *cs,
       case SSH2_MSG_DEBUG:
         server_id = get_uint32(src);
 
+        /* KiTTY: a channel message passes to the server only for a
+         * channel of this downstream. Was: any server channel number,
+         * so one downstream could close another's channel or send
+         * into it (OpenSSH 5c121ec4, mux proxy mode). */
+        if (type != SSH2_MSG_IGNORE && type != SSH2_MSG_DEBUG &&
+            !share_find_channel_by_server(cs, server_id)) {
+            err = dupprintf("Channel message (type %d) cited unknown "
+                            "channel %u", type, (unsigned)server_id);
+            goto confused;
+        }
+
         if (type == SSH2_MSG_CHANNEL_REQUEST) {
             request_name = get_string(src);
 
