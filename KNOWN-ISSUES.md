@@ -1,4 +1,4 @@
-# KiTTY++ 0.85.1.24: Known issues and limitations
+# KiTTY++ 0.85.1.25: Known issues and limitations
 
 Known limitations of this release:
 
@@ -274,7 +274,7 @@ Known limitations of this release:
 - **Antivirus and UPX:** the standard ZIP holds plain signed executables. The
   `-upx.zip` and the installers carry UPX-compressed ones, which some
   antivirus tools object to. Take the standard ZIP then.
-- **Version string:** binaries report `0.85.1.24-beta @ 2026-12-16`.
+- **Version string:** binaries report `0.85.1.25-beta @ 2026-12-21`.
 - **The configuration box's Exit button has no Alt key.** Esc works.
 - **Script with `kittygen-cli.exe`, not `kittygen.exe`**: the window version
   reports an unknown switch in a dialog and waits for OK.
