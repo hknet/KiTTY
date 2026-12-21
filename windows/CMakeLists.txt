@@ -344,6 +344,7 @@ add_sources_from_current_dir(plink no-jump-list.c nohelp.c plink.rc
   ../kitty/kitty_crashlog.c
   ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ../kitty/kitty_hello_console.c   # KiTTY: Windows Hello key files and FIDO security keys. Per target: constructor
+  ../kitty/kitty_hello_terminal.c  # KiTTY: the asynchronous unlock and signature (kitty_hello_console_async_init)
   ../kitty/kitty_hello.c           # KiTTY: Windows Hello and webauthn.dll calls (as kittygen-cli)
   ../kitty/kitty_hello_host.c      # KiTTY: the anchor host window (kitty_hello_int.h)
   ../kitty/kitty_hello_container.c
@@ -378,6 +379,7 @@ add_sources_from_current_dir(pscp no-jump-list.c nohelp.c pscp.rc
   ../kitty/kitty_crashlog.c
   ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ../kitty/kitty_hello_console.c   # KiTTY: Windows Hello key files and FIDO security keys. Per target: constructor
+  ../kitty/kitty_hello_terminal.c  # KiTTY: the asynchronous unlock and signature (kitty_hello_console_async_init)
   ../kitty/kitty_hello.c           # KiTTY: Windows Hello and webauthn.dll calls (as kittygen-cli)
   ../kitty/kitty_hello_host.c      # KiTTY: the anchor host window (kitty_hello_int.h)
   ../kitty/kitty_hello_container.c
@@ -411,6 +413,7 @@ add_sources_from_current_dir(psftp no-jump-list.c nohelp.c psftp.rc
   ../kitty/kitty_crashlog.c
   ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ../kitty/kitty_hello_console.c   # KiTTY: Windows Hello key files and FIDO security keys. Per target: constructor
+  ../kitty/kitty_hello_terminal.c  # KiTTY: the asynchronous unlock and signature (kitty_hello_console_async_init)
   ../kitty/kitty_hello.c           # KiTTY: Windows Hello and webauthn.dll calls (as kittygen-cli)
   ../kitty/kitty_hello_host.c      # KiTTY: the anchor host window (kitty_hello_int.h)
   ../kitty/kitty_hello_container.c

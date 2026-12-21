@@ -129,4 +129,7 @@ static void __attribute__((constructor)) khc_install(void)
     kitty_hello_keyfile_protected_hook = khc_protected;
     /* webauthn.dll loads at the first signature */
     sk_assert_provider = khc_sk_sign;
+    /* the unlock and the signature on a worker, the console loop runs on
+     * (kitty_hello_terminal.c). The hooks above: the in-place fallback. */
+    kitty_hello_console_async_init();
 }

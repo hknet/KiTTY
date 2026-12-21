@@ -42,6 +42,10 @@ extern void (*kitty_sk_sign_finish_hook)(void *token, ssh_key *key,
 extern void (*kitty_sk_sign_cancel_hook)(void *token);
 
 static HWND kht_window;
+/* klink, kscp, ksftp (kitty_hello_console_async_init): no window, no
+ * message loop. The workers answer through an event the console loop
+ * waits on (add_handle_wait) in place of the message-only window. */
+static bool kht_console;
 
 /* the anchor card's context line for `path` (line: 220 bytes) */
 static void kht_context_line(const char *path, char *line, size_t size)
@@ -51,6 +55,17 @@ static void kht_context_line(const char *path, char *line, size_t size)
     title[0] = '\0';
     if (kht_window && IsWindow(kht_window))
         GetWindowTextA(kht_window, title, sizeof(title));
+    if (kht_console) {          /* the program's name: klink, kscp, ksftp */
+        char *exe = NULL;
+        const char *prog;
+        if (_get_pgmptr(&exe) == 0 && exe) {
+            prog = exe;
+            for (q = exe; *q; q++)
+                if (*q == '\\' || *q == '/')
+                    prog = q + 1;
+            snprintf(title, sizeof(title), "%s", prog);
+        }
+    }
     for (q = path; *q; q++)
         if (*q == '\\' || *q == '/')
             base = q + 1;
@@ -124,6 +139,59 @@ static void kht_deliver(void *vctx)
         j->done(j->ctx, pass);
     }
     kht_job_free(j);
+}
+
+/* The console's way back: a list of finished jobs, an event set by the
+ * worker, the console loop's handle wait on it. */
+struct kht_done {
+    void (*deliver)(void *);
+    void *job;
+    struct kht_done *next;
+};
+static struct kht_done *kht_done_head, *kht_done_tail;
+static CRITICAL_SECTION kht_done_cs;
+static HANDLE kht_wake;
+static HandleWait *kht_wake_wait;
+
+static void kht_wake_cb(void *unused)
+{
+    struct kht_done *d;
+    (void)unused;
+    for (;;) {
+        EnterCriticalSection(&kht_done_cs);
+        d = kht_done_head;
+        if (d) {
+            kht_done_head = d->next;
+            if (!kht_done_head)
+                kht_done_tail = NULL;
+        }
+        LeaveCriticalSection(&kht_done_cs);
+        if (!d)
+            break;
+        queue_toplevel_callback(d->deliver, d->job);
+        sfree(d);
+    }
+}
+
+/* From a worker: the job's answer to the login's thread */
+static void kht_post(UINT msg, void (*deliver)(void *), void *job)
+{
+    if (kht_console) {
+        struct kht_done *d = snew(struct kht_done);
+        d->deliver = deliver;
+        d->job = job;
+        d->next = NULL;
+        EnterCriticalSection(&kht_done_cs);
+        if (kht_done_tail)
+            kht_done_tail->next = d;
+        else
+            kht_done_head = d;
+        kht_done_tail = d;
+        LeaveCriticalSection(&kht_done_cs);
+        SetEvent(kht_wake);
+        return;
+    }
+    PostMessage(kht_sink, msg, 0, (LPARAM)job);
 }
 
 static LRESULT CALLBACK kht_sink_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
@@ -218,7 +286,7 @@ static unsigned __stdcall kht_thread(void *v)
     }
     if (kht_lock)
         ReleaseMutex(kht_lock);
-    PostMessage(kht_sink, WM_KHT_DONE, 0, (LPARAM)j);
+    kht_post(WM_KHT_DONE, kht_deliver, j);
     return 0;
 }
 
@@ -226,7 +294,14 @@ static unsigned __stdcall kht_thread(void *v)
  * keeps one prompt at a time. false: no window, the caller works in place. */
 static bool kht_sink_ready(void)
 {
-    if (!kht_sink) {
+    if (kht_console) {
+        if (!kht_wake) {
+            kht_wake = CreateEvent(NULL, FALSE, FALSE, NULL);
+            if (!kht_wake)
+                return false;
+            kht_wake_wait = add_handle_wait(kht_wake, kht_wake_cb, NULL);
+        }
+    } else if (!kht_sink) {
         WNDCLASSA wc;
         memset(&wc, 0, sizeof(wc));
         wc.lpfnWndProc = kht_sink_proc;
@@ -394,7 +469,7 @@ static unsigned __stdcall kht_sk_thread(void *v)
         snprintf(j->err, sizeof(j->err), "%s", err);
     if (kht_lock)
         ReleaseMutex(kht_lock);
-    PostMessage(kht_sink, WM_KHT_SK_DONE, 0, (LPARAM)j);
+    kht_post(WM_KHT_SK_DONE, kht_sk_deliver, j);
     return 0;
 }
 
@@ -415,6 +490,7 @@ static int kht_sk_sign_start(ssh_key *key, ptrlen data, unsigned flags,
     struct kht_sk_job *j;
     strbuf *none;
     uintptr_t th;
+    sk_assert_fn prev;
     *token = NULL;
     if (!kht_sink_ready())
         return 0;
@@ -424,9 +500,10 @@ static int kht_sk_sign_start(ssh_key *key, ptrlen data, unsigned flags,
     j->as.signature = strbuf_new_nm();
     none = strbuf_new();
     kht_sk_current = j;
+    prev = sk_assert_provider;  /* klink, kscp, ksftp: their own, kept */
     sk_assert_provider = kht_sk_capture;
     ssh_key_sign(key, data, flags, BinarySink_UPCAST(none));
-    sk_assert_provider = NULL;
+    sk_assert_provider = prev;
     kht_sk_current = NULL;
     strbuf_free(none);
     if (!j->application) {      /* no device request: signed in place */
@@ -450,10 +527,11 @@ static void kht_sk_sign_finish(void *token, ssh_key *key, ptrlen data,
                                unsigned flags, BinarySink *bs)
 {
     struct kht_sk_job *j = (struct kht_sk_job *)token;
+    sk_assert_fn prev = sk_assert_provider;
     kht_sk_current = j;
     sk_assert_provider = kht_sk_replay;
     ssh_key_sign(key, data, flags, bs);
-    sk_assert_provider = NULL;
+    sk_assert_provider = prev;
     kht_sk_current = NULL;
     kht_sk_job_free(j);
 }
@@ -482,6 +560,24 @@ void kitty_hello_terminal_init(HWND terminal_window)
     kitty_hello_keyfile_translate_hook = kht_translate;
     kitty_hello_keyfile_protected_hook = kht_protected;
     /* FIDO security keys: webauthn.dll loads at the first signature */
+    kitty_sk_sign_start_hook = kht_sk_sign_start;
+    kitty_sk_sign_finish_hook = kht_sk_sign_finish;
+    kitty_sk_sign_cancel_hook = kht_sk_sign_cancel;
+#ifdef KITTY_TEST_BUILD_LABEL
+    kht_sk_soft = kitty_sk_test_doors();
+#endif
+}
+
+/* klink, kscp, ksftp: the same asynchronous unlock and signature (the
+ * console loop runs on meanwhile, its output in order). Their in-place
+ * hooks (kitty_hello_console.c) stay for the rest. */
+void kitty_hello_console_async_init(void)
+{
+    kht_console = true;
+    kht_window = NULL;
+    InitializeCriticalSection(&kht_done_cs);
+    kitty_hello_keyfile_unlock_async_hook = kht_unlock_async;
+    kitty_hello_keyfile_unlock_cancel_hook = kht_unlock_cancel;
     kitty_sk_sign_start_hook = kht_sk_sign_start;
     kitty_sk_sign_finish_hook = kht_sk_sign_finish;
     kitty_sk_sign_cancel_hook = kht_sk_sign_cancel;

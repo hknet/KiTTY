@@ -15,13 +15,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   kageant.** Session > Connection > SSH > Auth > Credentials > "Private key
   file for authentication", or `-i`: a security key's PPK or OpenSSH key
   file (`id_ed25519_sk`). Signature through Windows' security-key prompt
-  (touch, PIN for verify-required). kitty.exe: the session keeps running
-  during the wait. Line "Security key: waiting for the touch (Windows
-  Security window)": Terminal Window's Event Log, standard error of klink,
-  kscp, ksftp. No device, cancelled prompt, no touch within 60 seconds:
-  "Cannot sign with this private key (<reason>)", next authentication
-  method. Was: "security keys not supported by this program", security
-  keys through kageant only.
+  (touch, PIN for verify-required). The session keeps running during the
+  wait. Line "Security key: waiting for the touch (Windows Security
+  window)": terminal and Terminal Window's Event Log of kitty.exe, standard
+  error of klink, kscp, ksftp. No device, cancelled prompt, no touch within
+  60 seconds: "Cannot sign with this private key (<reason>)", next
+  authentication method. Was: "security keys not supported by this program",
+  security keys through kageant only.
 - **Installers: `.ppk` file type, PATH entry, "KiTTY++ Manual".** Both
   MSIs. `.ppk` open (double-click): kageant loads the key file. "Edit with
   kittygen": kittygen opens it. Install folder on the PATH: machine PATH
@@ -34,9 +34,13 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   installer)." Was: unchecked, a second entry in the user's PATH possible.
 - **klink, kscp, ksftp: Windows Hello protected key files.** `-i` or the
   session's key file with a Windows Hello sidecar: Windows Hello prompt,
-  card with the program and the key file name. Cancelled or denied: the
-  passphrase prompt, recovery passphrase, recovery code and printed secret
-  accepted. Was: the passphrase prompt only, through kageant otherwise.
+  card with the program and the key file name. Also kitty.exe: line "Windows
+  Hello: waiting for the confirmation (Windows Security window)" in the
+  terminal and the Terminal Window's Event Log, on standard error of klink,
+  kscp, ksftp. "Decrypting the key..." also in the Terminal Window's Event
+  Log. Cancelled or denied: the passphrase prompt, recovery passphrase,
+  recovery code and printed secret accepted. Was: the passphrase prompt
+  only, through kageant otherwise.
 
 - **kittygen, kittygen-cli, kageant, kitty.exe, klink, kscp, ksftp: ML-DSA
   key files of PuTTY's development line read.** Key type line
@@ -227,6 +231,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Windows Hello key files: unlock secret cleared in webauthn.dll's
+  buffer.** The unlock secret from Windows Hello: cleared before the
+  answer buffer is freed. Was: cleared in the KiTTY++ copy only.
 - **SSH: Diffie-Hellman group exchange: the server's group checked before
   use.** Group above 8192 bits, below 1024 bits or an even number in place
   of the prime: connection closed, "Diffie-Hellman group exchange returned

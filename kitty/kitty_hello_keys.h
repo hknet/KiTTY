@@ -95,5 +95,8 @@ int kageant_hello_offerable(void);
  * for Hello-protected key files; the window anchors and identifies the
  * requesting instance. */
 void kitty_hello_terminal_init(HWND terminal_window);
+/* klink, kscp, ksftp (kitty_hello_console.c): the same asynchronous unlock
+ * and security key signature, answered through the console loop. */
+void kitty_hello_console_async_init(void);
 
 #endif /* KITTY_HELLO_KEYS_H */

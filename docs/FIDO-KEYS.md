@@ -185,12 +185,14 @@ does not need the variable: it finds kageant through `~/.ssh/config`.
   Credentials > **Private key file for authentication** to the key file:
   the PPK from kittygen or `id_ed25519_sk` from ssh-keygen (the file
   without `.pub`). kitty.exe prompts for a passphrase on the file as for
-  any key file. The Terminal Window's Event Log shows *Security key:
-  waiting for the touch (Windows Security window)* while Windows waits for
-  the device. The session keeps running during the wait.
+  any key file. The terminal and the Terminal Window's Event Log show
+  *Security key: waiting for the touch (Windows Security window)* while
+  Windows waits for the device. A key file protected with Windows Hello
+  shows *Windows Hello: waiting for the confirmation (Windows Security
+  window)* before it. The session keeps running during both waits.
 - **klink, kscp, ksftp without kageant:** `-i` with the key file, or the
-  session's key file. The same line comes on standard error, also without
-  `-v`. The login waits for the device.
+  session's key file. The same lines come on standard error, also without
+  `-v`. The connection keeps running during both waits.
 - **OpenSSH `ssh`:** with *Register as Windows OpenSSH agent* on, `ssh` uses
   kageant too.
 

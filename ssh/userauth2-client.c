@@ -322,6 +322,25 @@ static void ssh2_userauth_load_done(void *vctx, ssh2_userkey *key,
     ssh_ppl_process_queue(&s->ppl);
 }
 
+/* KiTTY: a console tool (klink, kscp, ksftp): its log policy prints the
+ * lines that matter without -v (eventlog_always). kitty.exe: none. */
+static bool kitty_ppl_console(PacketProtocolLayer *ppl)
+{
+    LogPolicy *lp = log_get_policy(ppl->logctx);
+    return lp && lp->vt->eventlog_always;
+}
+
+/* KiTTY: a login step the user waits on (Windows Hello, security key).
+ * kitty.exe: Event Log and terminal. Console: the console line. Both
+ * through the login's output queue, so the order holds with "Decrypting
+ * the key..." and the lines before. */
+static void kitty_auth_step(PacketProtocolLayer *ppl, const char *line)
+{
+    if (!kitty_ppl_console(ppl))
+        logevent(ppl->logctx, line);
+    ppl_printf("%s\r\n", line);
+}
+
 /* KiTTY: the decryption still runs after 250 ms: a line for the user,
  * with the spinner where the frontend draws one */
 static void ssh2_userauth_load_slow(void *vctx, unsigned long now)
@@ -330,6 +349,8 @@ static void ssh2_userauth_load_slow(void *vctx, unsigned long now)
     PacketProtocolLayer *ppl = &s->ppl;
     if (!s->kitty_load_token || now != s->kitty_load_timer)
         return;
+    if (!kitty_ppl_console(ppl))
+        ppl_logevent(KITTY_DECRYPT_LINE);   /* kitty.exe's Event Log */
     s->kitty_spin_mode = kitty_decrypt_spinner_hook ?
         kitty_decrypt_spinner_hook(ppl->seat) : 0;
     if (s->kitty_spin_mode != KITTY_SPIN_BS &&
@@ -1766,8 +1787,10 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                         if (kitty_hello_keyfile_unlock_async_hook(
                                 filename_to_str(s->keyfile),
                                 ssh2_userauth_hello_done, s,
-                                &s->kitty_hello_token))
+                                &s->kitty_hello_token)) {
+                            kitty_auth_step(&s->ppl, KT_HELLO_UNLOCK_WAIT);
                             crMaybeWaitUntilV(s->kitty_hello_done);
+                        }
                         key = NULL;   /* not live over the wait */
                     }
                     if (s->privatekey_encrypted &&
@@ -1776,9 +1799,14 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                           kitty_hello_keyfile_unlock_hook))) {
                         char *hp = s->kitty_hello_pass;
                         s->kitty_hello_pass = NULL;
-                        if (!hp)
+                        if (!hp) {
+                            if (kitty_hello_keyfile_protected_hook &&
+                                kitty_hello_keyfile_protected_hook(
+                                    filename_to_str(s->keyfile)))
+                                ppl_logevent_always(KT_HELLO_UNLOCK_WAIT);
                             hp = kitty_hello_keyfile_unlock_hook(
                                 filename_to_str(s->keyfile));
+                        }
                         if (hp && ssh2_userauth_load_start(s, hp)) {
                             smemclr(hp, strlen(hp));
                             sfree(hp);
@@ -1958,7 +1986,7 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                         s->kitty_sk_key = key;
                         s->kitty_sk_pkblob = pkblob;
                         s->kitty_sk_sigdata = sigdata;
-                        ppl_logevent(KT_SK_SIGN_WAIT);
+                        kitty_auth_step(&s->ppl, KT_SK_SIGN_WAIT);
                         crMaybeWaitUntilV(s->kitty_sk_done);
                         key = s->kitty_sk_key;
                         pkblob = s->kitty_sk_pkblob;
@@ -1972,8 +2000,10 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                             BinarySink_UPCAST(sigblob));
                         s->kitty_sk_token = NULL;
                     } else {
-                        /* KiTTY: klink, kscp, ksftp wait in place for the
-                         * device (kitty/kitty_hello_console.c) */
+                        /* KiTTY: no worker thread (the asynchronous start
+                         * failed): klink, kscp, ksftp wait in place for
+                         * the device (kitty/kitty_hello_console.c), the
+                         * line straight to the console */
                         if (ssh_keyalg_is_sk_based(ssh_key_alg(key->key)) &&
                             sk_assert_provider)
                             ppl_logevent_always(KT_SK_SIGN_WAIT);

@@ -113,6 +113,33 @@ static int hello_combase_load(void)
     return g_combase_state > 0;
 }
 
+/* COM kept alive for the rest of the process, from the first Windows Hello
+ * or security key request on. webauthn.dll caches its Windows Runtime
+ * factories (CryptographicBuffer) per process: a request on a thread that
+ * ends takes the last COM apartment of a console tool with it, COM frees
+ * the factory, the next request uses the freed one (klink: Hello unlock,
+ * then the security key signature, crash in webauthn.dll). kitty.exe and
+ * kageant hold COM on their main thread for their full run. */
+typedef HRESULT (WINAPI *pCoIncrementMTAUsage_t)(void **cookie);
+static void khw_com_keep(void)
+{
+    static bool done = false;
+    pCoIncrementMTAUsage_t inc;
+    void *cookie;
+    HMODULE m;
+    if (done)
+        return;
+    done = true;
+    m = LoadLibraryW(L"combase.dll");
+    if (!m)
+        return;
+    inc = (pCoIncrementMTAUsage_t)kitty_api_from(
+        m, "combase.dll", "CoIncrementMTAUsage", KITTY_API_OPTIONAL,
+        KT_CAP_HELLO);
+    if (inc)
+        inc(&cookie);   /* never released: lives until the process ends */
+}
+
 /* Get an activation factory, or NULL. Initializes WinRT on this thread;
  * an already-initialized apartment of either flavour is fine (S_FALSE /
  * RPC_E_CHANGED_MODE). */
@@ -125,6 +152,7 @@ static void *hello_activation_factory(const WCHAR *cls, size_t clschars,
 
     if (!hello_combase_load())
         return NULL;
+    khw_com_keep();
     hr = fnRoInitialize(RO_INIT_SINGLETHREADED);
     if (FAILED(hr) && hr != RPC_E_CHANGED_MODE_LOCAL)
         return NULL;
@@ -1193,6 +1221,16 @@ static HRESULT khw_prf_assert(pWebAuthNGetAssertion_t fnGetAssertion,
                         "(version %lu)", (unsigned long)asrt->dwVersion);
             hr = E_FAIL;
         }
+        /* the PRF output is the key file's unlock secret: cleared in
+         * webauthn.dll's buffer too, WebAuthNFreeAssertion frees only */
+        if (asrt->dwVersion >= 3 && asrt->pHmacSecret) {
+            if (asrt->pHmacSecret->pbFirst)
+                smemclr(asrt->pHmacSecret->pbFirst,
+                        asrt->pHmacSecret->cbFirst);
+            if (asrt->pHmacSecret->pbSecond)
+                smemclr(asrt->pHmacSecret->pbSecond,
+                        asrt->pHmacSecret->cbSecond);
+        }
         fnFreeAssertion(asrt);
     }
     return hr;
@@ -1222,6 +1260,7 @@ static khw_api *khw_load(void)
 {
     static khw_api api;
     if (api.state == 0) {
+        khw_com_keep();     /* before the first webauthn.dll request */
         HMODULE dll = LoadLibraryW(L"webauthn.dll");
         pWebAuthNGetApiVersionNumber_t ver = NULL;
         if (dll) {

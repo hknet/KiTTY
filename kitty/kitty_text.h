@@ -2186,6 +2186,7 @@
 #define KT_SK_NOT_SK_TYPE                            "not a security key type"
 /* the Terminal Window's Event Log while kitty.exe waits for the device */
 #define KT_SK_SIGN_WAIT                              "Security key: waiting for the touch (Windows Security window)"
+#define KT_HELLO_UNLOCK_WAIT                         "Windows Hello: waiting for the confirmation (Windows Security window)"
 #define KT_CAP_LAUNCHER                              "KiTTY++ Launcher"
 #define KT_CAP_LAUNCHER_HOTKEY                       "KiTTY++ Launcher hotkey"
 #define KT_CAP_SESSION_IMPORT                        KT_MIG_BOX_TITLE  /* the Migration panel's box carries the same title */
