@@ -39,6 +39,14 @@
          removed, so the search sees the old file. Secure: a per-machine install
          passes them from the UI sequence to the server. -->
     <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <!-- The .ppk file type (0.85.1.25 on): open = kageant loads the key file,
+         edit = kittygen opens it. Default on. msiexec ... PPKASSOC=0: not
+         registered. Each install and upgrade follows its own command line. -->
+    <Property Id="PPKASSOC" Value="1" Secure="yes" />
+    <!-- The install folder on the user's PATH (0.85.1.25 on): klink, kscp, ksftp,
+         kittygen-cli from any command prompt. Default on. msiexec ...
+         ADDTOPATH=0: PATH unchanged. Uninstall removes the entry. -->
+    <Property Id="ADDTOPATH" Value="1" Secure="yes" />
     <Property Id="KITTY_DESKTOP_OLD" Secure="yes">
       <DirectorySearch Id="ds_desktop_old" Path="[DesktopFolder]" Depth="0">
         <FileSearch Id="fs_desktop_old" Name="KiTTY.lnk" />
@@ -106,8 +114,8 @@
       <Component><File Source="klink.exe" /></Component>
       <Component><File Source="kscp.exe" /></Component>
       <Component><File Source="ksftp.exe" /></Component>
-      <Component><File Source="kageant.exe" /></Component>
-      <Component><File Source="kittygen.exe" /></Component>
+      <Component><File Id="kageant.exe" Source="kageant.exe" /></Component>
+      <Component><File Id="kittygen.exe" Source="kittygen.exe" /></Component>
       <Component><File Source="kittygen-cli.exe" /></Component>
       <!-- the session icons 1-49 (hknet/KiTTY#62): kitty.exe loads them
            beside itself as data -->
@@ -129,6 +137,7 @@
         <Shortcut Id="sc_kageant" Name="Kageant (SSH agent)" Target="[INSTALLFOLDER]kageant.exe" WorkingDirectory="INSTALLFOLDER">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="kappernet.Kageant" />
         </Shortcut>
+        <Shortcut Id="sc_manual" Name="KiTTY++ Manual" Target="[INSTALLFOLDER]kitty.chm" WorkingDirectory="INSTALLFOLDER" />
         <Shortcut Id="sc_ksftp" Name="KSFTP (sftp)" Target="[INSTALLFOLDER]ksftp.exe" WorkingDirectory="INSTALLFOLDER">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="kappernet.KSFTP" />
         </Shortcut>
@@ -184,11 +193,36 @@
       </Component>
     </StandardDirectory>
 
+    <!-- .ppk file type, see PPKASSOC above. A choice in Windows' "Open with"
+         stays in force: Windows keeps it over this registration. -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="c_ppkassoc" Guid="A1B2C3D4-0085-4005-9001-000000000004" Condition="PPKASSOC=1">
+        <ProgId Id="KiTTYpp.PrivateKeyFile" Description="KiTTY++ Private Key File" Icon="kageant.exe" IconIndex="0">
+          <Extension Id="ppk" ContentType="application/x-putty-private-key">
+            <Verb Id="open" Command="Load into kageant" TargetFile="kageant.exe" Argument="&quot;%1&quot;" />
+            <Verb Id="edit" Command="Edit with kittygen" TargetFile="kittygen.exe" Argument="&quot;%1&quot;" />
+          </Extension>
+        </ProgId>
+        <RegistryValue Root="HKCU" Key="Software\kapper.net\KiTTY-installer" Name="ppkassoc" Type="string" Value="" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- PATH entry, see ADDTOPATH above. Part="last": appended. Windows
+         Installer adds no second entry for a folder already there. -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="c_path" Guid="A1B2C3D4-0085-4005-9001-000000000005" Condition="ADDTOPATH=1">
+        <Environment Id="env_path" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="no" Permanent="no" />
+        <RegistryValue Root="HKCU" Key="Software\kapper.net\KiTTY-installer" Name="path" Type="string" Value="" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
     <Feature Id="Main" Title="KiTTY++" Level="1">
       <ComponentGroupRef Id="Binaries" />
       <ComponentRef Id="c_shortcuts" />
       <ComponentRef Id="c_startup_launcher" />
       <ComponentRef Id="c_desktop" />
+      <ComponentRef Id="c_ppkassoc" />
+      <ComponentRef Id="c_path" />
     </Feature>
   </Package>
 </Wix>

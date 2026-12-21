@@ -1338,6 +1338,7 @@
 #define KT_SYSTEM_PATH_GROUP                         "Command-line tools"
 #define KT_SYSTEM_PATH_CHECK                         "Add this folder to the user PATH (klink, kscp, ksftp)"
 #define KT_SYSTEM_PATH_NOTE                          "Takes effect in shells opened from now on."
+#define KT_SYSTEM_PATH_MACHINE                       "On the machine PATH (KiTTY++ installer)."
 /* System > Shortcuts: the installer's entry points for a copy from the ZIP */
 #define KT_SYSTEM_SC_GROUP                           "Shortcuts"
 #define KT_SYSTEM_SC_LINE                            "For a copy from the ZIP: the installer's shortcuts to this folder."

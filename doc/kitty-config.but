@@ -3057,14 +3057,16 @@ apps: Windows allows only the user to make that choice. With \c{-yes},
 an unattended run from a script or installer, the programs that claim
 the links are listed without opening Settings.
 
-\q{Command-line tools}: the checkbox \q{Add this KiTTY++ folder to the
-user PATH} adds the folder that holds \c{kitty.exe} (and with it
+\q{Command-line tools}: the checkbox \q{Add this folder to the user
+PATH (klink, kscp, ksftp)} adds the folder that holds \c{kitty.exe} (and with it
 \c{klink}, \c{kscp}, \c{ksftp}, \c{kageant} and \c{kittygen}) to the
 user account's PATH. A shell opened from then on finds them by name.
 The box shows the state of that PATH entry, not a KiTTY++ setting.
 Unchecking removes exactly that entry. Shells already open keep their
 original PATH. A portable copy that is moved leaves the old entry
-behind: uncheck and check again from the new location.
+behind: uncheck and check again from the new location. The folder on
+the machine PATH (the system installer): the checkbox is checked and
+greyed out, with the line \q{On the machine PATH (KiTTY++ installer).}
 
 \q{Shortcuts} gives a copy unpacked from the ZIP the entries that the
 installer creates: \e{KiTTY++}, \e{KiTTY++ Quick-Connect}

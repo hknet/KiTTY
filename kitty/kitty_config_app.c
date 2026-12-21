@@ -3051,7 +3051,10 @@ static void kitty_system_handler(dlgcontrol *ctrl, dlgparam *dlg,
 static void kitty_syspath_handler(dlgcontrol *ctrl, dlgparam *dlg, void *data, int event)
 {
     if (event == EVENT_REFRESH) {
-        dlg_checkbox_set(ctrl, dlg, kitty_userpath_contains_exe_dir());
+        /* on the machine PATH (system MSI): checked, no user entry to add */
+        bool machine = kitty_userpath_on_machine_path();
+        dlg_checkbox_set(ctrl, dlg, machine || kitty_userpath_contains_exe_dir());
+        kitty_dlg_enable(ctrl, dlg, !machine);
     } else if (event == EVENT_VALCHANGE) {
         char *err = NULL;
         if (!kitty_userpath_set_exe_dir(dlg_checkbox_get(ctrl, dlg), &err)) {
@@ -4623,7 +4626,9 @@ static void scb_panel_kitty_settings_leaves(struct controlbox *b)
         s = ctrl_getset(b, KSET_PATH("System"), "path", KT_SYSTEM_PATH_GROUP);
         ctrl_checkbox(s, KT_SYSTEM_PATH_CHECK, NO_SHORTCUT, HELPCTX(kitty_system),
                       kitty_syspath_handler, P(NULL));
-        ctrl_text(s, KT_SYSTEM_PATH_NOTE, HELPCTX(kitty_system));
+        ctrl_text(s, kitty_userpath_on_machine_path() ? KT_SYSTEM_PATH_MACHINE
+                                                       : KT_SYSTEM_PATH_NOTE,
+                  HELPCTX(kitty_system));
         /* The installer's entry points, for a copy from the ZIP. */
         s = ctrl_getset(b, KSET_PATH("System"), "shortcuts", KT_SYSTEM_SC_GROUP);
         if (kitty_exe_from_msi()) {

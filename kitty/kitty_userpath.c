@@ -5,6 +5,8 @@
  * (WM_SETTINGCHANGE "Environment"), which is what a newly opened shell
  * reads. Nothing is stored anywhere else: the checkbox shows the state of
  * that value, so a folder that moved shows as unchecked from its new place.
+ * The machine PATH (the system MSI's entry) is read only: the folder on it
+ * needs no user entry.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +19,7 @@
 #include "kitty_winkeys.h"   /* Windows' own keys */
 
 bool kitty_userpath_contains_exe_dir(void);
+bool kitty_userpath_on_machine_path(void);
 bool kitty_userpath_set_exe_dir(bool on, char **err);
 
 /* The program's folder whole (sfree it); "" when it cannot be read - a cut
@@ -59,23 +62,52 @@ static bool entry_is_dir(const char *entry, size_t len, const char *dir)
     return same;
 }
 
-bool kitty_userpath_contains_exe_dir(void)
+/* Does the PATH value `path` hold the exe's folder? */
+static bool path_has_exe_dir(const char *path)
 {
     char *dir = exe_dir();
-    DWORD type;
-    char *path, *p;
+    const char *p;
     bool found = false;
     trim_dir(dir);
-    if (!dir[0]) { sfree(dir); return false; }
-    path = read_user_path(&type);
-    for (p = path; *p; ) {
-        char *semi = strchr(p, ';');
+    for (p = path; dir[0] && *p; ) {
+        const char *semi = strchr(p, ';');
         size_t len = semi ? (size_t)(semi - p) : strlen(p);
         if (len && entry_is_dir(p, len, dir)) { found = true; break; }
         p += len + (semi ? 1 : 0);
     }
-    sfree(path);
     sfree(dir);
+    return found;
+}
+
+bool kitty_userpath_contains_exe_dir(void)
+{
+    DWORD type;
+    char *path = read_user_path(&type);
+    bool found = path_has_exe_dir(path);
+    sfree(path);
+    return found;
+}
+
+/* The machine PATH, its %variables% expanded: an entry such as
+ * %ProgramFiles%\KiTTY counts as the folder. */
+bool kitty_userpath_on_machine_path(void)
+{
+    DWORD t = REG_EXPAND_SZ, n;
+    char *v = kitty_winkey_str_dup(HKEY_LOCAL_MACHINE,
+        "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
+        "Path", 0, &t);
+    char *x;
+    bool found;
+    if (!v) return false;
+    n = ExpandEnvironmentStringsA(v, NULL, 0);
+    x = n ? snewn(n, char) : NULL;
+    if (x && ExpandEnvironmentStringsA(v, x, n) == n) {
+        found = path_has_exe_dir(x);
+    } else {
+        found = path_has_exe_dir(v);
+    }
+    sfree(x);
+    free(v);
     return found;
 }
 

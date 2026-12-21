@@ -18,6 +18,13 @@ input.
 
 \b \c{DESKTOPSHORTCUT=1}: a Desktop shortcut (off by default).
 
+\b \c{PPKASSOC=0}: no \c{.ppk} file type. Default: registered. Open
+(double-click): kageant loads the key file. \q{Edit with kittygen}:
+kittygen opens it. A choice in Windows' \q{Open with} stays in force.
+
+\b \c{ADDTOPATH=0}: PATH unchanged. Default: the install folder on the
+machine PATH (system package) or the user's PATH (per-user package).
+
 \b \c{MSIDISABLERMRESTART=1}: for SYSTEM deployments (SCCM, Intune, a
 SYSTEM scheduled task). Without it, KiTTY++ windows open during an
 upgrade are closed and reopened into no desktop.

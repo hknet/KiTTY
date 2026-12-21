@@ -2196,8 +2196,10 @@ other program, or nobody. It offers three buttons that each require a confirmati
 writing: register this program, register and take over entries other programs
 own (each backed up to a `.reg` file first) and unregister. They do what
 `-sshhandler` and `-fileassoc` do from the command line. A checkbox, *Add this
-KiTTY++ folder to the user PATH*, makes `klink`, `kscp`, `ksftp` and the other
-tools callable by name from any newly opened shell.
+folder to the user PATH (klink, kscp, ksftp)*, makes `klink`, `kscp`, `ksftp`
+and the other tools callable by name from any newly opened shell. The folder on
+the machine PATH (the system installer): checked and greyed out, *On the
+machine PATH (KiTTY++ installer).*
 
 (no screenshot)
 

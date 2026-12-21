@@ -21,6 +21,17 @@ The Desktop shortcut is opt-in: `msiexec /i <msi> DESKTOPSHORTCUT=1`. An
 upgrade keeps it if the Desktop still has the one an earlier package wrote
 (`KiTTY.lnk` up to 0.85.1.17, `KiTTY++.lnk` since).
 
+Since 0.85.1.25, both on by default, each install and upgrade following its
+own command line:
+
+- `.ppk` file type: open = kageant loads the key file, edit = kittygen.
+  `PPKASSOC=0`: not registered. A choice in Windows' "Open with" stays in
+  force.
+- The install folder on the PATH: the machine PATH (system MSI), the user's
+  PATH (per-user MSI). `ADDTOPATH=0`: PATH unchanged.
+
+Uninstall removes both.
+
 The launcher's autostart (the Startup shortcut "KiTTY++ Launcher") is written
 by a fresh install; an upgrade writes it only if the Startup folder still has
 it, so an autostart that was turned off stays off.
