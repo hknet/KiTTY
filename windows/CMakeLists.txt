@@ -289,6 +289,7 @@ add_executable(pageant
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_settings.c   # KiTTY: the agent settings facade
   ${CMAKE_SOURCE_DIR}/kitty/kitty_agentfwd.c   # KiTTY: forwarding to other agents (the core's jobs, pageant.h)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_kageant_decrypt.c   # KiTTY: the on-demand decryption in a worker
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_sk_testkey.c   # KiTTY: test builds: a key file as the FIDO device
   ${CMAKE_SOURCE_DIR}/kitty/kitty_busy_input.c   # KiTTY: the windows during a long job (move yes, input no)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_oldwin.c   # KiTTY: APIs newer than the oldest Windows we load on
   ${CMAKE_SOURCE_DIR}/kitty/kitty_selfstart.c   # KiTTY: the elevated copy is this file (settings, run as administrator)
@@ -342,6 +343,17 @@ kitty_selfcheck_target(pageant)
 add_sources_from_current_dir(plink no-jump-list.c nohelp.c plink.rc
   ../kitty/kitty_crashlog.c
   ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
+  ../kitty/kitty_hello_console.c   # KiTTY: Windows Hello key files and FIDO security keys. Per target: constructor
+  ../kitty/kitty_hello.c           # KiTTY: Windows Hello and webauthn.dll calls (as kittygen-cli)
+  ../kitty/kitty_hello_host.c      # KiTTY: the anchor host window (kitty_hello_int.h)
+  ../kitty/kitty_hello_container.c
+  ../kitty/kitty_foreground.c
+  ../kitty/kitty_hello_keys.c      # KiTTY: the .hello sidecar, unlock and translate
+  ../kitty/kitty_keypolicy.c       # KiTTY: key file policy check (kitty_hello_keys.c)
+  ../kitty/kitty_keypolicy_reg.c   # KiTTY: key file policy registry reader
+  ../kitty/kitty_oldwin.c          # KiTTY: APIs newer than the oldest Windows we load on
+  ../kitty/kitty_winkeys.c         # KiTTY: Windows' own keys (kitty_winkeys.h)
+  ../kitty/kitty_sk_testkey.c      # KiTTY: test builds: a key file as the FIDO device
   ../kitty/kitty_termenv_console.c # KiTTY: the refused-variables NOTE, yellow on a console
   ../kitty/kitty_selfcheck.c       # KiTTY: the integrity stamp check (KITTY_SELFCHECK)
   ../kitty/kitty_selfcheck_stamp.c # KiTTY: the .ktstamp block the release fills
@@ -365,6 +377,17 @@ kitty_selfcheck_target(plink)
 add_sources_from_current_dir(pscp no-jump-list.c nohelp.c pscp.rc
   ../kitty/kitty_crashlog.c
   ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
+  ../kitty/kitty_hello_console.c   # KiTTY: Windows Hello key files and FIDO security keys. Per target: constructor
+  ../kitty/kitty_hello.c           # KiTTY: Windows Hello and webauthn.dll calls (as kittygen-cli)
+  ../kitty/kitty_hello_host.c      # KiTTY: the anchor host window (kitty_hello_int.h)
+  ../kitty/kitty_hello_container.c
+  ../kitty/kitty_foreground.c
+  ../kitty/kitty_hello_keys.c      # KiTTY: the .hello sidecar, unlock and translate
+  ../kitty/kitty_keypolicy.c       # KiTTY: key file policy check (kitty_hello_keys.c)
+  ../kitty/kitty_keypolicy_reg.c   # KiTTY: key file policy registry reader
+  ../kitty/kitty_oldwin.c          # KiTTY: APIs newer than the oldest Windows we load on
+  ../kitty/kitty_winkeys.c         # KiTTY: Windows' own keys (kitty_winkeys.h)
+  ../kitty/kitty_sk_testkey.c      # KiTTY: test builds: a key file as the FIDO device
   ../kitty/kitty_hostkeys.c        # KiTTY: the store for the host key update
   ../kitty/kitty_hostkey_blob.c    # KiTTY: a stored key's text -> its blob (kitty_hostkeys.c)
   ../kitty/kitty_termenv_console.c # KiTTY: the refused-variables NOTE, yellow on a console
@@ -387,6 +410,17 @@ kitty_selfcheck_target(pscp)
 add_sources_from_current_dir(psftp no-jump-list.c nohelp.c psftp.rc
   ../kitty/kitty_crashlog.c
   ../kitty/kitty_ppk_async.c       # KiTTY: Argon2 key decryption in a worker. Per target: constructor
+  ../kitty/kitty_hello_console.c   # KiTTY: Windows Hello key files and FIDO security keys. Per target: constructor
+  ../kitty/kitty_hello.c           # KiTTY: Windows Hello and webauthn.dll calls (as kittygen-cli)
+  ../kitty/kitty_hello_host.c      # KiTTY: the anchor host window (kitty_hello_int.h)
+  ../kitty/kitty_hello_container.c
+  ../kitty/kitty_foreground.c
+  ../kitty/kitty_hello_keys.c      # KiTTY: the .hello sidecar, unlock and translate
+  ../kitty/kitty_keypolicy.c       # KiTTY: key file policy check (kitty_hello_keys.c)
+  ../kitty/kitty_keypolicy_reg.c   # KiTTY: key file policy registry reader
+  ../kitty/kitty_oldwin.c          # KiTTY: APIs newer than the oldest Windows we load on
+  ../kitty/kitty_winkeys.c         # KiTTY: Windows' own keys (kitty_winkeys.h)
+  ../kitty/kitty_sk_testkey.c      # KiTTY: test builds: a key file as the FIDO device
   ../kitty/kitty_hostkeys.c        # KiTTY: the store for the host key update
   ../kitty/kitty_hostkey_blob.c    # KiTTY: a stored key's text -> its blob (kitty_hostkeys.c)
   ../kitty/kitty_termenv_console.c # KiTTY: the refused-variables NOTE, yellow on a console
@@ -1060,6 +1094,7 @@ add_executable(kitty
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c     # KiTTY: sidecar + translate
   ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check (kitty_hello_keys.c)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_terminal.c # KiTTY: the terminal's hook glue
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_sk_testkey.c     # KiTTY: test builds: a key file as the FIDO device
   ${CMAKE_SOURCE_DIR}/kitty/kitty_ppk_async.c      # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winpos.c         # KiTTY: window position per session and monitor layout
   putty.c
@@ -1199,6 +1234,7 @@ add_executable(kitty_portable
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_keys.c     # KiTTY: sidecar + translate
   ${CMAKE_SOURCE_DIR}/kitty/kitty_keypolicy.c      # KiTTY: key file policy check (kitty_hello_keys.c)
   ${CMAKE_SOURCE_DIR}/kitty/kitty_hello_terminal.c # KiTTY: the terminal's hook glue
+  ${CMAKE_SOURCE_DIR}/kitty/kitty_sk_testkey.c     # KiTTY: test builds: a key file as the FIDO device
   ${CMAKE_SOURCE_DIR}/kitty/kitty_ppk_async.c      # KiTTY: Argon2 key decryption in a worker. Per target: constructor
   ${CMAKE_SOURCE_DIR}/kitty/kitty_winpos.c         # KiTTY: window position per session and monitor layout
   putty.c

@@ -4,14 +4,21 @@ A FIDO security key keeps the SSH secret on the device. It never leaves the
 device and cannot be copied. Every login needs the device plugged in and a
 touch. A PIN-protected key also needs the PIN.
 
-KiTTY++ uses these keys through **kageant**: kageant holds the key. For each
-login it sends the signing request to the device through Windows.
-kitty.exe, klink, kscp and ksftp take the key from kageant like any other agent key.
+KiTTY++ uses these keys two ways:
+
+- **kageant** holds the key. For each login it sends the signing request to
+  the device through Windows. kitty.exe, klink, kscp and ksftp take the key
+  from kageant like any other agent key.
+- **kitty.exe, klink, kscp and ksftp on their own**, without kageant: the
+  session's key file (`-i` for the command-line tools) is the security key's
+  file. The program sends the signing request to the device through Windows.
 
 ## Requirements
 
-- **Windows 10 1903 or later.** kageant reaches the device through Windows'
-  security-key support (webauthn.dll). Older Windows refuses to add the key.
+- **Windows 10 1903 or later.** kageant and the SSH programs reach the
+  device through Windows' security-key support (webauthn.dll). Older
+  Windows: kageant refuses to add the key, kitty.exe, klink, kscp and ksftp
+  skip it with the reason.
 - **A FIDO2 security key.** `ed25519-sk` needs a device that supports
   Ed25519 (YubiKey 5 firmware 5.2.3 or later). Every FIDO2 key supports
   `ecdsa-sk` (NIST p256). `ecdsa384-sk` (NIST p384) needs a device that
@@ -174,13 +181,23 @@ does not need the variable: it finds kageant through `~/.ssh/config`.
   The key is offered from kageant. To offer only this key, set
   Session > Connection > SSH > Auth > Credentials > **Private key file for
   authentication** to `id_ed25519_sk.pub`.
+- **kitty.exe without kageant:** set Session > Connection > SSH > Auth >
+  Credentials > **Private key file for authentication** to the key file:
+  the PPK from kittygen or `id_ed25519_sk` from ssh-keygen (the file
+  without `.pub`). kitty.exe prompts for a passphrase on the file as for
+  any key file. The Terminal Window's Event Log shows *Security key:
+  waiting for the touch (Windows Security window)* while Windows waits for
+  the device. The session keeps running during the wait.
+- **klink, kscp, ksftp without kageant:** `-i` with the key file, or the
+  session's key file. The same line comes on standard error, also without
+  `-v`. The login waits for the device.
 - **OpenSSH `ssh`:** with *Register as Windows OpenSSH agent* on, `ssh` uses
   kageant too.
 
 At each login Windows shows its security-key prompt: touch the device (and
-enter the PIN for a `verify-required` key). kageant shows no confirmation
-box of its own for these keys, whatever its confirmation setting: the touch
-is the confirmation.
+enter the PIN for a `verify-required` key). kageant and kitty.exe show no
+confirmation box of their own for these keys, whatever kageant's
+confirmation setting: the touch is the confirmation.
 
 With several security keys in kageant, the client offers them one after
 another: Windows prompts once for each key until one is accepted. Set the
@@ -224,7 +241,10 @@ keys from the device yet (resident keys, below).
 
 ## Troubleshooting a failed login
 
-kageant writes the reason to its agent log as `security key: <reason>`:
+kageant writes the reason to its agent log as `security key: <reason>`.
+kitty.exe with the key file writes it to the Terminal Window's Event Log as
+`Cannot sign with this private key (<reason>)`, klink, kscp and ksftp to
+standard error. The program goes on with the next authentication method:
 
 | Reason | What to do |
 |---|---|
@@ -237,6 +257,7 @@ When kageant refuses to add the key with *security keys require Windows 10 1903
 or later (webauthn.dll)*, this Windows has no security-key support.
 
 ## Limitations
+
 
 - Keys with an application other than `ssh:` (`ssh-keygen -O
   application=<string>`): not loaded by kageant, kittygen, kittygen-cli,

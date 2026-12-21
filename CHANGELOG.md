@@ -11,6 +11,23 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Added
 
+- **kitty.exe, klink, kscp, ksftp: FIDO security key files without
+  kageant.** Session > Connection > SSH > Auth > Credentials > "Private key
+  file for authentication", or `-i`: a security key's PPK or OpenSSH key
+  file (`id_ed25519_sk`). Signature through Windows' security-key prompt
+  (touch, PIN for verify-required). kitty.exe: the session keeps running
+  during the wait. Line "Security key: waiting for the touch (Windows
+  Security window)": Terminal Window's Event Log, standard error of klink,
+  kscp, ksftp. No device, cancelled prompt, no touch within 60 seconds:
+  "Cannot sign with this private key (<reason>)", next authentication
+  method. Was: "security keys not supported by this program", security
+  keys through kageant only.
+- **klink, kscp, ksftp: Windows Hello protected key files.** `-i` or the
+  session's key file with a Windows Hello sidecar: Windows Hello prompt,
+  card with the program and the key file name. Cancelled or denied: the
+  passphrase prompt, recovery passphrase, recovery code and printed secret
+  accepted. Was: the passphrase prompt only, through kageant otherwise.
+
 - **kittygen, kittygen-cli, kageant, kitty.exe, klink, kscp, ksftp: ML-DSA
   key files of PuTTY's development line read.** Key type line
   `ssh-mldsa44-ed25519` or `ssh-mldsa87-p384`, private part string(ML-DSA

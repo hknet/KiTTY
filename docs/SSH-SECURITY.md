@@ -608,7 +608,7 @@ User key types:
 | ECDSA | `ecdsa-sha2-nistp256/384/521` | use P-384 or P-521 (kittygen's default type: P-384) |
 | RSA | `rsa-sha2-512`, `rsa-sha2-256`, `ssh-rsa` | 3072 bits or more (kittygen's default: 3072, warning below 3072). See below |
 | DSA | `ssh-dss` | SHA-1 signature: do not use |
-| FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com`, `sk-ecdsa-sha2-nistp384@openssh.com` | through kageant, Windows 10 1903 or later. P-384: a device with ES384, a server with an OpenSSH after 10.6p2 (the current release) |
+| FIDO | `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com`, `sk-ecdsa-sha2-nistp384@openssh.com` | through kageant or the key file (kitty.exe, klink, kscp, ksftp), Windows 10 1903 or later. P-384: a device with ES384, a server with an OpenSSH after 10.6p2 (the current release) |
 | ML-DSA-44 + Ed25519 | `ssh-mldsa44-ed25519` | post-quantum and classical signature together (OpenSSH 10.6). Since 0.85.1.24: generate in kittygen, import from OpenSSH, login. See [MLDSA.md](MLDSA.md) |
 | ML-DSA-87 + ECDSA P-384 | `ssh-mldsa87-p384` | the same with ML-DSA-87. Not in OpenSSH 10.6p2 (the current release), in OpenSSH's development version |
 
@@ -1011,7 +1011,7 @@ marks work that is not in a release.
 | `hostkeys-00@openssh.com` | `UpdateHostKeys` | host key update | matches |
 | `session-bind@openssh.com`, destination rules | ssh-agent | kageant | matches |
 | Agent forwarding names | RFC 9987 `agent-req` / `agent-connect` when the server announces `agent-forward` | the same | matches |
-| FIDO keys | `sk-` user keys and host keys, resident keys | user keys and their certificates through kageant only, no `sk-` host keys, no resident keys on Windows | differs |
+| FIDO keys | `sk-` user keys and host keys, resident keys | user keys and their certificates through kageant or the key file, no `sk-` host keys, no resident keys on Windows | differs |
 
 A changed default order reaches new sessions only: ML-KEM first, DSA
 and 3DES below the line. An entry split off in 0.85.1.24 (the SHA-1 key

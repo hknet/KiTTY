@@ -711,11 +711,14 @@ existing key and lists and edits a key's doors. **kittygen-cli** covers scripts:
 session. It shows a prompt card in front of the terminal that requires it, so with
 several windows open it is clear which one wants the authorization. Cancelling
 the gesture falls back to a typed prompt that also accepts the recovery
-passphrase, the recovery code or the printed secret.
+passphrase, the recovery code or the printed secret. **klink, kscp and ksftp**
+open a protected key file the same way (`-i` or the session's key file): the
+prompt card shows the program and the key file name. Cancelled: the
+passphrase prompt on the console, with the same recovery doors.
 
-File transfers work through the **agent**, not the file. pscp, psftp,
-WinSCP and FileZilla know nothing about the sidecar, so KiTTY++ does not hand
-them a path they cannot open. Load the key in kageant once and they get it.
+File transfers started from KiTTY++ work through the **agent**, not the
+file. WinSCP and FileZilla know nothing about the sidecar, so KiTTY++ does
+not hand them a path they cannot open. Load the key in kageant once and they get it.
 If the agent does not hold it yet, the transfer window reports this before the
 transfer runs. The FileZilla/WinSCP hand-off brings up a question first.
 
@@ -841,6 +844,10 @@ comes before it, whatever the confirmation
 setting: the touch is the confirmation. A missing device, a cancelled
 prompt or no touch within 60 seconds ends the request with the reason in
 the agent's log. On older Windows kageant refuses to add such a key.
+kitty.exe, klink, kscp and ksftp also sign with a security key file on
+their own, without kageant: the session's **Private key file for
+authentication**, or `-i` for the command-line tools.
+Details: [docs/FIDO-KEYS.md](docs/FIDO-KEYS.md).
 kageant also reads the key file itself: Add Key, its command line and the
 startup keys take it, so the key is back after a restart. kageant prompts for
 a passphrase on the file as for any key file.

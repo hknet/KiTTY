@@ -1,6 +1,7 @@
 /*
  * kitty_sk.h - FIDO security keys (sk-*@openssh.com) through webauthn.dll,
- * for the program that holds such keys (kageant). The SSH side is
+ * for the programs that sign with such keys: kageant, kitty.exe
+ * (kitty_hello_terminal.c, on a worker thread). The SSH side is
  * crypto/sk-keys.c; the WebAuthn call lives in kitty_hello.c beside the
  * other webauthn.dll calls and their pump.
  */

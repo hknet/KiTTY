@@ -37,6 +37,18 @@ int (*kitty_ppk_load_async_hook)(
     void (*done)(void *ctx, ssh2_userkey *key, const char *error),
     void *ctx, void **token) = NULL;
 void (*kitty_ppk_load_cancel_hook)(void *token) = NULL;
+/* A FIDO security key's signature without stopping the session (the
+ * device waits up to a minute for the touch). start: the signature of data
+ * by key begins, done(ctx) comes later, this layer waits for it. 0 = not
+ * started, sign in place. finish: the signature into bs (nothing on
+ * failure, sk_sign_error() holds the reason), the job ends. cancel: this
+ * layer is freed first, done must not come. kitty/kitty_hello_terminal.c. */
+int (*kitty_sk_sign_start_hook)(ssh_key *key, ptrlen data, unsigned flags,
+                                void (*done)(void *ctx), void *ctx,
+                                void **token) = NULL;
+void (*kitty_sk_sign_finish_hook)(void *token, ssh_key *key, ptrlen data,
+                                  unsigned flags, BinarySink *bs) = NULL;
+void (*kitty_sk_sign_cancel_hook)(void *token) = NULL;
 /* The spinner beside "Decrypting the key..." while the decryption runs.
  * 0 = no spinner, the line alone (standard error to a file or pipe, every
  * other frontend). 1 = each frame drawn over the last with a backspace
@@ -213,6 +225,10 @@ struct ssh2_userauth_state {
     const char *kitty_load_error;
     bool kitty_load_done;
     bool kitty_load_had_pass;
+    void *kitty_sk_token;          /* the security key signature job */
+    bool kitty_sk_done;
+    ssh2_userkey *kitty_sk_key;    /* the sign block's locals over the wait */
+    strbuf *kitty_sk_pkblob, *kitty_sk_sigdata;
     unsigned long kitty_load_timer;
     int kitty_spin_mode;           /* kitty_decrypt_spinner_hook's answer */
     unsigned kitty_spin_frame;
@@ -220,6 +236,15 @@ struct ssh2_userauth_state {
 
     PacketProtocolLayer ppl;
 };
+
+/* KiTTY: the security key's answer (kitty_sk_sign_start_hook): the login
+ * goes on from where it waits. */
+static void ssh2_userauth_sk_done(void *vctx)
+{
+    struct ssh2_userauth_state *s = (struct ssh2_userauth_state *)vctx;
+    s->kitty_sk_done = true;
+    ssh_ppl_process_queue(&s->ppl);
+}
 
 /* KiTTY: the Hello unlock's answer (kitty_hello_keyfile_unlock_async_hook):
  * the login goes on from where it waits. */
@@ -514,6 +539,18 @@ static void ssh2_userauth_free(PacketProtocolLayer *ppl)
         ssh_key_free(s->kitty_load_key->key);
         sfree(s->kitty_load_key->comment);
         sfree(s->kitty_load_key);
+    }
+    /* KiTTY: the same for a security key signature still running */
+    if (s->kitty_sk_token && kitty_sk_sign_cancel_hook)
+        kitty_sk_sign_cancel_hook(s->kitty_sk_token);
+    if (s->kitty_sk_key) {
+        ssh_key_free(s->kitty_sk_key->key);
+        sfree(s->kitty_sk_key->comment);
+        sfree(s->kitty_sk_key);
+        strbuf_free(s->kitty_sk_pkblob);
+        strbuf_free(s->kitty_sk_sigdata);
+        if (s->pktout)
+            ssh_free_pktout(s->pktout);   /* the request, never sent */
     }
     expire_timer_context(s);
 
@@ -1908,9 +1945,43 @@ static void ssh2_userauth_process_queue(PacketProtocolLayer *ppl)
                     ssh2_userauth_add_session_id(s, sigdata);
                     put_data(sigdata, s->pktout->data + 5,
                              s->pktout->length - 5);
-                    sigblob = strbuf_new();
-                    ssh_key_sign(key->key, ptrlen_from_strbuf(sigdata),
-                                 s->signflags, BinarySink_UPCAST(sigblob));
+                    /* KiTTY: a FIDO security key signs on a worker thread
+                     * (kitty_sk_sign_start_hook): the session runs on while
+                     * the device waits for the touch */
+                    s->kitty_sk_done = false;
+                    if (ssh_keyalg_is_sk_based(ssh_key_alg(key->key)) &&
+                        kitty_sk_sign_start_hook &&
+                        kitty_sk_sign_start_hook(
+                            key->key, ptrlen_from_strbuf(sigdata),
+                            s->signflags, ssh2_userauth_sk_done, s,
+                            &s->kitty_sk_token)) {
+                        s->kitty_sk_key = key;
+                        s->kitty_sk_pkblob = pkblob;
+                        s->kitty_sk_sigdata = sigdata;
+                        ppl_logevent(KT_SK_SIGN_WAIT);
+                        crMaybeWaitUntilV(s->kitty_sk_done);
+                        key = s->kitty_sk_key;
+                        pkblob = s->kitty_sk_pkblob;
+                        sigdata = s->kitty_sk_sigdata;
+                        s->kitty_sk_key = NULL;
+                        s->kitty_sk_pkblob = s->kitty_sk_sigdata = NULL;
+                        sigblob = strbuf_new();
+                        kitty_sk_sign_finish_hook(
+                            s->kitty_sk_token, key->key,
+                            ptrlen_from_strbuf(sigdata), s->signflags,
+                            BinarySink_UPCAST(sigblob));
+                        s->kitty_sk_token = NULL;
+                    } else {
+                        /* KiTTY: klink, kscp, ksftp wait in place for the
+                         * device (kitty/kitty_hello_console.c) */
+                        if (ssh_keyalg_is_sk_based(ssh_key_alg(key->key)) &&
+                            sk_assert_provider)
+                            ppl_logevent_always(KT_SK_SIGN_WAIT);
+                        sigblob = strbuf_new();
+                        ssh_key_sign(key->key, ptrlen_from_strbuf(sigdata),
+                                     s->signflags, BinarySink_UPCAST(sigblob));
+                    }
+                    s->kitty_sk_done = true;
                     strbuf_free(sigdata);
                     /* KiTTY: a key file without a signature (a FIDO key
                      * in a program without a device provider) is skipped
