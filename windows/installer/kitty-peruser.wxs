@@ -200,7 +200,7 @@
         <ProgId Id="KiTTYpp.PrivateKeyFile" Description="KiTTY++ Private Key File" Icon="kageant.exe" IconIndex="0">
           <Extension Id="ppk" ContentType="application/x-putty-private-key">
             <Verb Id="open" Command="Load into kageant" TargetFile="kageant.exe" Argument="&quot;%1&quot;" />
-            <Verb Id="edit" Command="Edit with kittygen" TargetFile="kittygen.exe" Argument="&quot;%1&quot;" />
+            <Verb Id="edit" Command="Edit with KiTTY++ Key Generator" TargetFile="kittygen.exe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>
         <RegistryValue Root="HKCU" Key="Software\kapper.net\KiTTY-installer" Name="ppkassoc" Type="string" Value="" KeyPath="yes" />

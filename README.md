@@ -51,7 +51,7 @@ Both installers add Start-Menu shortcuts and an Add/Remove-Programs entry. Both 
 cleanly. The Desktop shortcut is added only on request:
 `msiexec /i KiTTY-<version>-x64-system.msi DESKTOPSHORTCUT=1` (the same for the per-user MSI).
 An upgrade keeps the shortcut an earlier version installed. Default on: the `.ppk` file type
-(double-click: kageant loads the key, right-click: "Edit with kittygen") and the install folder
+(double-click: kageant loads the key, right-click: "Edit with KiTTY++ Key Generator") and the install folder
 on the PATH. `PPKASSOC=0` and `ADDTOPATH=0` leave them out. Every download is checksummed (`SHA256SUMS` in the ZIP). All executables are
 Authenticode-signed.
 

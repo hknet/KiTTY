@@ -24,10 +24,11 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   security keys through kageant only.
 - **Installers: `.ppk` file type, PATH entry, "KiTTY++ Manual".** Both
   MSIs. `.ppk` open (double-click): kageant loads the key file. "Edit with
-  kittygen": kittygen opens it. Install folder on the PATH: machine PATH
-  (system MSI), user's PATH (per-user MSI). Start menu > KiTTY++ > "KiTTY++
-  Manual": kitty.chm. Default: on. `msiexec ... PPKASSOC=0`, `ADDTOPATH=0`:
-  left out. Uninstall removes them. Was: none of the three.
+  KiTTY++ Key Generator": KiTTY++ Key Generator opens it. Install folder on
+  the PATH: machine PATH (system MSI), user's PATH (per-user MSI). Start
+  menu > KiTTY++ > "KiTTY++ Manual": kitty.chm. Default: on. `msiexec ...
+  PPKASSOC=0`, `ADDTOPATH=0`: left out. Uninstall removes them. Was: none
+  of the three.
 - **Application > KiTTY++ Settings > System: machine PATH detected.** Folder
   on the machine PATH: "Add this folder to the user PATH (klink, kscp,
   ksftp)" checked and greyed out, line "On the machine PATH (KiTTY++

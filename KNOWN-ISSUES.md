@@ -2,6 +2,21 @@
 
 Known limitations of this release:
 
+## After the update to 0.85.1.25
+
+- **Installer upgrade: `.ppk` file type and PATH entry added.** Default:
+  on, also on an upgrade. `.ppk` open: kageant loads the key file. "Edit
+  with KiTTY++ Key Generator": KiTTY++ Key Generator opens it. A choice in
+  Windows' "Open with" stays in force. Install folder: machine PATH (system
+  MSI), user's PATH (per-user MSI). Leave out: `msiexec /i <msi>
+  PPKASSOC=0 ADDTOPATH=0`.
+- **Folder store master password above 256 MiB of Argon2 memory: not
+  readable by KiTTY++ 0.85.1.24 and older.** Default for a new store:
+  1 GiB, 1 s per unlock (64-bit programs). Existing store: keeps its
+  value. Setting: Application > Security > Master Password, "Master
+  password hash (Argon2id):". A save in 0.85.1.24 sets a new master
+  password for the store.
+
 ## After the update to 0.85.1.24
 
 - **Old SSH servers can get a weak-crypto confirmation they did not get
