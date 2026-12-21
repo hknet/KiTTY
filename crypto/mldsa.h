@@ -93,12 +93,20 @@ void mldsa_sign_ops_for_test(const int32_t *s, const int32_t *y,
                              int32_t gamma2, int32_t bound_r,
                              int32_t *z, unsigned *reject);
 
-/* The three sampling steps, for testsc.c's constant-time check. which:
- * 0 RejNTTPoly (seed 34 bytes), 1 RejBoundedPoly with the eta of params
- * (seed 64 bytes, index 0), 2 SampleInBall (seed lambda/4 bytes). out:
- * 256 coefficients. */
+/* The three sampling steps, for testsc.c's constant-time check and
+ * test_mldsa.c. which: 0 RejNTTPoly (seed 34 bytes), 1 RejBoundedPoly with
+ * the eta of params (seed 64 bytes, index 0), 2 SampleInBall (seed
+ * lambda/4 bytes). first: candidates drawn in the first block, 0 = the
+ * full block of the programs. Fewer: the retry path runs (RejNTTPoly and
+ * SampleInBall: candidates, RejBoundedPoly: half-bytes, even). out: 256
+ * coefficients. */
 void mldsa_sample_for_test(const mldsa_params *params, int which,
-                           const unsigned char *seed, int32_t *out);
+                           const unsigned char *seed, unsigned first,
+                           int32_t *out);
+
+/* The attempt limit of the signing loop, for the tests of a false return:
+ * n attempts (1 to 813), 0 = MAX_SIGN_ATTEMPTS (814, FIPS 204 appendix C) */
+void mldsa_max_sign_attempts_for_test(unsigned n);
 
 /* Entry k of the NTT table, for test_mldsa.c's check of the table */
 int32_t mldsa_zeta_for_test(unsigned k);

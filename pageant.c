@@ -41,9 +41,10 @@
  * won't generate true random numbers. So we must scream, panic,
  * and exit immediately if that should happen.
  */
-/* KiTTY: a frontend that has a TRUE random source (the OS CSPRNG) installs
- * it here; writing a Hello-protected PPK from inside the agent needs one
- * for the file's salt. Left NULL, the original scream stands. */
+/* KiTTY: a frontend with a TRUE random source (the OS CSPRNG) installs it
+ * here. Needed for: the salt of a Hello-protected PPK written by the agent,
+ * each ML-DSA signature (hedged, 32 random bytes). Not deterministic,
+ * unlike the comment above. Left NULL: the original scream stands. */
 void (*kageant_random_hook)(void *buf, size_t size) = NULL;
 
 void random_read(void *buf, size_t size)

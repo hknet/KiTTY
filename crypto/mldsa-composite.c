@@ -430,13 +430,14 @@ static void composite_sign(ssh_key *key, ptrlen data, unsigned flags,
     strbuf *mp = composite_mprime(x, data);
     strbuf *sig = strbuf_new();
 
-    /* mldsa_sig = ML-DSA.Sign(mldsa_sk, M', ctx = Label), hedged */
-    bool ok = mldsa_sign(BinarySink_UPCAST(sig), x->params(),
-                         ptrlen_from_strbuf(ck->mldsa_sk),
-                         ptrlen_from_strbuf(mp),
-                         ptrlen_from_asciz(x->label));
-    assert(ok);                      /* fails only after 814 attempts */
-    (void)ok;
+    /* mldsa_sig = ML-DSA.Sign(mldsa_sk, M', ctx = Label), hedged. False
+     * after 814 attempts (FIPS 204 appendix C, at most 2^-256): again,
+     * with a new random value. Was: assert, the program ended. */
+    while (!mldsa_sign(BinarySink_UPCAST(sig), x->params(),
+                       ptrlen_from_strbuf(ck->mldsa_sk),
+                       ptrlen_from_strbuf(mp),
+                       ptrlen_from_asciz(x->label)))
+        strbuf_clear(sig);
 
     /* the second half over M': PuTTY's signature is string(type) ||
      * string(raw), the composite takes the raw part (Ed25519: 64 bytes,

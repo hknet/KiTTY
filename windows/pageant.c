@@ -581,8 +581,8 @@ static HWND hello_owner_window(void)
 }
 
 /* The agent core's random source (kageant_random_hook): the OS CSPRNG.
- * Writing a protected PPK needs a salt; nothing else in the agent draws
- * random numbers. */
+ * Used for: the salt of a protected PPK, the 32 random bytes of each
+ * ML-DSA signature (hedged, FIPS 204). */
 static void kageant_hello_random(void *buf, size_t size)
 {
     unsigned char *p = (unsigned char *)buf;

@@ -297,6 +297,37 @@ static void test_roundtrip(const char *name, const mldsa_params *p)
         strbuf_free(t);
     }
 
+    /* limit 1 attempt: the first message whose first attempt is
+     * rejected (about 3 in 4) returns false, writes nothing. The same
+     * message with the limit of 814: signed. */
+    {
+        bool seen = false;
+        for (unsigned m = 0; m < 64 && !seen; m++) {
+            char mb[16];
+            snprintf(mb, sizeof(mb), "attempt %u", m);
+            strbuf *t = strbuf_new();
+            mldsa_max_sign_attempts_for_test(1);
+            bool ok = mldsa_sign_rnd(BinarySink_UPCAST(t), p,
+                                     ptrlen_from_strbuf(sk),
+                                     ptrlen_from_asciz(mb), ctx, rnd);
+            mldsa_max_sign_attempts_for_test(0);
+            if (!ok) {
+                seen = true;
+                check(t->len == 0, "%s: a false return wrote %lu bytes",
+                      name, (unsigned long)t->len);
+                check(mldsa_sign_rnd(BinarySink_UPCAST(t), p,
+                                     ptrlen_from_strbuf(sk),
+                                     ptrlen_from_asciz(mb), ctx, rnd) &&
+                      mldsa_verify(p, ptrlen_from_strbuf(pk),
+                                   ptrlen_from_asciz(mb), ctx,
+                                   ptrlen_from_strbuf(t)),
+                      "%s: no signature with the limit of 814", name);
+            }
+            strbuf_free(t);
+        }
+        check(seen, "%s: no false return with a limit of 1 attempt", name);
+    }
+
     strbuf_free(s1);
     strbuf_free(s2);
     strbuf_free(h);
@@ -308,8 +339,7 @@ static void test_roundtrip(const char *name, const mldsa_params *p)
  * The three samplers against the loops of FIPS 204 (algorithms 29, 30, 31
  * with 14, 15): one branch per candidate, no sort. 4000 seeds per
  * parameter set, from SHAKE256 of a counter: the same seeds every run.
- * ML-DSA-65 (eta 4) needs a second block of half-bytes for 1 polynomial
- * in 511: the seeds include such cases, counted and required.
+ * The retry paths: test_samplers() with a first block cut short.
  */
 static int32_t modq(int32_t x)
 {
@@ -386,42 +416,192 @@ static void ref_sample_in_ball(int32_t *c, int tau, const unsigned char *ct,
     shake_xof_free(x);
 }
 
+/*
+ * The three samplers against the FIPS 204 loops, 4000 seeds per parameter
+ * set. Each also with a first block cut short (mldsa_sample_for_test's
+ * 'first'): the retry path runs for every seed (1 candidate / 2
+ * half-bytes) or for most (a short block). The result: still that of
+ * FIPS 204. Without the cut the retry path runs with a
+ * probability below 2^-256 and no seed of a test reaches it.
+ */
 static void test_samplers(const char *name, const mldsa_params *p, int eta,
                           int tau, size_t ctlen)
 {
-    unsigned bad[3] = { 0, 0, 0 }, second = 0;
+    /* first-block sizes: 0 = the programs' block, then short ones */
+    static const unsigned firsts[3][4] = {
+        { 0, 200, 40, 1 },      /* RejNTTPoly: candidates of 3 bytes */
+        { 0, 300, 100, 2 },     /* RejBoundedPoly: half-bytes */
+        { 0, 100, 20, 1 },      /* SampleInBall: bytes */
+    };
+    unsigned bad[3][4];
+    memset(bad, 0, sizeof(bad));
     for (uint32_t i = 0; i < 4000; i++) {
         unsigned char ctr[4] = { i, i >> 8, i >> 16, i >> 24 }, seed[64];
         ShakeXOF *x = shake256_xof_from_input(make_ptrlen(ctr, 4));
         shake_xof_read(x, seed, 64);
         shake_xof_free(x);
 
-        int32_t got[256], want[256];
-        mldsa_sample_for_test(p, 0, seed, got);
-        ref_rej_ntt(want, seed);
-        for (unsigned k = 0; k < 256; k++)
-            bad[0] += modq(got[k]) != modq(want[k]);
-
-        mldsa_sample_for_test(p, 1, seed, got);
-        second += ref_rej_bounded(want, eta, seed) < 256;
-        for (unsigned k = 0; k < 256; k++)
-            bad[1] += modq(got[k]) != modq(want[k]);
-
-        mldsa_sample_for_test(p, 2, seed, got);
-        ref_sample_in_ball(want, tau, seed, ctlen);
-        for (unsigned k = 0; k < 256; k++)
-            bad[2] += modq(got[k]) != modq(want[k]);
+        int32_t got[256], want[3][256];
+        ref_rej_ntt(want[0], seed);
+        ref_rej_bounded(want[1], eta, seed);
+        ref_sample_in_ball(want[2], tau, seed, ctlen);
+        for (int which = 0; which < 3; which++)
+            for (int f = 0; f < 4; f++) {
+                mldsa_sample_for_test(p, which, seed, firsts[which][f], got);
+                for (unsigned k = 0; k < 256; k++)
+                    bad[which][f] += modq(got[k]) != modq(want[which][k]);
+            }
     }
-    check(bad[0] == 0, "%s: RejNTTPoly differs from FIPS 204 in %u "
-          "coefficients", name, bad[0]);
-    check(bad[1] == 0, "%s: RejBoundedPoly differs from FIPS 204 in %u "
-          "coefficients", name, bad[1]);
-    check(bad[2] == 0, "%s: SampleInBall differs from FIPS 204 in %u "
-          "coefficients", name, bad[2]);
-    if (eta == 4)
-        check(second > 0, "%s: no seed needed a second block", name);
-    printf("%s: samplers, 4000 seeds, %u with a second ExpandS block\n",
-           name, second);
+    static const char *const names[3] = {
+        "RejNTTPoly", "RejBoundedPoly", "SampleInBall" };
+    for (int which = 0; which < 3; which++)
+        for (int f = 0; f < 4; f++)
+            check(bad[which][f] == 0, "%s: %s with a first block of %u "
+                  "differs from FIPS 204 in %u coefficients", name,
+                  names[which], firsts[which][f], bad[which][f]);
+    printf("%s: samplers, 4000 seeds, first blocks full and cut short "
+           "(retry path)\n", name);
+}
+
+/*
+ * HintBitUnpack (FIPS 204 algorithm 21), the three refusals, with
+ * signatures changed so that the hint h stays the same: without the
+ * refusal each changed signature verifies. Layout per parameter set:
+ * c~ (ctlen bytes), z (l polynomials of zbits bits), then omega index
+ * bytes and k bytes with the running count after each row.
+ */
+static void test_hints(const char *name, const mldsa_params *p, int k,
+                       int l, int omega, size_t ctlen, int zbits)
+{
+    unsigned char xi[32], rnd[32];
+    for (int i = 0; i < 32; i++) {
+        xi[i] = (unsigned char)(i * 11 + 3);
+        rnd[i] = 0;
+    }
+    strbuf *pk = strbuf_new(), *sk = strbuf_new_nm();
+    mldsa_keygen_internal(BinarySink_UPCAST(pk), BinarySink_UPCAST(sk), p, xi);
+    ptrlen ctx = PTRLEN_LITERAL("");
+    size_t off = ctlen + 32 * (size_t)zbits * l;
+    check(off + omega + k == mldsa_sig_len(p), "%s: hint offset", name);
+
+    /* a signature with fewer than omega ones and a row with two or more */
+    strbuf *sig = NULL;
+    char mb[32];
+    int row2 = -1;
+    for (unsigned m = 0; m < 200 && row2 < 0; m++) {
+        snprintf(mb, sizeof(mb), "hint %u", m);
+        if (sig)
+            strbuf_free(sig);
+        sig = strbuf_new();
+        mldsa_sign_rnd(BinarySink_UPCAST(sig), p, ptrlen_from_strbuf(sk),
+                       ptrlen_from_asciz(mb), ctx, rnd);
+        const unsigned char *yh = sig->u + off;
+        if (yh[omega + k - 1] >= (unsigned)omega)
+            continue;
+        for (int r = 0, start = 0; r < k; start = yh[omega + r], r++)
+            if (yh[omega + r] - start >= 2) {
+                row2 = r;
+                break;
+            }
+    }
+    check(row2 >= 0, "%s: no signature with a row of two hints", name);
+    if (row2 < 0) {
+        strbuf_free(sig);
+        strbuf_free(pk);
+        strbuf_free(sk);
+        return;
+    }
+    ptrlen msg = ptrlen_from_asciz(mb);
+    check(mldsa_verify(p, ptrlen_from_strbuf(pk), msg, ctx,
+                       ptrlen_from_strbuf(sig)),
+          "%s: the unchanged signature does not verify", name);
+    unsigned total = sig->u[off + omega + k - 1];
+
+    for (int c = 0; c < 4; c++) {
+        strbuf *t = strbuf_dup(ptrlen_from_strbuf(sig));
+        unsigned char *yh = t->u + off;
+        const char *what;
+        if (c == 0) {
+            /* two indices of one row swapped: not increasing */
+            unsigned a = row2 ? yh[omega + row2 - 1] : 0;
+            unsigned char tmp = yh[a];
+            yh[a] = yh[a + 1];
+            yh[a + 1] = tmp;
+            what = "indices not increasing (swapped)";
+        } else if (c == 1) {
+            /* the last index twice: the row with it and every row after
+             * one more */
+            yh[total] = yh[total - 1];
+            int r = 0;
+            while (yh[omega + r] < total)
+                r++;
+            for (; r < k; r++)
+                yh[omega + r]++;
+            what = "an index twice";
+        } else if (c == 2) {
+            /* a nonzero byte after the last index */
+            yh[omega - 1] = 1;
+            what = "nonzero padding";
+        } else {
+            /* a count above omega */
+            yh[omega + k - 1] = (unsigned char)(omega + 1);
+            what = "count above omega";
+        }
+        check(!mldsa_verify(p, ptrlen_from_strbuf(pk), msg, ctx,
+                            ptrlen_from_strbuf(t)),
+              "%s: verifies with %s", name, what);
+        strbuf_free(t);
+    }
+
+    /* a count lower than the one before it */
+    {
+        strbuf *t = strbuf_dup(ptrlen_from_strbuf(sig));
+        unsigned char *yh = t->u + off;
+        int r = 1;
+        while (r < k && yh[omega + r - 1] == 0)
+            r++;
+        if (r < k) {
+            yh[omega + r] = (unsigned char)(yh[omega + r - 1] - 1);
+            check(!mldsa_verify(p, ptrlen_from_strbuf(pk), msg, ctx,
+                                ptrlen_from_strbuf(t)),
+                  "%s: verifies with a count lower than the one before",
+                  name);
+        }
+        strbuf_free(t);
+    }
+    strbuf_free(sig);
+    strbuf_free(pk);
+    strbuf_free(sk);
+}
+
+/*
+ * The norm checks of a signing attempt at the exact limit, through
+ * mldsa_sign_ops_for_test() (the helpers of mldsa_sign_internal()). s = 0
+ * and c^ = 0: z = y, r = y. Limit reached: rejected. One below: accepted.
+ */
+static void test_bounds(const char *name, int32_t gamma1, int32_t beta,
+                        int32_t gamma2)
+{
+    static int32_t zero[256];
+    int32_t y[256], z[256];
+    unsigned rej;
+    int32_t bz = gamma1 - beta, br = gamma2 - beta;
+    const struct { int32_t v; int which; unsigned want; } cases[] = {
+        { bz - 1, 0, 0 }, { bz, 0, 1 }, { -(bz - 1), 0, 0 }, { -bz, 0, 1 },
+        { br - 1, 1, 0 }, { br, 1, 1 }, { -(br - 1), 1, 0 }, { -br, 1, 1 },
+    };
+    for (size_t i = 0; i < lenof(cases); i++) {
+        memset(y, 0, sizeof(y));
+        y[17] = cases[i].v;
+        /* which 0: the z limit, the r limit out of reach. which 1: the
+         * reverse */
+        mldsa_sign_ops_for_test(zero, y, zero,
+                                cases[i].which ? 1 << 30 : bz, gamma2,
+                                cases[i].which ? br : 1 << 30, z, &rej);
+        check(rej == cases[i].want, "%s: %s = %ld: reject %u, expected %u",
+              name, cases[i].which ? "LowBits(r)" : "z",
+              (long)cases[i].v, rej, cases[i].want);
+    }
 }
 
 int main(void)
@@ -435,6 +615,12 @@ int main(void)
     test_roundtrip("ML-DSA-44", &mldsa_params_44);
     test_roundtrip("ML-DSA-65", &mldsa_params_65);
     test_roundtrip("ML-DSA-87", &mldsa_params_87);
+    test_hints("ML-DSA-44", &mldsa_params_44, 4, 4, 80, 32, 18);
+    test_hints("ML-DSA-65", &mldsa_params_65, 6, 5, 55, 48, 20);
+    test_hints("ML-DSA-87", &mldsa_params_87, 8, 7, 75, 64, 20);
+    test_bounds("ML-DSA-44", 1 << 17, 78, (8380417 - 1) / 88);
+    test_bounds("ML-DSA-65", 1 << 19, 196, (8380417 - 1) / 32);
+    test_bounds("ML-DSA-87", 1 << 19, 120, (8380417 - 1) / 32);
 
     printf("%s: %d passed, %d failed\n", fails ? "FAIL" : "PASS",
            passes, fails);

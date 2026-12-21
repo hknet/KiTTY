@@ -21,8 +21,8 @@
  * division. What is not constant time, as in FIPS 204 itself and every
  * known implementation:
  *  - rejection sampling (ExpandA, ExpandS, SampleInBall): constant time
- *    except with a tiny probability (below 2^-100 for the parameter sets
- *    in use). Each draws more candidates than it needs, marks the
+ *    except with a probability below 2^-256 for each parameter set. Each
+ *    draws more candidates than it needs, marks the
  *    rejected ones and moves the accepted ones to the front with a
  *    constant-time sort (ctsort.c). Too few accepted: one more block of
  *    fixed size, repeated until enough are accepted. The time reveals the
@@ -64,6 +64,16 @@
  * returns false.
  */
 #define MAX_SIGN_ATTEMPTS 814
+
+/* The limit in use: MAX_SIGN_ATTEMPTS. Lower only from
+ * mldsa_max_sign_attempts_for_test(), for the test of the callers' retry
+ * after a false return. */
+static unsigned max_sign_attempts = MAX_SIGN_ATTEMPTS;
+
+void mldsa_max_sign_attempts_for_test(unsigned n)
+{
+    max_sign_attempts = (n && n < MAX_SIGN_ATTEMPTS) ? n : MAX_SIGN_ATTEMPTS;
+}
 
 /* FIPS 204, section 4, table 1, plus the bit widths derived from it */
 struct mldsa_params {
@@ -410,24 +420,29 @@ static inline uint32_t ntt_candidate(ShakeXOF *x, uint32_t pos)
  * 0.999: fewer than 256 accepted is the rare case, then 256 more.
  * Constant time otherwise (rho is public, still: a user's public key
  * travels inside the encrypted connection only).
+ * 'first': candidates drawn in the first block, 512 in the programs.
+ * Fewer only from mldsa_sample_for_test(): the rest of the first block
+ * counts as rejected, the retry path runs, the stream and the result
+ * stay those of FIPS 204.
  */
-static void rej_ntt_poly(poly *a, const unsigned char *seed34)
+static void rej_ntt_poly(poly *a, const unsigned char *seed34,
+                         unsigned first)
 {
     ShakeXOF *x = shake128_xof_from_input(make_ptrlen(seed34, 34));
     uint32_t cand[512];
 
-    for (uint32_t j = 0; j < 512; j++)
-        cand[j] = ntt_candidate(x, j);
-    ctsort(cand, 512, sizeof(*cand), u32_misordered, NULL);
-    while (cand[N] == 0xFFFFFFFF) {
+    for (uint32_t j = 0; j < lenof(cand); j++)
+        cand[j] = j < first ? ntt_candidate(x, j) : 0xFFFFFFFF;
+    ctsort(cand, lenof(cand), sizeof(*cand), u32_misordered, NULL);
+    while (cand[N - 1] == 0xFFFFFFFF) {
         /* positions 0-255 again (rejected stay all ones), then 256 new */
         for (uint32_t j = 0; j < N; j++) {
             uint32_t bad = -(uint32_t)(((uint64_t)cand[j] + 1) >> 32);
             cand[j] = (cand[j] & 0x7FFFFF) | (j << 23) | bad;
         }
-        for (uint32_t j = N; j < 512; j++)
+        for (uint32_t j = N; j < lenof(cand); j++)
             cand[j] = ntt_candidate(x, j);
-        ctsort(cand, 512, sizeof(*cand), u32_misordered, NULL);
+        ctsort(cand, lenof(cand), sizeof(*cand), u32_misordered, NULL);
     }
     shake_xof_free(x);
     for (unsigned j = 0; j < N; j++)
@@ -446,22 +461,27 @@ static void expand_a(poly A[KMAX][LMAX], const mldsa_params *p,
         for (int s = 0; s < p->l; s++) {
             seed[32] = (unsigned char)s;
             seed[33] = (unsigned char)r;
-            rej_ntt_poly(&A[r][s], seed);
+            rej_ntt_poly(&A[r][s], seed, 512);
         }
 }
 
 /*
  * RejBoundedPoly (algorithm 31) with CoeffFromHalfByte (algorithm 15):
  * a polynomial with coefficients in [-eta, eta] from the 66-byte seed
- * rho' || IntegerToBytes(r, 2). 512 half-bytes, each with its position
- * (bits 4-12) or 0xFFFF when rejected (15 for eta 2, 9 or more for eta
- * 4), sorted: the accepted ones in stream order first. Fewer than 256
- * accepted (rare for eta 2, below 1% for eta 4): 256 more half-bytes.
- * The value of an accepted half-byte without a branch or division (b mod
- * 5 for b < 15 as b - 5 * floor(b * 205 / 1024)).
+ * rho' || IntegerToBytes(r, 2). A block of half-bytes, each with its
+ * position (bits 4-13) or 0xFFFF when rejected (15 for eta 2, 9 or more
+ * for eta 4), sorted: the accepted ones in stream order first. Block:
+ * 512 half-bytes for eta 2 (each accepted with probability 15/16), 1024
+ * for eta 4 (9/16). Fewer than 256 accepted in the first block: below
+ * 2^-256 for both. Then the half-bytes after position 255 are drawn
+ * again. The value of an accepted half-byte without a branch or division
+ * (b mod 5 for b < 15 as b - 5 * floor(b * 205 / 1024)).
+ * 'first': half-bytes drawn in the first block (even), the full block in
+ * the programs. Fewer only from mldsa_sample_for_test(), as in
+ * rej_ntt_poly().
  */
 static void rej_bounded_poly(poly *a, int eta, const unsigned char *rhop,
-                             unsigned r)
+                             unsigned r, unsigned first)
 {
     unsigned char seed[66];
     memcpy(seed, rhop, 64);
@@ -470,29 +490,35 @@ static void rej_bounded_poly(poly *a, int eta, const unsigned char *rhop,
     ShakeXOF *x = shake256_xof_from_input(make_ptrlen(seed, 66));
     smemclr(seed, sizeof(seed));
 
-    unsigned char buf[256];
-    uint16_t cand[512];
+    unsigned char buf[512];
+    uint16_t cand[1024];
+    size_t total = (eta == 2) ? 512 : 1024;   /* public: the parameter set */
     uint16_t limit = (eta == 2) ? 15 : 9;     /* public: the parameter set */
-    size_t from = 0;                          /* first byte of buf to read */
+    size_t avail = (first && first < total) ? (first & ~1u) : total;
+    size_t from = 0;                          /* first half-byte to draw */
+    shake_xof_read(x, buf, avail / 2);
     while (true) {
-        shake_xof_read(x, buf + from, sizeof(buf) - from);
-        for (size_t i = from * 2; i < 512; i++) {
+        for (size_t i = from; i < total; i++) {
+            if (i >= avail) {                 /* public: not drawn */
+                cand[i] = 0xFFFF;
+                continue;
+            }
             uint16_t b = 0xF & (buf[i >> 1] >> (4 * (i & 1)));
             uint16_t bad = -(uint16_t)((uint16_t)(b + (16 - limit)) >> 4);
             cand[i] = (uint16_t)((i << 4) | b | bad);
         }
-        ctsort(cand, 512, sizeof(*cand), u16_misordered, NULL);
+        ctsort(cand, total, sizeof(*cand), u16_misordered, NULL);
         if (cand[N - 1] != 0xFFFF)
             break;
-        /* positions 0-255 again, rejected stay 0xFFFF. Then 256 new.
-         * (PuTTY's development line tests bit 16 of a 16-bit value
-         * here, never set: a rejected half-byte left in the first 256
-         * would count as 15.) */
+        /* positions 0-255 again, rejected stay 0xFFFF. Mask: 1 only
+         * for 0xFFFF (computed on 32 bits). */
         for (size_t i = 0; i < N; i++) {
             uint16_t bad = -(uint16_t)(((uint32_t)cand[i] + 1) >> 16);
             cand[i] = (uint16_t)((cand[i] & 0xF) | (i << 4) | bad);
         }
-        from = N / 2;
+        from = N;
+        avail = total;
+        shake_xof_read(x, buf + N / 2, (total - N) / 2);
     }
     shake_xof_free(x);
 
@@ -544,7 +570,7 @@ static void expand_mask(poly *y, const mldsa_params *p,
  * public once the signature is out, still: this runs while signing).
  */
 static void sample_in_ball(poly *c, const mldsa_params *p,
-                           const unsigned char *ctilde)
+                           const unsigned char *ctilde, unsigned first)
 {
     ShakeXOF *x = shake256_xof_from_input(
         make_ptrlen(ctilde, (size_t)p->lambda / 4));
@@ -555,17 +581,24 @@ static void sample_in_ball(poly *c, const mldsa_params *p,
     unsigned char buf[384];
     uint32_t idx[384];
     uint32_t left = (uint32_t)p->tau - 1;     /* tau - 1 - accepted */
+    /* 'first': bytes drawn in the first block, 384 in the programs (as
+     * in rej_ntt_poly) */
+    size_t avail = (first && first < lenof(buf)) ? first : lenof(buf);
     size_t from = 0;
+    shake_xof_read(x, buf, avail);
     while (true) {
-        shake_xof_read(x, buf + from, sizeof(buf) - from);
-        for (size_t n = from; n < 384; n++) {
+        for (size_t n = from; n < lenof(buf); n++) {
+            if (n >= avail) {                 /* public: not drawn */
+                idx[n] = 0xFFFFFFFF;
+                continue;
+            }
             uint32_t bad = (buf[n] + left) >> 8;
             bad |= left >> 31;                /* tau accepted already */
             bad &= 1;
             left -= 1 - bad;
             idx[n] = ((uint32_t)n << 8) | buf[n] | -bad;
         }
-        ctsort(idx, 384, sizeof(*idx), u32_misordered, NULL);
+        ctsort(idx, lenof(idx), sizeof(*idx), u32_misordered, NULL);
         if (left >> 31)
             break;
         for (size_t n = 0; n < (size_t)p->tau; n++) {
@@ -573,6 +606,8 @@ static void sample_in_ball(poly *c, const mldsa_params *p,
             idx[n] = (idx[n] & 0xFF) | ((uint32_t)n << 8) | bad;
         }
         from = (size_t)p->tau;
+        avail = lenof(buf);
+        shake_xof_read(x, buf + from, lenof(buf) - from);
     }
     shake_xof_free(x);
 
@@ -640,15 +675,16 @@ void mldsa_decompose_for_test(int32_t r, int32_t gamma2,
 }
 
 void mldsa_sample_for_test(const mldsa_params *params, int which,
-                           const unsigned char *seed, int32_t *out)
+                           const unsigned char *seed, unsigned first,
+                           int32_t *out)
 {
     poly a;
     if (which == 0)
-        rej_ntt_poly(&a, seed);
+        rej_ntt_poly(&a, seed, first ? first : 512);
     else if (which == 1)
-        rej_bounded_poly(&a, params->eta, seed, 0);
+        rej_bounded_poly(&a, params->eta, seed, 0, first);
     else
-        sample_in_ball(&a, params, seed);
+        sample_in_ball(&a, params, seed, first);
     memcpy(out, a.c, sizeof(a.c));
     smemclr(&a, sizeof(a));
 }
@@ -790,9 +826,9 @@ void mldsa_keygen_internal(BinarySink *pk, BinarySink *sk,
     expand_a(wk->A, p, rho);
     /* ExpandS (algorithm 33): s1 from r = 0..l-1, s2 from r = l..l+k-1 */
     for (int r = 0; r < p->l; r++)
-        rej_bounded_poly(&wk->s1[r], p->eta, rhop, (unsigned)r);
+        rej_bounded_poly(&wk->s1[r], p->eta, rhop, (unsigned)r, 0);
     for (int r = 0; r < p->k; r++)
-        rej_bounded_poly(&wk->s2[r], p->eta, rhop, (unsigned)(p->l + r));
+        rej_bounded_poly(&wk->s2[r], p->eta, rhop, (unsigned)(p->l + r), 0);
 
     /* t = NTT^-1(A o NTT(s1)) + s2 */
     for (int s = 0; s < p->l; s++) {
@@ -890,7 +926,7 @@ bool mldsa_sign_internal(BinarySink *sig, const mldsa_params *p,
     bool done = false;
 
     for (unsigned attempt = 0, kappa = 0;
-         attempt < MAX_SIGN_ATTEMPTS && !done;
+         attempt < max_sign_attempts && !done;
          attempt++, kappa += (unsigned)p->l) {
         /* y = ExpandMask(rho'', kappa), then w = NTT^-1(A o NTT(y)) */
         expand_mask(wk->y, p, rhopp, kappa);
@@ -913,7 +949,7 @@ bool mldsa_sign_internal(BinarySink *sig, const mldsa_params *p,
         strbuf_free(cin);
 
         /* c = SampleInBall(c~), c^ = NTT(c) */
-        sample_in_ball(&wk->c, p, ctilde);
+        sample_in_ball(&wk->c, p, ctilde, 0);
         wk->chat = wk->c;
         ntt(&wk->chat);
 
@@ -1065,7 +1101,7 @@ bool mldsa_verify_internal(const mldsa_params *p, ptrlen pk,
     strbuf_free(in);
 
     /* w'approx = NTT^-1(A o NTT(z) - NTT(c) o NTT(t1 * 2^d)) */
-    sample_in_ball(&wk->c, p, ctilde);
+    sample_in_ball(&wk->c, p, ctilde, 0);
     wk->chat = wk->c;
     ntt(&wk->chat);
     for (int s = 0; s < p->l; s++) {

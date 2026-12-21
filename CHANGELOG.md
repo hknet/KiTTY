@@ -480,13 +480,16 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   format byte 0 (P-256, P-384, P-521, ECDSA half of `ssh-mldsa87-p384`):
   host key, CA key, key file, kageant session binding refused. Was:
   loaded, a signature computed without a private key verified under it.
+- **ML-DSA: signing after 814 rejected attempts.** False return of the
+  signing loop (FIPS 204, appendix C, probability at most 2^-256): signed
+  again with a new random value. Was: the program ended (assertion).
 
 ### Changed
 
 - **Unicode 18.0.0** (was 16.0.0): character widths, combining
   characters, bidirectional classes and mirroring, normalisation.
 - **ML-DSA: ExpandA, ExpandS and SampleInBall in constant time** except
-  with a probability below 2^-100. Was: one branch per rejected
+  with a probability below 2^-256. Was: one branch per rejected
   candidate, as in FIPS 204. Keys and signatures unchanged.
 - **Windows Hello key protection: credential names "KiTTY++" and "KiTTY++
   key protection".** New credentials only. Credential created before: name

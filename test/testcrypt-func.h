@@ -430,6 +430,7 @@ FUNC(boolean, mldsa_verify_internal, ARG(mldsa_params, params),
 FUNC(boolean, mldsa_verify, ARG(mldsa_params, params),
      ARG(val_string_ptrlen, pk), ARG(val_string_ptrlen, msg),
      ARG(val_string_ptrlen, ctx), ARG(val_string_ptrlen, sig))
+FUNC(void, mldsa_max_sign_attempts_for_test, ARG(uint, n))
 
 /*
  * ML-KEM and its subroutines.

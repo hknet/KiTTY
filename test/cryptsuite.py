@@ -5224,16 +5224,131 @@ class standard_test_vectors(MyTestBase):
                         self.assertTrue(ok)
                         self.assertEqual(a, name.encode())
                         self.assertEqualBin(blob, pub)
-                        # the plain name in the key type line is refused,
-                        # so is any other name
-                        for other in (name.encode(), b'ssh-ed25519'):
-                            bad = ppk.replace(ppkname, other, 1)
-                            k3, c, e = ppk_load_s(bad, pp)
-                            self.assertIsNone(k3)
+                        # another name in the key type line: refused (the
+                        # MAC covers the name). The plain name with this
+                        # layout and a correct MAC:
+                        # testMLDSACompositePPKPuttyLayout.
+                        bad = ppk.replace(ppkname, b'ssh-ed25519', 1)
+                        k3, c, e = ppk_load_s(bad, pp)
+                        self.assertIsNone(k3)
                         # a wrong passphrase
                         if pp is not None:
                             k3, c, e = ppk_load_s(ppk, 'wrong')
                             self.assertIsNone(k3)
+
+    def testMLDSACompositePPKPuttyLayout(self):
+        # KiTTY: a .ppk file with the plain key type name carries the
+        # private part in the layout of PuTTY's development line (sshpubk.c,
+        # ppk_private_from_putty): string(32-byte ML-DSA seed) ||
+        # string(private blob of the second half), Ed25519 as string(32
+        # bytes), P-384 as mpint. The files are built here in format 2, the
+        # MAC correct: each refusal comes from the private part.
+        import hmac
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'mldsa-composite-vectors.json')
+        with open(path) as fh:
+            vec = json.load(fh)
+
+        def strings(b):
+            out = []
+            while b:
+                n = struct.unpack('>I', b[:4])[0]
+                out.append(b[4:4 + n])
+                b = b[4 + n:]
+            return out
+
+        def ppk2(keytype, pub, priv, passphrase):
+            # format 2: AES-256-CBC, key SHA-1(0 || pass) || SHA-1(1 ||
+            # pass), IV 0, padding to 16 bytes. MAC: HMAC-SHA-1 over the
+            # five strings, key SHA-1("putty-private-key-file-mac-key" ||
+            # pass).
+            pp = passphrase.encode() if passphrase is not None else b''
+            enc = b'aes256-cbc' if passphrase is not None else b'none'
+            if passphrase is not None:
+                priv += hashlib.sha1(priv).digest()[:(-len(priv)) % 16]
+            mackey = hashlib.sha1(b'putty-private-key-file-mac-key' +
+                                  pp).digest()
+            mac = hmac.new(mackey, b''.join(
+                ssh_string(x) for x in
+                (keytype, enc, b'qa', pub, priv)), hashlib.sha1)
+            if passphrase is not None:
+                key = (hashlib.sha1(b'\0\0\0\0' + pp).digest() +
+                       hashlib.sha1(b'\0\0\0\1' + pp).digest())[:32]
+                c = ssh_cipher_new('aes256_cbc_' + get_aes_impls()[0])
+                ssh_cipher_setkey(c, key)
+                ssh_cipher_setiv(c, b'\0' * 16)
+                priv = ssh_cipher_encrypt(c, priv)
+
+            def lines(b):
+                t = binascii.b2a_base64(b, newline=False)
+                return [t[i:i + 64] for i in range(0, len(t), 64)]
+            pl, vl = lines(pub), lines(priv)
+            return b'\n'.join(
+                [b'PuTTY-User-Key-File-2: ' + keytype,
+                 b'Encryption: ' + enc, b'Comment: qa',
+                 b'Public-Lines: %d' % len(pl)] + pl +
+                [b'Private-Lines: %d' % len(vl)] + vl +
+                [b'Private-MAC: ' + mac.hexdigest().encode()]) + b'\n'
+
+        def flip(b, i):
+            return b[:i] + bytes([b[i] ^ 1]) + b[i + 1:]
+
+        prng = contextlib.ExitStack()
+        prng.enter_context(random_prng('mldsa ppk putty layout'))
+        self.addCleanup(prng.close)
+
+        for name, alg in (('ssh-mldsa44-ed25519', 'mldsa44_ed25519'),
+                          ('ssh-mldsa87-p384', 'mldsa87_p384')):
+            ex = vec['appendix'][name]
+            _, cpk, cpriv = strings(unhex(ex['private']))
+            key = ssh_key_new_priv_openssh(alg, ssh_string(cpk) +
+                                           ssh_string(cpriv))
+            pub = ssh_key_public_blob(key)
+            ours = ssh_key_private_blob(key)
+            inner = strings(ours)[0]
+            seed, second = inner[:32], inner[32:]
+            ed = alg == 'mldsa44_ed25519'
+            trad = ssh_string(second) if ed else second
+            good = ssh_string(seed) + ssh_string(trad)
+            bad = {
+                'seed of 31 bytes': ssh_string(seed[:31]) + ssh_string(trad),
+                'seed of 33 bytes': ssh_string(seed + b'\0') +
+                ssh_string(trad),
+                'ML-DSA seed of another key': ssh_string(flip(seed, 0)) +
+                ssh_string(trad),
+                'second half missing': ssh_string(seed),
+                'second half of another key':
+                ssh_string(seed) + ssh_string(
+                    ssh_string(flip(second, 31)) if ed
+                    else flip(second, len(second) - 1)),
+                'the layout of KiTTY++ under the plain name': ours,
+            }
+            if ed:
+                bad['Ed25519 string of 31 bytes'] = (
+                    ssh_string(seed) + ssh_string(ssh_string(second[:31])))
+                bad['Ed25519 string of 33 bytes'] = (
+                    ssh_string(seed) + ssh_string(ssh_string(second + b'\0')))
+                bad['a byte after the Ed25519 string'] = (
+                    ssh_string(seed) + ssh_string(ssh_string(second) + b'\0'))
+            else:
+                bad['a byte after the P-384 mpint'] = (
+                    ssh_string(seed) + ssh_string(second + b'\0'))
+            for pp in (None, 'correct horse'):
+                with self.subTest(key=name, passphrase=pp):
+                    k2, c, e = ppk_load_s(ppk2(name.encode(), pub, good, pp),
+                                          pp)
+                    self.assertIsNotNone(k2, e)
+                    self.assertEqualBin(ssh_key_public_blob(k2), pub)
+                    self.assertEqualBin(ssh_key_private_blob(k2), ours)
+                    if pp is not None:
+                        k3, c, e = ppk_load_s(
+                            ppk2(name.encode(), pub, good, pp), 'wrong')
+                        self.assertIsNone(k3)
+                for why, priv in bad.items():
+                    with self.subTest(key=name, passphrase=pp, case=why):
+                        k3, c, e = ppk_load_s(
+                            ppk2(name.encode(), pub, priv, pp), pp)
+                        self.assertIsNone(k3)
 
     def testECDSAIdentityPublicKey(self):
         # KiTTY: an ECDSA public key equal to the identity point (format
@@ -5264,6 +5379,35 @@ class standard_test_vectors(MyTestBase):
         self.assertIsNone(ssh_key_new_pub(
             'mldsa87_p384', ssh_string(name) +
             ssh_string(k[:2592] + ssh_string(b'\x00'))))
+
+    def testMLDSACompositeSignRetry(self):
+        # KiTTY: ML-DSA signing gives up after a number of attempts (FIPS
+        # 204, appendix C: 814, a false return at most with 2^-256).
+        # mldsa-composite.c signs again with a new random value. Was:
+        # assert, the program ended. The limit lowered to 1 attempt: about
+        # 3 attempts in 4 fail, each signature still verifies.
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'mldsa-composite-vectors.json')
+        with open(path) as fh:
+            vec = json.load(fh)
+        prng = contextlib.ExitStack()
+        prng.enter_context(random_prng('mldsa sign retry'))
+        self.addCleanup(prng.close)
+        self.addCleanup(mldsa_max_sign_attempts_for_test, 0)
+        for name, alg in (('ssh-mldsa44-ed25519', 'mldsa44_ed25519'),
+                          ('ssh-mldsa87-p384', 'mldsa87_p384')):
+            ex = vec['appendix'][name]
+            priv = unhex(ex['private'])
+            n = struct.unpack('>I', priv[:4])[0]
+            key = ssh_key_new_priv_openssh(alg, priv[4 + n:])
+            self.assertIsNotNone(key)
+            mldsa_max_sign_attempts_for_test(1)
+            for i in range(12):
+                with self.subTest(key=name, signature=i):
+                    msg = b'retry %d' % i
+                    sig = ssh_key_sign(key, msg, 0)
+                    self.assertTrue(ssh_key_verify(key, sig, msg))
+            mldsa_max_sign_attempts_for_test(0)
 
     def testMLKEM(self):
         # As of 2024-12-04, a set of ML-KEM test vectors live in a git

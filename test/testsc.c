@@ -375,6 +375,7 @@ VOLATILE_WRAPPED_DEFN(static, size_t, looplimit, (size_t x))
     X(mldsa_sign_ops)                           \
     X(mldsa_expand_a)                           \
     X(mldsa_expand_s_eta2)                      \
+    X(mldsa_expand_s_eta4)                      \
     X(mldsa44_sample_in_ball)                   \
     X(mldsa87_sample_in_ball)                   \
     X(rfc6979_setup)                            \
@@ -1798,7 +1799,7 @@ static void mldsa_sample_runs(const mldsa_params *params, int which)
         testrandom_advance_counter();
         random_read(seed, sizeof(seed));
         log_start();
-        mldsa_sample_for_test(params, which, seed, out);
+        mldsa_sample_for_test(params, which, seed, 0, out);
         log_end();
     }
 }
@@ -1806,6 +1807,8 @@ static void test_mldsa_expand_a(void)
 { mldsa_sample_runs(&mldsa_params_44, 0); }
 static void test_mldsa_expand_s_eta2(void)
 { mldsa_sample_runs(&mldsa_params_44, 1); }
+static void test_mldsa_expand_s_eta4(void)
+{ mldsa_sample_runs(&mldsa_params_65, 1); }
 static void test_mldsa44_sample_in_ball(void)
 { mldsa_sample_runs(&mldsa_params_44, 2); }
 static void test_mldsa87_sample_in_ball(void)

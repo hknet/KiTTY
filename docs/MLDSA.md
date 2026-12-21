@@ -59,7 +59,7 @@ ML-DSA.
 | Algorithms 41, 42, NTT, NTT^-1 | `ntt()`, `invntt()` |
 | Section 2.5, multiplication in the NTT domain | `pointwise_mont()` |
 | Section 3.7, H and G | SHAKE256 and SHAKE128 of `crypto/sha3.c` |
-| Appendix C, loop bounds | `MAX_SIGN_ATTEMPTS` = 814 |
+| Appendix C, loop bounds | `MAX_SIGN_ATTEMPTS` = 814. False return: `crypto/mldsa-composite.c` signs again with a new random value |
 
 ## Arithmetic
 
@@ -76,7 +76,7 @@ range it relies on.
 | Part | Running time depends on |
 |---|---|
 | NTT, reductions, packing, norm checks, hint, Decompose | nothing secret: no branch, table index or division on secret values |
-| ExpandA, ExpandS, SampleInBall | nothing, except with a probability below 2^-100 (ML-DSA-44, ML-DSA-87): more candidates drawn than needed, the accepted ones moved to the front by a constant-time sort (`crypto/ctsort.c`). Too few accepted: one more block of fixed size, repeated until enough are accepted. The time reveals the number of blocks only. The method of PuTTY's development line. Was: one branch per rejected candidate, as in FIPS 204 |
+| ExpandA, ExpandS, SampleInBall | nothing, except with a probability below 2^-256 for each parameter set (ExpandS of ML-DSA-65: first block of 1024 half-bytes): more candidates drawn than needed, the accepted ones moved to the front by a constant-time sort (`crypto/ctsort.c`). Too few accepted: one more block of fixed size, repeated until enough are accepted. The time reveals the number of blocks only. The method of PuTTY's development line. Was: one branch per rejected candidate, as in FIPS 204 |
 | The signing loop | how many attempts a signature needs. A rejected attempt reveals nothing about the key (FIPS 204, section 3.4) |
 | Verification | public values only |
 
