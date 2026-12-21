@@ -24,6 +24,7 @@
 #include "kitty_hello_keys.h"
 #include "kitty_text.h"
 #include "kitty_buildlabel.h"
+#include "kitty_oldwin.h"       /* kitty_module_path_dup */
 
 extern char *(*kitty_hello_keyfile_unlock_hook)(const char *path);
 extern char *(*kitty_hello_keyfile_translate_hook)(const char *path,
@@ -33,18 +34,19 @@ extern int (*kitty_hello_keyfile_protected_hook)(const char *path);
 /* the anchor card's context line: program and key file name */
 static void khc_set_context(const char *path)
 {
-    char line[220], *exe = NULL;
-    const char *prog, *base = path, *q;
-    if (_get_pgmptr(&exe) != 0 || !exe)
-        exe = "klink";
-    prog = exe;
-    for (q = exe; *q; q++)
-        if (*q == '\\' || *q == '/')
-            prog = q + 1;
+    char line[220];
+    char *exe = kitty_module_path_dup(NULL);  /* msvcrt.dll of Windows XP
+                                               * has no _get_pgmptr */
+    const char *prog = "klink", *base = path, *q;
+    if (exe)
+        for (prog = exe, q = exe; *q; q++)
+            if (*q == '\\' || *q == '/')
+                prog = q + 1;
     for (q = path; *q; q++)
         if (*q == '\\' || *q == '/')
             base = q + 1;
     snprintf(line, sizeof(line), KT_HELLO_CONTEXT_LINE_FMT, prog, base);
+    sfree(exe);
     kitty_hello_set_context(line, NULL);
 }
 

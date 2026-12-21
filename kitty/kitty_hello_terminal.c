@@ -23,6 +23,7 @@
 #include "kitty_text.h"     /* the anchor card's context line */
 #include "kitty_buildlabel.h"   /* KITTY_TEST_BUILD_LABEL: the Hello test door */
 #include "kitty_gui.h"
+#include "kitty_oldwin.h"       /* kitty_module_path_dup */
 
 extern char *(*kitty_hello_keyfile_unlock_hook)(const char *path);
 extern char *(*kitty_hello_keyfile_translate_hook)(const char *path,
@@ -56,14 +57,16 @@ static void kht_context_line(const char *path, char *line, size_t size)
     if (kht_window && IsWindow(kht_window))
         GetWindowTextA(kht_window, title, sizeof(title));
     if (kht_console) {          /* the program's name: klink, kscp, ksftp */
-        char *exe = NULL;
+        /* msvcrt.dll of Windows XP has no _get_pgmptr */
+        char *exe = kitty_module_path_dup(NULL);
         const char *prog;
-        if (_get_pgmptr(&exe) == 0 && exe) {
+        if (exe) {
             prog = exe;
             for (q = exe; *q; q++)
                 if (*q == '\\' || *q == '/')
                     prog = q + 1;
             snprintf(title, sizeof(title), "%s", prog);
+            sfree(exe);
         }
     }
     for (q = path; *q; q++)
