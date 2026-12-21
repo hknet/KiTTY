@@ -231,6 +231,9 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
 
 ### Fixed
 
+- **Raw, Telnet, Rlogin, SUPDUP: crash after the connection closed.**
+  Output still in the terminal buffer drained after the close: kitty.exe
+  ended with an access violation. Was: the backend used the closed socket.
 - **Windows Hello key files: unlock secret cleared in webauthn.dll's
   buffer.** The unlock secret from Windows Hello: cleared before the
   answer buffer is freed. Was: cleared in the KiTTY++ copy only.

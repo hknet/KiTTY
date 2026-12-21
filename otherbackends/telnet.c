@@ -1042,7 +1042,8 @@ static bool telnet_sendok(Backend *be)
 static void telnet_unthrottle(Backend *be, size_t backlog)
 {
     Telnet *telnet = container_of(be, Telnet, backend);
-    sk_set_frozen(telnet->s, backlog > TELNET_MAX_BACKLOG);
+    if (telnet->s)          /* closed: the terminal drains its buffer later */
+        sk_set_frozen(telnet->s, backlog > TELNET_MAX_BACKLOG);
 }
 
 static bool telnet_ldisc(Backend *be, int option)

@@ -920,7 +920,8 @@ static bool supdup_sendok(Backend *be)
 static void supdup_unthrottle(Backend *be, size_t backlog)
 {
     Supdup *supdup = container_of(be, Supdup, backend);
-    sk_set_frozen(supdup->s, backlog > SUPDUP_MAX_BACKLOG);
+    if (supdup->s)          /* closed: the terminal drains its buffer later */
+        sk_set_frozen(supdup->s, backlog > SUPDUP_MAX_BACKLOG);
 }
 
 static bool supdup_ldisc(Backend *be, int option)

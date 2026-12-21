@@ -320,7 +320,8 @@ static bool raw_sendok(Backend *be)
 static void raw_unthrottle(Backend *be, size_t backlog)
 {
     Raw *raw = container_of(be, Raw, backend);
-    sk_set_frozen(raw->s, backlog > RAW_MAX_BACKLOG);
+    if (raw->s)          /* closed: the terminal drains its buffer later */
+        sk_set_frozen(raw->s, backlog > RAW_MAX_BACKLOG);
 }
 
 static bool raw_ldisc(Backend *be, int option)

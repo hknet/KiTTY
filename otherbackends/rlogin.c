@@ -446,7 +446,8 @@ static bool rlogin_sendok(Backend *be)
 static void rlogin_unthrottle(Backend *be, size_t backlog)
 {
     Rlogin *rlogin = container_of(be, Rlogin, backend);
-    sk_set_frozen(rlogin->s, backlog > RLOGIN_MAX_BACKLOG);
+    if (rlogin->s)          /* closed: the terminal drains its buffer later */
+        sk_set_frozen(rlogin->s, backlog > RLOGIN_MAX_BACKLOG);
 }
 
 static bool rlogin_ldisc(Backend *be, int option)
