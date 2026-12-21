@@ -463,6 +463,15 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   "replace a session not loaded". Also: the remembered window position and
   the proxy override as after Load. Was: a confirmation before Save.
 
+- **Background image placement "Stretch+": image fills the client area.**
+  Window > Appearance > Background > Image placement "Stretch+": image at
+  the window's place on the screen, size of the client area. Reloaded
+  after a move, a resize, maximise and restore. Image larger than the
+  window (`shrinkbitmap=yes`): drawn into the background bitmap. Was:
+  window frame size at desktop position 0,0, image only where the window
+  overlapped that rectangle. Image larger than the window: drawn into
+  the window's device context in place of the background bitmap.
+
 ### Changed
 
 - **Unicode 18.0.0** (was 16.0.0): character widths, combining

@@ -1094,7 +1094,8 @@
 ;    Stretch+ (only when the image is larger than the window in both
 ;    directions), KiTTY++ resamples it down instead of letting Windows
 ;    stretch-blit it. The result is visibly cleaner, with slightly more work
-;    per repaint. On by default. Set no for the plain fast stretch.
+;    per image load (also after a move or a resize of the window). On by
+;    default. Set no for the plain fast stretch.
 ;shrinkbitmap=yes
 
 ; sshversion: the software token of the banner KiTTY++ announces to an SSH

@@ -9694,6 +9694,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         KillTimer(hwnd, TIMER_RESIZEREST);
         term_set_dragging(wgs->term, false);   /* the older rows now */
 #endif
+#ifdef MOD_BACKGROUNDIMAGE
+        {
+            /* a Stretch+ image to the new place and size (kitty_image.c) */
+            extern void kitty_bg_follow_window(HWND hwnd);
+            kitty_bg_follow_window(hwnd);
+        }
+#endif
         recompute_window_offset(wgs);
         break;
 #ifdef MOD_PERSO
@@ -9846,6 +9853,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
             if (backgrounddc)
                 InvalidateRect(hwnd, NULL, false);
         }
+#ifdef MOD_BACKGROUNDIMAGE
+        /* a move outside a drag (keyboard, snap, a program): a Stretch+
+         * image to the new place. A drag: at WM_EXITSIZEMOVE. */
+        if (!wgs->resizing && !IsIconic(hwnd)) {
+            extern void kitty_bg_follow_window(HWND hwnd);
+            kitty_bg_follow_window(hwnd);
+        }
+#endif
         kitty_psoverlay_follow();      /* the program status overlay */
         kitty_searchbar_follow(hwnd);  /* the scrollback search's bar */
         kitty_ctxcrumb_follow();       /* the OSC 3008 breadcrumb */
@@ -9862,6 +9877,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
         if (wParam != SIZE_MINIMIZED &&
             (LOWORD(lParam) == 0 || HIWORD(lParam) == 0))
             return 0;
+#endif
+#ifdef MOD_BACKGROUNDIMAGE
+        /* maximise, restore, snap: a Stretch+ image to the new size. A
+         * drag: at WM_EXITSIZEMOVE. */
+        if (!wgs->resizing && wParam != SIZE_MINIMIZED) {
+            extern void kitty_bg_follow_window(HWND hwnd);
+            kitty_bg_follow_window(hwnd);
+        }
 #endif
         /* The painter's surfaces follow the client area (a GPU painter
          * re-creates its swap chain buffers; GDI has nothing to do). */

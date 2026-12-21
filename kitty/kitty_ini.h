@@ -1096,7 +1096,8 @@ char default_init_file_content[] =
 ;    Stretch+ (only when the image is larger than the window in both\n\
 ;    directions), KiTTY++ resamples it down instead of letting Windows\n\
 ;    stretch-blit it. The result is visibly cleaner, with slightly more work\n\
-;    per repaint. On by default. Set no for the plain fast stretch.\n\
+;    per image load (also after a move or a resize of the window). On by\n\
+;    default. Set no for the plain fast stretch.\n\
 ;shrinkbitmap=yes\n\
 \n\
 ; sshversion: the software token of the banner KiTTY++ announces to an SSH\n\

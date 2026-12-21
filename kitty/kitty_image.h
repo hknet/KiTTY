@@ -36,6 +36,8 @@ int screenCaptureClientRect( HWND hwnd, LPCSTR fname ) ;
 HBITMAP CreateHBitmap(int w, int h, LPVOID *lpBits);
 int GetShrinkBitmapEnable( void );
 void RedrawBackground( HWND hwnd );
+/* a Stretch+ image (style 5) to the new place and size of the window */
+void kitty_bg_follow_window( HWND hwnd );
 void SetShrinkBitmapEnable( int v );
 void clean_bg(void);
 BOOL load_bg_bmp(void);

@@ -68,6 +68,9 @@ HDC backgrounddc = NULL ;
  * (SM_XVIRTUALSCREEN / SM_YVIRTUALSCREEN, negative with a monitor left of or
  * above the primary). A consumer with screen coordinates subtracts it. */
 int kitty_bg_origin_x = 0, kitty_bg_origin_y = 0 ;
+/* 1 while the loaded image is placed by the window (style 5, Stretch+):
+ * kitty_bg_follow_window() reloads it after a move or a resize */
+static int kitty_bg_window_style = 0 ;
 /* Bumped whenever the image DC is rebuilt or redrawn, so a painter that
  * keeps its own copy of it (windows/paint-d2d.c) knows to refresh. */
 int kitty_bg_generation = 0 ;
@@ -656,6 +659,7 @@ BOOL load_bg_bmp(void)
     BITMAP rawImageInfo;
     HDC hdcPrimary;
     HDC bmpdc;
+    HGDIOBJ bmpold = NULL;
     int deskWidth, deskHeight, clientWidth, clientHeight;
     int x, y;
     int style;
@@ -666,6 +670,7 @@ BOOL load_bg_bmp(void)
 
     // Start off assuming this is true.
     bBgRelToTerm = conf_get_int( conf,CONF_bg_image_abs_fixed);
+    kitty_bg_window_style = 0 ;
 	
     RECT clientRect;
     GetWindowRect( MainHwnd, &clientRect ) ;
@@ -763,7 +768,7 @@ BOOL load_bg_bmp(void)
 
         // Create a temporary DC to wrap the raw image.
         bmpdc = CreateCompatibleDC(hdcPrimary);
-        SelectObject(bmpdc, rawImage);
+        bmpold = SelectObject(bmpdc, rawImage);
 
         // Create a memory DC that has a new bitmap of the appropriate final
         // image size.
@@ -827,22 +832,42 @@ BOOL load_bg_bmp(void)
 	
 	case 5: // Stretch to the size of the window
 		{
-		if( (ShrinkBitmapEnable)&&(clientWidth<rawImageInfo.bmWidth)&&(clientHeight<rawImageInfo.bmHeight) ) {
+		/* The client area of the window at its place on the screen:
+		 * backgrounddc holds screen coordinates of the virtual desktop.
+		 * Reloaded after a move or a resize (kitty_bg_follow_window).
+		 * Was: the size of the window frame at desktop position 0,0. */
+		RECT cr ;
+		POINT tl = { 0, 0 } ;
+		GetClientRect( MainHwnd, &cr ) ;
+		ClientToScreen( MainHwnd, &tl ) ;
+		int cw = cr.right - cr.left, ch = cr.bottom - cr.top ;
+		int tx = tl.x - kitty_bg_origin_x, ty = tl.y - kitty_bg_origin_y ;
+		kitty_bg_window_style = 1 ;
+		fill_dc(backgrounddc, deskWidth, deskHeight, backgroundcolor) ;
+		if( cw <= 0 || ch <= 0 )
+			break ;
+		if( (ShrinkBitmapEnable)&&(cw<rawImageInfo.bmWidth)&&(ch<rawImageInfo.bmHeight) ) {
 			HBITMAP newhbmpBMP ;
-			if( (newhbmpBMP = ShrinkBitmap( rawImage,clientWidth,clientHeight)) != NULL ) {
-			//if( (newhbmpBMP = ResizeBmp( rawImage,clientWidth,clientHeight)) != NULL ) {
-				DeleteDC(bmpdc) ;
-				bmpdc = CreateCompatibleDC(0) ;
-				DeleteDC(backgrounddc); backgrounddc = GetDC(MainHwnd);
-				SelectObject(bmpdc, newhbmpBMP ) ;
-				BitBlt(backgrounddc, 0, 0,clientWidth,clientHeight, bmpdc, 0, 0, SRCCOPY ) ;
+			/* GetDIBits in ShrinkBitmap: the image selected into no DC */
+			SelectObject(bmpdc, bmpold) ;
+			if( (newhbmpBMP = ShrinkBitmap( rawImage,cw,ch)) != NULL ) {
+				/* into the memory DC of the background bitmap, as the
+				 * other placements. A bitmap is deleted once selected
+				 * into no DC. */
+				HDC shrinkdc = CreateCompatibleDC(hdcPrimary) ;
+				HGDIOBJ shrinkold = SelectObject(shrinkdc, newhbmpBMP) ;
+				BitBlt(backgrounddc, tx, ty, cw, ch, shrinkdc, 0, 0, SRCCOPY ) ;
+				SelectObject(shrinkdc, shrinkold) ;
+				DeleteDC(shrinkdc) ;
 				DeleteObject(newhbmpBMP);
 				}
-			else
-			StretchBlt( backgrounddc,0,0,clientWidth,clientHeight,bmpdc,0,0,rawImageInfo.bmWidth,rawImageInfo.bmHeight,SRCCOPY);
+			else {
+			SelectObject(bmpdc, rawImage) ;
+			StretchBlt( backgrounddc,tx,ty,cw,ch,bmpdc,0,0,rawImageInfo.bmWidth,rawImageInfo.bmHeight,SRCCOPY);
+			}
 			}
 		else
-			StretchBlt( backgrounddc,0,0,clientWidth,clientHeight,bmpdc,0,0,rawImageInfo.bmWidth,rawImageInfo.bmHeight,SRCCOPY);
+			StretchBlt( backgrounddc,tx,ty,cw,ch,bmpdc,0,0,rawImageInfo.bmWidth,rawImageInfo.bmHeight,SRCCOPY);
 		}
 		break ;
         }
@@ -853,8 +878,10 @@ BOOL load_bg_bmp(void)
         if( backgroundblenddc!=NULL ) { DeleteDC(backgroundblenddc) ; } backgroundblenddc = CreateCompatibleDC(hdcPrimary);
         if( backgroundblendbm!=NULL ) { DeleteObject(backgroundblendbm) ; } backgroundblendbm = CreateCompatibleBitmap( hdcPrimary, deskWidth, deskHeight );
         
-        DeleteObject(rawImage);
+        /* the image out of the DC first: a selected bitmap is not deleted */
+        SelectObject(bmpdc, bmpold);
         DeleteDC(bmpdc);
+        DeleteObject(rawImage);
 	
 	SelectObject(backgroundblenddc, backgroundblendbm);
 	BitBlt(
@@ -892,6 +919,13 @@ void clean_bg(void) {
 	DeleteDC(backgroundblenddc);backgroundblenddc=NULL;
 	DeleteObject(backgroundblendbm);backgroundblendbm=NULL;
 	}
+
+/* A window moved or resized: a Stretch+ image (style 5) reloaded for the
+ * new client area. The other styles lie in screen coordinates. */
+void kitty_bg_follow_window( HWND hwnd ) {
+	if( backgrounddc != NULL && kitty_bg_window_style )
+		RedrawBackground( hwnd ) ;
+}
 
 void RedrawBackground( HWND hwnd ) {
 	kitty_bg_generation++ ;
