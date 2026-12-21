@@ -476,6 +476,10 @@ for the full feature list see [FEATURES.md](FEATURES.md) and the docs-folder.
   downstream disconnected, "Channel message (type <n>) cited unknown
   channel <id>". Was: passed to the server, the other downstream's channel
   closed or written to, the server then dropped the shared connection.
+- **SSH, kageant: ECDSA public key at the identity point refused.** Point
+  format byte 0 (P-256, P-384, P-521, ECDSA half of `ssh-mldsa87-p384`):
+  host key, CA key, key file, kageant session binding refused. Was:
+  loaded, a signature computed without a private key verified under it.
 
 ### Changed
 

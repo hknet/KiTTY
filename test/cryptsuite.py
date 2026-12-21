@@ -5235,6 +5235,36 @@ class standard_test_vectors(MyTestBase):
                             k3, c, e = ppk_load_s(ppk, 'wrong')
                             self.assertIsNone(k3)
 
+    def testECDSAIdentityPublicKey(self):
+        # KiTTY: an ECDSA public key equal to the identity point (format
+        # byte 0) is refused (SEC 1, 3.2.2). Was: loaded, a signature made
+        # with a known k verified under it. Also the ECDSA half of
+        # ssh-mldsa87-p384 (mldsa-composite.c loads it with
+        # ssh_key_new_pub).
+        for alg, curve, bits in (('p256', b'nistp256', 256),
+                                 ('p384', b'nistp384', 384),
+                                 ('p521', b'nistp521', 521)):
+            ident = (ssh_string(b'ecdsa-sha2-' + curve) +
+                     ssh_string(curve) + ssh_string(b'\x00'))
+            self.assertIsNone(ssh_key_new_pub(alg, ident), alg)
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'mldsa-composite-vectors.json')
+        with open(path) as fh:
+            vec = json.load(fh)
+        pk = unhex(vec['appendix']['ssh-mldsa87-p384']['public'])
+        self.assertIsNotNone(ssh_key_new_pub('mldsa87_p384', pk))
+        # the composite public key: string(name) || string(ML-DSA-87 key
+        # (2592 bytes) || string(Q)). Q replaced by the identity:
+        n = struct.unpack('>I', pk[:4])[0]
+        name, k = pk[4:4 + n], pk[4 + n + 4:]
+        q = k[2592 + 4:]
+        self.assertEqual(ssh_string(name) + ssh_string(k[:2592] +
+                                                       ssh_string(q)), pk)
+        self.assertEqual(q[:1], b'\x04')
+        self.assertIsNone(ssh_key_new_pub(
+            'mldsa87_p384', ssh_string(name) +
+            ssh_string(k[:2592] + ssh_string(b'\x00'))))
+
     def testMLKEM(self):
         # As of 2024-12-04, a set of ML-KEM test vectors live in a git
         # repository at https://github.com/usnistgov/ACVP-Server

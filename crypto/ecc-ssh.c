@@ -523,7 +523,15 @@ static WeierstrassPoint *BinarySource_get_wpoint(
     ptrlen str = get_string(src);
     if (get_err(src))
         return NULL;
-    return ecdsa_decode(str, curve);
+    WeierstrassPoint *P = ecdsa_decode(str, curve);
+    /* KiTTY: an ECDSA public key is never the identity point (SEC 1,
+     * 3.2.2). With Q = identity, u1*G + u2*Q = u1*G: any (r, s) made from
+     * a known k verifies. Was: format byte 0 loaded as a public key. */
+    if (P && ecc_weierstrass_is_identity(P)) {
+        ecc_weierstrass_point_free(P);
+        return NULL;
+    }
+    return P;
 }
 #define get_wpoint(src, curve) \
     BinarySource_get_wpoint(BinarySource_UPCAST(src), curve)
